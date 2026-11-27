@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from . import catalog, openapi
+from . import catalog, openapi, policy
 from .components import health_check
 
 SCAN_SUFFIXES = (".js", ".ts", ".mjs")
@@ -87,7 +87,7 @@ def sweep_operations(datasets: tuple[str, ...] = ("dataset1",)) -> set[str]:
     skips = {(s["service"], s["op"]) for s in cfg.get("skip", [])}
     out = set()
     for op in openapi.load_operations():
-        if op.method != "GET" or (op.service, op.operation_id) in skips:
+        if op.method != "GET" or (op.service, op.operation_id) in skips or policy.not_served(op):
             continue
         needed = list(op.path_params) + [p.name for p in op.params if p.where == "query" and p.required]
         if all(n in names or (n, op.operation_id) in specials for n in needed):
@@ -277,6 +277,11 @@ def assets() -> tuple[Asset, ...]:
     sec_ops = {f"{s}.{p['op']}" for s, p in sec["probes"].items()} | {f"{o['service']}.{o['op']}" for o in sec["cross_tenant"]["objects"]}
     out.append(Asset("security", "agent", tuple(agent["security"]["types"]), frozenset(sec_ops), suite="health",
                      source="rtpe_qa.security + catalog/security.yaml"))
+    from . import security
+
+    out.append(Asset("security-operations", "agent", tuple(agent["security-operations"]["types"]),
+                     frozenset(op.key for op in security.probe_operations()), suite="health", role="probe",
+                     source="rtpe_qa.security (S1-S4 per operation, run-tagged)"))
     folder = catalog.root() / "recipes"
     for path in sorted(folder.glob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -334,6 +339,7 @@ def build_matrix(service: str | None = None) -> dict:
     ops = [o for o in openapi.load_operations() if service in (None, o.service)]
     all_assets = sorted(assets(), key=_asset_rank)
     blocked = {a.id for a in all_assets if a.blocked}
+    excluded = policy.excluded()
     cells: dict[str, dict[str, list[str]]] = {o.key: {c: [] for c in cols} for o in ops}
     for a in all_assets:
         a_cols = sorted({type_cols[t] for t in a.types}, key=cols.index)
@@ -343,16 +349,23 @@ def build_matrix(service: str | None = None) -> dict:
     by_op = manifests.components_by_operation()
     operations: dict[str, dict] = {}
     for o in ops:
+        why = excluded.get(o.key)
         operations[o.key] = {
             "service": o.service, "operation_id": o.operation_id, "method": o.method, "path": o.path,
             "kind": openapi.classify(o), "forbidden": bool(openapi.is_forbidden(o)), "disruptive": openapi.is_disruptive(o),
+            "excluded": {"category": why[0], "reason": why[1]} if why else None,
             "deprecated": o.deprecated, "components": by_op.get(o.key, []),
             "cells": {c: ids for c, ids in cells[o.key].items() if ids},
         }
     summary: dict[str, dict] = {}
     for o in ops:
-        row = summary.setdefault(o.service, {"total": 0, "any": 0, "any_blocked_only": 0, "columns": {c: {"covered": 0, "blocked_only": 0} for c in cols}})
+        row = summary.setdefault(o.service, {"total": 0, "excluded": 0, "eligible": 0, "any": 0, "any_blocked_only": 0,
+                                             "columns": {c: {"covered": 0, "blocked_only": 0} for c in cols}})
         row["total"] += 1
+        if o.key in excluded:  # excluded by rule: shown apart, never counted as covered or as a gap
+            row["excluded"] += 1
+            continue
+        row["eligible"] += 1
         runnable_any = blocked_any = False
         for c in cols:
             ids = cells[o.key][c]
@@ -383,8 +396,9 @@ def _pct(n: int, total: int) -> str:
 
 
 def _gaps(m: dict) -> list[str]:
-    cols, summary, ops = m["columns"], m["summary"], m["operations"]
-    total = sum(r["total"] for r in summary.values())
+    cols, summary = m["columns"], m["summary"]
+    ops = {k: o for k, o in m["operations"].items() if not o["excluded"]}
+    total = sum(r["eligible"] for r in summary.values())
     gaps = []
     per_col = {c: sum(r["columns"][c]["covered"] for r in summary.values()) for c in cols}
     for c in cols:
@@ -393,7 +407,7 @@ def _gaps(m: dict) -> list[str]:
             gaps.append(f"{c}: no executor covers any operation{hint}.")
     for c in ("security", "contract", "soak/spike/stress", "performance"):
         if c in per_col and 0 < per_col[c] < total * 0.1:
-            gaps.append(f"{c}: only {per_col[c]} of {total} operations ({_pct(per_col[c], total)}).")
+            gaps.append(f"{c}: only {per_col[c]} of {total} eligible operations ({_pct(per_col[c], total)}).")
     for service, row in summary.items():
         empty = [c for c in cols if c != "ui" and row["columns"][c]["covered"] == 0]
         if empty:
@@ -402,14 +416,14 @@ def _gaps(m: dict) -> list[str]:
         none = [o for o in ops.values() if o["service"] == service and not o["cells"]]
         if none:
             kinds = {k: sum(1 for o in none if o["kind"] == k) for k in ("read", "write", "delete")}
-            gaps.append(f"{service}: {len(none)} of {row['total']} operations have no executor at all "
+            gaps.append(f"{service}: {len(none)} of {row['eligible']} eligible operations have no executor at all "
                         f"({kinds['read']} read, {kinds['write']} write, {kinds['delete']} delete).")
-    writes_no_e2e = [o for o in ops.values() if o["kind"] != "read" and not o["forbidden"] and "e2e" not in o["cells"]]
+    writes_no_e2e = [o for o in ops.values() if o["kind"] != "read" and "e2e" not in o["cells"]]
     if writes_no_e2e:
         by_service: dict[str, int] = defaultdict(int)
         for o in writes_no_e2e:
             by_service[o["service"]] += 1
-        gaps.append("write/delete operations without e2e coverage: "
+        gaps.append("eligible write/delete operations without e2e coverage: "
                     + ", ".join(f"{s} {n}" for s, n in sorted(by_service.items())) + ".")
     blocked_ids = {i for i, a in m["assets"].items() if a["blocked"]}
     blocked_only = sorted(k for k, o in ops.items() if o["cells"] and all(i in blocked_ids for ids in o["cells"].values() for i in ids))
@@ -431,6 +445,7 @@ def matrix_markdown(m: dict) -> str:
     cols, summary, ops, assets_ = m["columns"], m["summary"], m["operations"], m["assets"]
     blocked = {i for i, a in assets_.items() if a["blocked"]}
     total = sum(r["total"] for r in summary.values())
+    eligible = sum(r["eligible"] for r in summary.values())
     out = [
         "# RTPE test matrix: endpoint x test type",
         "",
@@ -438,15 +453,19 @@ def matrix_markdown(m: dict) -> str:
         "executors (components, recipes, sweep, security probes, load workloads) and the external suites, read through",
         "the static-analysis snapshot `catalog/suite-routes.yaml` (`rtpe-qa inventory --refresh`). Do not edit by hand.",
         "",
-        "A cell counts the operations that at least one **runnable** executor sends for that test type (percent of the",
-        "service's operations). `+n b` = n more operations sent only by **blocked** scripts (existing coverage the agent",
-        "refuses to run, see the executor list). Plan any cell with",
+        f"{total - eligible} operations are **excluded by rule** (`rtpe_qa.policy`): bulk or tenant-wide deletes, tenant-wide",
+        "configuration writes and routes the service does not serve. The agent never sends them; they are listed apart",
+        f"and are neither coverage nor gaps. The {eligible} remaining operations are **eligible**.",
+        "",
+        "A cell counts the eligible operations that at least one **runnable** executor sends for that test type (percent",
+        "of the service's eligible operations). `+n b` = n more operations sent only by **blocked** scripts (existing",
+        "coverage the agent refuses to run, see the executor list). Plan any cell with",
         "`rtpe-qa test --service <svc> [--operation <id>] --type <type> --realm qa2` (dry run by default).",
         "",
         "## Summary",
         "",
-        "| service | ops | " + " | ".join(cols) + " | any type |",
-        "|---|---:|" + "---:|" * (len(cols) + 1),
+        "| service | ops | excluded | eligible | " + " | ".join(cols) + " | any type |",
+        "|---|---:|---:|---:|" + "---:|" * (len(cols) + 1),
     ]
     totals = {c: [0, 0] for c in cols}
     any_total = [0, 0]
@@ -456,35 +475,58 @@ def matrix_markdown(m: dict) -> str:
             v = row["columns"][c]
             totals[c][0] += v["covered"]
             totals[c][1] += v["blocked_only"]
-            cells.append(_summary_cell(v["covered"], v["blocked_only"], row["total"]))
+            cells.append(_summary_cell(v["covered"], v["blocked_only"], row["eligible"]))
         any_total[0] += row["any"]
         any_total[1] += row["any_blocked_only"]
-        out.append(f"| {service} | {row['total']} | " + " | ".join(cells) + f" | {_summary_cell(row['any'], row['any_blocked_only'], row['total'])} |")
-    out.append(f"| **total** | **{total}** | " + " | ".join(_summary_cell(*totals[c], total) for c in cols)
-               + f" | {_summary_cell(*any_total, total)} |")
+        out.append(f"| {service} | {row['total']} | {row['excluded']} | {row['eligible']} | " + " | ".join(cells)
+                   + f" | {_summary_cell(row['any'], row['any_blocked_only'], row['eligible'])} |")
+    out.append(f"| **total** | **{total}** | **{total - eligible}** | **{eligible}** | "
+               + " | ".join(_summary_cell(*totals[c], eligible) for c in cols) + f" | {_summary_cell(*any_total, eligible)} |")
     out += ["", "## Main gaps", ""] + [f"- {g}" for g in m["gaps"]]
-    out += ["", "## Executors", "", "| executor | kind | types | ops | writes | suite / dataset | status |", "|---|---|---|---:|---|---|---|"]
+    out += ["", "## Excluded by rule", "",
+            "Never sent by the agent (not even as a security probe). Categories: **forbidden** (bulk or tenant-wide deletes,",
+            "`catalog/generic-client.yaml` forbidden_operation_patterns), **tenant-wide** (configuration of the whole tenant,",
+            "tenant_wide_paths, or writes that cannot be tied to run-tagged objects), **not served** (documented in the spec",
+            "but not served; `catalog/verified-behavior.yaml` wins over the specs). Executors listed are external suites that",
+            "send them on their own data.", "",
+            "| service | forbidden | tenant-wide | not served |", "|---|---:|---:|---:|"]
+    for service in summary:
+        cats = [o["excluded"]["category"] for o in ops.values() if o["service"] == service and o["excluded"]]
+        out.append(f"| {service} | " + " | ".join(str(cats.count(c)) for c in ("forbidden", "tenant-wide", "not served")) + " |")
+    out.append("")
+    for service in summary:
+        excl = [o for o in ops.values() if o["service"] == service and o["excluded"]]
+        if not excl:
+            continue
+        out.append(f"<details><summary>{service}: {len(excl)} excluded</summary>\n")
+        for o in excl:
+            sent_by = sorted({i for ids in o["cells"].values() for i in ids})
+            extra = f" Sent by: {', '.join(f'`{i}`' for i in sent_by)}." if sent_by else ""
+            out.append(f"- `{o['method']} {o['path']}` ({o['operation_id']}): **{o['excluded']['category']}**, "
+                       f"{o['excluded']['reason']}.{extra}")
+        out.append("\n</details>\n")
+    out += ["## Executors", "", "| executor | kind | types | ops | writes | suite / dataset | status |", "|---|---|---|---:|---|---|---|"]
     for aid, a in assets_.items():
         status = f"blocked: {a['blocked']}" if a["blocked"] else ("cleanup" if a["role"] == "cleanup" else "runnable")
         ds = f"{a['suite'] or '-'} / {a['dataset'] or '-'}"
         out.append(f"| `{aid}` | {KIND_LABELS[a['kind']]} | {', '.join(a['types']) or '-'} | {a['operations']} | "
                    f"{'yes' if a['writes'] else 'no'} | {ds} | {status} |")
-    out += ["", "## Operations with no executor", "",
+    out += ["", "## Eligible operations with no executor", "",
             "Closest option for each: `rtpe-qa call` (one guarded request) or a recipe step from `rtpe-qa example <service> <operationId>`.",
-            "`!` = forbidden (bulk/tenant-wide, never sent by the agent), `~` = disruptive (EC account).", ""]
+            "`~` = disruptive (EC account).", ""]
     for service in summary:
-        none = [o for o in ops.values() if o["service"] == service and not o["cells"]]
+        none = [o for o in ops.values() if o["service"] == service and not o["cells"] and not o["excluded"]]
         if not none:
             continue
         out.append(f"<details><summary>{service}: {len(none)} operations</summary>\n")
         for o in none:
-            flag = "!" if o["forbidden"] else ("~" if o["disruptive"] else "")
+            flag = "~" if o["disruptive"] else ""
             out.append(f"- {flag}`{o['method']} {o['path']}` ({o['operation_id']}, {o['kind']})")
         out.append("\n</details>\n")
     out += ["## Per-operation matrix", "",
-            "Covered operations only. Numbers = runnable executors for that type, `b` = only blocked scripts.", ""]
+            "Eligible operations with at least one executor. Numbers = runnable executors for that type, `b` = only blocked scripts.", ""]
     for service in summary:
-        covered = [o for o in ops.values() if o["service"] == service and o["cells"]]
+        covered = [o for o in ops.values() if o["service"] == service and o["cells"] and not o["excluded"]]
         if not covered:
             continue
         out.append(f"<details><summary>{service}: {len(covered)} operations</summary>\n")
@@ -526,10 +568,10 @@ def write_matrix(folder: Path | None = None) -> tuple[Path, Path]:
 def format_matrix_summary(m: dict) -> str:
     cols, summary = m["columns"], m["summary"]
     width = max(len(c) for c in cols)
-    lines = [f"{'service':<11}{'ops':>5}  " + " ".join(f"{c[:width]:>{max(6, len(c))}}" for c in cols)]
+    lines = [f"{'service':<11}{'ops':>5}{'excl':>6}{'elig':>6}  " + " ".join(f"{c[:width]:>{max(6, len(c))}}" for c in cols)]
     for service, row in summary.items():
-        lines.append(f"{service:<11}{row['total']:>5}  " + " ".join(
+        lines.append(f"{service:<11}{row['total']:>5}{row['excluded']:>6}{row['eligible']:>6}  " + " ".join(
             f"{row['columns'][c]['covered']:>{max(6, len(c))}}" for c in cols))
-    lines.append("\nOperations with at least one runnable executor per test type. docs/test-matrix.md has percentages, gaps "
-                 "and the per-operation detail.")
+    lines.append("\nEligible operations with at least one runnable executor per test type (excluded by rule: never sent). "
+                 "docs/test-matrix.md has percentages, gaps, the exclusions and the per-operation detail.")
     return "\n".join(lines)

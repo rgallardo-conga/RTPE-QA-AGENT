@@ -1,0 +1,196 @@
+"""Lifecycle recipes, exclusion policy and per-operation security probes (milestone 2). No network."""
+
+import json
+
+import httpx
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from rtpe_qa import cli, coverage, lifecycle, openapi, policy, recipe, security, sweep
+from rtpe_qa.auth import TokenProvider
+from rtpe_qa.generic import GenericClient
+from rtpe_qa.http import Http
+from rtpe_qa.protected import DataGuard
+from rtpe_qa.target import resolve_target
+
+TAG = "QA202611271200ABCD"
+TOKEN = "t" * 40
+
+
+@pytest.fixture()
+def key_path(tmp_path):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    path = tmp_path / "privatekey.pem"
+    path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    return str(path)
+
+
+def _dry_client(suite, account=None):
+    target = resolve_target("qa2", suite=suite, service_account=account, env={})
+    http = Http(dry_run=True)
+    return GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(TAG))
+
+
+def _live_client(handler, key_path, suite="functional"):
+    target = resolve_target("qa2", suite=suite, env={})
+
+    def wrapped(request):
+        if request.url.path == "/api/login/oauth2/token":
+            return httpx.Response(200, json={"access_token": TOKEN, "expires_in": 7200})
+        return handler(request)
+
+    http = Http(dry_run=False, transport=httpx.MockTransport(wrapped))
+    return GenericClient(target, http, TokenProvider(target, http, dry_run=False, key_path=key_path), guard=DataGuard(TAG))
+
+
+# ----------------------------------------------------------------------------- generated recipes
+
+def test_generated_recipes_match_the_model():
+    assert lifecycle.write(check=True) == [], "run: rtpe-qa recipe generate"
+
+
+@pytest.mark.parametrize("name", sorted(lifecycle.model()["lifecycles"]))
+def test_every_lifecycle_recipe_passes_the_guards(name):
+    data = recipe.load_recipe(f"{lifecycle.PREFIX}{name}")
+    client = _dry_client(data["suite"], "rtpe-ec" if data["suite"] == "heavy" else None)
+    run = recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=False)
+    run.run()
+    assert recipe.passed(run), recipe.summarize(run)
+    assert data["writes"] and data["keep_going"] and run.cleanups == []  # every cleanup was planned too
+
+
+def test_lifecycles_never_send_excluded_operations_and_cover_dimension():
+    generated = lifecycle.build_all()
+    sent = {key for g in generated.values() for key in g.ops}
+    assert not sent & set(policy.excluded())
+    for g in generated.values():
+        if g.recipe["suite"] != "heavy":  # tenant-wide behavior (indexing, versions, /configure) only with an EC account
+            assert not [k for k in g.ops if openapi.is_disruptive(openapi.find(*k.split(".", 1)))], g.name
+    assert "dimension" not in lifecycle.unhandled(generated)
+
+
+def test_generator_expands_variants_siblings_and_reads(monkeypatch):
+    model = {
+        "fixtures": {},
+        "lifecycles": {"t": {
+            "service": "lookup", "suite": "functional", "description": "test",
+            "vars": {"K": "${tag}_K"},
+            "bind": {"linkID": "${link_id}", "linkName": "${K}"},
+            "families": [
+                {"match": "^updateLinkBy(ID|Name)$", "body": {"tableID": "T{n}"},
+                 "steps": [{}, {"sibling": {"method": "GET", "path": "{parent}"}, "expect": {"status": [200]}}],
+                 "cleanup": {"sibling": {"method": "DELETE", "path": "{parent}"}, "expect": {"status": [204, 404]}}},
+                {"reads": "here"},
+                {"steps": [{"id": "last", "call": "lookup.getLinkByName", "path": {"linkName": "${K}"}}]},
+                {"match": "^retrieveRecord", "path": "^/table/id/"},  # table-id/scope not bound: reported, not generated
+            ],
+            "reads": True, "scope": "^/link"}},
+    }
+    monkeypatch.setattr(lifecycle, "model", lambda: model)
+    g = lifecycle.build("t")
+    calls = [s["call"] for s in g.recipe["steps"]]
+    assert calls == ["lookup.updateLinkByID", "lookup.getLinkByID", "lookup.updateLinkByName", "lookup.getLinkByName",
+                     "lookup.getLinkByName"]  # reads: nothing left in scope; the literal step stays last
+    first = g.recipe["steps"][0]
+    assert first["body"] == {"tableID": "T1"} and first["cleanup"]["call"] == "lookup.deleteLinkByID"
+    assert g.recipe["steps"][2]["body"] == {"tableID": "T2"} and g.recipe["steps"][2]["cleanup"]["call"] == "lookup.deleteLinkByName"
+    assert any("retrieveRecord_1" in s and "unbound" in s for s in g.skipped)
+    with pytest.raises(lifecycle.LifecycleError, match="excluded"):
+        model["lifecycles"]["t"]["families"] = [{"steps": [{"call": "lookup.truncateTable", "path": {}}]}]
+        lifecycle.build("t")
+
+
+# ----------------------------------------------------------------------------- recipe runner
+
+def test_keep_going_captures_and_cleanups(key_path):
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path))
+        if request.method == "POST" and request.url.path.endswith("/link"):
+            return httpx.Response(201, json={"data": {"id": "x"}})  # no top-level id: the capture fails
+        if request.url.path.endswith("/name/missing"):
+            return httpx.Response(404)
+        return httpx.Response(200 if request.method == "GET" else 204, json=[{"id": "L1"}])
+
+    data = {
+        "name": "t", "suite": "functional", "writes": True, "keep_going": True,
+        "steps": [
+            {"id": "create", "call": "lookup.create", "body": {"name": "${tag}_K", "tableID": "t"}, "expect": {"status": [201]},
+             "capture": {"link_id": "id"}, "cleanup": {"call": "lookup.deleteLinkByName", "path": {"linkName": "${tag}_K"}}},
+            {"id": "soft", "call": "lookup.getLinkByName", "path": {"linkName": "missing"}, "expect": {"status": [200]}},
+            {"id": "alt", "call": "lookup.getLinkByName", "path": {"linkName": "${tag}_K"}, "capture": {"v": ["id", "[0].id"]}},
+            {"id": "templated", "call": "lookup.getLinkByName", "path": {"linkName": "${tag}_K"},
+             "expect": {"status": [200], "json": [{"path": "[0].id", "equals": "${v}"}]}},
+            {"id": "hard", "call": "lookup.getLinkByName", "path": {"linkName": "missing"}, "critical": True},
+            {"id": "never", "call": "lookup.getLinkByName", "path": {"linkName": "${tag}_K"}},
+        ],
+    }
+    client = _live_client(handler, key_path)
+    run = recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=True)
+    run.run()
+    by = {r.step: r for r in run.results}
+    assert not by["create"].ok and "capture link_id" in by["create"].detail  # created, but the step failed
+    assert not by["soft"].ok and by["alt"].ok and run.context["v"] == "L1" and by["templated"].ok
+    assert not by["hard"].ok and "never" not in by  # a critical failure stops the run
+    assert seen[-1] == ("DELETE", f"/api/link/name/{TAG}_K")  # the created object is still cleaned up
+
+
+# ----------------------------------------------------------------------------- policy and matrix
+
+def test_exclusion_categories():
+    def why(service, op_id):
+        return (policy.exclusion(openapi.find(service, op_id)) or (None,))[0]
+
+    assert why("lookup", "truncateTable") == "forbidden"
+    assert why("uom", "listUom") == "not served"
+    assert why("dimension", "getVersion") == "not served"
+    assert why("conversion", "putProductDim") == "tenant-wide"
+    assert why("dimension", "upsertIndexv2") == "tenant-wide"
+    assert why("dimension", "createDimension") is None and why("dimension", "upsertDimensionIndexV2_1") is None
+    planned = sweep.plan(_dry_client("health"), sweep.Resolver(_dry_client("health").target), ["uom"], operation="listUom")
+    assert planned[0][1] is None and "not served" in planned[0][2]
+
+
+def test_matrix_counts_eligible_operations_and_lists_exclusions():
+    m = coverage.build_matrix()
+    for service, row in m["summary"].items():
+        excluded = [o for o in m["operations"].values() if o["service"] == service and o["excluded"]]
+        assert row["excluded"] == len(excluded) and row["eligible"] == row["total"] - row["excluded"]
+        assert all(v["covered"] <= row["eligible"] for v in row["columns"].values())
+    assert sum(r["excluded"] for r in m["summary"].values()) == len(policy.excluded())
+    assert not any("truncate" in g for g in m["gaps"])
+    text = coverage.matrix_markdown(m)
+    assert "## Excluded by rule" in text and "truncateTable" in text.split("## Excluded by rule")[1].split("## Executors")[0]
+
+
+# ----------------------------------------------------------------------------- per-operation security probes
+
+def test_operation_probes_cover_every_eligible_operation_with_tagged_values():
+    client = _dry_client("health")
+    planned = security.plan_operation_probes(client)
+    assert len(planned) == len(openapi.load_operations()) - len(policy.excluded())
+    assert all(p is not None and p.probe for _, p, _ in planned)
+    body = security.probe_request(openapi.find("conversion", "upsert"), TAG)["body"]
+    strings = [v for v in json.dumps(body).split('"') if v and v.isupper() and v.startswith("QA")]
+    assert strings and all(TAG in s for s in strings)
+
+
+def test_operation_probes_live_never_send_a_valid_token(key_path):
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers.get("authorization"))
+        auth = request.headers.get("authorization") or ""
+        if request.method == "DELETE" and auth == f"Bearer {TOKEN}":
+            return httpx.Response(204)  # broken auth on a delete: reported as a fail
+        return httpx.Response(401)
+
+    client = _live_client(handler, key_path, suite="health")
+    findings = security.run_operation_probes(client.target, client, client.tokens, ["lookup"], "deleteLinkByName")
+    assert [f.check for f in findings] == list(security.AUTH_PROBES)
+    assert [f.verdict for f in findings[:3]] == ["pass", "pass", "pass"]
+    assert findings[3].verdict == "fail" and "run tag" in findings[3].detail  # the mock accepts any issued token
+    assert f"Bearer {TOKEN}" not in seen[:3]
+    assert cli.main(["security", "--realm", "qa2", "--operations", "--service", "uom"], env={}) == 0

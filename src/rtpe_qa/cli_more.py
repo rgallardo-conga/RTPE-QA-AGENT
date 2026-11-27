@@ -44,13 +44,21 @@ def add_parsers(sub: Any) -> None:
     rc = sub.add_parser("recipe", help="functional / e2e scenarios from recipes/*.yaml")
     rsub = rc.add_subparsers(dest="recipe_cmd", required=True)
     rsub.add_parser("list", help="list the recipes")
+    rg = rsub.add_parser("generate", help="regenerate recipes/lifecycle-*.yaml from catalog/lifecycles.yaml")
+    rg.add_argument("--check", action="store_true", help="only report generated recipes that are missing or out of date")
     rr = rsub.add_parser("run", help="run a recipe (cleanups always run)")
     rr.add_argument("name")
     _target_args(rr)
     rr.add_argument("--run-tag", help="reuse a run tag (default: a new one)")
 
-    sec = sub.add_parser("security", help="read-only security checks (auth, isolation, headers, hostile inputs)")
+    sec = sub.add_parser("security", help="security checks: service level (read-only) or --operations (auth probes on every endpoint)")
     _target_args(sec)
+    sec.add_argument("--operations", action="store_true",
+                     help="S1-S4 auth probes on every operation not excluded by rule (writes included; run-tagged names only)")
+    sec.add_argument("--service", action="append", help="with --operations: limit to a service (repeatable)")
+    sec.add_argument("--operation", help="with --operations: one operationId (with --service)")
+    sec.add_argument("--pause", type=float, default=0.0, help="with --operations: seconds between requests")
+    sec.add_argument("--run-tag", help="run tag of the probes (default: a new one)")
 
     ld = sub.add_parser("load", help="load / stepped / spike / soak / breakpoint runs with k6 (read requests only)")
     _target_args(ld)
@@ -342,6 +350,17 @@ def _recipe(args, env) -> int:
         for r in rec.list_recipes():
             print(f"{r['file']:<28} suite={r['suite']:<11} dataset={r['dataset'] or '-':<9} writes={bool(r['writes'])!s:<5} {(r['description'] or '').strip()[:90]}")
         return 0
+    if args.recipe_cmd == "generate":
+        from . import lifecycle
+
+        problems = lifecycle.write(check=args.check)
+        print(lifecycle.summary(lifecycle.build_all()))
+        if args.check:
+            print("\n" + ("\n".join(problems) + "\nRun `rtpe-qa recipe generate`." if problems else "Generated recipes are up to date."))
+            return 1 if problems else 0
+        print("\n" + ("\n".join(f"written: {p}" for p in problems) if problems else "Generated recipes were already up to date."))
+        print("Next: `rtpe-qa matrix --write` (the matrix counts the generated recipes).")
+        return 0
     data = rec.load_recipe(args.name)
     client, live, testid = _client(args, env, suite=data["suite"], dataset=data.get("dataset"), tag=args.run_tag)
     print(client.target.describe())
@@ -365,10 +384,14 @@ def _recipe(args, env) -> int:
 def _security(args, env) -> int:
     from . import security
 
-    client, live, testid = _client(args, env, suite="health")
+    if (args.service or args.operation) and not args.operations:
+        raise GuardError("--service/--operation select operations for --operations (per-operation auth probes).")
+    client, live, testid = _client(args, env, suite="health", tag=args.run_tag)
     print(client.target.describe())
     if client.target.tier != "safe":
         raise GuardError("Security checks run only in safe realms (qa1, qa2).")
+    if args.operations:
+        return _security_operations(args, client, live, testid)
     if not live:
         print("\nDRY_RUN: nothing was sent. Planned checks (all read-only):")
         for line in security.build_plan(client.target):
@@ -382,6 +405,39 @@ def _security(args, env) -> int:
     print(text)
     fails = [f for f in findings if f.verdict == "fail"]
     _report("security", client, live, testid, text, findings, not fails, "open a ticket for every FAIL; review the warnings")
+    return 1 if fails else 0
+
+
+def _security_operations(args, client: GenericClient, live: bool, testid: str) -> int:
+    from collections import Counter
+
+    from . import security
+
+    print(f"run tag          : {client.guard.run_tag}\n")
+    if not live:
+        planned = security.plan_operation_probes(client, args.service, args.operation)
+        ok = [p for p in planned if p[1] is not None]
+        by_kind = Counter(p.kind for _, p, _ in ok)
+        print(f"DRY_RUN: nothing was sent. {len(ok)} operations x {len(security.AUTH_PROBES)} probes "
+              f"({', '.join(security.AUTH_PROBES)}); {by_kind['read']} reads, {by_kind['write']} writes, {by_kind['delete']} deletes.")
+        print("No probe carries a valid token; every path value, query value and body string carries the run tag.")
+        for op, p, reason in planned:
+            if p is None:
+                print(f"  refused  {op.key}: {reason}")
+        for service, n in sorted(Counter(op.service for op, p, _ in ok).items()):
+            print(f"  {service:<11}{n:>4} operations")
+        if args.operation:
+            for _, p, _ in ok:
+                print(f"  {p.describe()}")
+        print("\nRe-run with --live to send them.")
+        return 0 if len(ok) == len(planned) else 2
+    findings = security.run_operation_probes(client.target, client, client.tokens, args.service, args.operation, pause_s=args.pause)
+    client.http.close()
+    text = security.summarize_operations(findings)
+    print(text)
+    fails = [f for f in findings if f.verdict == "fail"]
+    _report("security-operations", client, live, testid, text, findings, not fails,
+            "open a ticket for every FAIL; a 2xx on a write means an object named with the run tag may exist: delete it")
     return 1 if fails else 0
 
 

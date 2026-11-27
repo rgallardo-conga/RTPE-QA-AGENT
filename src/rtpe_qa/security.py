@@ -1,5 +1,6 @@
-"""Read-only security checks of the RTPE services (OWASP API Top 10 style, no writes, safe realms only).
+"""Security checks of the RTPE services (OWASP API Top 10 style, safe realms only).
 
+Service level (`rtpe-qa security`, read-only, one representative GET per service):
 S1 no token / S2 malformed token / S3 unsigned (alg=none) JWT / S4 token of another service  -> 401/403
 S5 cross-tenant isolation: another tenant's token must not see the dataset tenant's objects   -> 403/404
 S6 response headers (X-Powered-By, server version, HSTS)                                      -> warnings
@@ -8,6 +9,10 @@ S8 hostile path values in GETs: never 5xx, never reflected raw
 S9 plain HTTP: must redirect or refuse, never serve data
 S10 CORS: a foreign Origin must not be echoed together with credentials
 S11 TRACE: must not be served (405/403/501)
+
+Per operation (`rtpe-qa security --operations`): S1-S4 against every operation not excluded by rule, writes and
+deletes included. Those requests never carry a valid token, and every name, id and body string in them carries the
+run tag, so a broken auth check can at most create or touch an object of this run.
 """
 
 from __future__ import annotations
@@ -175,6 +180,112 @@ def _safe_call(client: GenericClient, planned, auth):
         return None
 
 
+# ============================================================================ per-operation auth probes
+# S1-S4 for every operation the agent may send (rtpe_qa.policy: excluded operations are never probed). Path values,
+# query values and every string of the body carry the run tag, so a broken auth check on a write or delete can at most
+# create or touch an object of this run. Probes are planned with probe=True: GenericClient.call refuses to send them
+# with the operation's own valid token.
+
+AUTH_PROBES = ("S1 no token", "S2 malformed token", "S3 unsigned JWT", "S4 token of another service")
+_FIXED_PARAMS = {"columnSpec": "data", "method-reference-type": "name", "values": "values"}
+
+
+def _tagged(value: Any, tag: str) -> Any:
+    if isinstance(value, str):
+        return f"{tag}_SEC"
+    if isinstance(value, list):
+        return [_tagged(v, tag) for v in value]
+    if isinstance(value, dict):
+        return {k: _tagged(v, tag) for k, v in value.items()}
+    return value
+
+
+def probe_request(op, tag: str) -> dict[str, Any]:
+    """path / query / body of the auth probes of one operation (no network): every value carries the run tag."""
+    from . import openapi
+    from .generic import _skeleton
+
+    path = {p: _FIXED_PARAMS.get(p, f"{tag}_SEC") for p in op.path_params}
+    query = {p.name: f"{tag}_SEC" for p in op.params if p.where == "query" and p.required}
+    out: dict[str, Any] = {"path": path, "query": query}
+    if op.has_body:
+        media = openapi.request_media(op)
+        if media == "text/plain":
+            out["body"] = f"{tag}_SEC"
+        elif media == "application/x-www-form-urlencoded":
+            out["body"] = {"name": f"{tag}_SEC"}
+        else:
+            skeleton = _skeleton(op)
+            out["body"] = _tagged(skeleton, tag) if skeleton is not None else {}
+    return out
+
+
+def probe_operations(services: list[str] | None = None, operation: str | None = None):
+    """Operations that get per-operation auth probes: every operation not excluded by rule (rtpe_qa.policy)."""
+    from . import openapi, policy
+
+    out = []
+    for op in openapi.load_operations():
+        if services and op.service not in services:
+            continue
+        if operation and op.operation_id != operation:
+            continue
+        if policy.exclusion(op):
+            continue
+        out.append(op)
+    return out
+
+
+def plan_operation_probes(client: GenericClient, services: list[str] | None = None, operation: str | None = None):
+    """[(op, planned or None, reason)] with the guards applied (dry run: nothing is sent)."""
+    if client.guard is None:
+        raise GuardError("Per-operation security probes need a run tag (their writes may only name the run's own objects).")
+    tag = client.guard.run_tag
+    planned = []
+    for op in probe_operations(services, operation):
+        req = probe_request(op, tag)
+        try:
+            p = client.plan(op.service, op.operation_id, path=req["path"], query=req["query"], body=req.get("body"), probe=True)
+        except Exception as exc:  # noqa: BLE001 - every refusal is reported, never sent
+            planned.append((op, None, f"refused: {exc}"))
+            continue
+        planned.append((op, p, ""))
+    return planned
+
+
+def run_operation_probes(target: Target, client: GenericClient, tokens: TokenProvider, services: list[str] | None = None,
+                         operation: str | None = None, *, pause_s: float = 0.0) -> list[Finding]:
+    import time
+
+    if target.tier != "safe":
+        raise GuardError("Security checks run only in safe realms (qa1, qa2).")
+    cfg = catalog.load("security")
+    auth_fail = tuple(cfg["expected_auth_failure"])
+    all_services = list(cfg["probes"])
+    findings: list[Finding] = []
+    for op, planned, reason in plan_operation_probes(client, services, operation):
+        if planned is None:
+            findings.append(Finding("S1-S4 per operation", op.key, "skip", reason))
+            continue
+        other = next(s for s in all_services if target.host_service(s) != target.host_service(op.service))
+        for check, auth in zip(AUTH_PROBES, (None, "not-a-jwt", _unsigned_jwt(target), tokens.token(other))):
+            res = _safe_call(client, planned, auth)
+            if res is None:
+                findings.append(Finding(check, op.key, "warn", "transport error"))
+            elif res.status in auth_fail:
+                findings.append(Finding(check, op.key, "pass", f"HTTP {res.status}"))
+            elif 200 <= res.status < 300:
+                extra = " (a write: an object named with the run tag may exist; delete it)" if planned.kind != "read" else ""
+                findings.append(Finding(check, op.key, "fail", f"HTTP {res.status} without a valid token{extra}"))
+            elif res.status >= 500:
+                findings.append(Finding(check, op.key, "fail", f"HTTP {res.status} instead of 401/403"))
+            else:
+                findings.append(Finding(check, op.key, "warn", f"HTTP {res.status} instead of 401/403 (validation before auth?)"))
+            if pause_s:
+                time.sleep(pause_s)
+    return findings
+
+
 def summarize(findings: list[Finding]) -> str:
     lines = []
     for f in findings:
@@ -183,6 +294,26 @@ def summarize(findings: list[Finding]) -> str:
     fails = sum(f.verdict == "fail" for f in findings)
     warns = sum(f.verdict == "warn" for f in findings)
     lines.append(f"\n{len(findings)} checks: {fails} fail, {warns} warn. Read-only: no data was written.")
+    return "\n".join(lines)
+
+
+def summarize_operations(findings: list[Finding]) -> str:
+    """Per-operation probes: counts per service and check, then every finding that is not a pass."""
+    counts: dict[tuple[str, str], dict[str, int]] = {}
+    for f in findings:
+        row = counts.setdefault((f.service.split(".", 1)[0], f.check), {"pass": 0, "fail": 0, "warn": 0, "skip": 0})
+        row[f.verdict] += 1
+    lines = [f"  {'service':<11}{'check':<32}{'pass':>6}{'fail':>6}{'warn':>6}{'skip':>6}"]
+    for (service, check), row in sorted(counts.items()):
+        lines.append(f"  {service:<11}{check:<32}{row['pass']:>6}{row['fail']:>6}{row['warn']:>6}{row['skip']:>6}")
+    bad = [f for f in findings if f.verdict != "pass"]
+    for f in bad[:60]:
+        lines.append(f"  {f.verdict.upper():<5}{f.check:<30} {f.service:<45} {f.detail[:120]}")
+    if len(bad) > 60:
+        lines.append(f"  ... {len(bad) - 60} more (see the report)")
+    fails = sum(f.verdict == "fail" for f in findings)
+    lines.append(f"\n{len(findings)} probes: {fails} fail, {sum(f.verdict == 'warn' for f in findings)} warn. "
+                 "No probe carried a valid token; every name in them carries the run tag.")
     return "\n".join(lines)
 
 

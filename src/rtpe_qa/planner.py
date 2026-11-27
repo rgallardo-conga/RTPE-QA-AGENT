@@ -14,14 +14,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Mapping
 
-from . import capacity, catalog, coverage, executors, legacy, manifests, openapi
+from . import capacity, catalog, coverage, executors, legacy, manifests, openapi, policy
 from .coverage import Asset
 from .recipe import load_recipe
 from .target import GuardError, NeedsChoice, Target, resolve_target
 
 RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5}
 LOAD_PROFILE = {"load": "stepped", "performance": "load", "soak": "soak", "spike": "spike", "stress": "breakpoint"}
-DATASET_AGNOSTIC = ("health", "security", "probe-lookup", "sweep")  # run with an account that holds the requested dataset
+DATASET_AGNOSTIC = ("health", "security", "security-operations", "probe-lookup", "sweep")  # any account holding the dataset
 
 
 @dataclass
@@ -52,6 +52,7 @@ class TestPlan:
     suggestions: list[str]
     uncovered: list[openapi.Operation]
     cover: list[Choice] = field(default_factory=list)  # service-wide: executors that together cover every coverable operation
+    excluded: list[openapi.Operation] = field(default_factory=list)  # excluded by rule (rtpe_qa.policy): never planned
 
 
 def resolve_operations(service: str, operation_id: str | None = None, path: str | None = None) -> list[openapi.Operation]:
@@ -149,6 +150,11 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             choice.argv = [asset.id]
             if asset.id == "sweep":
                 choice.argv += ["--service", ctx["service"]] + (["--operation", ctx["operation"]] if ctx.get("operation") else [])
+            if asset.id == "security-operations":
+                choice.argv = ["security", "--operations", "--service", ctx["service"]] + (
+                    ["--operation", ctx["operation"]] if ctx.get("operation") else []) + (
+                    ["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
+                choice.notes.append("no probe carries a valid token; every name, id and body string carries the run tag")
             choice.target = _resolve(ctx, env, suite=suite, dataset=dataset or ds)
             choice.dataset = dataset or ds
         elif kind == "recipe":
@@ -182,6 +188,9 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             choice.argv = ["k6-suite", *items] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
             if cleanups:
                 choice.notes.append(f"cleanup always runs at the end: {', '.join(cleanups)}")
+            exception = _rule7_exception(asset)
+            if exception:
+                choice.notes.append(f"rule 7 exception ({exception['by']}, {exception['date']}): {exception['decision']}")
         elif kind == "legacy":
             items = _legacy_items(asset, ctx)
             names = legacy.resolve_names(items)
@@ -264,7 +273,10 @@ def plan_test(*, service: str, test_type: str, realm: str, operation_id: str | N
     column = coverage.column_of(test_type)
     ops = resolve_operations(service, operation_id, path)
     service_wide = not (operation_id or path)
-    keys = {o.key for o in ops}
+    excluded = [o for o in ops if policy.exclusion(o)]
+    if service_wide:  # excluded by rule: never planned, reported apart
+        ops = [o for o in ops if not policy.exclusion(o)]
+    keys = {o.key for o in ops if not policy.exclusion(o)}
     ctx = {"realm": realm, "namespace": namespace, "service_account": service_account, "cloud": cloud, "dataset": dataset,
            "run_tag": run_tag, "service": service,
            "operation": ops[0].operation_id if not service_wide else None}
@@ -287,7 +299,7 @@ def plan_test(*, service: str, test_type: str, realm: str, operation_id: str | N
     covered = set().union(*(c.asset.ops for c in cover)) if cover else set()
     uncovered = [o for o in ops if o.key not in covered]
     plan = TestPlan(service, test_type, column, ops, service_wide, usable[0] if usable else None, usable[1:], unusable,
-                    blocked, components, [], uncovered, cover)
+                    blocked, components, [], uncovered, cover, excluded)
     plan.suggestions = _suggestions(plan, ctx)
     return plan
 
@@ -306,9 +318,19 @@ def _cover(usable: list[Choice], keys: set[str]) -> list[Choice]:
 
 def _ec_mismatch(asset: Asset, test_type: str) -> bool:
     """CLAUDE.md rule 7: mass writes under load belong to an EC account (heavy suite); everything else should not
-    need one. True when the executor is on the wrong side of that rule (ranked later)."""
+    need one. True when the executor is on the wrong side of that rule (ranked later), unless the user recorded an
+    exception for it (catalog/executors.yaml `rule7_exception`)."""
+    if _rule7_exception(asset):
+        return False
     mass_writes = asset.writes and test_type in ("load", "soak", "spike", "stress", "performance")
     return mass_writes != (asset.suite == "heavy")
+
+
+def _rule7_exception(asset: Asset) -> dict | None:
+    if asset.kind != "k6":
+        return None
+    scenario = catalog.load("executors")["k6_modern_runner"]["scenarios"].get(asset.id.removeprefix("k6:")) or {}
+    return scenario.get("rule7_exception")
 
 
 def _suggestions(plan: TestPlan, ctx: dict) -> list[str]:
@@ -320,8 +342,12 @@ def _suggestions(plan: TestPlan, ctx: dict) -> list[str]:
         return out
     if not plan.service_wide:
         op = plan.operations[0]
-        if openapi.is_forbidden(op):
-            out.append(f"{op.key} is bulk/tenant-wide: the agent never sends it (catalog/generic-client.yaml).")
+        why = policy.exclusion(op)
+        if why:
+            out.append(f"{op.key} is excluded by rule ({why[0]}): {why[1]}. The agent never sends it, not even as a security probe.")
+            sent_by = sorted(a.id for a in coverage.assets() if op.key in a.ops)
+            if sent_by:
+                out.append(f"external suites send it on their own data (not planned for it): {', '.join(sent_by)}")
             return out
         other = {}
         for a in coverage.assets():
@@ -362,7 +388,7 @@ INDENT = " " * 19
 
 
 def format_plan(plan: TestPlan) -> str:
-    what = (f"all {len(plan.operations)} operations of {plan.service}" if plan.service_wide
+    what = (f"all {len(plan.operations)} eligible operations of {plan.service}" if plan.service_wide
             else f"{plan.operations[0].key} ({plan.operations[0].method} {plan.operations[0].path})")
     lines = [f"Plan: {plan.test_type} test of {what}  [matrix column: {plan.column}]"]
     if plan.components:
@@ -376,6 +402,8 @@ def format_plan(plan: TestPlan) -> str:
         return "\n".join(lines)
     a = c.asset
     status = "writes only run-tagged data of this run" if a.writes else "read-only"
+    if a.role == "probe":
+        status = "probes without a valid token; every name carries the run tag"
     lines.append(_line("executor", f"{a.id} ({coverage.KIND_LABELS[a.kind]}; types {', '.join(a.types)}; {status})"))
     lines.append(_line("covers", f"{c.covers} of {len(plan.operations)} requested operation(s); source {a.source}"))
     if c.target is not None:
@@ -391,6 +419,10 @@ def format_plan(plan: TestPlan) -> str:
         shown = ", ".join(o.operation_id for o in plan.uncovered[:12])
         more = f" (+{len(plan.uncovered) - 12} more)" if len(plan.uncovered) > 12 else ""
         lines.append(_line("not covered", f"{len(plan.uncovered)} of {len(plan.operations)} operations for {plan.test_type}: {shown}{more}"))
+    if plan.service_wide and plan.excluded:
+        lines.append(_line("excluded by rule", f"{len(plan.excluded)} operations never sent (docs/test-matrix.md, Excluded by rule): "
+                                                + ", ".join(o.operation_id for o in plan.excluded[:8])
+                                                + (f" (+{len(plan.excluded) - 8} more)" if len(plan.excluded) > 8 else "")))
     if plan.service_wide and len(plan.cover) > 1:
         reach = len(plan.operations) - len(plan.uncovered)
         lines.append(_line("whole service", f"{len(plan.cover)} executors cover the {reach} coverable operations "

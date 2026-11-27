@@ -71,10 +71,10 @@ def test_nothing_covers_ui_and_forbidden_operations(capsys):
     assert cli.main(["test", "--service", "prontoui", "--type", "ui", "--realm", "qa2"], env={}) == 2
     assert "no UI suite yet" in capsys.readouterr().out
     p = plan(service="lookup", operation_id="truncateTable", test_type="e2e")
-    assert p.chosen is None and "never sends it" in p.suggestions[0]
-    p = plan(service="lookup", operation_id="create", test_type="functional")
-    assert p.chosen is None and any("rtpe-qa call --realm qa2 lookup create" in s for s in p.suggestions)
-    assert any("rtpe-qa example lookup create" in s for s in p.suggestions)
+    assert p.chosen is None and "excluded by rule (forbidden)" in p.suggestions[0] and "never sends it" in p.suggestions[0]
+    p = plan(service="uom", operation_id="UpdateProductUom", test_type="functional")
+    assert p.chosen is None and any("rtpe-qa call --realm qa2 uom UpdateProductUom" in s for s in p.suggestions)
+    assert any("rtpe-qa example uom UpdateProductUom" in s for s in p.suggestions)
 
 
 def test_live_runs_the_planned_command(monkeypatch):

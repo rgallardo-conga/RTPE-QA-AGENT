@@ -12,7 +12,7 @@ types:
   spike:       {column: soak/spike/stress, description: "Baseline, sudden jump, recovery.", profile: spike}
   stress:      {column: soak/spike/stress, description: "Steps x1.5 up to the capacity ceiling or until a gate breaks.", profile: breakpoint}
   performance: {column: performance, description: "Latency/error gates (p95/p99 thresholds) and baseline comparison."}
-  security:    {column: security, description: "Auth, tenant isolation, headers, hostile inputs (read-only)."}
+  security:    {column: security, description: "Auth on every endpoint (no or invalid token), tenant isolation, headers, hostile inputs."}
   ui:          {column: ui, description: "Browser tests of the Pronto UI application. No suite exists yet."}
 
 # Which types each kind of executor serves. External suites declare theirs in catalog/executors.yaml
@@ -22,9 +22,10 @@ agent:
   eval-smoke: {types: [smoke, functional], component: evaluation_smoke}   # rtpe_qa.components.evaluation (PMn values, dataset1)
   probe-lookup: {types: [functional], component: lookup_probe}        # rtpe_qa.components.lookup_probe (read-only diagnosis)
   sweep: {types: [contract]}                                          # every GET parameterizable from the account's datasets
-  security: {types: [security]}                                       # S1-S11 (catalog/security.yaml)
+  security: {types: [security]}                                       # S1-S11 (catalog/security.yaml), read-only
+  security-operations: {types: [security]}                            # S1-S4 on every operation not excluded by rule
   load: {types: [load, soak, spike, stress, performance]}             # k6/rtpe-load.js workloads (catalog/load-profiles.yaml)
-  recipe_suite: {smoke: [smoke], functional: [functional], e2e: [e2e]}   # recipes/*.yaml by their suite
+  recipe_suite: {smoke: [smoke], functional: [functional], e2e: [e2e]}   # recipes/*.yaml by their suite (or their `types`)
 
 # Not counted as test coverage: `rtpe-qa call` can send any operation (reach, not a test). The planner offers it
 # as the closest option when nothing covers a combination.

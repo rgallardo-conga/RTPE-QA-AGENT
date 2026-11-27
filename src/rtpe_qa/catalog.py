@@ -30,6 +30,7 @@ CATALOG_FILES = (
     "test-types",
     "legacy-k6",
     "suite-routes",
+    "lifecycles",
 )
 
 

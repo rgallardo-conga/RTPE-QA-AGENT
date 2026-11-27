@@ -1,0 +1,944 @@
+# Lifecycle model: run-tagged create -> read -> update -> read -> delete scenarios for the operations of specs/.
+# `rtpe-qa recipe generate` expands it into recipes/lifecycle-<name>.yaml (rtpe_qa.lifecycle); the matrix counts those
+# recipes like any other. Edit this file, never the generated recipes.
+#
+# fixtures.<name>       literal recipe steps (critical) that create the run's own objects, with captures and cleanups
+# lifecycles.<name>
+#   service             one service or a list (families then match operations of every listed service)
+#   suite               functional | e2e | heavy (heavy = EC account, qa2 only: tenant-wide behavior such as indexing)
+#   types               test types the recipe serves in the matrix
+#   fixture / setup     fixture name / extra literal steps (critical)
+#   vars                recipe variables (${tag} = run tag)
+#   bind                path/query parameter -> value, for every generated step
+#   families            match: operationId regex (path: optional route regex); one variant per matching operation, `{n}`
+#                       is a number unique per variant. Family keys body/expect/capture/retry/cleanup/headers/query apply
+#                       to the matched operation. steps: {} = the operation; {sibling: GET | {method, path}} = the operation
+#                       on the same route ('{path}') or a templated one ('{path}/{language}', '{parent}'); {call: ...} = a
+#                       literal step. cleanup may be {sibling: DELETE, ...} (the delete of the operation's own service).
+#                       A family without match is a literal sequence; `- {reads: here}` places the automatic reads there
+#                       (default: at the end), e.g. before the deletes.
+#   reads               true: every read in `scope` (route regex) not generated above, minus scope_exclude / skip
+#   read_defaults       headers/query/retry for those reads (dropped where the operation does not declare them)
+# Payloads follow the spec examples and the existing k6/Playwright suites. They are not verified live yet: the first
+# live run's differences go to catalog/verified-behavior.yaml (that file wins over the specs).
+
+x-read: &read {headers: {pros-dimension-consistency: HIGHEST}, retry: {attempts: 5, delay_s: 2}}
+x-labels: &labels [{locale: en, value: "${tag}"}]
+
+fixtures:
+  dimension:
+    description: "own dimension ${tag}_D: level L1 (parents P1, P2), level L2 (children N1, N2 under P1); ids captured"
+    vars: {D: "${tag}_D", L1: L1, L2: L2, P1: P1, P2: P2, N1: N1, N2: N2}
+    steps:
+      - id: create_dimension
+        call: dimension.createDimension
+        body: {name: "${D}", defaultLocale: en, labels: [{locale: en, value: "${D}"}]}
+        expect: {status: [201]}
+        capture: {dim_id: id}
+        cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}"}, expect: {status: [204, 404]}}
+      - id: create_level_L1
+        call: dimension.createAspect_1
+        path: {dimName: "${D}"}
+        body: {name: "${L1}", labels: [{locale: en, value: "${L1}"}]}
+        expect: {status: [201]}
+        capture: {l1_id: id}
+      - id: create_level_L2
+        call: dimension.createAspect
+        path: {dimID: "${dim_id}"}
+        body: {name: "${L2}", labels: [{locale: en, value: "${L2}"}]}
+        expect: {status: [201]}
+        capture: {l2_id: id}
+      - id: create_parents
+        call: dimension.createDimensionNodesBatch_4
+        path: {dimName: "${D}", aspectName: "${L1}"}
+        body: {nodes: [{name: "${P1}", labels: [{locale: en, value: "${P1}"}], ancestors: []},
+                       {name: "${P2}", labels: [{locale: en, value: "${P2}"}], ancestors: []}]}
+        expect: {status: [200]}
+      - id: create_children
+        call: dimension.createDimensionNodesBatch
+        path: {dimID: "${dim_id}", aspectID: "${l2_id}"}
+        body: {nodes: [{name: "${N1}", labels: [{locale: en, value: "${N1}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]},
+                       {name: "${N2}", labels: [{locale: en, value: "${N2}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}]}
+        expect: {status: [200]}
+      - {id: read_P1, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L1}", nodeName: "${P1}"}, <<: *read,
+         expect: {status: [200], json: [{path: name, equals: "${P1}"}]}, capture: {p1_id: id}}
+      - {id: read_P2, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L1}", nodeName: "${P2}"}, <<: *read,
+         expect: {status: [200], json: [{path: name, equals: "${P2}"}]}, capture: {p2_id: id}}
+      - {id: read_N1, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L2}", nodeName: "${N1}"}, <<: *read,
+         expect: {status: [200], json: [{path: name, equals: "${N1}"}]}, capture: {n1_id: id}}
+      - {id: read_N2, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L2}", nodeName: "${N2}"}, <<: *read,
+         expect: {status: [200], json: [{path: name, equals: "${N2}"}]}, capture: {n2_id: id}}
+
+  lookup:
+    description: >
+      own currency ${tag}_C, dimension ${tag}_D (level L1, nodes 1, 2, 3) and lookup table ${tag}_L (col1 DECIMAL, access
+      level D/L1) with records for nodes 1 (10) and 2 (20); the payloads of recipes/e2e-mini.yaml
+    vars: {C: "${tag}_C", D: "${tag}_D", L1: L1, L: "${tag}_L", START: "2025-01-01T00:00:00", END: "2035-01-01T00:00:00"}
+    steps:
+      - id: create_currency
+        call: conversion.upsertCurrencyOne
+        body: {id: "${C}", precision: {numerator: 1, denominator: 1}, rounding: {mode: HALF_UP},
+               label: {locale: en-US, value: "${C}"}, symbol: {locale: en-US, left: "$", right: ""}, source: default}
+        expect: {status: [200, 201]}
+        cleanup: {call: conversion.deleteCurrency, path: {id: "${C}"}, expect: {status: [200, 204, 404]}}
+      - id: create_dimension
+        call: dimension.createDimension
+        body: {name: "${D}", defaultLocale: en, labels: [{locale: en, value: "${D}"}]}
+        expect: {status: [201]}
+        capture: {dim_id: id}
+        cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}"}, expect: {status: [204, 404]}}
+      - id: create_level_L1
+        call: dimension.createAspect_1
+        path: {dimName: "${D}"}
+        body: {name: "${L1}", labels: [{locale: en, value: "${L1}"}]}
+        expect: {status: [201]}
+        capture: {l1_id: id}
+      - id: create_nodes
+        call: dimension.createDimensionNodesBatch_4
+        path: {dimName: "${D}", aspectName: "${L1}"}
+        body: {nodes: [{name: "1", labels: [{locale: en, value: "1"}], ancestors: []}, {name: "2", labels: [{locale: en, value: "2"}], ancestors: []},
+                       {name: "3", labels: [{locale: en, value: "3"}], ancestors: []}]}
+        expect: {status: [200]}
+      - {id: read_node_1, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L1}", nodeName: "1"}, <<: *read,
+         expect: {status: [200], json: [{path: name, equals: "1"}]}, capture: {n1_id: id}}
+      - id: create_table
+        call: lookup.createTableMetadata
+        body: {name: "${L}", columns: [{name: col1, dataType: DECIMAL, required: "true"}],
+               accessSequence: [{accessLevel: [{dimName: "${D}", aspectName: "${L1}"}]}]}
+        expect: {status: [201]}
+        capture: {table_id: id}
+        cleanup: {call: lookup.deleteTableMetadataByName, path: {table-name: "${L}"}, expect: {status: [204, 404]}}
+      - id: load_records
+        call: lookup.upsertMultipleScopeBatchRecords
+        path: {table-id: "${table_id}", columnSpec: data}
+        body:
+          batch:
+            - key: [{dimName: "${D}", nodeName: "1"}]
+              records: [{start: "${START}", end: "${END}", values: [{name: col1, value: "10", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]
+            - key: [{dimName: "${D}", nodeName: "2"}]
+              records: [{start: "${START}", end: "${END}", values: [{name: col1, value: "20", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]
+        expect: {status: [200]}
+        retry: {attempts: 5, delay_s: 3}
+      - {id: read_record_1, call: lookup.retrieveRecord_2, path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=1"},
+         retry: {attempts: 15, delay_s: 2}, expect: {status: [200]}}
+
+lifecycles:
+  # ------------------------------------------------------------------------------------------------ dimension
+  dimension-structure:
+    service: dimension
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own dimension (run tag): dimension, level (aspect) and hierarchy lifecycles through every addressing variant
+      (by name, by id): labels add/read/delete, aspect delete and rename on throwaway levels, hierarchy
+      create/read/update/delete, batch resolve, dimension rename (and back) and delete by id; every remaining
+      dimension, level and hierarchy read.
+    fixture: dimension
+    bind: {dimName: "${D}", dimID: "${dim_id}", aspectName: "${L1}", aspectID: "${l1_id}", language: es}
+    read_defaults: *read
+    families:
+      - match: '^update(Dimension|Aspect)Labels'
+        body: [{locale: en, value: "label {n}"}, {locale: es, value: "etiqueta {n}"}]
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {sibling: {method: GET, path: '{parent}'}, query: {allLocales: true}, <<: *read, expect: {status: [200]}}
+          - {sibling: {method: DELETE, path: '{path}/{language}'}, expect: {status: [204]}}
+      - match: '^deleteAspect(_\d+)?$'
+        bind: {aspectName: "X{n}", aspectID: "${x{n}_id}"}
+        expect: {status: [204]}
+        steps:
+          - {id: "new_level_X{n}", call: dimension.createAspect_1, path: {dimName: "${D}"}, body: {name: "X{n}", labels: *labels},
+             expect: {status: [201]}, capture: {"x{n}_id": id}}
+          - {}
+          - {id: "level_X{n}_is_gone", call: dimension.getAspectMetadata_3, path: {dimName: "${D}", aspectName: "X{n}"}, <<: *read,
+             expect: {status: [404]}}
+      - match: '^renameAspect'
+        bind: {aspectName: "Y{n}", aspectID: "${y{n}_id}"}
+        body: "Y{n}R"
+        expect: {status: [204]}
+        steps:
+          - {id: "new_level_Y{n}", call: dimension.createAspect_1, path: {dimName: "${D}"}, body: {name: "Y{n}", labels: *labels},
+             expect: {status: [201]}, capture: {"y{n}_id": id}}
+          - {}
+          - {id: "read_renamed_Y{n}R", call: dimension.getAspectMetadata_3, path: {dimName: "${D}", aspectName: "Y{n}R"}, <<: *read,
+             expect: {status: [200], json: [{path: name, equals: "Y{n}R"}]}}
+          - {id: "delete_Y{n}R", call: dimension.deleteAspect_3, path: {dimName: "${D}", aspectName: "Y{n}R"}, expect: {status: [204]}}
+      - match: '^createHierarchy'   # a hierarchy is addressed as a dimension (its own name/id) to read and update it
+        body: {name: "${tag}_H{n}", defaultLocale: en, locales: [en], labels: [{locale: en, value: "H{n}"}], levels: [{name: "${L2}"}]}
+        expect: {status: [201]}
+        capture: {"h{n}_id": id}
+        cleanup: {call: dimension.deleteHierarchyByName, path: {dimName: "${D}", hierarchyName: "${tag}_H{n}"}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {sibling: GET, bind: {dimName: "${tag}_H{n}", dimID: "${h{n}_id}"}, <<: *read,
+             expect: {status: [200], json: [{path: name, equals: "${tag}_H{n}"}]}}
+          - {sibling: {method: PUT, path: '{path}/levels'}, bind: {dimName: "${tag}_H{n}", dimID: "${h{n}_id}"},
+             body: {defaultLocale: en, locales: [en], labels: [{locale: en, value: "H{n} updated"}], levels: [{name: "${L2}"}]},
+             expect: {status: [200]}}
+          - {id: "delete_hierarchy_H{n}", call: dimension.deleteHierarchyByName, path: {dimName: "${D}", hierarchyName: "${tag}_H{n}"},
+             expect: {status: [204]}}
+      - match: '^batchResolve$'
+        body: {nodes: [{dimName: "${D}", nodeName: "${N1}"}, {dimID: "${dim_id}", nodeName: "${N2}"}, {dimName: "${D}", nodeID: "${p1_id}"}]}
+        expect: {status: [200], json: [{path: "nodes[0].node.name", equals: "${N1}"}, {path: "nodes[2].node.name", equals: "${P1}"}]}
+      - steps:   # delete by id (the fixture's cleanup deletes by name)
+          - {id: create_throwaway_dimension, call: dimension.createDimension,
+             body: {name: "${D}X", defaultLocale: en, labels: [{locale: en, value: "${D}X"}]}, expect: {status: [201]},
+             capture: {dx_id: id}, cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}X"}, expect: {status: [204, 404]}}}
+          - {id: delete_dimension_by_id, call: dimension.deleteDimension, path: {dimID: "${dx_id}"}, expect: {status: [204]}}
+          - {id: deleted_dimension_is_gone, call: dimension.getDimensionMetadata_1, path: {dimName: "${D}X"}, <<: *read,
+             expect: {status: [404]}}
+      - match: '^renameDimension'   # last: every other step addresses the dimension by its name
+        body: "${D}_R{n}"
+        expect: {status: [204]}
+        cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}_R{n}"}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {id: "read_renamed_D_R{n}", call: dimension.getDimensionMetadata_1, path: {dimName: "${D}_R{n}"}, <<: *read,
+             expect: {status: [200], json: [{path: id, equals: "${dim_id}"}]}}
+          - {id: "rename_back_{n}", call: dimension.renameDimension, path: {dimID: "${dim_id}"}, body: "${D}", expect: {status: [204]}}
+    reads: true
+    scope: '^/dimensions'
+    scope_exclude: '/(nodes|node-attributes|index|dataset)(/|$)'
+
+  dimension-nodes:
+    service: dimension
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own dimension (run tag): node lifecycles through every addressing variant (dimension by name/id x level by
+      name/id/none x node by name/id): create one and in batch, read, batch retrieve by ids and names, labels
+      add/delete, rename (and back), move to another parent (and back), delete throwaway nodes and check they are gone.
+    fixture: dimension
+    bind: {dimName: "${D}", dimID: "${dim_id}", aspectName: "${L2}", aspectID: "${l2_id}", nodeName: "${N1}", nodeID: "${n1_id}", language: es}
+    read_defaults: *read
+    families:
+      - match: '^createDimensionNode(_\d+)?$'
+        body: {name: "C{n}", labels: [{locale: en, value: "C{n}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}
+        expect: {status: [201]}
+        steps:
+          - {}
+          - {id: "read_C{n}", call: dimension.getNodeMetadata_11, path: {dimName: "${D}", nodeName: "C{n}"}, <<: *read,
+             expect: {status: [200], json: [{path: name, equals: "C{n}"}]}}
+      - match: '^createDimensionNodesBatch(_\d+)?$'
+        body: {nodes: [{name: "B{n}a", labels: [{locale: en, value: "B{n}a"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]},
+                       {name: "B{n}b", labels: [{locale: en, value: "B{n}b"}], ancestors: [{aspectName: "${L1}", nodeName: "${P2}"}]}]}
+        expect: {status: [200]}
+        steps:
+          - {}
+          - {id: "read_B{n}b", call: dimension.getNodeMetadata_11, path: {dimName: "${D}", nodeName: "B{n}b"}, <<: *read,
+             expect: {status: [200], json: [{path: name, equals: "B{n}b"}]}}
+      - match: '^getNodeMetadata(_\d+)?$'
+        <<: *read
+        expect: {status: [200], json: [{path: name, equals: "${N1}"}, {path: id, equals: "${n1_id}"}]}
+      - match: '^batchRetrieveNodesById(_\d+)?$'
+        body: {id: ["${n1_id}", "${n2_id}"]}
+        expect: {status: [200], json: [{path: "[id=${n2_id}].name", equals: "${N2}"}]}
+      - match: '^batchRetrieveNodesByName(_\d+)?$'
+        body: {name: ["${N1}", "${N2}"]}
+        expect: {status: [200], json: [{path: "[name=${N1}].id", equals: "${n1_id}"}]}
+      - match: '^updateNodeLabels(_\d+)?$'
+        path: '/nodes/(name|id)/\{node'
+        body: [{locale: en, value: "${N1}"}, {locale: es, value: "nodo {n}"}]
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {sibling: {method: DELETE, path: '{path}/{language}'}, expect: {status: [204]}}
+      - match: '^renameNode'
+        bind: {nodeName: "${N2}", nodeID: "${n2_id}"}
+        body: "${N2}R{n}"
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {id: "read_renamed_N2_{n}", call: dimension.getNodeMetadata_10, path: {dimName: "${D}", nodeID: "${n2_id}"}, <<: *read,
+             expect: {status: [200], json: [{path: name, equals: "${N2}R{n}"}]}}
+          - {id: "rename_back_N2_{n}", call: dimension.renameNode_4, path: {dimID: "${dim_id}", nodeID: "${n2_id}"}, body: "${N2}",
+             expect: {status: [204]}}
+      - match: '^updateNodeAncestor'
+        bind: {nodeName: "${N2}", nodeID: "${n2_id}"}
+        body: {nodeName: "${P2}", aspectName: "${L1}"}
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {id: "ancestor_back_{n}", call: dimension.updateNodeAncestor_4, path: {dimID: "${dim_id}", nodeID: "${n2_id}"},
+             body: {nodeID: "${p1_id}", aspectID: "${l1_id}"}, expect: {status: [204]}}
+      - match: '^deleteNode(_\d+)?$'
+        bind: {nodeName: "X{n}", nodeID: "${x{n}_id}"}
+        expect: {status: [204]}
+        steps:
+          - {id: "new_node_X{n}", call: dimension.createDimensionNodesBatch_5, path: {dimName: "${D}"},
+             body: {nodes: [{name: "X{n}", labels: [{locale: en, value: "X{n}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}]},
+             expect: {status: [200]}}
+          - {id: "read_X{n}", call: dimension.getNodeMetadata_11, path: {dimName: "${D}", nodeName: "X{n}"}, <<: *read,
+             expect: {status: [200]}, capture: {"x{n}_id": id}}
+          - {}
+          - {id: "node_X{n}_is_gone", call: dimension.getNodeMetadata_11, path: {dimName: "${D}", nodeName: "X{n}"}, <<: *read,
+             expect: {status: [404]}}
+    reads: true
+    scope: '/nodes'
+    scope_exclude: '/(attributes|search|index)(/|$)'
+    skip: '^search'   # searches read the index: dimension-index (EC account)
+
+  dimension-attributes:
+    service: dimension
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own dimension (run tag): node attribute definitions (create, read, labels add/delete, rename, delete) and
+      attribute values (set, read back the value, delete) through every addressing variant of dimension, level,
+      node and attribute; attribute lists.
+    fixture: dimension
+    vars: {A1: A1}
+    setup:
+      - {id: create_attribute_A1, call: dimension.createAttributeDefinition_1, path: {dimName: "${D}"},
+         body: {name: "${A1}", labels: [{locale: en, value: "${A1}"}], constraints: {type: integer-constraints, min: 0}},
+         expect: {status: [201]}}
+      - {id: read_attribute_A1, call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "${A1}"},
+         <<: *read, expect: {status: [200]}, capture: {a1_id: [id, "[0].id"]}}
+    bind: {dimName: "${D}", dimID: "${dim_id}", aspectName: "${L2}", aspectID: "${l2_id}", nodeName: "${N1}", nodeID: "${n1_id}",
+           attributeName: "${A1}", attributeId: "${a1_id}", language: es}
+    read_defaults: *read
+    families:
+      - match: '^createAttributeDefinition$'   # by dimension id (the setup creates A1 by name)
+        body: {name: "T{n}", labels: [{locale: en, value: "T{n}"}], constraints: {type: integer-constraints, min: 0}}
+        expect: {status: [201]}
+        steps:
+          - {}
+          - {id: "read_T{n}", call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "T{n}"}, <<: *read,
+             expect: {status: [200]}}
+      - match: '^updateNodeLabels(_\d+)?$'
+        path: '/node-attributes/'
+        body: [{locale: en, value: "${A1}"}, {locale: es, value: "atributo {n}"}]
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {sibling: {method: GET, path: '{parent}'}, query: {allLocales: true}, <<: *read, expect: {status: [200]}}
+          - {sibling: {method: DELETE, path: '{path}/{language}'}, expect: {status: [204]}}
+      - match: '^renameAttribute'
+        bind: {attributeName: "R{n}", attributeId: "${r{n}_id}"}
+        body: "R{n}X"
+        expect: {status: [204]}
+        steps:
+          - {id: "new_attribute_R{n}", call: dimension.createAttributeDefinition_1, path: {dimName: "${D}"},
+             body: {name: "R{n}", labels: [{locale: en, value: "R{n}"}], constraints: {type: integer-constraints, min: 0}}, expect: {status: [201]}}
+          - {id: "read_R{n}", call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "R{n}"}, <<: *read,
+             expect: {status: [200]}, capture: {"r{n}_id": [id, "[0].id"]}}
+          - {}
+          - {id: "read_R{n}X", call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "R{n}X"}, <<: *read,
+             expect: {status: [200]}}
+          - {id: "delete_R{n}X", call: dimension.deleteAttribute_3, path: {dimName: "${D}", attributeName: "R{n}X"}, expect: {status: [204]}}
+      - match: '^deleteAttribute(_\d+)?$'
+        bind: {attributeName: "X{n}", attributeId: "${x{n}_id}"}
+        expect: {status: [204]}
+        steps:
+          - {id: "new_attribute_X{n}", call: dimension.createAttributeDefinition_1, path: {dimName: "${D}"},
+             body: {name: "X{n}", labels: [{locale: en, value: "X{n}"}], constraints: {type: integer-constraints, min: 0}}, expect: {status: [201]}}
+          - {id: "read_X{n}", call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "X{n}"}, <<: *read,
+             expect: {status: [200]}, capture: {"x{n}_id": [id, "[0].id"]}}
+          - {}
+          - {id: "attribute_X{n}_is_gone", call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "X{n}"},
+             <<: *read, expect: {status: [404]}}
+      - match: '^updateAttributeValue'   # text/plain body holding the typed value
+        body: '{"type":"integer","integer":"{n}"}'
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {sibling: GET, <<: *read, expect: {status: [200], json: [{path: integer, equals: "{n}"}]}}
+          - {sibling: DELETE, expect: {status: [204]}}
+    reads: true
+    scope: '/(node-)?attributes(/|$)'
+
+  dimension-datasets:
+    service: dimension
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own dimension (run tag): data-platform dataset mappings of a level (set, read back, delete) through every
+      addressing variant. Privileged operation per the spec: an account without the privilege gets 403. The mapping
+      names a run-tagged dataset; no data-platform dataset is read or changed.
+    fixture: dimension
+    bind: {dimName: "${D}", dimID: "${dim_id}", aspectName: "${L2}", aspectID: "${l2_id}"}
+    read_defaults: *read
+    families:
+      - match: '^upsertAspectDataset'
+        body: {nodeDataset: {datasetName: "${tag}_DS", columnName: "NODE_{n}"}, labelDataset: {datasetName: "${tag}_DS", columnName: "LABEL_{n}"}}
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {sibling: GET, <<: *read, expect: {status: [200], json: [{path: nodeDataset.columnName, equals: "NODE_{n}"}]}}
+          - {sibling: DELETE, expect: {status: [204]}}
+    reads: true
+    scope: '/dataset$'
+
+  dimension-index:
+    service: dimension
+    suite: heavy
+    types: [e2e, functional, contract]
+    description: >
+      EC account (qa2 only), own dimension (run tag): search index create/read/delete, node indexing, node search
+      through an own hierarchy (advanced and simple query, every addressing variant) and dimension versions
+      (create, list, activate, delete). Indexing and versions are flagged tenant-wide, so they never run with the
+      default account.
+    fixture: dimension
+    vars: {H: "${tag}_H"}
+    setup:
+      - {id: create_hierarchy, call: dimension.createHierarchy_1, path: {dimName: "${D}"},
+         body: {name: "${H}", defaultLocale: en, locales: [en], labels: [{locale: en, value: "${H}"}], levels: [{name: "${L2}"}]},
+         expect: {status: [201]}, capture: {h_id: id},
+         cleanup: {call: dimension.deleteHierarchyByName, path: {dimName: "${D}", hierarchyName: "${H}"}, expect: {status: [204, 404]}}}
+    bind: {dimName: "${D}", dimID: "${dim_id}", aspectName: "${L2}", aspectID: "${l2_id}", nodeName: "${N1}", nodeID: "${n1_id}"}
+    read_defaults: *read
+    families:
+      - match: '^upsertDimensionIndexV2'   # body {} with the vendor type, as the k6 smoke test does
+        body: {}
+        expect: {status: [200]}
+        cleanup: {sibling: DELETE, expect: {status: [204, 404, 503]}}
+        steps:
+          - {}
+          - {sibling: GET, <<: *read, retry: {attempts: 10, delay_s: 3}, expect: {status: [200]}}
+      - match: '^indexNodeEndpoint'
+        expect: {status: [202]}
+      - steps:
+          - {id: hierarchy_level_id, call: dimension.listAspects_1, path: {dimName: "${H}"}, <<: *read,
+             expect: {status: [200]}, capture: {hl2_id: "[name=${L2}].id"}}
+      - match: '^searchAdvanced'   # search reads the index through the hierarchy (k6 smoke: DIM-010006 otherwise)
+        bind: {dimName: "${H}", dimID: "${h_id}", aspectName: "${L2}", aspectID: "${hl2_id}"}
+        body: {query: {query: "${N1}"}, options: {pageSize: 50, pageNumber: 1}}
+        expect: {status: [200], json: [{path: "data[0].name", contains: "${N1}"}]}
+        retry: {attempts: 15, delay_s: 3}
+      - match: '^searchSimpleQueryString'
+        bind: {dimName: "${H}", dimID: "${h_id}", aspectName: "${L2}", aspectID: "${hl2_id}"}
+        query: {q: "${N1}"}
+        expect: {status: [200]}
+        retry: {attempts: 15, delay_s: 3}
+      - match: '^deleteDimensionIndex'
+        expect: {status: [204]}
+        steps:
+          - {sibling: POST, body: {}, expect: {status: [200]}}
+          - {}
+      - match: '^createVersion'   # last: the active version changes
+        expect: {status: [200]}
+        capture: {"v{n}": "$"}
+        steps:
+          - {}
+          - {sibling: GET, <<: *read, expect: {status: [200]}}
+          - {sibling: {method: POST, path: '{path}/id/{versionID}/activate'}, bind: {versionID: "${v{n}}"}, expect: {status: [200]}}
+          - {sibling: POST, id: "second_version_{n}", capture: {"w{n}": "$"}}
+          - {sibling: {method: DELETE, path: '{path}/id/{versionID}'}, bind: {versionID: "${w{n}}"}, expect: {status: [204]}}
+    reads: true
+    scope: '(^|/)index$'
+
+  # ------------------------------------------------------------------------------------------------ user data
+  user-data:
+    service: [dimension, lookup, prontoui, uom]
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Per-user data of each service (dimension, lookup, Pronto UI, UoM): save a run-tagged entry, read it back,
+      delete it; the current user's details.
+    vars: {UD: "${tag}_UD"}
+    bind: {name: "${UD}"}
+    families:
+      - match: '^saveUserData$'
+        body: {owner: "${tag}", value: "{n}"}
+        cleanup: {sibling: DELETE, expect: {status: [200, 202, 204, 404]}}
+        steps:
+          - {}
+          - {sibling: GET, expect: {json: [{path: value, equals: "{n}"}]}}
+          - {sibling: DELETE}
+    reads: true
+    scope: '^/user'
+
+  # ------------------------------------------------------------------------------------------------ lookup
+  lookup-tables:
+    service: lookup
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own lookup table (run tag): table definition and access sequence updates (by id and by name) read back, rename
+      (and back), delete by id of a throwaway table; every remaining table read (cache and read-consistency settings).
+    fixture: lookup
+    bind: {table-id: "${table_id}", table-name: "${L}"}
+    read_defaults: {retry: {attempts: 5, delay_s: 2}}
+    families:
+      - match: '^updateTableMetadata(ByName)?$'
+        body: {name: "${L}", columns: [{name: col1, dataType: DECIMAL, required: "true"}, {name: "note{n}", dataType: STRING, required: "false"}],
+               accessSequence: [{accessLevel: [{dimName: "${D}", aspectName: "${L1}"}]}]}
+        expect: {status: [200]}
+        steps:
+          - {}
+          - {sibling: GET, retry: {attempts: 5, delay_s: 2}, expect: {status: [200], json: [{path: "columns[name=note{n}].dataType", equals: STRING}]}}
+      - match: '^updateTableMetadataAccessSequence'
+        body: [{accessLevel: [{dimID: "${dim_id}", aspectID: "${l1_id}"}]}]
+        expect: {status: [200]}
+        steps:
+          - {}
+          - {sibling: {method: GET, path: '{parent}'}, retry: {attempts: 5, delay_s: 2}, expect: {status: [200]}}
+      - match: '^renameTableMetadata$'
+        body: "${L}_R"
+        expect: {status: [204]}
+        cleanup: {call: lookup.deleteTableMetadataByName, path: {table-name: "${L}_R"}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {id: read_renamed_table, call: lookup.getTableMetadataByName, path: {table-name: "${L}_R"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: id, equals: "${table_id}"}]}}
+          - {id: rename_table_back, call: lookup.renameTableMetadata, path: {table-id: "${table_id}"}, body: "${L}", expect: {status: [204]}}
+      - {reads: here}
+      - steps:   # delete by id (the fixture's cleanup deletes by name)
+          - {id: create_throwaway_table, call: lookup.createTableMetadata,
+             body: {name: "${L}X", columns: [{name: col1, dataType: DECIMAL, required: "true"}],
+                    accessSequence: [{accessLevel: [{dimName: "${D}", aspectName: "${L1}"}]}]},
+             expect: {status: [201]}, capture: {tx_id: id},
+             cleanup: {call: lookup.deleteTableMetadataByName, path: {table-name: "${L}X"}, expect: {status: [204, 404]}}}
+          - {id: delete_table_by_id, call: lookup.deleteTableMetadataByID, path: {table-id: "${tx_id}"}, expect: {status: [204]}}
+          - {id: deleted_table_is_gone, call: lookup.getTableMetadataByName, path: {table-name: "${L}X"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [404]}}
+    reads: true
+    scope: '^/table/(id|name)/'
+    skip: '^retrieve'   # records: lookup-records
+
+  lookup-records:
+    service: lookup
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own lookup table (run tag): records created one by one, in batch, for one scope and for many scopes (by table
+      id and name), each read back with its value; retrieval by name key, by id key and at an exact access level;
+      record deletes checked gone. Keys are nodes the recipe adds to its own dimension.
+    fixture: lookup
+    bind: {table-id: "${table_id}", table-name: "${L}", columnSpec: data}
+    families:
+      - match: '^createRecord(_\d+)?$'
+        body: {start: "${START}", end: "${END}", key: [{dimName: "${D}", nodeName: "K{n}"}],
+               values: [{name: col1, value: "{n}", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}
+        expect: {status: [201]}
+        retry: {attempts: 5, delay_s: 3}
+        steps:
+          - {id: "node_K{n}", call: dimension.createDimensionNodesBatch_4, path: {dimName: "${D}", aspectName: "${L1}"},
+             body: {nodes: [{name: "K{n}", labels: [{locale: en, value: "K{n}"}], ancestors: []}]}, expect: {status: [200]}}
+          - {}
+          - {id: "read_K{n}", call: lookup.retrieveRecord_2, path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=K{n}"},
+             retry: {attempts: 15, delay_s: 2}, expect: {status: [200], json: [{path: "values[0].value", equals: "{n}"}]}}
+      - match: '^createRecordBatch(_\d+)?$'
+        body: {records: [{start: "${START}", end: "${END}", key: [{dimName: "${D}", nodeName: "KB{n}"}],
+                          values: [{name: col1, value: "{n}", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]}
+        expect: {status: [200]}
+        retry: {attempts: 5, delay_s: 3}
+        steps:
+          - {id: "node_KB{n}", call: dimension.createDimensionNodesBatch_4, path: {dimName: "${D}", aspectName: "${L1}"},
+             body: {nodes: [{name: "KB{n}", labels: [{locale: en, value: "KB{n}"}], ancestors: []}]}, expect: {status: [200]}}
+          - {}
+          - {id: "read_KB{n}", call: lookup.retrieveRecord_2, path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=KB{n}"},
+             retry: {attempts: 15, delay_s: 2}, expect: {status: [200], json: [{path: "values[0].value", equals: "{n}"}]}}
+      - match: '^upsertMultipleScopeBatchRecords'
+        body: {batch: [{key: [{dimName: "${D}", nodeName: "KM{n}"}],
+                        records: [{start: "${START}", end: "${END}", values: [{name: col1, value: "{n}", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]}]}
+        expect: {status: [200]}
+        retry: {attempts: 5, delay_s: 3}
+        steps:
+          - {id: "node_KM{n}", call: dimension.createDimensionNodesBatch_4, path: {dimName: "${D}", aspectName: "${L1}"},
+             body: {nodes: [{name: "KM{n}", labels: [{locale: en, value: "KM{n}"}], ancestors: []}]}, expect: {status: [200]}}
+          - {}
+          - {id: "read_KM{n}", call: lookup.retrieveRecord_2, path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=KM{n}"},
+             retry: {attempts: 15, delay_s: 2}, expect: {status: [200], json: [{path: "values[0].value", equals: "{n}"}]}}
+      - match: '^upsertSingleScopeBatchRecords'
+        bind: {scope: "nameKey;${D}=KS{n}"}
+        body: {records: [{start: "${START}", end: "${END}", values: [{name: col1, value: "{n}", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]}
+        expect: {status: [200]}
+        retry: {attempts: 5, delay_s: 3}
+        steps:
+          - {id: "node_KS{n}", call: dimension.createDimensionNodesBatch_4, path: {dimName: "${D}", aspectName: "${L1}"},
+             body: {nodes: [{name: "KS{n}", labels: [{locale: en, value: "KS{n}"}], ancestors: []}]}, expect: {status: [200]}}
+          - {}
+          - {id: "read_KS{n}", call: lookup.retrieveRecord_2, path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=KS{n}"},
+             retry: {attempts: 15, delay_s: 2}, expect: {status: [200], json: [{path: "values[0].value", equals: "{n}"}]}}
+      - match: '^retrieveRecord(_\d+)?$'
+        path: '^/table/id/'
+        bind: {columnSpec: "data;col1", scope: "idKey;${dim_id}=${n1_id}"}
+        retry: {attempts: 10, delay_s: 2}
+        expect: {status: [200], json: [{path: "values[0].value", equals: "10"}]}
+      - match: '^retrieveRecord(_\d+)?$'
+        path: '^/table/name/'
+        bind: {columnSpec: "data;col1", scope: "nameKey;${D}=2"}
+        retry: {attempts: 10, delay_s: 2}
+        expect: {status: [200], json: [{path: "values[0].value", equals: "20"}]}
+      - match: '^retrieveExactRecord'   # exact = the record of that precise access level (dimension id = aspect id)
+        bind: {columnSpec: "data;col1", scope: "nameKey;${D}=1", accessLevel: "exact;${dim_id}=${l1_id}"}
+        retry: {attempts: 10, delay_s: 2}
+        expect: {status: [200], json: [{path: "values[0].value", equals: "10"}]}
+      - match: '^deleteRecord(_\d+)?$'
+        bind: {scope: "nameKey;${D}=KD{n}"}
+        expect: {status: [204]}
+        steps:
+          - {id: "node_KD{n}", call: dimension.createDimensionNodesBatch_4, path: {dimName: "${D}", aspectName: "${L1}"},
+             body: {nodes: [{name: "KD{n}", labels: [{locale: en, value: "KD{n}"}], ancestors: []}]}, expect: {status: [200]}}
+          - {id: "record_KD{n}", call: lookup.createRecord_1, path: {table-name: "${L}", columnSpec: data}, retry: {attempts: 5, delay_s: 3},
+             body: {start: "${START}", end: "${END}", key: [{dimName: "${D}", nodeName: "KD{n}"}],
+                    values: [{name: col1, value: "{n}", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]},
+             expect: {status: [201]}}
+          - {}
+          - {id: "record_KD{n}_is_gone", call: lookup.retrieveRecord_2, path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=KD{n}"},
+             retry: {attempts: 10, delay_s: 2}, expect: {status: [400, 404]}}
+
+  lookup-links:
+    service: lookup
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own lookup links (run tag): create a link to the run's table, read it by id and name, point it to a second own
+      table (by id and name) and back, delete throwaway links by id and name and check they are gone.
+    fixture: lookup
+    vars: {K: "${tag}_K"}
+    setup:
+      - {id: create_second_table, call: lookup.createTableMetadata,
+         body: {name: "${L}2", columns: [{name: col1, dataType: DECIMAL, required: "true"}],
+                accessSequence: [{accessLevel: [{dimName: "${D}", aspectName: "${L1}"}]}]},
+         expect: {status: [201]}, capture: {table2_id: id},
+         cleanup: {call: lookup.deleteTableMetadataByName, path: {table-name: "${L}2"}, expect: {status: [204, 404]}}}
+      - {id: create_link, call: lookup.create, body: {name: "${K}", tableID: "${table_id}"}, expect: {status: [201]}, capture: {link_id: id},
+         cleanup: {call: lookup.deleteLinkByName, path: {linkName: "${K}"}, expect: {status: [204, 404]}}}
+    bind: {linkID: "${link_id}", linkName: "${K}"}
+    families:
+      - match: '^getLinkBy(ID|Name)$'
+        retry: {attempts: 5, delay_s: 2}
+        expect: {status: [200], json: [{path: name, equals: "${K}"}, {path: tableID, equals: "${table_id}"}]}
+      - match: '^updateLinkBy(ID|Name)$'
+        body: {tableID: "${table2_id}"}
+        expect: {status: [204]}
+        steps:
+          - {}
+          - {id: "read_link_{n}", call: lookup.getLinkByName, path: {linkName: "${K}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: tableID, equals: "${table2_id}"}]}}
+          - {id: "link_back_{n}", call: lookup.updateLinkByID, path: {linkID: "${link_id}"}, body: {tableID: "${table_id}"}, expect: {status: [204]}}
+      - match: '^deleteLinkBy(ID|Name)$'
+        bind: {linkID: "${kx{n}_id}", linkName: "${K}X{n}"}
+        expect: {status: [204]}
+        steps:
+          - {id: "create_link_X{n}", call: lookup.create, body: {name: "${K}X{n}", tableID: "${table_id}"}, expect: {status: [201]},
+             capture: {"kx{n}_id": id}, cleanup: {call: lookup.deleteLinkByName, path: {linkName: "${K}X{n}"}, expect: {status: [204, 404]}}}
+          - {}
+          - {id: "link_X{n}_is_gone", call: lookup.getLinkByName, path: {linkName: "${K}X{n}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [404]}}
+
+  # ------------------------------------------------------------------------------------------------ Pronto UI (BFF)
+  prontoui-gateway:
+    service: prontoui
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      End to end through the Pronto UI gateway on the run's own data: dimension and nodes (by name and id), lookup
+      table and records, pricing method evaluation (debug) by name and by id. The method reads the run's lookup.
+    fixture: lookup
+    vars: {PM: "${tag}_PM"}
+    setup:
+      - {id: create_method, call: evaluation.add,
+         body: {name: "${PM}", effectiveStart: "2025-01-01", effectiveEnd: "2035-12-31", description: "rtpe-qa ${tag}",
+                elements: [{name: Element1, type: DECIMAL, internal: false,
+                            formula: "LOOKUP_RESULT(LOOKUP(SEARCH,\"${L}\",CURRDATE(\"CST\")),DECIMAL_COLUMN,\"col1\")"}]},
+         expect: {status: [200, 201]}, capture: {pm_id: [methodId, id]},
+         cleanup: {call: evaluation.deleteByName, path: {method-name: "${PM}"}, expect: {status: [204, 404]}}}
+    bind: {dimensionName: "${D}", dimensionId: "${dim_id}", nodeName: "1", nodeId: "${n1_id}", table-name: "${L}", table-id: "${table_id}",
+           columnSpec: "nameKey;${D}=1", method-name: "${PM}", method-id: "${pm_id}"}
+    read_defaults: {retry: {attempts: 10, delay_s: 2}}
+    families:
+      - match: '^methodEvaluateBy(Id|Name)Debug$'
+        body: {shared: {key: [], elements: [], overrides: [], scales: [], itemContext: {}}, batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}]}
+        retry: {attempts: 15, delay_s: 2}
+        expect: {status: [200]}
+    reads: true
+    scope: '^/gateway/'
+    skip: '^(searchSimpleQueryString|getLookups)$'   # search needs the dimension index (dimension-index); GET /gateway/lookup: known 500
+
+  # ------------------------------------------------------------------------------------------------ evaluation
+  evaluation-methods:
+    service: evaluation
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own pricing method (run tag) reading the run's lookup: single-item value, debug and guidance support info;
+      version history and one version (by id and name); update by id and name read back; rename (and back); delete
+      by id of a throwaway method; function and operator details. Scale endpoints only get a negative check (no API
+      creates a scale component).
+    fixture: lookup
+    vars: {PM: "${tag}_PM"}
+    setup:
+      - {id: create_method, call: evaluation.add,
+         body: {name: "${PM}", effectiveStart: "2025-01-01", effectiveEnd: "2035-12-31", description: "rtpe-qa ${tag}",
+                elements: [{name: Element1, type: DECIMAL, internal: false,
+                            formula: "LOOKUP_RESULT(LOOKUP(SEARCH,\"${L}\",CURRDATE(\"CST\")),DECIMAL_COLUMN,\"col1\")"}]},
+         expect: {status: [200, 201]}, capture: {pm_id: [methodId, id]},
+         cleanup: {call: evaluation.deleteByName, path: {method-name: "${PM}"}, expect: {status: [204, 404]}}}
+    bind: {method-id: "${pm_id}", method-name: "${PM}", method-reference-type: name, method-reference: "${PM}", values: values,
+           key: "key;${D}=1"}
+    read_defaults: {retry: {attempts: 5, delay_s: 2}}
+    families:
+      - match: '^getValues(V2)?$'
+        body: {batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}, {key: [{dimName: "${D}", nodeName: "2"}]}]}
+        retry: {attempts: 15, delay_s: 2}
+        expect: {status: [200], json: [{path: "itemResults[0].elements[-1].value", equals: "10"}, {path: "itemResults[1].elements[-1].value", equals: "20"}]}
+      - match: '^getValue$'
+        retry: {attempts: 15, delay_s: 2}
+        expect: {status: [200]}
+      - match: '^debugMethod$'
+        body: {request: {batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}, {key: [{dimName: "${D}", nodeName: "2"}]}]}}
+        retry: {attempts: 15, delay_s: 2}
+        expect: {status: [200]}
+      - match: '^getGuidanceSupportInfo$'
+        body: {batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}]}
+        expect: {status: [200]}
+      - match: '^getVersionsBy(Id|Name)$'
+        retry: {attempts: 5, delay_s: 2}
+        expect: {status: [200]}
+        capture: {"ver{n}": "history[0].version"}
+        steps:
+          - {}
+          - {sibling: {method: GET, path: '{path}/{version-id}'}, bind: {version-id: "${ver{n}}"}, expect: {status: [200], json: [{path: name, equals: "${PM}"}]}}
+      - match: '^getDetailedFunctions$'
+        body: [SUM]
+        expect: {status: [200]}
+      - match: '^getFunctionByName$'
+        bind: {name: SUM}
+        expect: {status: [200]}
+      - steps:
+          - {id: first_operator, call: evaluation.getOperators, expect: {status: [200]}, capture: {op_name: "operators[0]"}}
+      - match: '^getOperatorByName$'
+        bind: {name: "${op_name}"}
+        expect: {status: [200]}
+      - match: '^request$'   # negative: unknown scale component
+        bind: {component: "${tag}_NO_SCALE"}
+        body: {key: [{dimName: "${D}", nodeName: "1"}], currency: "${C}", on: "2026-01-01T00:00:00"}
+        expect: {status: [400, 404]}
+      - match: '^requestBatch$'
+        bind: {component: "${tag}_NO_SCALE"}
+        body: {scales: [{key: [{dimName: "${D}", nodeName: "1"}], baseValue: 1, currency: "${C}", on: "2026-01-01T00:00:00"}]}
+        expect: {status: [400, 404]}
+      - match: '^getScaleMetadata$'
+        bind: {component: "${tag}_NO_SCALE"}
+        expect: {status: [400, 404]}
+      - {reads: here}
+      - match: '^updateBy(Id|Name)$'
+        body: {elements: [{name: Element1, type: DECIMAL, internal: false, formula: "{n}00"}]}
+        expect: {status: [200]}
+        steps:
+          - {}
+          - {sibling: GET, retry: {attempts: 5, delay_s: 2}, expect: {status: [200], json: [{path: "elements[0].formula", equals: "{n}00"}]}}
+      - match: '^renameById$'
+        body: "${PM}_R"
+        expect: {status: [204]}
+        cleanup: {call: evaluation.deleteByName, path: {method-name: "${PM}_R"}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {id: read_renamed_method, call: evaluation.getByName, path: {method-name: "${PM}_R"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: id, equals: "${pm_id}"}]}}
+          - {id: rename_method_back, call: evaluation.renameById, path: {method-id: "${pm_id}"}, body: "${PM}", expect: {status: [204]}}
+      - match: '^deleteById$'
+        bind: {method-id: "${pmx_id}"}
+        expect: {status: [204]}
+        steps:
+          - {id: create_throwaway_method, call: evaluation.add,
+             body: {name: "${PM}X", effectiveStart: "2025-01-01", elements: [{name: Element1, type: DECIMAL, formula: "1"}]},
+             expect: {status: [200, 201]}, capture: {pmx_id: [methodId, id]},
+             cleanup: {call: evaluation.deleteByName, path: {method-name: "${PM}X"}, expect: {status: [204, 404]}}}
+          - {}
+          - {id: deleted_method_is_gone, call: evaluation.getByName, path: {method-name: "${PM}X"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [404]}}
+    reads: true
+    scope: '^/(method|formula)|^/configure/(credential|iteration-limits|post-conversion|preprocessor|rate-throttling)$'
+
+  evaluation-configuration:
+    service: evaluation
+    suite: heavy
+    types: [e2e, functional, contract]
+    description: >
+      EC account (qa2 only): a run-tagged credential entry (placeholder value, never a real secret) and a request
+      preprocessor for the run's own method: create, read, update, delete. Both live under /configure (tenant
+      settings), so they never run with the default account.
+    vars: {CR: "${tag}_CR", PM: "${tag}_PM"}
+    setup:
+      - {id: create_method, call: evaluation.add,
+         body: {name: "${PM}", effectiveStart: "2025-01-01", elements: [{name: Element1, type: DECIMAL, formula: "1"}]},
+         expect: {status: [200, 201]}, capture: {pm_id: [methodId, id]},
+         cleanup: {call: evaluation.deleteByName, path: {method-name: "${PM}"}, expect: {status: [204, 404]}}}
+    bind: {name: "${CR}", methodName: "${PM}"}
+    families:
+      - match: '^create$'
+        body: {name: "${CR}", value: rtpe-qa-placeholder-not-a-secret}
+        expect: {status: [200]}
+        cleanup: {call: evaluation.delete, path: {name: "${CR}"}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {id: read_credential, call: evaluation.get, path: {name: "${CR}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: name, equals: "${CR}"}]}}
+          - {id: update_credential, call: evaluation.update, path: {name: "${CR}"}, body: {name: "${CR}", value: rtpe-qa-placeholder-2},
+             expect: {status: [200]}}
+          - {id: delete_credential, call: evaluation.delete, path: {name: "${CR}"}, expect: {status: [204]}}
+      - match: '^create_1$'
+        body: {methodName: "${PM}", stages: [{type: transform, request: "{ \"batchItems\": [for (.batchItems) { * - \"overrides\": . }] } // drop overrides"}]}
+        expect: {status: [201]}
+        cleanup: {call: evaluation.delete_2, path: {methodName: "${PM}"}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {id: read_preprocessor, call: evaluation.get_3, path: {methodName: "${PM}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: methodName, equals: "${PM}"}]}}
+          - {id: update_preprocessor, call: evaluation.update_2, path: {methodName: "${PM}"},
+             body: {methodName: "${PM}", stages: [{type: transform, request: "{ \"batchItems\": [for (.batchItems) { * - \"overrides\": . }] } // drop overrides again"}]},
+             expect: {status: [200]}}
+          - {id: delete_preprocessor, call: evaluation.delete_2, path: {methodName: "${PM}"}, expect: {status: [204]}}
+    reads: true
+    scope: '^/configure/'
+
+  # ------------------------------------------------------------------------------------------------ UoM
+  uom-units:
+    service: uom
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own UoM category and units (run tag): category create, update and read back; unit create, read, update, read
+      back, batch delete and check gone; product UoM resolve and search (negative: an unknown product); category
+      delete; every remaining /pop/uom read. Product UoM writes need a product dimension configured for the tenant
+      (tenant-wide setting, excluded), so they are not generated.
+    vars: {CAT: "${tag}_CAT", BASE: "${tag}_BASE"}
+    setup:
+      - {id: create_category, call: uom.CreateUomCategory,
+         body: {categoryId: "${CAT}", categoryDescription: "${CAT}", precision: 1, roundingMode: HALF_UP,
+                baseUom: {uomCode: "${BASE}", uomDescription: "${BASE}"}},
+         expect: {status: [201]}, cleanup: {call: uom.DeleteCategory, path: {categoryId: "${CAT}"}, expect: {status: [204, 404]}}}
+    bind: {categoryId: "${CAT}", uomCode: "${BASE}"}
+    read_defaults: {retry: {attempts: 5, delay_s: 2}}
+    families:
+      - match: '^UpdateUomCategory$'
+        body: {categoryDescription: "${CAT} updated", precision: 2, roundingMode: HALF_UP}
+        expect: {status: [200]}
+        steps:
+          - {}
+          - {sibling: GET, retry: {attempts: 5, delay_s: 2}, expect: {status: [200]}}
+      - match: '^CreateUom$'
+        body: {categoryId: "${CAT}", uomDescription: "${tag}_U{n}", conversionFactor: 2, uomCode: "${tag}_U{n}"}
+        expect: {status: [201]}
+        cleanup: {call: uom.BatchDeleteUom, body: {uom: ["${tag}_U{n}"]}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {id: "read_U{n}", call: uom.GetUomById, path: {uomCode: "${tag}_U{n}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: uomCode, equals: "${tag}_U{n}"}]}}
+          - {id: "update_U{n}", call: uom.UpdateUom, path: {uomCode: "${tag}_U{n}"},
+             body: {categoryId: "${CAT}", uomDescription: "${tag}_U{n} updated", conversionFactor: 3}, expect: {status: [200]}}
+          - {id: "read_updated_U{n}", call: uom.GetUomById, path: {uomCode: "${tag}_U{n}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: conversionFactor, equals: 3}]}}
+          - {id: "delete_U{n}", call: uom.BatchDeleteUom, body: {uom: ["${tag}_U{n}"]}, expect: {status: [204]}}
+          - {id: "U{n}_is_gone", call: uom.GetUomById, path: {uomCode: "${tag}_U{n}"}, retry: {attempts: 5, delay_s: 2}, expect: {status: [404]}}
+      - match: '^ResolveProductUom$'
+        body: {productNames: ["${tag}_NO_PRODUCT"]}
+        expect: {status: [200]}
+      - match: '^SearchProduct$'
+        query: {q: "${tag}"}
+        expect: {status: [200]}
+      - {reads: here}
+      - steps:
+          - {id: delete_category, call: uom.DeleteCategory, path: {categoryId: "${CAT}"}, expect: {status: [204]}}
+          - {id: category_is_gone, call: uom.GetUomCategoryById, path: {categoryId: "${CAT}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [404]}}
+    reads: true
+    scope: '^/pop/uom/|^/(menus|resources|version)$'
+
+  # ------------------------------------------------------------------------------------------------ conversion
+  conversion-currencies:
+    service: conversion
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own currencies (run tag): currency code create and read back; conversion pair upsert (current and deprecated
+      endpoint), fetch (current and deprecated batch), delete; currency reads.
+    vars: {C1: "${tag}_C1", C2: "${tag}_C2", K: "${tag}_K"}
+    setup:
+      - {id: create_currency_1, call: conversion.upsertCurrencyOne,
+         body: {id: "${C1}", precision: {numerator: 1, denominator: 100}, rounding: {mode: HALF_UP},
+                label: {locale: en-US, value: "${C1}"}, symbol: {locale: en-US, left: "", right: "c1"}, source: default},
+         expect: {status: [200, 201]}, cleanup: {call: conversion.deleteCurrency, path: {id: "${C1}"}, expect: {status: [200, 204, 404]}}}
+      - {id: create_currency_2, call: conversion.upsertCurrency,
+         body: {currencies: [{id: "${C2}", precision: {numerator: 1, denominator: 100}, rounding: {mode: UP},
+                              label: {locale: en-US, value: "${C2}"}, labels: [{locale: en-US, value: "${C2}"}],
+                              symbol: {locale: en-US, left: "", right: "c2"}, symbols: [{locale: en-US, left: "", right: "c2"}]}]},
+         expect: {status: [200]}, cleanup: {call: conversion.deleteCurrency, path: {id: "${C2}"}, expect: {status: [200, 204, 404]}}}
+    bind: {id: "${C1}", code: "${K}"}
+    read_defaults: {retry: {attempts: 5, delay_s: 2}}
+    families:
+      - match: '^upsertCurrencyCode$'
+        body: {codes: [{code: "${K}", currency: "${C1}", label: {locale: en-US, value: "${K}"}, labels: [{locale: en-US, value: "${K}"}],
+                        precision: {numerator: 1, denominator: 1000}, rounding: {mode: UP}}]}
+        expect: {status: [200]}
+        steps:
+          - {}
+          - {id: read_currency_code, call: conversion.currencyCodeOne, path: {code: "${K}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: currency, equals: "${C1}"}]}}
+      - match: '^upsertConversion$'
+        body: {base: "${C1}", quote: "${C2}", source: default, effectiveOn: ["2025-01-01T00:00"], rates: [{numerator: 1, denominator: 2}]}
+        expect: {status: [200]}
+        cleanup: {call: conversion.deleteConversion, path: {base: "${C1}", quote: "${C2}"}, expect: {status: [204, 404]}}
+        steps:
+          - {}
+          - {id: fetch_conversion, call: conversion.conversionFetch, retry: {attempts: 5, delay_s: 2},
+             body: {conversions: [{base: "${C1}", quote: "${C2}", effectiveOn: "2026-01-01T12:00", source: default}]}, expect: {status: [200]}}
+          - {id: fetch_conversion_deprecated, call: conversion.deprecatedConversionBatch,
+             body: {conversions: [{base: "${C1}", quote: "${C2}", effectiveOn: "2026-01-01T12:00", source: default}]}, expect: {status: [200]}}
+      - match: '^deprecatedUpsertConversion$'
+        body: {base: "${C2}", quote: "${C1}", source: default, effectiveOn: ["2025-01-01T00:00"], rates: [{numerator: 2, denominator: 1}]}
+        expect: {status: [200, 201, 204]}
+        cleanup: {call: conversion.deleteConversion, path: {base: "${C2}", quote: "${C1}"}, expect: {status: [204, 404]}}
+      - {reads: here}
+      - match: '^deleteConversion$'
+        bind: {base: "${C1}", quote: "${C2}"}
+        expect: {status: [204]}
+    reads: true
+    scope: '^/currency'
+
+  conversion-units:
+    service: conversion
+    suite: functional
+    types: [e2e, functional, contract]
+    description: >
+      Own unit category and units (run tag): category and unit upserts, reads by name (current and legacy route),
+      units of the category, unit conversion upsert, fetch and delete, unit and category deletes checked gone.
+    vars: {UC: "${tag}_UC", UA: "${tag}_UA", UB: "${tag}_UB"}
+    setup:
+      - {id: create_unit_category, call: conversion.upsertCategory,
+         body: {categories: [{name: "${UC}", defaultUnit: {name: "${UA}"}, label: {locale: en-US, value: "${UC}"}, labels: [{locale: en-US, value: "${UC}"}]}]},
+         expect: {status: [200], json: [{path: "categories[0].error", absent: true}]},
+         cleanup: {call: conversion.deleteCategory, path: {category: "${UC}"}, expect: {status: [204, 404]}}}
+      - {id: create_unit_A, call: conversion.upsertUom,
+         body: {units: [{name: "${UA}", category: "${UC}", label: {locale: en-US, value: "${UA}"}, labels: [{locale: en-US, value: "${UA}"}],
+                         symbols: [{locale: en-US, left: "", right: "ua"}]}]},
+         expect: {status: [200], json: [{path: "units[0].error", absent: true}]},
+         cleanup: {call: conversion.deleteUom, path: {unit: "${UA}"}, expect: {status: [200, 204, 404]}}}
+      - {id: create_unit_B, call: conversion.upsertUom,
+         body: {units: [{name: "${UB}", category: "${UC}", label: {locale: en-US, value: "${UB}"}, labels: [{locale: en-US, value: "${UB}"}],
+                         symbols: [{locale: en-US, left: "", right: "ub"}]}]},
+         expect: {status: [200], json: [{path: "units[0].error", absent: true}]},
+         cleanup: {call: conversion.deleteUom, path: {unit: "${UB}"}, expect: {status: [200, 204, 404]}}}
+    bind: {category: "${UC}", unit: "${UB}"}
+    read_defaults: {retry: {attempts: 5, delay_s: 2}}
+    families:
+      - match: '^upsert$'
+        body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}, effective: "2025-01-01T12:00",
+                              operations: [{operation: MULTIPLY, fraction: {numerator: 1, denominator: 100}}]}]}
+        expect: {status: [200]}
+        cleanup: {call: conversion.delete, body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}, effective: "2025-01-01T12:00"}]},
+                  expect: {status: [200, 404]}}
+        steps:
+          - {}
+          - {id: fetch_unit_conversion, call: conversion.fetch, retry: {attempts: 5, delay_s: 2},
+             body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}}]}, expect: {status: [200], json: [{path: "conversions[0].error", absent: true}]}}
+          - {id: delete_unit_conversion, call: conversion.delete,
+             body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}, effective: "2025-01-01T12:00"}]}, expect: {status: [200]}}
+      - {reads: here}
+      - match: '^getUom$'
+        retry: {attempts: 5, delay_s: 2}
+        expect: {status: [200]}
+      - match: '^deleteUom$'
+        expect: {status: [200, 204]}
+        steps:
+          - {}
+          - {id: unit_is_gone, call: conversion.getUom, path: {unit: "${UB}"}, retry: {attempts: 5, delay_s: 2}, expect: {status: [404]}}
+      - match: '^deleteCategory$'
+        expect: {status: [204]}
+    reads: true
+    scope: '^/unit|^/configure/unit/product-dimension$'

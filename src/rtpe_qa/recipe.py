@@ -3,18 +3,24 @@ so every step passes the same guards (dry run, realm/tier/account, run-tag owner
 
 Format (see recipes/*.yaml):
   name, description, suite (smoke|functional|e2e|...), dataset (optional), writes (bool)
+  types (optional): test types it serves in the matrix (default: from the suite)
+  keep_going (optional): a failed step does not stop the run, unless the step is `critical: true`
+  contract (optional): every 2xx JSON response is also checked against the spec (differences are warnings)
   vars:   {NAME: "${tag}_X", ...}           templating: ${tag} ${today} ${var} ${capture} ${param.<name>}
   steps:
     - id: create_dim
       call: dimension.createDimension       # service.operationId
-      path / query / headers / body
+      path / query / headers / body          # body: JSON, or a string for text/plain, or an object for a form
       expect: {status: [201], max_ms: 3000, json: [{path: "a.b[0].c", equals: "7"} | {exists: ...} | {contains: ...}]}
-      capture: {dim_id: "id"}                # extractor syntax of rtpe_qa.sweep.extract
+      capture: {dim_id: "id"}                # extractor syntax of rtpe_qa.sweep.extract ("$" = the whole body;
+                                             # a list = the first expression that resolves)
       retry: {attempts: 10, delay_s: 3}      # until expect passes (eventual consistency)
       cleanup: {call: ..., path: ..., expect: {status: [204, 404]}}   # registered when the step succeeds
       for_each: {node: [1, 2, 3]}            # repeat the step for each value
+      critical: true                         # with keep_going: stop the run when this step fails
     - wait: 2
 Cleanups always run (reverse order), also when a step fails or the run is interrupted.
+Generated recipes (recipes/lifecycle-*.yaml) come from catalog/lifecycles.yaml: `rtpe-qa recipe generate`.
 """
 
 from __future__ import annotations
@@ -88,6 +94,7 @@ class RecipeRun:
     context: dict[str, Any] = field(default_factory=dict)
     results: list[StepResult] = field(default_factory=list)
     cleanups: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    contract_warnings: list[tuple[str, list[str]]] = field(default_factory=list)
 
     # ------------------------------------------------------------------ templating
 
@@ -126,9 +133,10 @@ class RecipeRun:
 
     def run(self) -> list[StepResult]:
         self.start()
+        keep_going = bool(self.recipe.get("keep_going"))
         try:
             for step in self.recipe["steps"]:
-                if not self._run_step(step):
+                if not self._run_step(step) and (not keep_going or step.get("critical")):
                     break
         finally:
             self._run_cleanups()
@@ -164,10 +172,10 @@ class RecipeRun:
         name = step.get("id") or step["call"]
         try:
             planned = self._plan(step)
+            expect = self.render(step.get("expect") or {})
         except (GuardError, RecipeError, KeyError, Exception) as exc:  # noqa: BLE001 - report every refusal
             self.results.append(StepResult(name, step.get("call", ""), "", None, 0.0, False, f"refused: {exc}", is_cleanup))
             return False
-        expect = step.get("expect") or {}
         if not self.live:
             self.results.append(StepResult(name, step["call"], planned.describe(), None, 0.0, True, "planned", is_cleanup))
             self._dry_captures(step, planned)
@@ -176,7 +184,7 @@ class RecipeRun:
             return True
         retry = step.get("retry") or {}
         attempts = int(retry.get("attempts", 1))
-        detail, status, elapsed, ok = "", None, 0.0, False
+        detail, status, elapsed, ok, passed_expect = "", None, 0.0, False, False
         for attempt in range(1, attempts + 1):
             try:
                 res = self.client.call(planned, max_chars=400)
@@ -186,24 +194,37 @@ class RecipeRun:
                 status, elapsed = res.status, res.elapsed_ms
                 problems = check_expect(expect, res, default_status=_default_status(planned))
                 if not problems:
-                    ok = True
-                    self._captures(step, res.data)
+                    passed_expect = ok = True
                     detail = f"attempt {attempt}" if attempt > 1 else ""
+                    try:
+                        self._captures(step, res.data)
+                    except RecipeError as exc:  # the object exists (its cleanup is registered) but the step failed
+                        ok = False
+                        detail = (detail + "; " if detail else "") + str(exc)
+                    if self.recipe.get("contract") and not is_cleanup:
+                        drift = check_response_contract(planned, res)
+                        if drift:
+                            self.contract_warnings.append((name, drift))
+                            detail = (detail + "; " if detail else "") + "contract: " + "; ".join(drift[:3])
                     break
                 detail = "; ".join(problems) + f" | {res.body[:200]}"
             if attempt < attempts:
                 time.sleep(float(retry.get("delay_s", 2)))
         self.results.append(StepResult(name, step["call"], planned.url, status, elapsed, ok, detail, is_cleanup))
-        if ok and step.get("cleanup") and not is_cleanup:
+        if passed_expect and step.get("cleanup") and not is_cleanup:
             self.cleanups.append((f"cleanup {name}", step["cleanup"]))
         return ok
 
     def _captures(self, step: dict[str, Any], data: Any) -> None:
         for var, expr in (step.get("capture") or {}).items():
-            try:
-                self.context[var] = extract(data, expr)
-            except Unresolved as exc:
-                raise RecipeError(f"capture {var} ({expr}): {exc}") from exc
+            options = [str(self.render(o)) for o in (expr if isinstance(expr, list) else [expr])]  # first that resolves wins
+            for i, option in enumerate(options):
+                try:
+                    self.context[var] = extract(data, option)
+                    break
+                except Unresolved as exc:
+                    if i == len(options) - 1:
+                        raise RecipeError(f"capture {var} ({' | '.join(options)}): {exc}") from exc
 
     def _dry_captures(self, step: dict[str, Any], planned: PlannedCall) -> None:
         for var in (step.get("capture") or {}):
@@ -222,6 +243,15 @@ def _default_status(planned: PlannedCall) -> tuple[int, ...]:
     from .openapi import success_statuses
 
     return success_statuses(planned.operation)
+
+
+def check_response_contract(planned: PlannedCall, res: Any) -> list[str]:
+    """Differences between a 2xx JSON response and the spec (reported as warnings, never as failures)."""
+    from .schema import check_response
+
+    if not 200 <= res.status < 300 or res.data is None:
+        return []
+    return check_response(planned.operation, res.status, res.data)
 
 
 def check_expect(expect: dict[str, Any], res: Any, *, default_status: tuple[int, ...]) -> list[str]:
@@ -270,6 +300,9 @@ def summarize(run: RecipeRun) -> str:
     lines.append(
         f"\n{sum(r.ok for r in main)}/{len(main)} steps ok, {sum(r.ok for r in clean)}/{len(clean)} cleanups ok."
     )
+    if run.contract_warnings:
+        lines.append(f"{len(run.contract_warnings)} responses differ from the spec (contract warnings, not failures): "
+                     + ", ".join(step for step, _ in run.contract_warnings[:10]))
     if run.live and any(not r.ok for r in clean):
         lines.append("A cleanup failed: objects of this run may remain. Their names carry the run tag; re-run the cleanup.")
     return "\n".join(lines)

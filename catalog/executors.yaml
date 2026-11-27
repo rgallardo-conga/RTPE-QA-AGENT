@@ -77,9 +77,13 @@ k6_modern_runner:
     get-data:        {file: scenarios/high/get-rtpe-data.js, writes: false, types: [load]}
     smoke:           {file: scenarios/smoke/smoke-test.js, writes: true, own_data: true, cleanup: self, types: [smoke, e2e]}
     smoke-cleanup:   {file: scenarios/smoke/delete-smoke-data.js, writes: true, own_data: true, types: [e2e], role: cleanup}
-    high-create:     {file: scenarios/high/create-rtpe-data.js, writes: true, own_data: true, suite: performance, cleanup: high-delete, types: [load]}
+    # high-create/high-delete mass-create and mass-delete their own data under load. CLAUDE.md rule 7 would put them
+    # on an EC account; the user decided to keep them on the default account (rule7_exception). Do not raise it again.
+    high-create:     {file: scenarios/high/create-rtpe-data.js, writes: true, own_data: true, suite: performance, cleanup: high-delete, types: [load],
+                      rule7_exception: {by: user, date: 2026-11-27, decision: "keep on the default account; not EC-only"}}
     high-evaluate:   {file: scenarios/high/evaluate-price-items.js, writes: false, suite: performance, types: [load, performance]}
-    high-delete:     {file: scenarios/high/delete-rtpe-data.js, writes: true, own_data: true, suite: performance, types: [load], role: cleanup}
+    high-delete:     {file: scenarios/high/delete-rtpe-data.js, writes: true, own_data: true, suite: performance, types: [load], role: cleanup,
+                      rule7_exception: {by: user, date: 2026-11-27, decision: "keep on the default account; not EC-only"}}
     heavy-create:    {file: scenarios/heavy/create-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}, cleanup: heavy-delete, types: [load]}
     heavy-evaluate:  {file: scenarios/heavy/evaluate-price-items.js, writes: false, suite: heavy, env: {PROFILE: heavy}, types: [load, performance]}
     heavy-delete:    {file: scenarios/heavy/delete-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}, types: [load], role: cleanup}
