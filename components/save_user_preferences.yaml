@@ -11,4 +11,4 @@ destructive: false
 prod_safe: false
 cleanup: delete_user_preferences
 executor:
-  call: prontoui.saveUserData
+  recipe: lifecycle-user-data

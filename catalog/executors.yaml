@@ -72,11 +72,15 @@ k6_modern_runner:
   region_value: {staging: staging, qa1s1: staging, us0s1: us1-preview, eu0s1: eu1-preview, us1s1: us1, eu1s1: eu1, au1s1: au1}
   # RESOURCE_PREFIX names the objects of a run (the agent sets it to the run tag for scenarios with own_data).
   forbidden_env: [ALLOW_HOST_OVERRIDE, LOGIN_HOST_OVERRIDE, REALM_FRAGMENT_OVERRIDE, SERVICE_HOST_TEMPLATE_OVERRIDE, PRIVATE_KEY_PATH, DRY_RUN, RESOURCE_PREFIX]
+  forbidden_env_pattern: '(?i)(NAMES?|CODE|PREFIX)$'   # variables that name objects never come from --env
+  # A delete scenario runs only as the cleanup of its create in the same invocation; --run-tag (an earlier run's prefix)
+  # only for scenarios that read (user decision 2026-11-27: objects of earlier runs are existing data, never deleted).
   scenarios:   # types: catalog/test-types.yaml (matrix and `rtpe-qa test`); role cleanup = deletes what a create left
     health:          {file: scenarios/read-only/service-health-check.js, writes: false, types: [smoke]}
     get-data:        {file: scenarios/high/get-rtpe-data.js, writes: false, types: [load]}
     smoke:           {file: scenarios/smoke/smoke-test.js, writes: true, own_data: true, cleanup: self, types: [smoke, e2e]}
-    smoke-cleanup:   {file: scenarios/smoke/delete-smoke-data.js, writes: true, own_data: true, types: [e2e], role: cleanup}
+    smoke-cleanup:   {file: scenarios/smoke/delete-smoke-data.js, writes: true, own_data: true, types: [e2e], role: cleanup,
+                      blocked: "deletes the smoke data of an earlier run (objects of earlier runs are existing data, user decision 2026-11-27); smoke cleans up in its own teardown"}
     # high-create/high-delete mass-create and mass-delete their own data under load. CLAUDE.md rule 7 would put them
     # on an EC account; the user decided to keep them on the default account (rule7_exception). Do not raise it again.
     high-create:     {file: scenarios/high/create-rtpe-data.js, writes: true, own_data: true, suite: performance, cleanup: high-delete, types: [load],
@@ -90,15 +94,23 @@ k6_modern_runner:
 
 playwright_runner:
   accounts_by_realm: {staging: [rtpe-ec, smoke-test], qa1s1: [company-p, smoke-test]}   # env.ts REALM_RULES
-  forbidden_env: [PRIVATE_KEY]
+  forbidden_env: [PRIVATE_KEY, CODE, CURR_NAME, DIM_NAME, LOOKUPS_NAME, PM_NAME, UOM_NAME, CATEGORY_NAME, VOLUME_CATEGORY_NAME, MASS_CATEGORY_NAME]
+  forbidden_env_pattern: '(?i)(NAMES?|CODE|PREFIX)$'   # variables that name objects never come from --env
   groups:
     verify:  "tests/api/e2e/verify-*.spec.ts"
     gateway: "tests/api/e2e/rtpe-*-gateway.spec.ts"
     load:    "tests/api/e2e/load-*.spec.ts"
     delete:  "tests/api/e2e/delete-*.spec.ts"
+  # Never run (the groups run their files minus these): they change tenant-wide UoM configuration or objects with fixed
+  # names that may exist before the run (user decision 2026-11-27: the agent only deletes what it creates in the run).
+  excluded_specs:
+    tests/api/e2e/load-uom-data.spec.ts: "imports the standard UoMs into the tenant (tenant-wide) and creates the fixed categories Volume and Mass"
+    tests/api/e2e/load-prod-uoms-data.spec.ts: "PUT /configure/unit/product-dimension: overwrites the tenant's product-dimension configuration"
+    tests/api/e2e/delete-uom-data.spec.ts: "deletes the fixed categories Volume and Mass and DELETE /configure/unit/product-dimension (tenant-wide)"
   writes: {verify: false, gateway: false, load: true, delete: true}
   types: {verify: [functional], gateway: [functional], load: [e2e], delete: [e2e]}
-  # CODE names the data of a run: the agent passes the run tag. load creates the data and delete (always run after
-  # load, same CODE) removes it; verify and gateway read it, so they run after load or with --code of that run.
+  # CODE names the data of a run: the agent passes a new run tag. load creates the data and delete (always run after
+  # load in the same invocation, same CODE) removes it; verify and gateway read it, after load or with --code of an
+  # earlier run (read-only). delete never runs alone.
   cleanup: {load: delete}
   reads_code: [verify, gateway]

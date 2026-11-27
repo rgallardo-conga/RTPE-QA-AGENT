@@ -82,7 +82,7 @@ def test_unknown_and_missing_params_refused():
 
 def test_writes_need_tag_and_ownership():
     no_tag = _client(tag=None)
-    with pytest.raises(GuardError, match="run tag is required"):
+    with pytest.raises(GuardError, match="runs inside a recipe"):
         no_tag.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
     client = _client()
     client.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
@@ -99,11 +99,39 @@ def test_writes_need_tag_and_ownership():
 
 
 def test_created_ids_become_owned(key_path):
-    client = _client(key_path=key_path)
-    planned = client.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
-    client.call(planned)
-    assert "11111111-1111-1111-1111-111111111111" in client.owned_ids
+    """Only a create call's own object counts: one object whose name carries this run's tag. Ids echoed by other writes,
+    by list responses or by creates of objects without the tag never become deletable."""
+    replies = {"/api/dimensions": {"id": "11111111-1111-1111-1111-111111111111", "name": f"{TAG}_D"},
+               f"/api/dimensions/name/{TAG}_D/aspects": {"id": "22222222-2222-2222-2222-222222222222", "name": "L1"},
+               f"/api/table/name/{TAG}_L": {"id": "33333333-3333-3333-3333-333333333333", "name": "LOOKUP1"},
+               f"/api/dimensions/name/{TAG}_D/nodes/batch": [{"id": "44444444-4444-4444-4444-444444444444", "name": f"{TAG}_X"}]}
+
+    def handler(request):
+        if request.url.path == "/api/login/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t" * 40, "expires_in": 7200})
+        return httpx.Response(200, json=replies[request.url.path])
+
+    client = _client(key_path=key_path, handler=handler)
+    client.call(client.plan("dimension", "createDimension", body={"name": f"{TAG}_D"}))
+    client.call(client.plan("dimension", "createAspect_1", path={"dimName": f"{TAG}_D"}, body={"name": "L1"}))
+    client.call(client.plan("lookup", "updateTableMetadataByName", path={"table-name": f"{TAG}_L"}, body={"columns": []}))
+    client.call(client.plan("dimension", "createDimensionNodesBatch_5", path={"dimName": f"{TAG}_D"}, body={"nodes": []}))
+    assert client.owned_ids == {"11111111-1111-1111-1111-111111111111"}
     client.plan("dimension", "createDimensionNode_2", path={"dimID": "11111111-1111-1111-1111-111111111111"}, body={"name": "1"})
+    with pytest.raises(ProtectedDataError, match="not returned by a create call of this run"):
+        client.plan("lookup", "deleteTableMetadataByID", path={"table-id": "33333333-3333-3333-3333-333333333333"})
+
+
+def test_a_reused_run_tag_only_reads():
+    client = _client(tag=None)
+    client.guard = DataGuard(TAG, reused=True)
+    client.plan("dimension", "getDimensionMetadata_1", path={"dimName": f"{TAG}_D"})
+    for kwargs in ({"body": {"name": f"{TAG}_D"}},):
+        with pytest.raises(ProtectedDataError, match="not created by this run|passed in"):
+            client.plan("dimension", "createDimension", **kwargs)
+    with pytest.raises(ProtectedDataError, match="passed in"):
+        client.plan("dimension", "deleteDimension_1", path={"dimName": f"{TAG}_D"})
+    assert not DataGuard(TAG, reused=True).owns(f"{TAG}_D")
 
 
 def test_bulk_disruptive_and_nonsafe_refused():
@@ -131,11 +159,16 @@ def test_dry_run_http_backstop():
 def test_cli_ops_call_and_coverage(capsys):
     assert cli.main(["ops", "--service", "evaluation", "--kind", "read"], env={}) == 0
     assert "operations" in capsys.readouterr().out
-    assert cli.main(["call", "--realm", "qa2", "dimension", "createDimension", "--body", json.dumps({"name": f"{TAG}_D"}), "--run-tag", TAG], env={}) == 0
+    assert cli.main(["call", "--realm", "qa2", "dimension", "getDimensionMetadata_1", "--path", "dimName=DIM1"], env={}) == 0
     assert "Guards passed" in capsys.readouterr().out
-    assert cli.main(["call", "--realm", "qa2", "dimension", "createDimension", "--body", '{"name":"DIM1"}', "--run-tag", TAG, "--service-account", "control-developers"], env={}) == 2
-    assert "Refused" in capsys.readouterr().err
-    assert cli.main(["call", "--realm", "qa2", "lookup", "getTables" if False else "truncateTable", "--path", "table-id=x", "--path", "columnSpec=y", "--run-tag", TAG], env={}) == 2
+    # call only reads: no writes or deletes, no way to claim ownership of an id or to reuse a tag
+    assert cli.main(["call", "--realm", "qa2", "dimension", "createDimension", "--body", json.dumps({"name": f"{TAG}_D"})], env={}) == 2
+    assert "only reads" in capsys.readouterr().err
+    assert cli.main(["call", "--realm", "qa2", "dimension", "deleteDimension_1", "--path", f"dimName={TAG}_D"], env={}) == 2
+    capsys.readouterr()
+    for flag in (["--owned-id", "x"], ["--run-tag", TAG]):
+        with pytest.raises(SystemExit):
+            cli.main(["call", "--realm", "qa2", "dimension", "deleteDimension", "--path", "dimID=x", *flag], env={})
     capsys.readouterr()
     assert cli.main(["coverage"], env={}) == 0
     assert "TOTAL" in capsys.readouterr().out

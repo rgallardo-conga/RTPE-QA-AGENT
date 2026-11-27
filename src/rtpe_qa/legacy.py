@@ -4,10 +4,12 @@
   with --live.
 - Credentials only through the child environment: PRIVATE_KEY (the path from PRIVATE_KEY_PATH; the scripts open it)
   or TOKEN (an access token the agent requests at run time). Never on the command line, never printed.
-- catalog/executors.yaml destructive_scripts: bulk_never is always refused; by_code_only runs only with
-  CODE = the current run tag; modifies_existing_data only when every name comes from CODE (objects of this run).
-- Objects are named from CODE = run tag (QA<yyyymmddHHMM><4>), so writes can never hit a cataloged dataset;
-  the scripts' naming variables (DIM_NAME, PRICING_METHOD, ...) cannot be overridden.
+- catalog/executors.yaml destructive_scripts: bulk_never is always refused; by_code_only runs only as the cleanup of a
+  creator in the same invocation, with that invocation's new CODE; modifies_existing_data only when every name comes
+  from CODE (objects of this run). A writer whose naming variables default to fixed names is refused (name_problem).
+- Objects are named from CODE = a new run tag (QA<yyyymmddHHMM><4>), so writes can never hit a cataloged dataset;
+  the scripts' naming variables (DIM_NAME, PRICING_METHOD, ...) cannot be overridden. --run-tag of an earlier run is
+  only for scripts that read (user decision 2026-11-27: objects of earlier runs are existing data).
 - The cleanup of every creator runs at the end, in reverse order, also when a step fails.
 - Script facts (operations, env, hosts) come from catalog/suite-routes.yaml (rtpe-qa inventory); classification
   and guard data from catalog/legacy-k6.yaml.
@@ -96,6 +98,26 @@ def flows() -> dict[str, list[str]]:
     return {name: list(steps) for name, steps in (_catalog().get("flows") or {}).items()}
 
 
+def blocked_flows() -> dict[str, str]:
+    return dict(_catalog().get("blocked_flows") or {})
+
+
+def name_problem(script: Script) -> str | None:
+    """Why a writer's objects are not named from CODE (None when they are). From the scan: CODE must be read and every
+    object-naming variable must default to a CODE-built name (name_env), else the script would write or delete
+    objects with fixed names, i.e. existing data."""
+    if not script.writes:
+        return None
+    if script.code not in ("sets", "reads"):
+        return "its object names do not come from CODE"
+    if "CODE" not in (script.facts.get("env") or ()):
+        return "it never reads CODE, so its object names cannot come from the run tag"
+    literal = sorted(v for v, kind in (script.facts.get("name_env") or {}).items() if kind == "literal")
+    if literal:
+        return f"its object names come from {', '.join(literal)} with a fixed default, not from CODE"
+    return None
+
+
 def root() -> Path:
     return inventory.root_of("k6_legacy")
 
@@ -114,6 +136,8 @@ def resolve_names(items: list[str]) -> list[str]:
     known, named_flows = scripts(), flows()
     out: list[str] = []
     for item in items:
+        if item in blocked_flows():
+            raise GuardError(f"Flow {item} is blocked: {blocked_flows()[item]} (catalog/legacy-k6.yaml).")
         if item in named_flows:
             out.extend(named_flows[item])
             continue
@@ -154,8 +178,9 @@ def check_script(script: Script, target: Target) -> list[str]:
         raise ProtectedDataError(f"{script.name} deletes or rewrites whole collections: never run (destructive_scripts.bulk_never).")
     if kind == "modifies_existing_data" and script.code not in ("sets", "reads"):
         raise ProtectedDataError(f"{script.name} modifies objects it cannot prove it owns (no CODE): refused.")
-    if script.writes and script.code not in ("sets", "reads"):
-        raise ProtectedDataError(f"{script.name} writes objects whose names do not come from CODE: refused.")
+    problem = name_problem(script)
+    if problem:
+        raise ProtectedDataError(f"{script.name} refused: {problem} (it would write or delete existing objects).")
     if script.credential is None:
         raise GuardError(f"{script.name} takes no credential from the environment: refused.")
     if script.writes and target.tier != "safe":
@@ -234,20 +259,29 @@ class LegacyPlan:
 
 
 def _exec_plan(script: Script, target: Target, run_tag: str, extra: Mapping[str, str]) -> ExecPlan:
+    from .executors import _output_env, output_dir
+
     env = {"CLOUD": target.cloud, "REALM": target.realm, "NAMESPACE": target.namespace,
            "SERVICE_ACCOUNT_ID": target.service_account.id}
     if script.code:
         env["CODE"] = run_tag
     env.update(extra)
+    out = output_dir(run_tag)
+    env.update(_output_env(out))
     if script.credential == "key":
         secret = {"PRIVATE_KEY": "path of the signing key, from PRIVATE_KEY_PATH"}
     else:
         service = (script.credential or "").partition(":")[2]
         secret = {"TOKEN": f"{service} access token requested at run time"}
-    return ExecPlan("k6-legacy", str(root()), ["k6", "run", script.name], env, secret, script.writes)
+    # k6 runs from the agent's outputs folder with the absolute script path: open() and imports resolve next to the
+    # script, anything the script writes (handleSummary) lands under runs/ (user decision 2026-11-27)
+    return ExecPlan("k6-legacy", str(out), ["k6", "run", str(root() / script.name)], env, secret, script.writes, str(out))
 
 
 def plan(target: Target, items: list[str], *, run_tag: str | None = None, extra: Mapping[str, str] | None = None) -> LegacyPlan:
+    """run_tag: CODE of an earlier run, only for scripts that read its data. Writers and cleanups always run with the new
+    CODE of this invocation; a cleanup runs only as the cleanup of a creator in the same invocation (user decision
+    2026-11-27: objects of earlier runs are existing data, never written or deleted)."""
     names = resolve_names(items)
     known = scripts()
     reused = run_tag is not None
@@ -259,28 +293,34 @@ def plan(target: Target, items: list[str], *, run_tag: str | None = None, extra:
     created = False
     steps: list[str] = []
     cleanups: list[str] = []  # registration order; run in reverse
+    explicit: list[str] = []
     for name in names:
         script = known[name]
         notes += [f"{name}: {n}" for n in check_script(script, target)]
-        if script.role == "cleanup":  # listed explicitly: still runs in the always-run phase
-            if not (created or reused):
-                raise GuardError(f"{name} deletes the objects of one run: pass --run-tag of the run whose data it must delete.")
-            if name not in cleanups:
-                cleanups.append(name)
+        if reused and script.writes:
+            raise GuardError(f"{name} writes or deletes data, so it never takes --run-tag: objects of earlier runs are "
+                             "existing data; it runs with the new CODE of its invocation (user decision 2026-11-27).")
+        if script.role == "cleanup":  # listed explicitly: allowed only as the cleanup of a creator of this invocation
+            explicit.append(name)
             continue
         if script.code == "sets":
             created = True
-        if script.code == "reads" and not (created or reused):
+        if script.code == "reads" and not created and (script.writes or not reused):
             raise GuardError(
-                f"{name} uses data created with the same CODE. Run it after its creator (e.g. a flow: "
-                f"{', '.join(f for f, flow in flows().items() if name in flow) or 'see catalog/legacy-k6.yaml'}) "
-                "or pass --run-tag of the run that created the data."
+                f"{name} uses data created with the same CODE. Run it after its creator in the same invocation (a flow: "
+                f"{', '.join(f for f, flow in flows().items() if name in flow) or 'see catalog/legacy-k6.yaml'})"
+                + ("." if script.writes else " or, to read an earlier run's data, with --run-tag of that run.")
             )
         if script.data == "own" and not script.cleanup:
             raise GuardError(f"{name} creates data and has no cleanup script: refused (the agent always cleans up).")
         if script.cleanup and script.cleanup != "self" and script.cleanup not in cleanups:
             cleanups.append(script.cleanup)
         steps.append(name)
+    for name in explicit:
+        if name not in cleanups:
+            creators = sorted(n for n, s in known.items() if s.cleanup == name)
+            raise GuardError(f"{name} deletes data: it runs only as the cleanup of {', '.join(creators) or 'its creator'} in the "
+                             "same invocation (same new CODE). Objects of earlier runs are existing data: never deleted.")
     for name in cleanups:
         notes += [f"{name}: {n}" for n in check_script(known[name], target)]
     if not steps and not cleanups:
@@ -296,9 +336,14 @@ def run(plan_: LegacyPlan, env: Mapping[str, str], *, token_for=None, k6: str = 
     """Run the steps (stop at the first failure), then every cleanup. Returns the worst exit code."""
     if shutil.which(k6) is None:
         raise GuardError("k6 is not installed or not on PATH.")
-    folder = (plan_.steps or plan_.cleanups)[0].cwd
-    if not Path(folder).is_dir():
-        raise GuardError(f"Legacy k6 folder not found: {folder}")
+    if not root().is_dir():
+        raise GuardError(f"Legacy k6 folder not found: {root()}")
+    from .report import runs_dir
+
+    for step in plan_.steps + plan_.cleanups:
+        if not Path(step.out_dir).resolve().is_relative_to(runs_dir().resolve()):
+            raise GuardError(f"k6 outputs must stay under {runs_dir()} (user decision 2026-11-27), got {step.out_dir}.")
+        (Path(step.out_dir) / "tmp").mkdir(parents=True, exist_ok=True)
     key_path = env.get("PRIVATE_KEY_PATH")
     if any("PRIVATE_KEY" in s.secret_env for s in plan_.steps + plan_.cleanups) and not key_path:
         raise GuardError("PRIVATE_KEY_PATH is not set.")
@@ -335,7 +380,9 @@ def format_list() -> str:
             f"suite={script.suite} data={script.data}" + (f" code={script.code}" if script.code else "")
             + (f" dataset={script.dataset}" if script.cataloged_dataset else ""))
         lines.append(f"{name:<74} {','.join(script.types) or '-':<22} {len(script.ops):>2} ops  {status}")
-    lines.append("\nFlows (one CODE, cleanups always run at the end):")
+    lines.append("\nFlows (one new CODE, cleanups always run at the end):")
     for name, steps in flows().items():
         lines.append(f"  {name:<22} {' -> '.join(steps)}")
+    for name, why in blocked_flows().items():
+        lines.append(f"  {name:<22} BLOCKED: {why}")
     return "\n".join(lines)

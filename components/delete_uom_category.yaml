@@ -11,5 +11,4 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
-  call: uom.DeleteCategory
-  playwright: tests/api/e2e/delete-uom-data.spec.ts
+  recipe: lifecycle-uom-units

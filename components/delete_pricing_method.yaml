@@ -12,7 +12,4 @@ prod_safe: false
 cleanup: null
 executor:
   recipe: e2e-mini#create_method.cleanup
-  call: evaluation.deleteByName
-  k6_modern: smoke-cleanup
-  k6_legacy: RTPE/delete-evaluation-data.js
   playwright: tests/api/e2e/delete-evaluation-data.spec.ts

@@ -7,7 +7,6 @@ route match the operation's template. `--scan` greps URL path literals in k6/Pla
 
 from __future__ import annotations
 
-import fnmatch
 import re
 from collections import defaultdict
 from dataclasses import dataclass
@@ -296,19 +295,24 @@ def assets() -> tuple[Asset, ...]:
     for name, sc in ex["k6_modern_runner"]["scenarios"].items():
         out.append(Asset(f"k6:{name}", "k6", tuple(sc.get("types") or ()), frozenset((modern.get(sc["file"]) or {}).get("ops") or ()),
                          suite=executors.k6_scenario_suite(name), writes=bool(sc.get("writes")), role=sc.get("role"),
-                         source=f"RTPEPerformanceTestSuite/k6/{sc['file']}"))
+                         blocked=sc.get("blocked"), source=f"RTPEPerformanceTestSuite/k6/{sc['file']}"))
     for script in legacy.scripts().values():
         out.append(Asset(f"legacy:{script.name}", "legacy", script.types, frozenset(script.ops), suite=script.suite,
                          dataset=script.dataset, writes=script.writes, blocked=script.blocked, role=script.role,
                          source=f"tools/k6/{script.name}"))
     pw = ex["playwright_runner"]
     specs = inventory.entries("playwright")
-    for group, pattern in pw["groups"].items():
-        files = sorted(f for f in specs if fnmatch.fnmatch(f, pattern))
+    for group in pw["groups"]:
+        files = executors.playwright_files(group)
         out.append(Asset(f"pw:{group}", "playwright", tuple((pw.get("types") or {}).get(group) or ()),
                          frozenset(op for f in files for op in specs[f].get("ops", [])), suite="e2e" if pw["writes"][group] else "smoke",
                          writes=bool(pw["writes"][group]), role="cleanup" if group == "delete" else None,
-                         source=f"RTPE-API-Test-Suite/{pattern}"))
+                         source=f"RTPE-API-Test-Suite/{pw['groups'][group]}"))
+    excluded = executors.playwright_excluded()
+    if excluded:
+        out.append(Asset("pw:excluded-specs", "playwright", ("e2e",), frozenset(op for f in excluded for op in specs.get(f, {}).get("ops", [])),
+                         suite="e2e", writes=True, blocked="tenant-wide UoM configuration and fixed names (playwright_runner.excluded_specs)",
+                         source="RTPE-API-Test-Suite/" + ", ".join(sorted(f.rsplit("/", 1)[-1] for f in excluded))))
     known = {o.key for o in openapi.load_operations()}
     for asset in out:
         unknown = sorted(asset.ops - known)

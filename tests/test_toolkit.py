@@ -141,7 +141,8 @@ def _ok_server(fail_on=None):
         if request.url.path.endswith("/nodes/name/2"):
             return httpx.Response(200, json={"name": "2"})
         status = 201 if request.method == "POST" and request.url.path.endswith(("/dimensions", "/aspects", "/table", "/method")) else 200
-        return httpx.Response(status, json={"id": f"id-{len(seen)}"})
+        sent = json.loads(request.content) if request.content and request.content[:1] == b"{" else {}
+        return httpx.Response(status, json={"id": f"id-{len(seen)}", "name": sent.get("name", "x")})  # a create echoes its name
 
     return handler, seen
 
@@ -172,7 +173,11 @@ def test_recipes_dry_run_and_dataset_rules(capsys):
         assert cli.main(["recipe", "run", name, "--realm", "qa2"], env={}) == 0, capsys.readouterr()
     capsys.readouterr()
     assert cli.main(["recipe", "run", "dataset1-functional", "--realm", "qa2", "--service-account", "smoke-test"], env={}) == 2
+    assert cli.main(["recipe", "run", "e2e-mini", "--realm", "qa2", "--run-tag", TAG], env={}) == 2  # writers never reuse a tag
+    assert "existing data" in capsys.readouterr().err
     assert cli.main(["recipe", "list"], env={}) == 0
+    with pytest.raises(SystemExit):  # the security probes always use the tag their run creates
+        cli.main(["security", "--realm", "qa2", "--operations", "--run-tag", TAG], env={})
 
 
 def test_every_recipe_call_exists():
@@ -274,7 +279,8 @@ def test_k6_suite_plan_and_guards():
     assert plan.env["CLOUD"] == "pros" and plan.env["REALM"] == "staging" and plan.env["DRY_RUN"] == "true"
     assert "PRIVATE_KEY_PATH" not in plan.env and "PRIVATE_KEY_PATH" in plan.secret_env
     t1 = resolve_target("qa1", suite="performance", env={})
-    assert executors.k6_suite_plan(t1, "high-evaluate", live=True).env == {**executors.k6_suite_plan(t1, "high-evaluate", live=True).env, "CLOUD": "conga", "REALM": "staging"}
+    assert executors.k6_suite_plan(t1, "high-evaluate", live=True, out_id=TAG).env == {
+        **executors.k6_suite_plan(t1, "high-evaluate", live=True, out_id=TAG).env, "CLOUD": "conga", "REALM": "staging"}
     with pytest.raises(GuardError, match="EC account"):
         executors.k6_suite_plan(t, "heavy-create", live=False)
     with pytest.raises(GuardError, match="not allowed"):
@@ -283,12 +289,13 @@ def test_k6_suite_plan_and_guards():
     assert executors.k6_suite_plan(ec, "heavy-create", live=False).env["PROFILE"] == "heavy"
 
 
-def test_playwright_accounts():
+def test_playwright_accounts(monkeypatch):
+    monkeypatch.setattr(executors, "playwright_installed", lambda: True)
     t = resolve_target("qa2", suite="smoke", env={})
     with pytest.raises(GuardError, match="only accepts"):
-        executors.playwright_plan(t, "verify", code="QABCD")
+        executors.playwright_plan(t, "verify", code=TAG)
     ec = resolve_target("qa2", suite="heavy", service_account="rtpe-ec", env={})
-    plan = executors.playwright_plan(ec, "verify", code="QABCD")
+    plan = executors.playwright_plan(ec, "verify", code=TAG)
     assert plan.env["REALM"] == "staging" and plan.env["SA_ID"].startswith("139327cd") and "PRIVATE_KEY" not in plan.env
 
 
@@ -329,7 +336,8 @@ def test_coverage_columns(capsys):
     assert "sweep" in capsys.readouterr().out
 
 
-def test_cli_dry_runs(capsys):
+def test_cli_dry_runs(capsys, monkeypatch):
+    monkeypatch.setattr(executors, "playwright_installed", lambda: True)  # node_modules may be missing on this machine
     assert cli.main(["sweep", "--realm", "qa2", "--service", "evaluation"], env={}) == 0
     assert "GETs planned" in capsys.readouterr().out
     assert cli.main(["security", "--realm", "qa2"], env={}) == 0

@@ -116,12 +116,20 @@ def _load_rates(ctx: dict, asset: Asset, test_type: str) -> list[str]:
 
 
 def _legacy_items(asset: Asset, ctx: dict) -> list[str]:
+    """What to run for a legacy script: a cleanup script runs with its creator (same invocation, same new CODE); a
+    script that uses data created with the same CODE runs inside a flow, unless it only reads an earlier run's data."""
     name = asset.id.removeprefix("legacy:")
-    script = legacy.scripts()[name]
-    if script.role == "cleanup" or (script.code == "reads" and not ctx.get("run_tag")):
+    known = legacy.scripts()
+    script = known[name]
+    wanted = {name}
+    if script.role == "cleanup":
+        wanted = {n for n, s in known.items() if s.cleanup == name} or {name}
+    if script.role == "cleanup" or (script.code == "reads" and (script.writes or not ctx.get("run_tag"))):
         for flow, steps in legacy.flows().items():
-            if name in steps:
+            if wanted & set(steps):
                 return [flow]
+        if script.role == "cleanup":
+            return sorted(wanted)
     return [name]
 
 
@@ -140,6 +148,10 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
     choice = Choice(asset, [], len(asset.ops & keys))
     kind, name = asset.kind, asset.id.split(":", 1)[-1]
     dataset = ctx.get("dataset")
+    if ctx.get("run_tag") and asset.writes:
+        choice.problem = ("writes or deletes data, so it always runs with the run tag it creates; --run-tag (an earlier "
+                          "run's) only selects data to read (user decision 2026-11-27).")
+        return choice
     if dataset and asset.id not in DATASET_AGNOSTIC and asset.dataset != dataset:
         choice.problem = f"does not read {dataset} (it uses {asset.dataset or 'its own data'})."
         return choice
@@ -152,8 +164,7 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                 choice.argv += ["--service", ctx["service"]] + (["--operation", ctx["operation"]] if ctx.get("operation") else [])
             if asset.id == "security-operations":
                 choice.argv = ["security", "--operations", "--service", ctx["service"]] + (
-                    ["--operation", ctx["operation"]] if ctx.get("operation") else []) + (
-                    ["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
+                    ["--operation", ctx["operation"]] if ctx.get("operation") else [])
                 choice.notes.append("no probe carries a valid token; every name, id and body string carries the run tag")
             choice.target = _resolve(ctx, env, suite=suite, dataset=dataset or ds)
             choice.dataset = dataset or ds
@@ -363,8 +374,8 @@ def _suggestions(plan: TestPlan, ctx: dict) -> list[str]:
         if kind == "read":
             out.append(f"closest option, one guarded request: rtpe-qa call --realm {realm} {op.service} {op.operation_id} {path_args}".rstrip())
         else:
-            out.append(f"closest option, one guarded write: rtpe-qa run-tag, then rtpe-qa call --realm {realm} {op.service} "
-                       f"{op.operation_id} {path_args} --body-file <file.json> --run-tag <tag> (objects must carry the tag)".replace("  ", " "))
+            out.append("closest option, a write: add a recipe step (it creates its own objects and deletes them in the same "
+                       "run); `rtpe-qa call` only reads (user decision 2026-11-27)")
         out.append(f"to add a test: rtpe-qa example {op.service} {op.operation_id} (body skeleton from the spec), then a step in "
                    "recipes/*.yaml (cleanups always run)")
         if plan.test_type == "contract" and op.method != "GET":

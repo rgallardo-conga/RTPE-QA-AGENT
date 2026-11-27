@@ -11,5 +11,5 @@ destructive: false
 prod_safe: false
 cleanup: delete_dimension
 executor:
-  call: dimension.upsertDimensionIndexV2_1
+  recipe: lifecycle-dimension-index
   k6_modern: smoke

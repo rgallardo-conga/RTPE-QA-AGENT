@@ -12,7 +12,5 @@ prod_safe: false
 cleanup: delete_currency
 executor:
   recipe: e2e-mini#create_currency
-  call: conversion.upsertCurrencyOne
   k6_modern: smoke
-  k6_legacy: RTPE/create-conversion-data.js
   playwright: tests/api/e2e/load-currency-conversions.spec.ts

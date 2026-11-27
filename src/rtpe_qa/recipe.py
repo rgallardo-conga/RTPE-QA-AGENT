@@ -227,11 +227,13 @@ class RecipeRun:
                         raise RecipeError(f"capture {var} ({' | '.join(options)}): {exc}") from exc
 
     def _dry_captures(self, step: dict[str, Any], planned: PlannedCall) -> None:
+        from .generic import is_create
+
         for var in (step.get("capture") or {}):
             placeholder = f"DRYRUN-{step.get('id', 'step')}-{var}"
             self.context[var] = placeholder
-            if planned.kind != "read":
-                self.client.owned_ids.add(placeholder)  # an id returned by our own create
+            if is_create(planned.operation):
+                self.client.owned_ids.add(placeholder)  # stands for the id this run's create returns
 
     def _run_cleanups(self) -> None:
         while self.cleanups:

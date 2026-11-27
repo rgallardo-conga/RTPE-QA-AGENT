@@ -13,6 +13,7 @@ def no_processes(monkeypatch):
 
     for module in ("rtpe_qa.executors", "rtpe_qa.legacy", "rtpe_qa.load"):
         monkeypatch.setattr(f"{module}.subprocess.run", refuse)
+    monkeypatch.setattr("rtpe_qa.executors.playwright_installed", lambda: True)  # machine-independent plans
 
 
 def plan(**kw):
@@ -73,8 +74,24 @@ def test_nothing_covers_ui_and_forbidden_operations(capsys):
     p = plan(service="lookup", operation_id="truncateTable", test_type="e2e")
     assert p.chosen is None and "excluded by rule (forbidden)" in p.suggestions[0] and "never sends it" in p.suggestions[0]
     p = plan(service="uom", operation_id="UpdateProductUom", test_type="functional")
-    assert p.chosen is None and any("rtpe-qa call --realm qa2 uom UpdateProductUom" in s for s in p.suggestions)
+    assert p.chosen is None and any("add a recipe step" in s and "only reads" in s for s in p.suggestions)
     assert any("rtpe-qa example uom UpdateProductUom" in s for s in p.suggestions)
+
+
+def test_planner_never_offers_blocked_executors_or_writers_with_an_earlier_tag():
+    """Blocked scripts and excluded Playwright specs are never chosen; an earlier run's tag only reaches readers."""
+    from rtpe_qa import coverage
+
+    blocked = {a.id for a in coverage.assets() if a.blocked}
+    for service, op_id, test_type in (("evaluation", "deleteByName", "e2e"), ("conversion", "deleteCurrency", "e2e"),
+                                      ("uom", "DeleteCategory", "e2e"), ("dimension", "deleteDimension_1", "load")):
+        p = plan(service=service, operation_id=op_id, test_type=test_type)
+        offered = ([p.chosen] if p.chosen else []) + p.alternatives + p.cover
+        assert not {c.asset.id for c in offered} & blocked, (service, op_id)
+    p = plan(service="dimension", operation_id="createDimension", test_type="e2e", run_tag="QA202611271200ABCD")
+    assert p.chosen is None and all("earlier" in c.problem for c in p.unusable if c.asset.writes)
+    reads = plan(service="evaluation", operation_id="getValues", test_type="load", run_tag="QA202611271200ABCD")
+    assert reads.chosen is not None and not reads.chosen.asset.writes
 
 
 def test_live_runs_the_planned_command(monkeypatch):

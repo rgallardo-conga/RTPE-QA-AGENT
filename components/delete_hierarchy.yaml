@@ -11,7 +11,5 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
-  call: dimension.deleteHierarchyByName
-  k6_modern: smoke-cleanup
-  k6_legacy: RTPE/delete-hierarchy-data.js
+  recipe: lifecycle-dimension-index
   playwright: tests/api/e2e/delete-dimension-nodes.spec.ts

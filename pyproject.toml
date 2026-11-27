@@ -26,3 +26,5 @@ packages = ["src/rtpe_qa"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+# user decision 2026-11-27: the agent writes only inside its own folder, tests included (tmp_path lives here, no cache)
+addopts = "-p no:cacheprovider --basetemp=.pytest-tmp"

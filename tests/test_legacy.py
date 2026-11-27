@@ -3,14 +3,20 @@ Playwright runners. No network: k6/npx are never started (subprocess is replaced
 
 import fnmatch
 import re
+from pathlib import Path
 
 import pytest
 
-from rtpe_qa import catalog, executors, inventory, legacy, openapi
+from rtpe_qa import catalog, executors, inventory, jsscan, legacy, openapi, report
 from rtpe_qa.protected import RUN_TAG_RE, ProtectedDataError
 from rtpe_qa.target import SUITES, GuardError, resolve_target
 
 TAG = "QA202611271200ABCD"
+
+
+def _rel(step) -> str:
+    """Script of a legacy k6 step, relative to tools/k6 (the command carries its absolute path)."""
+    return Path(step.command[-1]).relative_to(legacy.root()).as_posix()
 
 
 def ec(realm="qa2"):
@@ -38,6 +44,7 @@ def test_every_legacy_entry_is_cataloged_and_valid():
             assert s.dataset == "own" or s.role == "cleanup", name
     for flow, steps in legacy.flows().items():
         assert all(step in scripts and not scripts[step].blocked for step in steps), flow
+    assert not set(legacy.flows()) & set(legacy.blocked_flows())
 
 
 def test_catalog_agrees_with_what_the_scripts_do():
@@ -71,9 +78,9 @@ def test_catalog_agrees_with_what_the_scripts_do():
 def test_flow_plan_uses_one_run_tag_and_always_cleans_up():
     plan = legacy.plan(ec(), ["rtpe-e2e"], extra={"RATE": "5"})
     assert RUN_TAG_RE.fullmatch(plan.run_tag) and not plan.reused_tag
-    assert [s.command[-1] for s in plan.steps][:3] == ["RTPE-E2E/create-currency-data.js", "RTPE-E2E/create-dimension-data.js",
-                                                         "RTPE-E2E/create-lookup-data.js"]
-    assert [s.command[-1] for s in plan.cleanups] == ["RTPE-E2E/delete-rtpe-data.js"]
+    assert [_rel(s) for s in plan.steps][:3] == ["RTPE-E2E/create-currency-data.js", "RTPE-E2E/create-dimension-data.js",
+                                                 "RTPE-E2E/create-lookup-data.js"]
+    assert [_rel(s) for s in plan.cleanups] == ["RTPE-E2E/delete-rtpe-data.js"]
     for step in plan.steps + plan.cleanups:
         assert step.env["CODE"] == plan.run_tag and step.env["REALM"] == "staging" and step.env["CLOUD"] == "proscloud"
         assert "PRIVATE_KEY" not in step.env and "PRIVATE_KEY" in step.secret_env  # the key path only via the child env
@@ -81,19 +88,23 @@ def test_flow_plan_uses_one_run_tag_and_always_cleans_up():
     assert "deletes only objects named with CODE" in plan.describe()
 
 
-def test_creators_get_their_cleanups_in_reverse_order():
-    plan = legacy.plan(ec(), ["rtpe-data-operations"])
-    assert [s.command[-1] for s in plan.cleanups] == ["RTPE/delete-evaluation-data.js", "RTPE/delete-lookup-data.js",
-                                                      "RTPE/delete-conversion-data.js", "RTPE/delete-hierarchy-data.js",
-                                                      "RTPE/delete-dimension-data.js"]
+def test_creators_get_their_cleanups_and_blocked_flows_are_refused():
+    plan = legacy.plan(ec(), ["rtpe-load"])
+    assert [_rel(s) for s in plan.cleanups] == ["RTPE/delete-rtpe-data.js"]
+    for flow in ("rtpe-data-operations", "rtpe-guidance-method"):
+        with pytest.raises(GuardError, match="blocked"):
+            legacy.plan(ec(), [flow])
 
 
 @pytest.mark.parametrize("items, extra, match", [
-    (["RTPE/delete-rtpe-data.js"], {}, "pass --run-tag"),
+    (["RTPE/delete-rtpe-data.js"], {}, "only as the cleanup"),
+    (["RTPE-E2E/delete-rtpe-data.js"], {}, "only as the cleanup"),
     (["RTPE/evaluate-price-items.js"], {}, "after its creator"),
     (["RTPE/create-rtpe-data.js"], {"PRICING_METHOD": "PM1"}, "tuning knobs"),
     (["RTPE/create-rtpe-data.js"], {"CODE": "X"}, "set by the agent"),
     (["RTPE/create-rtpe-data.js"], {"PRIVATE_KEY": "x"}, "set by the agent"),
+    (["RTPE/create-evaluation-data.js"], {}, "blocked"),
+    (["RTPE/delete-evaluation-data.js"], {}, "blocked"),
     (["evaluation/event-based-cache-eviction/update-lookup-items.js"], {}, "blocked"),
     (["uom/load-uoms.js"], {}, "blocked"),
     (["nope.js"], {}, "not a cataloged"),
@@ -103,17 +114,38 @@ def test_refusals(items, extra, match):
         legacy.plan(ec(), items, extra=extra)
 
 
-def test_deletes_only_with_the_run_tag_of_the_data_and_never_bulk():
-    plan = legacy.plan(ec(), ["RTPE/delete-rtpe-data.js"], run_tag=TAG)
-    assert not plan.steps and plan.cleanups[0].env["CODE"] == TAG and plan.reused_tag
+def test_an_earlier_run_tag_only_reads_and_never_bulk():
+    """User decision 2026-11-27: objects of earlier runs are existing data. A tag passed in reaches readers only."""
+    for items in (["RTPE/delete-rtpe-data.js"], ["rtpe-e2e"], ["RTPE/create-rtpe-data.js"]):
+        with pytest.raises(GuardError, match="never takes --run-tag"):
+            legacy.plan(ec(), items, run_tag=TAG)
+    plan = legacy.plan(ec(), ["RTPE/evaluate-price-items.js"], run_tag=TAG)
+    assert plan.reused_tag and plan.steps[0].env["CODE"] == TAG and not plan.cleanups
     with pytest.raises(GuardError, match="Invalid run tag"):
-        legacy.plan(ec(), ["RTPE/delete-rtpe-data.js"], run_tag="PPPPPP")
+        legacy.plan(ec(), ["RTPE/evaluate-price-items.js"], run_tag="PPPPPP")
     script = legacy.scripts()["conversion/bridge-currency-conversions/delete-all-currencies.js"]
     with pytest.raises(GuardError, match="blocked"):
         legacy.check_script(script, ec())
     unblocked = legacy.Script(**{**script.__dict__, "blocked": None})
     with pytest.raises(ProtectedDataError, match="bulk_never"):
         legacy.check_script(unblocked, ec())
+
+
+def test_runnable_writers_name_their_objects_from_code():
+    """From the scan (catalog/suite-routes.yaml name_env): a writer or cleanup runs only when CODE names its objects."""
+    scripts = legacy.scripts()
+    for name, s in scripts.items():
+        if s.writes and not s.blocked:
+            assert legacy.name_problem(s) is None, name
+    for name in ("RTPE/create-evaluation-data.js", "RTPE/delete-evaluation-data.js", "RTPE/delete-conversion-data.js",
+                 "RTPE/create-lookup-data.js", "RTPE/delete-pm-guidance.js"):
+        assert scripts[name].blocked and scripts[name].facts["name_env"]["NAME"] == "literal", name
+        forced = legacy.Script(**{**scripts[name].__dict__, "blocked": None, "data": "own", "code": "reads"})
+        with pytest.raises(ProtectedDataError, match="fixed default"):
+            legacy.check_script(forced, ec())
+    assert scripts["RTPE-E2E/delete-rtpe-data.js"].facts["name_env"]["DIM_NAME"] == "code"
+    assert jsscan.name_default_kind("'PM1'") == "literal" and jsscan.name_default_kind(" `DIM-${CODE}-`") == "code"
+    assert jsscan.name_default_kind(None) == "none"
 
 
 def test_target_guards_for_legacy_scripts():
@@ -134,29 +166,61 @@ def test_target_guards_for_legacy_scripts():
     assert step.secret_env == {"TOKEN": "evaluation access token requested at run time"} and not plan.cleanups
 
 
-def test_run_always_runs_cleanups_and_passes_secrets_only_in_the_child_env(monkeypatch):
+def test_run_always_runs_cleanups_and_passes_secrets_only_in_the_child_env(monkeypatch, tmp_path):
     calls = []
 
     def fake_run(cmd, cwd, env):
-        calls.append((cmd[-1], env.get("CODE"), env.get("PRIVATE_KEY"), env.get("TOKEN")))
+        calls.append((Path(cmd[-1]).relative_to(catalog.root()).as_posix(), env.get("CODE"), env.get("PRIVATE_KEY"),
+                      env.get("TOKEN"), cwd))
         return type("R", (), {"returncode": 1 if cmd[-1].endswith("create-dimension-data.js") else 0})()
 
     monkeypatch.setattr(legacy.subprocess, "run", fake_run)
     monkeypatch.setattr(legacy.shutil, "which", lambda exe: exe)
     monkeypatch.setattr(legacy, "root", lambda: catalog.root())  # an existing folder; nothing is executed
+    monkeypatch.setattr(report, "runs_dir", lambda: tmp_path / "runs")
     plan = legacy.plan(ec(), ["rtpe-e2e"])
     code = legacy.run(plan, {"PRIVATE_KEY_PATH": "C:/keys/privatekey.pem"})
     assert code == 1
     assert [c[0] for c in calls] == ["RTPE-E2E/create-currency-data.js", "RTPE-E2E/create-dimension-data.js",
                                      "RTPE-E2E/delete-rtpe-data.js"]  # stops at the failure, cleanup still runs
     assert all(c[1] == plan.run_tag and c[2] == "C:/keys/privatekey.pem" for c in calls)
+    assert all(Path(c[4]) == tmp_path / "runs" / plan.run_tag / "outputs" for c in calls)  # k6 runs from runs/<tag>
     assert all(plan.run_tag in " ".join(step.command) or "PRIVATE_KEY" not in " ".join(step.command) for step in plan.steps)
     with pytest.raises(GuardError, match="PRIVATE_KEY_PATH"):
         legacy.run(plan, {})
     calls.clear()
     tokens = legacy.plan(resolve_target("qa2", suite="performance", dataset="dataset2", env={}), ["evaluation/large-batch-size-QA.js"])
     assert legacy.run(tokens, {}, token_for=lambda service: f"tok-{service}") == 0
-    assert calls == [("evaluation/large-batch-size-QA.js", None, None, "tok-evaluation")]
+    assert [c[:4] for c in calls] == [("evaluation/large-batch-size-QA.js", None, None, "tok-evaluation")]
+
+
+def test_external_executors_write_only_under_runs(monkeypatch):
+    """User decision 2026-11-27: every file an external suite writes (reports, summaries, temp files) lands under the
+    agent's runs/ folder; the suites' own folders are only read."""
+    monkeypatch.setattr(executors, "playwright_installed", lambda: True)
+    runs = report.runs_dir().resolve()
+    plans = []
+    target = resolve_target("qa2", suite="performance", env={})
+    for scenarios in (["high-create", "high-evaluate"], ["health"]):
+        steps, cleanups = executors.k6_sequence(scenarios, run_tag=None)
+        _, p, c = executors.k6_plans(target, steps, cleanups, live=False)
+        plans += p + c
+    plans += legacy.plan(ec(), ["rtpe-e2e"]).steps + legacy.plan(ec(), ["rtpe-e2e"]).cleanups
+    pw_target = resolve_target("qa2", suite="heavy", service_account="rtpe-ec", env={})
+    plans += [executors.playwright_plan(pw_target, g, code=TAG) for g in ("verify", "gateway", "load", "delete")]
+    for p in plans:
+        out = Path(p.out_dir).resolve()
+        assert out.is_relative_to(runs), p.command
+        assert all(Path(p.env[k]).resolve().is_relative_to(out) for k in ("TEMP", "TMP", "TMPDIR")), p.command
+        if p.tool in ("k6", "k6-legacy"):
+            assert Path(p.cwd).resolve() == out and Path(p.command[-1]).is_absolute()
+        else:  # Playwright: console reporter only, results under runs/ (the config's html reporter would write in the suite)
+            assert "--reporter=line" in p.command and p.command[0] == "node"
+            output = next(a for a in p.command if a.startswith("--output="))
+            assert Path(output.split("=", 1)[1]).resolve().is_relative_to(out)
+    monkeypatch.setattr(executors, "playwright_installed", lambda: False)
+    with pytest.raises(GuardError, match="never installs dependencies"):
+        executors.playwright_plan(pw_target, "verify", code=TAG)
 
 
 # ----------------------------------------------------------------------------- k6 suite and Playwright runners
@@ -165,23 +229,52 @@ def test_run_always_runs_cleanups_and_passes_secrets_only_in_the_child_env(monke
 def test_k6_suite_sequences_name_data_with_the_run_tag():
     steps, cleanups = executors.k6_sequence(["high-create", "high-evaluate"], run_tag=None)
     assert steps == ["high-create", "high-evaluate"] and cleanups == ["high-delete"]
-    with pytest.raises(GuardError, match="--run-tag"):
-        executors.k6_sequence(["high-delete"], run_tag=None)
+    for scenarios, tag, match in ((["high-delete"], None, "only as the cleanup"), (["high-delete"], TAG, "never takes --run-tag"),
+                                  (["high-create"], TAG, "never takes --run-tag"), (["smoke-cleanup"], None, "blocked"),
+                                  (["high-evaluate"], "QA1", "Invalid --run-tag")):
+        with pytest.raises(GuardError, match=match):
+            executors.k6_sequence(scenarios, run_tag=tag)
+    assert executors.k6_sequence(["high-evaluate"], run_tag=TAG) == (["high-evaluate"], [])  # reading an earlier run's data
     target = resolve_target("qa2", suite="performance", env={})
     tag, plans, clean = executors.k6_plans(target, steps, cleanups, live=False)
     assert {p.env["RESOURCE_PREFIX"] for p in plans + clean} == {tag}
     _, alone, _ = executors.k6_plans(target, ["high-evaluate"], [], live=False)
     assert "RESOURCE_PREFIX" not in alone[0].env  # reads the suite's default data, not an empty new prefix
-    with pytest.raises(GuardError, match="not allowed"):
-        executors.k6_suite_plan(target, "high-evaluate", live=False, extra={"RESOURCE_PREFIX": "DIM1"})
+    for var in ("RESOURCE_PREFIX", "DIM_NAME", "CODE"):
+        with pytest.raises(GuardError, match="not allowed"):
+            executors.k6_suite_plan(target, "high-evaluate", live=False, extra={var: "DIM1"})
 
 
 def test_playwright_sequences():
     assert executors.playwright_sequence(["load", "verify"], code=None)[:2] == (["load", "verify"], ["delete"])
-    with pytest.raises(GuardError, match="--code"):
-        executors.playwright_sequence(["delete"], code=None)
+    for groups, code, match in ((["delete"], None, "only after load"), (["delete"], TAG, "never takes --code"),
+                                (["load"], TAG, "never takes --code"), (["verify"], "QABCD", "Invalid --code")):
+        with pytest.raises(GuardError, match=match):
+            executors.playwright_sequence(groups, code=code)
+    assert executors.playwright_sequence(["verify", "gateway"], code=TAG)[0] == ["verify", "gateway"]
     steps, cleanups, notes = executors.playwright_sequence(["verify"], code=None)
     assert steps == ["verify"] and not cleanups and "finds nothing" in notes[0]
     groups = catalog.load("executors")["playwright_runner"]["groups"]
     specs = inventory.entries("playwright")
     assert all(any(fnmatch.fnmatch(f, pattern) for f in specs) for pattern in groups.values())
+
+
+def test_playwright_never_runs_specs_that_touch_existing_data(monkeypatch):
+    monkeypatch.setattr(executors, "playwright_installed", lambda: True)
+    excluded = executors.playwright_excluded()
+    assert {"tests/api/e2e/delete-uom-data.spec.ts", "tests/api/e2e/load-prod-uoms-data.spec.ts"} <= set(excluded)
+    from rtpe_qa import policy
+
+    writing = {f for g, w in catalog.load("executors")["playwright_runner"]["writes"].items() if w
+               for f in executors.playwright_files(g)}
+    for f in writing:  # what still runs: no excluded operation, every naming variable built from CODE
+        facts = inventory.entries("playwright")[f]
+        assert not [o for o in facts.get("ops", []) if o in policy.excluded()], f
+        assert "literal" not in (facts.get("name_env") or {}).values(), f
+    assert not set(excluded) & {f for g in catalog.load("executors")["playwright_runner"]["groups"] for f in executors.playwright_files(g)}
+    ec_target = resolve_target("qa2", suite="heavy", service_account="rtpe-ec", env={})
+    plan = executors.playwright_plan(ec_target, "delete", code=TAG)
+    assert "tests/api/e2e/delete-uom-data.spec.ts" not in plan.command and plan.command[:3] == ["node", executors.PLAYWRIGHT_CLI, "test"]
+    for var in ("VOLUME_CATEGORY_NAME", "CURR_NAME", "CODE", "PM_NAME"):
+        with pytest.raises(GuardError, match="not allowed"):
+            executors.playwright_plan(ec_target, "verify", code=TAG, extra={var: "Mass"})

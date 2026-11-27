@@ -12,7 +12,5 @@ prod_safe: false
 cleanup: null
 executor:
   recipe: e2e-mini#create_dimension.cleanup
-  call: dimension.deleteDimension_1
-  k6_modern: smoke-cleanup
-  k6_legacy: [RTPE/delete-dimension-data.js, RTPE-E2E/delete-rtpe-data.js]
+  k6_legacy: RTPE-E2E/delete-rtpe-data.js
   playwright: tests/api/e2e/delete-dimension-nodes.spec.ts

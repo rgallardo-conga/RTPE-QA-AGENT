@@ -194,3 +194,36 @@ def test_operation_probes_live_never_send_a_valid_token(key_path):
     assert findings[3].verdict == "fail" and "run tag" in findings[3].detail  # the mock accepts any issued token
     assert f"Bearer {TOKEN}" not in seen[:3]
     assert cli.main(["security", "--realm", "qa2", "--operations", "--service", "uom"], env={}) == 0
+
+
+# ----------------------------------------------------------------------------- leftover checks (read-only)
+
+def test_leftover_checks_only_read_and_report_tagged_objects(key_path):
+    from rtpe_qa import leftovers
+
+    names = leftovers.candidate_names(TAG)
+    assert {f"{TAG}_L", f"{TAG}_L2", f"{TAG}_SEC"} <= names["lookup.getTableMetadataByName"]
+    assert f"{TAG}_UD" in names["prontoui.getUserData"] and f"{TAG}_K" in names["lookup.getLinkByName"]
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path))
+        if request.url.path.endswith("/api/dimensions"):
+            return httpx.Response(200, json=[{"name": f"{TAG}_D", "id": "d1"}, {"name": "DIM1", "id": "d2"}])
+        if request.url.path.endswith("/api/table"):
+            return httpx.Response(500, json={"message": "error processing your request"})
+        if request.url.path.endswith(f"/table/name/{TAG}_L"):
+            return httpx.Response(200, json={"id": "t1", "name": f"{TAG}_L"})
+        if request.method == "GET" and "/name/" in request.url.path or "/user/data/" in request.url.path:
+            return httpx.Response(404)
+        return httpx.Response(200, json=[])
+
+    client = _live_client(handler, key_path, suite="health")
+    checks = leftovers.run(client, TAG)
+    found = sorted({s for c in checks for s in c.found})
+    assert found == [f"{TAG}_D", f"{TAG}_L"]
+    assert {c.call: c.verdict for c in checks}["lookup.getAllIdAndNames"] == "known"
+    assert all(method == "GET" for method, path in seen if "oauth2" not in path)
+    text = leftovers.summarize(checks, TAG)
+    assert "DIM1" not in text and "left in place" in text
+    assert cli.main(["leftovers", "--realm", "qa2", "--run-tag", TAG], env={}) == 0  # dry run

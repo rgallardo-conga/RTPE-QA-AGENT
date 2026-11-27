@@ -11,5 +11,4 @@ destructive: false
 prod_safe: false
 cleanup: delete_unit
 executor:
-  call: conversion.upsertUom
-  k6_legacy: conversion/unit/dataSetup.js
+  recipe: lifecycle-conversion-units

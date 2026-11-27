@@ -10,5 +10,5 @@ produces: []
 destructive: true
 prod_safe: false
 cleanup: null
-executor:
-  k6_legacy: evaluation/event-based-cache-eviction/update-lookup-items.js
+blocked: "clears tenant-wide caches (forbidden by rule); the only suite script that did it is blocked (user decision 2026-11-27)"
+executor: {}

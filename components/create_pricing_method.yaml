@@ -12,7 +12,5 @@ prod_safe: false
 cleanup: delete_pricing_method
 executor:
   recipe: e2e-mini#create_method
-  call: evaluation.add
   k6_modern: smoke
-  k6_legacy: RTPE/create-evaluation-data.js
   playwright: tests/api/e2e/load-evaluation-data.spec.ts

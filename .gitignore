@@ -17,6 +17,10 @@ runs/
 results*.json
 summary.json
 
+# Scratch space of the agent and its tests (it never writes outside its own folder)
+.tmp/
+.pytest-tmp/
+
 # Local tooling
 __pycache__/
 *.py[cod]

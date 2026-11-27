@@ -11,4 +11,4 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
-  call: conversion.deleteUom
+  recipe: lifecycle-conversion-units

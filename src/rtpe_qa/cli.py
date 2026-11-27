@@ -94,17 +94,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("run-tag", help="print a new run tag QA<yyyymmddHHMM><4 chars> for objects this run creates")
 
-    call = sub.add_parser("call", help="call any operation by service and operationId (same guards as the components)")
+    call = sub.add_parser("call", help="read any operation by service and operationId (reads only; same guards as the components)")
     _add_target_args(call)
     call.add_argument("service")
     call.add_argument("operation_id")
     call.add_argument("--path", action="append", metavar="K=V", help="path parameter (repeatable)")
     call.add_argument("--query", action="append", metavar="K=V", help="query parameter (repeatable)")
     call.add_argument("--header", action="append", metavar="K=V", help="header declared by the spec, e.g. pros-rtpe-cache=false (repeatable)")
-    call.add_argument("--body", help="inline JSON body")
+    call.add_argument("--body", help="inline JSON body (read-only POSTs such as evaluation getValues)")
     call.add_argument("--body-file", help="JSON body file")
-    call.add_argument("--run-tag", help="required for writes: objects must carry this tag in their names")
-    call.add_argument("--owned-id", action="append", default=[], help="id of an object this run created (repeatable)")
     call.add_argument("--max-chars", type=int, default=2000)
     call.add_argument("--live", action="store_true", help="really send the request (default is a dry run)")
 
@@ -140,18 +138,21 @@ def _cmd_ops(args: argparse.Namespace) -> int:
 
 def _cmd_call(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     from . import generic, openapi
-    from .protected import DataGuard
 
     op = openapi.find(args.service, args.operation_id)
     kind = openapi.classify(op)
-    suite = "health" if kind == "read" else ("heavy" if openapi.is_disruptive(op) else "functional")
+    if kind != "read":
+        raise GuardError(
+            f"{op.key} is a {kind}: `rtpe-qa call` only reads. Writes and deletes run inside a recipe, which creates its "
+            "own objects and deletes them in the same run (CLAUDE.md rule 4; user decision 2026-11-27). Start from "
+            f"`rtpe-qa example {op.service} {op.operation_id}`."
+        )
     target = resolve_target(
-        args.realm, suite=suite, namespace=args.namespace, service_account=args.service_account, cloud=args.cloud, env=env
+        args.realm, suite="health", namespace=args.namespace, service_account=args.service_account, cloud=args.cloud, env=env
     )
-    guard = DataGuard(args.run_tag) if args.run_tag else None
     http = Http(dry_run=not is_live(args, env))
     tokens = TokenProvider(target, http, dry_run=http.dry_run, env=env)
-    client = generic.GenericClient(target, http, tokens, guard=guard, owned_ids=set(args.owned_id))
+    client = generic.GenericClient(target, http, tokens)
     planned = client.plan(
         args.service,
         args.operation_id,

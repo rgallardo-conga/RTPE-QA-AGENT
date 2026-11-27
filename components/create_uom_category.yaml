@@ -11,6 +11,4 @@ destructive: false
 prod_safe: false
 cleanup: delete_uom_category
 executor:
-  call: uom.CreateUomCategory
-  k6_legacy: UOM-E2E/create-uom-data.js
-  playwright: tests/api/e2e/load-uom-data.spec.ts
+  recipe: lifecycle-uom-units

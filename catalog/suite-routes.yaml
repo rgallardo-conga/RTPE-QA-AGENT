@@ -12,6 +12,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE-E2E/auth.js, RTPE-E2E/conversion.js, RTPE-E2E/create-currency-data.js, RTPE-E2E/env.js]
+      name_env: {CURR_NAME: code}
       ops: [conversion.upsertConversion, conversion.upsertCurrency]
     RTPE-E2E/create-dimension-data.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
@@ -20,6 +21,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE-E2E/auth.js, RTPE-E2E/create-dimension-data.js, RTPE-E2E/dimension.js, RTPE-E2E/env.js]
+      name_env: {DIM_NAME: code}
       ops: [dimension.createAspect_1, dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.createHierarchy_1]
       teardown_ops: [dimension.createHierarchy_1]
     RTPE-E2E/create-lookup-data.js:
@@ -29,6 +31,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE-E2E/auth.js, RTPE-E2E/create-lookup-data.js, RTPE-E2E/env.js, RTPE-E2E/evaluation.js, RTPE-E2E/lookup.js]
+      name_env: {CURR_NAME: code, LOOKUPS_NAME: code, PRICING_METHOD: code}
       ops: [evaluation.add, lookup.createTableMetadata, lookup.upsertMultipleScopeBatchRecords]
       teardown_ops: [evaluation.add]
     RTPE-E2E/create-rtpe-data.js:
@@ -40,6 +43,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE-E2E/auth.js, RTPE-E2E/conversion.js, RTPE-E2E/create-rtpe-data.js, RTPE-E2E/dimension.js, RTPE-E2E/env.js, RTPE-E2E/evaluation.js, RTPE-E2E/lookup.js]
+      name_env: {CURR_NAME: code, DIM_NAME: code, LOOKUPS_NAME: code, PRICING_METHOD: code}
       ops: [conversion.upsertConversion, conversion.upsertCurrency, dimension.createAspect_1, dimension.createDimension, dimension.createDimensionNodesBatch_4, evaluation.add,
         lookup.createTableMetadata, lookup.upsertMultipleScopeBatchRecords]
       teardown_ops: [evaluation.add]
@@ -52,6 +56,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE-E2E/auth.js, RTPE-E2E/conversion.js, RTPE-E2E/create-uom-data.js, RTPE-E2E/dimension.js, RTPE-E2E/env.js, RTPE-E2E/evaluation.js, RTPE-E2E/lookup.js]
+      name_env: {CURR_NAME: code, DIM_NAME: code, LOOKUPS_NAME: code, PRICING_METHOD: code}
       ops: [conversion.upsertConversion, conversion.upsertCurrency, dimension.createAspect_1, dimension.createDimension, dimension.createDimensionNodesBatch_4, evaluation.add,
         lookup.createTableMetadata, lookup.upsertMultipleScopeBatchRecords]
       teardown_ops: [evaluation.add]
@@ -63,6 +68,7 @@ suites:
       key_from_env: [PRIVATE_KEY]
       latency_thresholds: true
       modules: [RTPE-E2E/auth.js, RTPE-E2E/conversion.js, RTPE-E2E/currency-conversions.js, RTPE-E2E/env.js]
+      name_env: {CURRENCY_NAME: code, DIM_NAME: code}
       ops: [conversion.conversionFetch]
     RTPE-E2E/delete-rtpe-data.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
@@ -70,6 +76,7 @@ suites:
         SERVICE_ACCOUNT_ID, TOLERANCE]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE-E2E/auth.js, RTPE-E2E/conversion.js, RTPE-E2E/delete-rtpe-data.js, RTPE-E2E/dimension.js, RTPE-E2E/env.js, RTPE-E2E/evaluation.js, RTPE-E2E/lookup.js]
+      name_env: {CURR_NAME: code, DIM_NAME: code, HIER_NAME: code, LOOKUPS_NAME: code, PRICING_METHOD: code}
       ops: [conversion.deleteCurrency, dimension.deleteDimension_1, dimension.deleteHierarchyByName, evaluation.deleteByName, lookup.deleteTableMetadataByName]
     RTPE-E2E/dimension-nodes-search.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
@@ -77,6 +84,7 @@ suites:
       executors: [constant-arrival-rate]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE-E2E/auth.js, RTPE-E2E/dimension-nodes-search.js, RTPE-E2E/dimension.js, RTPE-E2E/env.js]
+      name_env: {DIM_NAME: code}
       ops: [dimension.searchAdvanced_4]
     RTPE-E2E/evaluate-price-items.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
@@ -87,6 +95,7 @@ suites:
       key_from_env: [PRIVATE_KEY]
       latency_thresholds: true
       modules: [RTPE-E2E/auth.js, RTPE-E2E/conversion.js, RTPE-E2E/dimension.js, RTPE-E2E/env.js, RTPE-E2E/evaluate-price-items.js, RTPE-E2E/evaluation.js, RTPE-E2E/lookup.js]
+      name_env: {CURR_NAME: code, DIM_NAME: code, LOOKUPS_NAME: code, PRICING_METHOD: code}
       ops: [evaluation.getValues, evaluation.getValuesV2]
     RTPE-E2E/retrieve-lookups.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
@@ -103,6 +112,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/conversion.js, RTPE/create-conversion-data.js, RTPE/env.js]
+      name_env: {NAME: literal}
       ops: [conversion.upsertConversion, conversion.upsertCurrency]
     RTPE/create-dimension-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -112,6 +122,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/create-dimension-data.js, RTPE/dimension.js, RTPE/env.js]
+      name_env: {HIER_NAME: literal, NAME: literal}
       ops: [dimension.createAspect_1, dimension.createDimension, dimension.createDimensionNodesBatch_4]
     RTPE/create-evaluation-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -119,6 +130,7 @@ suites:
         PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID, TOLERANCE]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/create-evaluation-data.js, RTPE/env.js, RTPE/evaluation.js]
+      name_env: {NAME: literal}
       ops: [evaluation.add]
     RTPE/create-hierarchy-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -126,6 +138,7 @@ suites:
         HIERARCHY_CREATE_REQUEST_RETRY_SLEEP_SECONDS, LOGS, NAME, NAMESPACE, NUM_CURRENCIES, NUM_DIMS, NUM_LOOKUPS, NUM_NODES_LAST_LEVEL, PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/create-hierarchy-data.js, RTPE/dimension.js, RTPE/env.js]
+      name_env: {NAME: literal}
       ops: [dimension.createHierarchy_1]
     RTPE/create-lookup-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -134,6 +147,7 @@ suites:
       executors: [shared-iterations]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/create-lookup-data.js, RTPE/env.js, RTPE/lookup.js]
+      name_env: {NAME: literal}
       ops: [lookup.createTableMetadata, lookup.upsertMultipleScopeBatchRecords]
     RTPE/create-pm-guidance.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -141,6 +155,7 @@ suites:
         PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID, TOLERANCE]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/create-pm-guidance.js, RTPE/env.js, RTPE/evaluation.js]
+      name_env: {NAME: literal}
       ops: [evaluation.add]
     RTPE/create-rtpe-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -161,6 +176,7 @@ suites:
         NAME, NAMESPACE, NUM_CURRENCIES, NUM_DIMS, NUM_LOOKUPS, NUM_NODES_LAST_LEVEL, PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID, TOLERANCE]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/conversion.js, RTPE/delete-conversion-data.js, RTPE/env.js]
+      name_env: {NAME: literal}
       ops: [conversion.deleteCurrency]
     RTPE/delete-dimension-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -168,6 +184,7 @@ suites:
         DIMENSION_DELETE_REQUEST_RETRY_SLEEP_SECONDS, LOGS, NAME, NAMESPACE, NUM_CURRENCIES, NUM_DIMS, NUM_LOOKUPS, NUM_NODES_LAST_LEVEL, PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/delete-dimension-data.js, RTPE/dimension.js, RTPE/env.js]
+      name_env: {NAME: literal}
       ops: [dimension.deleteDimension_1]
     RTPE/delete-evaluation-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -175,6 +192,7 @@ suites:
         LOGS, NAME, NAMESPACE, NUM_CURRENCIES, NUM_DIMS, NUM_LOOKUPS, NUM_NODES_LAST_LEVEL, PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID, TOLERANCE]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/delete-evaluation-data.js, RTPE/env.js, RTPE/evaluation.js]
+      name_env: {NAME: literal}
       ops: [evaluation.deleteByName]
     RTPE/delete-hierarchy-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -182,6 +200,7 @@ suites:
         HIERARCHY_DELETE_REQUEST_RETRY_SLEEP_SECONDS, LOGS, NAME, NAMESPACE, NUM_CURRENCIES, NUM_DIMS, NUM_LOOKUPS, NUM_NODES_LAST_LEVEL, PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/delete-hierarchy-data.js, RTPE/dimension.js, RTPE/env.js]
+      name_env: {NAME: literal}
       ops: [dimension.deleteHierarchyByName]
     RTPE/delete-lookup-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -190,6 +209,7 @@ suites:
         SERVICE_ACCOUNT_ID]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/delete-lookup-data.js, RTPE/env.js, RTPE/lookup.js]
+      name_env: {NAME: literal}
       ops: [lookup.deleteTableMetadataByName]
     RTPE/delete-pm-guidance.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -197,6 +217,7 @@ suites:
         LOGS, NAME, NAMESPACE, NUM_CURRENCIES, NUM_DIMS, NUM_LOOKUPS, NUM_NODES_LAST_LEVEL, PRIVATE_KEY, REALM, SERVICE_ACCOUNT_ID, TOLERANCE]
       key_from_env: [PRIVATE_KEY]
       modules: [RTPE/auth.js, RTPE/delete-pm-guidance.js, RTPE/env.js, RTPE/evaluation.js]
+      name_env: {NAME: literal}
       ops: [evaluation.deleteByName]
     RTPE/delete-rtpe-data.js:
       accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
@@ -220,6 +241,7 @@ suites:
       executors: [constant-arrival-rate]
       key_from_env: [PRIVATE_KEY]
       modules: [UOM-E2E/auth.js, UOM-E2E/conversion.js, UOM-E2E/create-prod-uoms-data.js, UOM-E2E/dimensions.js, UOM-E2E/uom.js]
+      name_env: {CATEGORY_NAME: code, NODE_NAME: literal, UOM_NAME: code}
       ops: [conversion.deleteProductDim, conversion.putProductDim, dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1,
         uom.CreateProductUom, uom.DeleteCategory, uom.ResolveProductUom]
       teardown_ops: [conversion.deleteProductDim, dimension.deleteDimension_1, uom.DeleteCategory, uom.ResolveProductUom]
@@ -229,6 +251,7 @@ suites:
       executors: [constant-arrival-rate]
       key_from_env: [PRIVATE_KEY]
       modules: [UOM-E2E/auth.js, UOM-E2E/conversion.js, UOM-E2E/create-uom-data.js, UOM-E2E/uom.js]
+      name_env: {CATEGORY_NAME: code, UOM_NAME: code}
       ops: [uom.CreateUom, uom.CreateUomCategory, uom.importStandardUom_1]
     UOM-E2E/delete-uom-data-no.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
@@ -236,6 +259,7 @@ suites:
       env: [CLOUD, CODE, CURR_NAME, DIM_NAME, HIER_NAME, LOGS, LOOKUPS_NAME, NAMESPACE, NUM_CURRENCIES, NUM_DIMS, NUM_LOOKUKS, PRICING_METHOD, PRIVATE_KEY, SERVICE_ACCOUNT_ID]
       key_from_env: [PRIVATE_KEY]
       modules: [UOM-E2E/conversion.js, UOM-E2E/delete-uom-data-no.js]
+      name_env: {CURR_NAME: code, DIM_NAME: code, HIER_NAME: code, LOOKUPS_NAME: code, PRICING_METHOD: code}
       ops: []
     conversion/bridge-currency-conversions/auth.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: fixed}
@@ -255,6 +279,7 @@ suites:
       fixed_hosts: [login.staging.proscloud.com]
       key_from_env: [PRIVATE_KEY]
       modules: [conversion/bridge-currency-conversions/auth.js, conversion/bridge-currency-conversions/evaluate-items-bridge-conversions.js, conversion/bridge-currency-conversions/evaluation.js]
+      name_env: {CURR_ID: literal}
       ops: [evaluation.getValues]
     conversion/bridge-currency-conversions/evaluate-items-direct-conversions.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: fixed}
@@ -263,18 +288,21 @@ suites:
       fixed_hosts: [login.staging.proscloud.com]
       key_from_env: [PRIVATE_KEY]
       modules: [conversion/bridge-currency-conversions/auth.js, conversion/bridge-currency-conversions/evaluate-items-direct-conversions.js, conversion/bridge-currency-conversions/evaluation.js]
+      name_env: {CURR_ID: literal}
       ops: [evaluation.getValues]
     conversion/bridge-currency-conversions/get-bridge-conversions.js:
       env: [BATCH_SIZE, CURRENCIES_BATCH, CURRENCY_ID, CURRENCY_NAME, DURATION, LOGS, MAX_RETRIES, NAMESPACE, NUM_CURRENCIES, NUM_CURR_CONVERSIONS, RATE, VUS]
       executors: [constant-arrival-rate]
       fixed_hosts: [conversion-pps.staging.proscloud.com]
       modules: [conversion/bridge-currency-conversions/conversion.js, conversion/bridge-currency-conversions/get-bridge-conversions.js]
+      name_env: {CURRENCY_ID: literal, CURRENCY_NAME: literal}
       ops: [conversion.conversionFetch]
     conversion/bridge-currency-conversions/get-direct-conversions.js:
       env: [BATCH_SIZE, CURRENCIES_BATCH, CURRENCY_ID, DURATION, LOGS, MAX_VUS, NAMESPACE, NUM_CURRENCIES, NUM_CURR_CONVERSIONS, RATE, RETRY_COUNT, RETRY_DELAY, VUS]
       executors: [constant-arrival-rate]
       fixed_hosts: [conversion-pps.staging.proscloud.com]
       modules: [conversion/bridge-currency-conversions/conversion.js, conversion/bridge-currency-conversions/get-direct-conversions.js]
+      name_env: {CURRENCY_ID: literal}
       ops: [conversion.conversionFetch]
     conversion/bridge-currency-conversions/load-bridge-currency-conversions.js:
       env: [BATCH_SIZE, CURRENCIES_BATCH, LOGS, MAX_VUS, NAMESPACE, NUM_CURRENCIES, RATE, VUS]
@@ -621,75 +649,93 @@ suites:
     tests/api/e2e/delete-currencies.spec.ts:
       env: [CURR_NAME, LOGS, NUM_CURRENCIES, TOLERANCE]
       modules: [tests/api/e2e/delete-currencies.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/conversion.ts]
+      name_env: {CURR_NAME: code}
       ops: [conversion.deleteCurrency]
     tests/api/e2e/delete-dimension-nodes.spec.ts:
       env: [DIM_NAME, LOGS, NUM_DIMS]
       modules: [tests/api/e2e/delete-dimension-nodes.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/dimension.ts]
+      name_env: {DIM_NAME: code}
       ops: [dimension.deleteDimension_1, dimension.deleteHierarchyByName]
     tests/api/e2e/delete-evaluation-data.spec.ts:
       env: [LOGS, PM_NAME, TOLERANCE]
       modules: [tests/api/e2e/delete-evaluation-data.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/evaluation.ts]
+      name_env: {PM_NAME: code}
       ops: [evaluation.deleteByName]
     tests/api/e2e/delete-lookups.spec.ts:
       env: [LOGS, LOOKUPS_NAME, LOOKUP_EVAL_WAIT_SECONDS, NUM_LOOKUPS]
       modules: [tests/api/e2e/delete-lookups.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/lookup.ts]
+      name_env: {LOOKUPS_NAME: code}
       ops: [lookup.deleteTableMetadataByName]
     tests/api/e2e/delete-uom-data.spec.ts:
       env: [CATEGORY_NAME, LOGS, MASS_CATEGORY_NAME, NUM_UOMS, TOLERANCE, UOM_NAME, VOLUME_CATEGORY_NAME]
       modules: [tests/api/e2e/delete-uom-data.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/conversion.ts, tests/api/helpers/uom.ts]
+      name_env: {CATEGORY_NAME: code, MASS_CATEGORY_NAME: literal, UOM_NAME: code, VOLUME_CATEGORY_NAME: literal}
       ops: [conversion.deleteProductDim, uom.DeleteCategory]
     tests/api/e2e/load-currency-conversions.spec.ts:
       env: [BATCH_SIZE_CONV, BATCH_SIZE_CUR, CURR_NAME, LOGS, NUM_CURRENCIES, TOLERANCE]
       modules: [tests/api/e2e/load-currency-conversions.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/conversion.ts]
+      name_env: {CURR_NAME: code}
       ops: [conversion.upsertConversion, conversion.upsertCurrency]
     tests/api/e2e/load-dimension-nodes.spec.ts:
       env: [BATCH_SIZE, CONCURRENCY, DIM_NAME, LOGS, NUM_DIMS, NUM_NODES_LAST_LEVEL]
       modules: [tests/api/e2e/load-dimension-nodes.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/dimension.ts, tests/api/helpers/retry.ts]
+      name_env: {DIM_NAME: code}
       ops: [dimension.createAspect_1, dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.createHierarchy_1]
     tests/api/e2e/load-evaluation-data.spec.ts:
       env: [LOGS, LOOKUPS_NAME, NUM_LOOKUPS, PM_NAME, TOLERANCE]
       modules: [tests/api/e2e/load-evaluation-data.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/evaluation.ts]
+      name_env: {LOOKUPS_NAME: code, PM_NAME: code}
       ops: [evaluation.add]
     tests/api/e2e/load-lookup-items.spec.ts:
       env: [BATCH_SIZE_LOOKUP_ITEMS, CONCURRENCY, CURR_NAME, LOGS, LOOKUPS_NAME, LOOKUP_EVAL_WAIT_SECONDS, NUM_CURRENCIES, NUM_DIMS, NUM_LEVELS, NUM_LOOKUPS, NUM_NODES_LAST_LEVEL]
       modules: [tests/api/e2e/load-lookup-items.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/lookup.ts, tests/api/helpers/retry.ts]
+      name_env: {CURR_NAME: code, LOOKUPS_NAME: code}
       ops: [lookup.createTableMetadata, lookup.upsertMultipleScopeBatchRecords]
     tests/api/e2e/load-prod-uoms-data.spec.ts:
       env: [CONCURRENCY, DIMENSION_NAME, LOGS, NUM_NODES, NUM_UOMS, TOLERANCE, UOM_NAME]
       modules: [tests/api/e2e/load-prod-uoms-data.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/conversion.ts, tests/api/helpers/uom.ts]
+      name_env: {DIMENSION_NAME: code, UOM_NAME: code}
       ops: [conversion.putProductDim, uom.CreateProductUom]
     tests/api/e2e/load-uom-data.spec.ts:
       env: [CATEGORY_NAME, CONCURRENCY, LOGS, NUM_UOMS, UOM_NAME]
       modules: [tests/api/e2e/load-uom-data.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/uom.ts]
+      name_env: {CATEGORY_NAME: code, UOM_NAME: code}
       ops: [uom.CreateUom, uom.CreateUomCategory, uom.importStandardUom_1]
     tests/api/e2e/rtpe-dimension-gateway.spec.ts:
       env: [DIM_NAME, HIER_NAME, LOGS, NODE_NAME]
       modules: [tests/api/e2e/rtpe-dimension-gateway.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/rtpe.ts]
+      name_env: {DIM_NAME: code, HIER_NAME: code, NODE_NAME: literal}
       ops: [prontoui.retrieveDimensionById, prontoui.retrieveDimensionByIdAndNodeById, prontoui.retrieveDimensionByIdAndNodeByName, prontoui.retrieveDimensionByName,
         prontoui.retrieveDimensionByNameAndNodeById, prontoui.retrieveDimensionByNameAndNodeByName, prontoui.retrieveDimensions, prontoui.searchSimpleQueryString]
     tests/api/e2e/rtpe-evaluation-gateway.spec.ts:
       env: [LOGS, PM_NAME]
       modules: [tests/api/e2e/rtpe-evaluation-gateway.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/rtpe.ts]
+      name_env: {PM_NAME: code}
       ops: [prontoui.getAllMethods, prontoui.methodEvaluateByIdDebug, prontoui.methodEvaluateByNameDebug]
     tests/api/e2e/rtpe-lookup-gateway.spec.ts:
       env: [LOGS, LOOKUPS_NAME, LOOKUP_NAME, NODE_NAME]
       modules: [tests/api/e2e/rtpe-lookup-gateway.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/rtpe.ts]
+      name_env: {LOOKUPS_NAME: code, LOOKUP_NAME: literal, NODE_NAME: literal}
       ops: [prontoui.getLookupById, prontoui.getLookupByName, prontoui.getLookups, prontoui.getRecordByNameKey, prontoui.getRecordByNameKeyWithId]
     tests/api/e2e/verify-conversion.spec.ts:
       env: [CURR_NAME, LOGS, NUM_CURRENCIES, TOLERANCE, VERIFY_BATCH_SIZE]
       modules: [tests/api/e2e/verify-conversion.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/conversion.ts]
+      name_env: {CURR_NAME: code}
       ops: [conversion.conversionFetch]
     tests/api/e2e/verify-dimension.spec.ts:
       env: [DIMENSION_SEARCH_WAIT_SECONDS, HIER_NAME, LEVEL_NAME, LOGS, SEARCH_QUERY, SEARCH_QUERY_NO_MATCH]
       modules: [tests/api/e2e/verify-dimension.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/dimension.ts]
+      name_env: {HIER_NAME: code, LEVEL_NAME: literal}
       ops: [dimension.searchAdvanced_4]
     tests/api/e2e/verify-evaluation.spec.ts:
       env: [LOGS, NUM_DIMS, NUM_ITEMS, NUM_LOOKUPS, PM_NAME, PRICING_METHOD_NOT_FOUND, TOLERANCE]
       modules: [tests/api/e2e/verify-evaluation.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/evaluation.ts]
+      name_env: {PM_NAME: code}
       ops: [evaluation.getValues, evaluation.getValuesV2]
     tests/api/e2e/verify-lookup.spec.ts:
       env: [ITEM_NOT_FOUND, LOGS, LOOKUPS_NAME, LOOKUP_EVAL_WAIT_SECONDS, NUM_LOOKUPS, TEST_NODE]
       modules: [tests/api/e2e/verify-lookup.spec.ts, tests/api/helpers/auth.ts, tests/api/helpers/lookup.ts]
+      name_env: {LOOKUPS_NAME: code}
       ops: [lookup.retrieveRecord_2]
     tests/api/e2e/verify-prod-uom.spec.ts:
       env: [LOGS, NUM_NODES, PRODUCT_ID_NOT_FOUND]

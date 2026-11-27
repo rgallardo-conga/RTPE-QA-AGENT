@@ -49,7 +49,7 @@ def add_parsers(sub: Any) -> None:
     rr = rsub.add_parser("run", help="run a recipe (cleanups always run)")
     rr.add_argument("name")
     _target_args(rr)
-    rr.add_argument("--run-tag", help="reuse a run tag (default: a new one)")
+    rr.add_argument("--run-tag", help="read-only recipes only: tag of an earlier run whose data they read")
 
     sec = sub.add_parser("security", help="security checks: service level (read-only) or --operations (auth probes on every endpoint)")
     _target_args(sec)
@@ -58,7 +58,6 @@ def add_parsers(sub: Any) -> None:
     sec.add_argument("--service", action="append", help="with --operations: limit to a service (repeatable)")
     sec.add_argument("--operation", help="with --operations: one operationId (with --service)")
     sec.add_argument("--pause", type=float, default=0.0, help="with --operations: seconds between requests")
-    sec.add_argument("--run-tag", help="run tag of the probes (default: a new one)")
 
     ld = sub.add_parser("load", help="load / stepped / spike / soak / breakpoint runs with k6 (read requests only)")
     _target_args(ld)
@@ -74,7 +73,7 @@ def add_parsers(sub: Any) -> None:
     ks = sub.add_parser("k6-suite", help="run scenarios of the existing k6 RTPEPerformanceTestSuite with the agent's target")
     ks.add_argument("scenario", nargs="+", help="one or more scenarios (catalog/executors.yaml); cleanups always run at the end")
     _target_args(ks)
-    ks.add_argument("--run-tag", help="RESOURCE_PREFIX of the data (default: a new run tag); needed to delete/read an earlier run's data")
+    ks.add_argument("--run-tag", help="RESOURCE_PREFIX of an earlier run, only for scenarios that read its data (never deletes)")
     ks.add_argument("--env", action="append", metavar="K=V", help="extra k6 variable (repeatable), e.g. RATE=10")
 
     kl = sub.add_parser("k6-legacy", help="run legacy k6 scripts or flows (tools/k6) with the agent's guards; --list shows them")
@@ -84,7 +83,7 @@ def add_parsers(sub: Any) -> None:
     kl.add_argument("--namespace", default="PODPPS", type=str.upper, choices=("POD", "PODPPS"))
     kl.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
     kl.add_argument("--cloud", choices=("proscloud", "congacloud"))
-    kl.add_argument("--run-tag", help="CODE of an earlier run (to read or delete its data); default: a new run tag")
+    kl.add_argument("--run-tag", help="CODE of an earlier run, only for scripts that read its data (never writes or deletes)")
     kl.add_argument("--env", action="append", metavar="K=V", help="tuning knob for the scripts (rate, duration, sizes)")
     kl.add_argument("--live", action="store_true", help="really start k6 (default is a dry run)")
 
@@ -116,7 +115,7 @@ def add_parsers(sub: Any) -> None:
     pw = sub.add_parser("playwright", help="run groups of the Playwright RTPE-API-Test-Suite (verify, gateway, load, delete)")
     pw.add_argument("group", nargs="+", help="one or more groups; load is always followed by delete (same CODE)")
     _target_args(pw)
-    pw.add_argument("--code", help="CODE of the Playwright data (default: the run tag); needed to delete an earlier run's data")
+    pw.add_argument("--code", help="CODE of an earlier run, only for verify/gateway (they read its data; never deletes)")
     pw.add_argument("--env", action="append", metavar="K=V")
 
     cmp_ = sub.add_parser("compare", help="degradation analysis: Prometheus baseline window vs current window")
@@ -140,21 +139,28 @@ def add_parsers(sub: Any) -> None:
     ex.add_argument("service")
     ex.add_argument("operation_id")
 
+    lo = sub.add_parser("leftovers", help="read-only: objects carrying a run tag (after a run, or earlier runs'); never deletes")
+    _target_args(lo)
+    group = lo.add_mutually_exclusive_group(required=True)
+    group.add_argument("--run-tag", help="the tag to look for (lists and the names the recipes and probes use)")
+    group.add_argument("--any-tag", action="store_true", help="any run tag QA<yyyymmddHHMM><4> (list endpoints only)")
+    lo.add_argument("--service", action="append", help="limit to a service (repeatable)")
+
 
 COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
-            "k6-legacy", "inventory", "matrix", "components", "test")
+            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
             tag: str | None = None) -> tuple[GenericClient, bool, str]:
+    """tag: a run tag passed in by the user marks the guard as reused (read-only, user decision 2026-11-27)."""
     target = resolve_target(args.realm, suite=suite, namespace=args.namespace, service_account=args.service_account,
                             dataset=dataset, cloud=getattr(args, "cloud", None), env=env)
     live = _is_live(args, env)
     http = Http(dry_run=not live)
     tokens = TokenProvider(target, http, dry_run=not live, env=env)
-    tag = tag or new_run_tag()
-    client = GenericClient(target, http, tokens, guard=DataGuard(tag))
-    testid = getattr(args, "testid", None) or tag
+    client = GenericClient(target, http, tokens, guard=DataGuard(tag or new_run_tag(), reused=tag is not None))
+    testid = getattr(args, "testid", None) or client.guard.run_tag
     return client, live, testid
 
 
@@ -205,7 +211,42 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _components(args)
     if cmd == "test":
         return _test(args, env)
+    if cmd == "leftovers":
+        return _leftovers(args, env)
     raise GuardError(f"Unknown command {cmd}")
+
+
+def _leftovers(args, env) -> int:
+    from . import executors, leftovers
+    from .protected import RUN_TAG_RE
+
+    if args.run_tag and not RUN_TAG_RE.fullmatch(args.run_tag):
+        raise GuardError(f"Invalid run tag {args.run_tag!r}: expected QA<yyyymmddHHMM><4 chars>.")
+    target = executors.suite_target("health", args.realm, namespace=args.namespace, service_account=args.service_account,
+                                    cloud=args.cloud, env=env)
+    live = _is_live(args, env)
+    http = Http(dry_run=not live)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=not live, env=env))  # no guard: reads only
+    print(target.describe())
+    tag = None if args.any_tag else args.run_tag
+    if not live:
+        planned = leftovers.plan(client, tag, args.service)
+        print(f"\nDRY_RUN: nothing was sent. {len(planned)} GETs planned (read-only):")
+        for p, kind in planned:
+            print(f"  {kind:<5} GET {p.url}")
+        return 0
+    try:
+        checks = leftovers.run(client, tag, args.service)
+    finally:
+        http.close()
+    text = leftovers.summarize(checks, tag)
+    print(text)
+    found = any(c.found for c in checks)
+    unsure = any(c.verdict in ("unknown", "error") for c in checks)
+    testid = getattr(args, "testid", None) or (args.run_tag or new_run_tag())
+    _report("leftovers", client, live, testid, text, checks, not found,
+            "objects found are left in place; deleting them needs the user's approval of that specific cleanup")
+    return 1 if found else (3 if unsure else 0)
 
 
 def _k6_legacy(args, env) -> int:
@@ -362,6 +403,9 @@ def _recipe(args, env) -> int:
         print("Next: `rtpe-qa matrix --write` (the matrix counts the generated recipes).")
         return 0
     data = rec.load_recipe(args.name)
+    if data.get("writes") and args.run_tag:
+        raise GuardError(f"Recipe {data['name']} writes data: it always runs with the run tag it creates. --run-tag (an "
+                         "earlier run's tag) is only for read-only recipes: objects of earlier runs are existing data.")
     client, live, testid = _client(args, env, suite=data["suite"], dataset=data.get("dataset"), tag=args.run_tag)
     print(client.target.describe())
     print(f"run tag          : {client.guard.run_tag}\n")
@@ -377,7 +421,8 @@ def _recipe(args, env) -> int:
         return 0 if rec.passed(run_) else 2
     ok = rec.passed(run_)
     _report(f"recipe-{data['name']}", client, live, testid, text, run_.results, ok,
-            "if a cleanup failed, re-run the recipe's cleanup steps with the same --run-tag")
+            "if a cleanup failed, the objects named with this run's tag remain: report them (rtpe-qa leftovers); "
+            "they are deleted only with the user's approval of that specific cleanup")
     return 0 if ok else 1
 
 
@@ -386,7 +431,7 @@ def _security(args, env) -> int:
 
     if (args.service or args.operation) and not args.operations:
         raise GuardError("--service/--operation select operations for --operations (per-operation auth probes).")
-    client, live, testid = _client(args, env, suite="health", tag=args.run_tag)
+    client, live, testid = _client(args, env, suite="health")
     print(client.target.describe())
     if client.target.tier != "safe":
         raise GuardError("Security checks run only in safe realms (qa1, qa2).")
@@ -482,8 +527,6 @@ def _suite(args, env) -> int:
     from . import executors
 
     if args.cmd == "k6-suite":
-        if args.run_tag is not None:
-            DataGuard(args.run_tag)  # validates the format
         steps, cleanups = executors.k6_sequence(args.scenario, run_tag=args.run_tag)
         order = ("heavy", "performance", "functional", "smoke", "health")
         suites = {executors.k6_scenario_suite(s) for s in steps + cleanups}
@@ -501,7 +544,7 @@ def _suite(args, env) -> int:
         extra = parse_kv(args.env)
         plans = [executors.playwright_plan(target, g, code=code, extra=extra) for g in pw_steps]
         cleanup_plans = [executors.playwright_plan(target, g, code=code, extra=extra) for g in pw_cleanups]
-        print(f"CODE (run tag)   : {code}" + (" (given)" if args.code else " (new)"))
+        print(f"CODE (run tag)   : {code}" + (" (an earlier run's: read-only groups only)" if args.code else " (new)"))
         for i, plan in enumerate(plans, 1):
             print(f"\nstep {i}: {pw_steps[i - 1]}\n{plan.describe()}")
         for i, plan in enumerate(cleanup_plans, 1):
@@ -525,7 +568,8 @@ def _suite(args, env) -> int:
     extra = parse_kv(args.env)
     tag, plans, cleanup_plans = executors.k6_plans(target, steps, cleanups, live=live, extra=extra, run_tag=args.run_tag)
     if tag:
-        print(f"run tag          : {tag}" + (" (reused)" if args.run_tag else " (new; RESOURCE_PREFIX of the data this run creates)"))
+        print(f"run tag          : {tag}" + (" (an earlier run's: read-only scenarios only)" if args.run_tag
+                                             else " (new; RESOURCE_PREFIX of the data this run creates)"))
     for i, plan in enumerate(plans, 1):
         print(f"\nstep {i}: {steps[i - 1]}\n{plan.describe()}")
     for i, plan in enumerate(cleanup_plans, 1):
@@ -549,9 +593,10 @@ def _suite(args, env) -> int:
 
 
 def _has(plan) -> bool:
+    """k6 and its script exist (the k6 DRY_RUN rehearsal runs from runs/<id>/outputs, created by executors.run)."""
     import shutil
 
-    return shutil.which(plan.command[0]) is not None and Path(plan.cwd).exists()
+    return shutil.which(plan.command[0]) is not None and Path(plan.command[-1]).exists()
 
 
 def _compare(args, env) -> int:

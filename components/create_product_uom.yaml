@@ -10,6 +10,5 @@ produces: [product uoms, product dimension configuration]
 destructive: false
 prod_safe: false
 cleanup: delete_uom_category
-executor:
-  k6_legacy: UOM-E2E/create-prod-uoms-data.js
-  playwright: tests/api/e2e/load-prod-uoms-data.spec.ts
+blocked: "needs the tenant's product-dimension configuration (PUT /configure/unit/product-dimension, tenant-wide); the suites that set it are blocked or excluded (user decision 2026-11-27)"
+executor: {}

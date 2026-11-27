@@ -9,7 +9,9 @@ Playwright), never on the command line. Both suites keep their own guards as a s
 
 from __future__ import annotations
 
+import fnmatch
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -17,7 +19,7 @@ from pathlib import Path
 from typing import Mapping
 
 from . import catalog
-from .protected import new_run_tag
+from .protected import RUN_TAG_RE, new_run_tag
 from .target import GuardError, Target
 
 
@@ -29,18 +31,45 @@ class ExecPlan:
     env: dict[str, str]          # non-secret variables (shown in the plan)
     secret_env: dict[str, str]   # names -> source description (values never shown)
     writes: bool
+    out_dir: str = ""            # every file the child writes goes here: runs/<id>/outputs, inside the agent's folder
 
     def describe(self) -> str:
         shown = " ".join(f"{k}={v}" for k, v in self.env.items())
         secrets = ", ".join(f"{k} ({v})" for k, v in self.secret_env.items())
-        return f"cwd     : {self.cwd}\ncommand : {' '.join(self.command)}\nenv     : {shown}\nsecrets : {secrets or '-'}\nwrites  : {self.writes}"
+        return (f"cwd     : {self.cwd}\ncommand : {' '.join(self.command)}\nenv     : {shown}\nsecrets : {secrets or '-'}\n"
+                f"writes  : {self.writes}\noutputs : {self.out_dir}")
 
 
-def _extra_env(pairs: Mapping[str, str], forbidden: list[str]) -> dict[str, str]:
-    bad = [k for k in pairs if k.upper() in {f.upper() for f in forbidden}]
+def output_dir(run_id: str) -> Path:
+    """Where an external suite writes (reports, summaries, temp files). User decision 2026-11-27: the agent writes only
+    inside its own folder, never in the suites' folders: k6 runs from here with absolute script paths, Playwright gets
+    --output here and a console reporter, and TEMP/TMP/TMPDIR point here."""
+    from .report import runs_dir
+
+    return runs_dir() / run_id / "outputs"
+
+
+def _output_env(out: Path) -> dict[str, str]:
+    tmp = str(out / "tmp")
+    return {"TEMP": tmp, "TMP": tmp, "TMPDIR": tmp}
+
+
+def _extra_env(pairs: Mapping[str, str], forbidden: list[str], pattern: str | None = None) -> dict[str, str]:
+    """--env pairs for an external suite: variables set by the agent, and (pattern) variables that name objects, are
+    refused, so a run can never point the suite at objects it did not create."""
+    bad = [k for k in pairs if k.upper() in {f.upper() for f in forbidden} or (pattern and re.search(pattern, k))]
     if bad:
-        raise GuardError(f"These variables are set by the agent or are not allowed: {', '.join(bad)}.")
+        raise GuardError(f"These variables are set by the agent or name objects, so they are not allowed: {', '.join(bad)}.")
     return dict(pairs)
+
+
+def _check_reused(tag: str | None, what: str) -> None:
+    if tag is not None and not RUN_TAG_RE.fullmatch(tag):
+        raise GuardError(f"Invalid {what} {tag!r}: expected a run tag QA<yyyymmddHHMM><4 chars>.")
+
+
+REUSE_RULE = ("objects of earlier runs are existing data: they are read, never written or deleted; a delete runs only in "
+              "the invocation that created the data (user decision 2026-11-27)")
 
 
 def k6_scenario_suite(scenario: str) -> str:
@@ -75,24 +104,33 @@ def suite_target(suite: str, realm: str, *, namespace: str = "PODPPS", service_a
 
 def k6_sequence(scenarios: list[str], *, run_tag: str | None) -> tuple[list[str], list[str]]:
     """(steps, cleanups) for k6 suite scenarios: own-data creators get their cleanup scenario appended (always run,
-    reverse order); a cleanup scenario listed explicitly runs in the cleanup phase and needs the run tag of the data."""
+    reverse order). A cleanup scenario runs only as the cleanup of its create in this same invocation. run_tag (an
+    earlier run's RESOURCE_PREFIX) is only for scenarios that read."""
+    _check_reused(run_tag, "--run-tag")
     known = catalog.load("executors")["k6_modern_runner"]["scenarios"]
     steps: list[str] = []
     cleanups: list[str] = []
+    explicit: list[str] = []
     for name in scenarios:
         sc = known.get(name)
         if sc is None:
             raise GuardError(f"Unknown k6 scenario {name!r}. Known: {', '.join(known)}.")
+        if sc.get("blocked"):
+            raise GuardError(f"k6 {name} is blocked: {sc['blocked']} (catalog/executors.yaml).")
+        if run_tag is not None and sc.get("writes"):
+            raise GuardError(f"k6 {name} writes or deletes data, so it never takes --run-tag: {REUSE_RULE}.")
         if sc.get("role") == "cleanup":
-            if run_tag is None and not steps:
-                raise GuardError(f"k6 {name} deletes the data of one run: pass --run-tag of the run that created it.")
-            if name not in cleanups:
-                cleanups.append(name)
+            explicit.append(name)
             continue
         steps.append(name)
         cleanup = sc.get("cleanup")
         if cleanup and cleanup != "self" and cleanup not in cleanups:
             cleanups.append(cleanup)
+    for name in explicit:
+        if name not in cleanups:
+            creators = [s for s, c in known.items() if c.get("cleanup") == name]
+            raise GuardError(f"k6 {name} deletes data: it runs only as the cleanup of {', '.join(creators) or 'its create'} in "
+                             f"the same invocation; {REUSE_RULE}.")
     return steps, list(reversed(cleanups))
 
 
@@ -103,13 +141,14 @@ def k6_plans(target: Target, steps: list[str], cleanups: list[str], *, live: boo
     known = catalog.load("executors")["k6_modern_runner"]["scenarios"]
     creates = any(known[s].get("own_data") for s in steps)
     tag = run_tag or (new_run_tag() if creates or cleanups else None)
-    plans = [k6_suite_plan(target, s, live=live, extra=extra, run_tag=tag if (creates or run_tag or known[s].get("own_data")) else None)
-             for s in steps]
-    return tag, plans, [k6_suite_plan(target, s, live=live, extra=extra, run_tag=tag) for s in cleanups]
+    out_id = tag or new_run_tag()  # one outputs folder per invocation
+    plans = [k6_suite_plan(target, s, live=live, extra=extra, run_tag=tag if (creates or run_tag or known[s].get("own_data")) else None,
+                           out_id=out_id) for s in steps]
+    return tag, plans, [k6_suite_plan(target, s, live=live, extra=extra, run_tag=tag, out_id=out_id) for s in cleanups]
 
 
 def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[str, str] | None = None,
-                  run_tag: str | None = None) -> ExecPlan:
+                  run_tag: str | None = None, out_id: str | None = None) -> ExecPlan:
     ex = catalog.load("executors")
     runner = ex["k6_modern_runner"]
     sc = runner["scenarios"].get(scenario)
@@ -137,40 +176,67 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
     if target.tier == "prod":
         env["ALLOW_PROD"] = "true"
     env.update(sc.get("env") or {})
-    env.update(_extra_env(extra or {}, runner["forbidden_env"]))
+    env.update(_extra_env(extra or {}, runner["forbidden_env"], runner.get("forbidden_env_pattern")))
     if sc.get("own_data"):
         # objects of the run are named <run tag>_DIM_1, <run tag>_PM_1, ... (CLAUDE.md rule 4)
         env["RESOURCE_PREFIX"] = run_tag or new_run_tag()
     elif run_tag:
         env["RESOURCE_PREFIX"] = run_tag  # read the data that run created
+    out = output_dir(out_id or run_tag or new_run_tag())
+    env.update(_output_env(out))
     path = ex["k6_modern"]["path"]
-    return ExecPlan("k6", path, ["k6", "run", sc["file"]], env, {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")))
+    return ExecPlan("k6", str(out), ["k6", "run", str(Path(path) / sc["file"])], env,
+                    {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")), str(out))
 
 
 def playwright_sequence(groups: list[str], *, code: str | None) -> tuple[list[str], list[str], list[str]]:
-    """(steps, cleanups, notes) for Playwright groups: `load` gets `delete` appended (always run, same CODE);
-    `delete` alone needs the CODE of the run whose data it removes."""
+    """(steps, cleanups, notes) for Playwright groups: `load` gets `delete` appended (always run, same new CODE).
+    `delete` runs only after `load` in this same invocation; code (an earlier run's CODE) is only for groups that read."""
+    _check_reused(code, "--code")
     runner = catalog.load("executors")["playwright_runner"]
     cleanup_of = runner.get("cleanup") or {}
     steps: list[str] = []
     cleanups: list[str] = []
+    explicit: list[str] = []
     notes: list[str] = []
     for group in groups:
         if group not in runner["groups"]:
             raise GuardError(f"Unknown Playwright group {group!r}. Known: {', '.join(runner['groups'])}.")
-        creators = [s for s in steps if s in cleanup_of]
+        if code is not None and runner["writes"][group]:
+            raise GuardError(f"Playwright {group} writes or deletes data, so it never takes --code: {REUSE_RULE}.")
         if group in cleanup_of.values():
-            if code is None and not creators:
-                raise GuardError(f"Playwright {group} deletes the data of one run: pass --code of the run that created it.")
-            if group not in cleanups:
-                cleanups.append(group)
+            explicit.append(group)
             continue
+        creators = [s for s in steps if s in cleanup_of]
         if group in (runner.get("reads_code") or []) and code is None and not creators:
             notes.append(f"{group} reads data named with CODE: without load before it (or --code of an earlier run) it finds nothing")
         steps.append(group)
         if cleanup_of.get(group) and cleanup_of[group] not in cleanups:
             cleanups.append(cleanup_of[group])
+    for group in explicit:
+        if group not in cleanups:
+            creators = [g for g, c in cleanup_of.items() if c == group]
+            raise GuardError(f"Playwright {group} deletes data: it runs only after {', '.join(creators)} in the same invocation "
+                             f"(same new CODE); {REUSE_RULE}.")
     return steps, cleanups, notes
+
+
+def playwright_excluded() -> dict[str, str]:
+    """Spec files never run by the agent (catalog/executors.yaml playwright_runner.excluded_specs): they change tenant-wide
+    configuration or objects with fixed names that may exist before the run."""
+    return dict(catalog.load("executors")["playwright_runner"].get("excluded_specs") or {})
+
+
+def playwright_files(group: str) -> list[str]:
+    """The spec files a group runs: the group's pattern over the inventoried specs, minus the excluded ones."""
+    from . import inventory
+
+    runner = catalog.load("executors")["playwright_runner"]
+    if group not in runner["groups"]:
+        raise GuardError(f"Unknown Playwright group {group!r}. Known: {', '.join(runner['groups'])}.")
+    excluded = playwright_excluded()
+    return sorted(f for f in inventory.entries("playwright")
+                  if fnmatch.fnmatch(f, runner["groups"][group]) and f not in excluded)
 
 
 def playwright_plan(target: Target, group: str, *, code: str, extra: Mapping[str, str] | None = None) -> ExecPlan:
@@ -189,20 +255,44 @@ def playwright_plan(target: Target, group: str, *, code: str, extra: Mapping[str
     writes = bool(runner["writes"][group])
     if writes and target.tier != "safe":
         raise GuardError(f"Playwright {group} writes data: only in safe realms.")
+    _check_reused(code, "CODE")
+    files = playwright_files(group)
+    if not files:
+        raise GuardError(f"Playwright {group}: no spec file left to run (see playwright_runner.excluded_specs).")
+    path = Path(ex["playwright_api"]["path"])
+    if not playwright_installed():
+        raise GuardError(f"Playwright {group} is blocked on this machine: {path / 'node_modules'} is missing, and the agent "
+                         "never installs dependencies in an external folder (user decision 2026-11-27).")
+    out = output_dir(code)
     env = {"CLOUD": target.cloud, "REALM": target.realm, "SA_ID": target.service_account.id,
-           "NAMESPACE": target.namespace, "CODE": code, "CI": "true"}
-    env.update(_extra_env(extra or {}, runner["forbidden_env"]))
-    path = ex["playwright_api"]["path"]
-    return ExecPlan("playwright", path, ["npx", "playwright", "test", runner["groups"][group]], env,
-                    {"PRIVATE_KEY": "PEM content read from PRIVATE_KEY_PATH"}, writes)
+           "NAMESPACE": target.namespace, "CODE": code, "CI": "true", "PLAYWRIGHT_HTML_OPEN": "never", **_output_env(out)}
+    env.update(_extra_env(extra or {}, runner["forbidden_env"], runner.get("forbidden_env_pattern")))
+    # the suite folder is only read: a console reporter (the config's html reporter would write next to it) and
+    # --output (test-results, .last-run.json) inside the agent's folder
+    command = ["node", PLAYWRIGHT_CLI, "test", "--reporter=line", f"--output={out / ('results-' + group)}", *files]
+    return ExecPlan("playwright", str(path), command, env, {"PRIVATE_KEY": "PEM content read from PRIVATE_KEY_PATH"}, writes, str(out))
+
+
+PLAYWRIGHT_CLI = "node_modules/@playwright/test/cli.js"
+
+
+def playwright_installed() -> bool:
+    """The suite's own dependencies are present (they are never installed by the agent)."""
+    return (Path(catalog.load("executors")["playwright_api"]["path"]) / PLAYWRIGHT_CLI).is_file()
 
 
 def run(plan: ExecPlan, env: Mapping[str, str]) -> int:
     exe = plan.command[0]
     if shutil.which(exe) is None:
         raise GuardError(f"{exe} is not installed or not on PATH.")
-    if not Path(plan.cwd).exists():
+    if plan.tool == "playwright" and not Path(plan.cwd).exists():
         raise GuardError(f"Suite folder not found: {plan.cwd}")
+    out = Path(plan.out_dir)
+    from .report import runs_dir
+
+    if not out.resolve().is_relative_to(runs_dir().resolve()):
+        raise GuardError(f"{plan.tool}: outputs must stay under {runs_dir()} (user decision 2026-11-27), got {out}.")
+    (out / "tmp").mkdir(parents=True, exist_ok=True)
     child = dict(os.environ)
     child.update(plan.env)
     key_path = env.get("PRIVATE_KEY_PATH")
@@ -212,5 +302,4 @@ def run(plan: ExecPlan, env: Mapping[str, str]) -> int:
         child["PRIVATE_KEY_PATH"] = key_path
     else:
         child["PRIVATE_KEY"] = Path(key_path).read_text(encoding="utf-8")
-    shell = os.name == "nt" and exe == "npx"  # npx is a .cmd on Windows
-    return subprocess.run(plan.command, cwd=plan.cwd, env=child, shell=shell).returncode
+    return subprocess.run(plan.command, cwd=plan.cwd, env=child).returncode

@@ -3,10 +3,11 @@
 Cataloged datasets are READ-ONLY: they may be read and evaluated, never deleted, truncated, renamed,
 updated or overwritten, and nothing inside them may be changed. Automated tests depend on them.
 
-Enforcement is an allowlist: a write or delete is allowed only on objects created by the current run,
-recognized by the run tag in their name (QA<yyyymmddHHMM><4 chars>). Anything else is refused. The
-protected name patterns from catalog/datasets.yaml only make the refusal message precise.
-Every component that writes or deletes must call DataGuard before sending the request.
+Enforcement is an allowlist: a write or delete is allowed only on objects created by the current run, recognized by
+the run tag this run generated (QA<yyyymmddHHMM><4 chars>) in their name, or by an id that one of this run's create
+calls returned. A tag passed in from an earlier run does not count: objects of earlier runs are existing data (user
+decision 2026-11-27). Anything else is refused. The protected name patterns from catalog/datasets.yaml only make the
+refusal message precise. Every component that writes or deletes must call DataGuard before sending the request.
 """
 
 from __future__ import annotations
@@ -53,13 +54,25 @@ def protected_match(kind: str, name: str) -> str | None:
 
 
 class DataGuard:
-    def __init__(self, run_tag: str):
+    """reused=True: the tag was passed in (an earlier run's tag), not created by this run. Objects carrying it are
+    existing data (user decision 2026-11-27): such a guard refuses every write and delete; it can only read."""
+
+    def __init__(self, run_tag: str, *, reused: bool = False):
         if not RUN_TAG_RE.fullmatch(run_tag or ""):
             raise ValueError(f"Invalid run tag {run_tag!r}: expected QA<yyyymmddHHMM><4 chars>.")
         self.run_tag = run_tag
+        self.reused = reused
 
     def owns(self, name: str) -> bool:
-        return self.run_tag in (name or "")
+        return not self.reused and self.run_tag in (name or "")
+
+    def check_reuse(self, op: str) -> None:
+        if self.reused:
+            raise ProtectedDataError(
+                f"{op} refused: run tag {self.run_tag} was passed in, not created by this run. Objects of an earlier run are "
+                "existing data: the agent only writes or deletes what it creates in the same run (user decision 2026-11-27). "
+                "Run without --run-tag."
+            )
 
     def check_write(self, kind: str, name: str, *, op: str = "delete", parent: tuple[str, str] | None = None) -> None:
         """Raise unless this run may `op` (delete/update/rename/upsert) the object.
@@ -67,6 +80,7 @@ class DataGuard:
         parent=(kind, name) for objects inside another one (nodes of a dimension, items of a lookup):
         the parent must belong to this run too.
         """
+        self.check_reuse(op)
         if parent is not None:
             parent_kind, parent_name = parent
             if not self.owns(parent_name):

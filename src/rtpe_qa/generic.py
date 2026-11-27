@@ -4,8 +4,10 @@ Every call goes through the same guards as the dedicated components:
 - DRY_RUN (Http refuses to send; the CLI shows the plan instead);
 - realm / tier / suite / service-account resolution (done by resolve_target before this module);
 - read operations (GET/HEAD and allowlisted POSTs) are allowed in any resolved target;
-- writes and deletes: only in safe realms, only with a run tag, only on objects this run created
-  (DataGuard), never bulk / tenant-wide (forbidden patterns), disruptive ones only with an EC account.
+- writes and deletes: only in safe realms, only with the run tag this run generated, only on objects this run
+  created (DataGuard; ids count only when this run's create calls return them), never bulk / tenant-wide (forbidden
+  patterns), disruptive ones only with an EC account. Children (nodes, items, labels) of an object this run created
+  belong to the run: a brand-new object only holds what the run put in it.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from .redact import redact_body
 from .target import GuardError, Target
 
 _ID_PARAM = re.compile(r"(?i)(^|[-_])id$|ID$|Id$")
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _NAME_SUFFIX = re.compile(r"(?i)^.*(name|code)$")
 
 
@@ -239,7 +242,8 @@ class GenericClient:
                 "(qa2 only), i.e. a target resolved with suite 'heavy'."
             )
         if self.guard is None:
-            raise GuardError(f"{op.key} writes data: a run tag is required (rtpe-qa run-tag, then --run-tag).")
+            raise GuardError(f"{op.key} writes data: it runs inside a recipe, with the run tag that run creates.")
+        self.guard.check_reuse(f"{op.method} {op.key}")
         notes = [f"run tag {self.guard.run_tag}"]
         if kind == "delete" and not object_params(op):
             self.guard.check_bulk(f"{op.key} (DELETE without an object in the path)")
@@ -256,9 +260,11 @@ class GenericClient:
             value = str(path[first])
             if _is_id_param(first):
                 if value not in self.owned_ids and not self.guard.owns(value):
+                    if not _UUID.fullmatch(value):  # a name used as id (currency codes): say whose it is
+                        self.guard.check_write(_kind_of(op), value, op=f"{op.method} {op.key}")
                     raise ProtectedDataError(
-                        f"{op.key} refused: id {value!r} was not created by this run. "
-                        "Pass --owned-id only for ids this run created (ids from create responses are tracked automatically)."
+                        f"{op.key} refused: id {value!r} was not returned by a create call of this run. "
+                        "Only ids this run's creates return (for objects named with its tag) can be written or deleted."
                     )
             else:
                 self.guard.check_write(_kind_of(op), value, op=f"{op.method} {op.key}")
@@ -300,27 +306,34 @@ class GenericClient:
                 send["json"] = planned.body
         response = self.http.request(op.method, planned.url, headers=headers, params=planned.query or None, **send)
         record = self.http.calls[-1]
+        data = _parse(response.content)
         if planned.kind != "read" and 200 <= response.status_code < 300:
-            self._track_ids(response)
+            self._track_ids(op, data)
         return ApiResult(
-            response.status_code, record.elapsed_ms, redact_body(response.content, max_chars), _parse(response.content),
-            dict(response.headers),
+            response.status_code, record.elapsed_ms, redact_body(response.content, max_chars), data, dict(response.headers),
         )
 
-    def _track_ids(self, response: Any) -> None:
-        try:
-            data = response.json()
-        except ValueError:
+    def _track_ids(self, op: openapi.Operation, data: Any) -> None:
+        """Ids become owned only when a create call of this run returns them for the object it created: one object
+        (never a list) whose own name carries this run's tag. Ids echoed by other writes (an existing dataset dimID,
+        a linked table) never become owned."""
+        if self.guard is None or not is_create(op) or not isinstance(data, dict):
             return
-        items = data if isinstance(data, list) else [data]
-        for item in items:
-            if isinstance(item, dict):
-                for key in ("id", "dimID", "tableId", "methodId"):
-                    if isinstance(item.get(key), str):
-                        self.owned_ids.add(item[key])
+        own_names = [v for k, v in data.items() if isinstance(v, str) and _is_name_key(k)]
+        if not any(self.guard.owns(name) for name in own_names):
+            return
+        for key in ("id", "dimID", "tableId", "methodId"):
+            if isinstance(data.get(key), str):
+                self.owned_ids.add(data[key])
 
 
 _BARE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
+_CREATE = re.compile(r"(?i)^(create|add)")
+
+
+def is_create(op: openapi.Operation) -> bool:
+    """A call that creates a new object (createX, add, CreateUom...): the only source of owned ids."""
+    return op.method in ("POST", "PUT") and openapi.classify(op) == "write" and bool(_CREATE.match(op.operation_id))
 
 
 def _parse(content: bytes) -> Any:

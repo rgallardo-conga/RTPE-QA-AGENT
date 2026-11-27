@@ -11,4 +11,4 @@ destructive: false
 prod_safe: false
 cleanup: delete_link
 executor:
-  call: lookup.create
+  recipe: lifecycle-lookup-links

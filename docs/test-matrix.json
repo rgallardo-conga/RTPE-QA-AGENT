@@ -559,19 +559,6 @@
    "role": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/smoke/smoke-test.js"
   },
-  "k6:smoke-cleanup": {
-   "kind": "k6",
-   "types": [
-    "e2e"
-   ],
-   "operations": 6,
-   "writes": true,
-   "suite": "smoke",
-   "dataset": null,
-   "blocked": null,
-   "role": "cleanup",
-   "source": "RTPEPerformanceTestSuite/k6/scenarios/smoke/delete-smoke-data.js"
-  },
   "legacy:RTPE-E2E/create-currency-data.js": {
    "kind": "legacy",
    "types": [
@@ -709,87 +696,6 @@
    "role": null,
    "source": "tools/k6/RTPE-E2E/retrieve-lookups.js"
   },
-  "legacy:RTPE/create-conversion-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e",
-    "load"
-   ],
-   "operations": 2,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "none",
-   "blocked": null,
-   "role": null,
-   "source": "tools/k6/RTPE/create-conversion-data.js"
-  },
-  "legacy:RTPE/create-dimension-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e",
-    "load"
-   ],
-   "operations": 3,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "none",
-   "blocked": null,
-   "role": null,
-   "source": "tools/k6/RTPE/create-dimension-data.js"
-  },
-  "legacy:RTPE/create-evaluation-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": null,
-   "source": "tools/k6/RTPE/create-evaluation-data.js"
-  },
-  "legacy:RTPE/create-hierarchy-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": null,
-   "source": "tools/k6/RTPE/create-hierarchy-data.js"
-  },
-  "legacy:RTPE/create-lookup-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e",
-    "load"
-   ],
-   "operations": 2,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": null,
-   "source": "tools/k6/RTPE/create-lookup-data.js"
-  },
-  "legacy:RTPE/create-pm-guidance.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": null,
-   "source": "tools/k6/RTPE/create-pm-guidance.js"
-  },
   "legacy:RTPE/create-rtpe-data.js": {
    "kind": "legacy",
    "types": [
@@ -803,84 +709,6 @@
    "blocked": null,
    "role": null,
    "source": "tools/k6/RTPE/create-rtpe-data.js"
-  },
-  "legacy:RTPE/delete-conversion-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": "cleanup",
-   "source": "tools/k6/RTPE/delete-conversion-data.js"
-  },
-  "legacy:RTPE/delete-dimension-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": "cleanup",
-   "source": "tools/k6/RTPE/delete-dimension-data.js"
-  },
-  "legacy:RTPE/delete-evaluation-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": "cleanup",
-   "source": "tools/k6/RTPE/delete-evaluation-data.js"
-  },
-  "legacy:RTPE/delete-hierarchy-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": "cleanup",
-   "source": "tools/k6/RTPE/delete-hierarchy-data.js"
-  },
-  "legacy:RTPE/delete-lookup-data.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": "cleanup",
-   "source": "tools/k6/RTPE/delete-lookup-data.js"
-  },
-  "legacy:RTPE/delete-pm-guidance.js": {
-   "kind": "legacy",
-   "types": [
-    "e2e"
-   ],
-   "operations": 1,
-   "writes": true,
-   "suite": "heavy",
-   "dataset": "own",
-   "blocked": null,
-   "role": "cleanup",
-   "source": "tools/k6/RTPE/delete-pm-guidance.js"
   },
   "legacy:RTPE/delete-rtpe-data.js": {
    "kind": "legacy",
@@ -1068,7 +896,7 @@
    "types": [
     "e2e"
    ],
-   "operations": 7,
+   "operations": 5,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -1094,7 +922,7 @@
    "types": [
     "e2e"
    ],
-   "operations": 14,
+   "operations": 9,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -1114,6 +942,178 @@
    "blocked": null,
    "role": null,
    "source": "RTPE-API-Test-Suite/tests/api/e2e/verify-*.spec.ts"
+  },
+  "k6:smoke-cleanup": {
+   "kind": "k6",
+   "types": [
+    "e2e"
+   ],
+   "operations": 6,
+   "writes": true,
+   "suite": "smoke",
+   "dataset": null,
+   "blocked": "deletes the smoke data of an earlier run (objects of earlier runs are existing data, user decision 2026-11-27); smoke cleans up in its own teardown",
+   "role": "cleanup",
+   "source": "RTPEPerformanceTestSuite/k6/scenarios/smoke/delete-smoke-data.js"
+  },
+  "legacy:RTPE/create-conversion-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e",
+    "load"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "names its currencies from NAME (default 'CUR': CUR1..CUR100, dataset names), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": null,
+   "source": "tools/k6/RTPE/create-conversion-data.js"
+  },
+  "legacy:RTPE/create-dimension-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e",
+    "load"
+   ],
+   "operations": 3,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "names its dimension from NAME (default 'DIM997'), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": null,
+   "source": "tools/k6/RTPE/create-dimension-data.js"
+  },
+  "legacy:RTPE/create-evaluation-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "names its pricing method from NAME (default 'PM1', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": null,
+   "source": "tools/k6/RTPE/create-evaluation-data.js"
+  },
+  "legacy:RTPE/create-hierarchy-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "names its hierarchy from NAME (default 'H1'), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": null,
+   "source": "tools/k6/RTPE/create-hierarchy-data.js"
+  },
+  "legacy:RTPE/create-lookup-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e",
+    "load"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "names its lookup from NAME (default 'LOOKUP5', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": null,
+   "source": "tools/k6/RTPE/create-lookup-data.js"
+  },
+  "legacy:RTPE/create-pm-guidance.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "names its pricing method from NAME (default 'RTPE-GUIDANCE-INTEGRATION', an existing method), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": null,
+   "source": "tools/k6/RTPE/create-pm-guidance.js"
+  },
+  "legacy:RTPE/delete-conversion-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "deletes currencies named from NAME (default 'CUR': CUR1..CUR100, dataset names), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": "cleanup",
+   "source": "tools/k6/RTPE/delete-conversion-data.js"
+  },
+  "legacy:RTPE/delete-dimension-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "deletes the dimension named by NAME (default 'DIM997'), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": "cleanup",
+   "source": "tools/k6/RTPE/delete-dimension-data.js"
+  },
+  "legacy:RTPE/delete-evaluation-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "deletes the pricing method named by NAME (default 'PM1', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": "cleanup",
+   "source": "tools/k6/RTPE/delete-evaluation-data.js"
+  },
+  "legacy:RTPE/delete-hierarchy-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "deletes the hierarchy named by NAME (default 'H1'), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": "cleanup",
+   "source": "tools/k6/RTPE/delete-hierarchy-data.js"
+  },
+  "legacy:RTPE/delete-lookup-data.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "deletes the lookup named by NAME (default 'LOOKUP111'), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": "cleanup",
+   "source": "tools/k6/RTPE/delete-lookup-data.js"
+  },
+  "legacy:RTPE/delete-pm-guidance.js": {
+   "kind": "legacy",
+   "types": [
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": "none",
+   "blocked": "deletes the pricing method named by NAME (default 'RTPE-GUIDANCE-INTEGRATION', an existing method), not from CODE (catalog/suite-routes.yaml name_env)",
+   "role": "cleanup",
+   "source": "tools/k6/RTPE/delete-pm-guidance.js"
   },
   "legacy:UOM-E2E/create-prod-uoms-data.js": {
    "kind": "legacy",
@@ -1476,6 +1476,19 @@
    "blocked": "broken import ./uoms.js; staging host and account hard-coded; creates 52000 UoMs and never deletes them",
    "role": null,
    "source": "tools/k6/uom/load-uoms.js"
+  },
+  "pw:excluded-specs": {
+   "kind": "playwright",
+   "types": [
+    "e2e"
+   ],
+   "operations": 7,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "blocked": "tenant-wide UoM configuration and fixed names (playwright_runner.excluded_specs)",
+   "role": null,
+   "source": "RTPE-API-Test-Suite/delete-uom-data.spec.ts, load-prod-uoms-data.spec.ts, load-uom-data.spec.ts"
   }
  },
  "summary": {
@@ -1724,8 +1737,8 @@
      "blocked_only": 0
     },
     "e2e": {
-     "covered": 23,
-     "blocked_only": 0
+     "covered": 22,
+     "blocked_only": 1
     },
     "load": {
      "covered": 0,
@@ -2133,15 +2146,15 @@
      "legacy:RTPE-E2E/create-currency-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-conversion-data.js",
      "legacy:RTPE/create-rtpe-data.js",
-     "pw:load"
+     "pw:load",
+     "legacy:RTPE/create-conversion-data.js"
     ],
     "load": [
      "k6:heavy-create",
      "k6:high-create",
-     "legacy:RTPE/create-conversion-data.js",
      "legacy:RTPE/create-rtpe-data.js",
+     "legacy:RTPE/create-conversion-data.js",
      "legacy:conversion/bridge-currency-conversions/load-bridge-currency-conversions.js",
      "legacy:conversion/bridge-currency-conversions/load-direct-currency-conversions.js"
     ],
@@ -2324,11 +2337,11 @@
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
      "k6:smoke",
-     "k6:smoke-cleanup",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
-     "legacy:RTPE/delete-conversion-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "k6:smoke-cleanup",
+     "legacy:RTPE/delete-conversion-data.js",
      "legacy:conversion/bridge-currency-conversions/delete-all-currencies.js"
     ],
     "load": [
@@ -2369,15 +2382,15 @@
      "legacy:RTPE-E2E/create-currency-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-conversion-data.js",
      "legacy:RTPE/create-rtpe-data.js",
-     "pw:load"
+     "pw:load",
+     "legacy:RTPE/create-conversion-data.js"
     ],
     "load": [
      "k6:heavy-create",
      "k6:high-create",
-     "legacy:RTPE/create-conversion-data.js",
      "legacy:RTPE/create-rtpe-data.js",
+     "legacy:RTPE/create-conversion-data.js",
      "legacy:conversion/bridge-currency-conversions/load-bridge-currency-conversions.js",
      "legacy:conversion/bridge-currency-conversions/load-direct-currency-conversions.js"
     ],
@@ -2458,8 +2471,8 @@
      "legacy:conversion/unit/dataSetup.js"
     ],
     "e2e": [
-     "pw:load",
-     "legacy:UOM-E2E/create-prod-uoms-data.js"
+     "legacy:UOM-E2E/create-prod-uoms-data.js",
+     "pw:excluded-specs"
     ]
    }
   },
@@ -2481,8 +2494,8 @@
    ],
    "cells": {
     "e2e": [
-     "pw:delete",
-     "legacy:UOM-E2E/create-prod-uoms-data.js"
+     "legacy:UOM-E2E/create-prod-uoms-data.js",
+     "pw:excluded-specs"
     ]
    }
   },
@@ -3020,16 +3033,16 @@
      "legacy:RTPE-E2E/create-dimension-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-dimension-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
     "load": [
      "k6:heavy-create",
      "k6:high-create",
-     "legacy:RTPE/create-dimension-data.js",
-     "legacy:RTPE/create-rtpe-data.js"
+     "legacy:RTPE/create-rtpe-data.js",
+     "legacy:RTPE/create-dimension-data.js"
     ],
     "security": [
      "security-operations"
@@ -7065,11 +7078,11 @@
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
      "k6:smoke",
-     "k6:smoke-cleanup",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
-     "legacy:RTPE/delete-dimension-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "k6:smoke-cleanup",
+     "legacy:RTPE/delete-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
     "load": [
@@ -7169,15 +7182,15 @@
      "legacy:RTPE-E2E/create-dimension-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-dimension-data.js",
      "legacy:RTPE/create-rtpe-data.js",
-     "pw:load"
+     "pw:load",
+     "legacy:RTPE/create-dimension-data.js"
     ],
     "load": [
      "k6:heavy-create",
      "k6:high-create",
-     "legacy:RTPE/create-dimension-data.js",
-     "legacy:RTPE/create-rtpe-data.js"
+     "legacy:RTPE/create-rtpe-data.js",
+     "legacy:RTPE/create-dimension-data.js"
     ],
     "security": [
      "security-operations"
@@ -8610,16 +8623,16 @@
      "legacy:RTPE-E2E/create-dimension-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-dimension-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
     "load": [
      "k6:heavy-create",
      "k6:high-create",
-     "legacy:RTPE/create-dimension-data.js",
-     "legacy:RTPE/create-rtpe-data.js"
+     "legacy:RTPE/create-rtpe-data.js",
+     "legacy:RTPE/create-dimension-data.js"
     ],
     "security": [
      "security-operations"
@@ -9576,8 +9589,8 @@
      "recipe:lifecycle-dimension-structure",
      "k6:smoke",
      "legacy:RTPE-E2E/create-dimension-data.js",
-     "legacy:RTPE/create-hierarchy-data.js",
-     "pw:load"
+     "pw:load",
+     "legacy:RTPE/create-hierarchy-data.js"
     ],
     "load": [
      "k6:heavy-create",
@@ -9617,10 +9630,10 @@
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure",
      "k6:smoke",
-     "k6:smoke-cleanup",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
-     "legacy:RTPE/delete-hierarchy-data.js",
-     "pw:delete"
+     "pw:delete",
+     "k6:smoke-cleanup",
+     "legacy:RTPE/delete-hierarchy-data.js"
     ],
     "load": [
      "k6:heavy-delete",
@@ -11924,10 +11937,10 @@
      "legacy:RTPE-E2E/create-lookup-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-evaluation-data.js",
-     "legacy:RTPE/create-pm-guidance.js",
      "legacy:RTPE/create-rtpe-data.js",
-     "pw:load"
+     "pw:load",
+     "legacy:RTPE/create-evaluation-data.js",
+     "legacy:RTPE/create-pm-guidance.js"
     ],
     "load": [
      "k6:heavy-create",
@@ -12139,12 +12152,12 @@
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-prontoui-gateway",
      "k6:smoke",
-     "k6:smoke-cleanup",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
-     "legacy:RTPE/delete-evaluation-data.js",
-     "legacy:RTPE/delete-pm-guidance.js",
      "legacy:RTPE/delete-rtpe-data.js",
-     "pw:delete"
+     "pw:delete",
+     "k6:smoke-cleanup",
+     "legacy:RTPE/delete-evaluation-data.js",
+     "legacy:RTPE/delete-pm-guidance.js"
     ],
     "load": [
      "k6:heavy-delete",
@@ -13003,15 +13016,15 @@
      "legacy:RTPE-E2E/create-lookup-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-lookup-data.js",
      "legacy:RTPE/create-rtpe-data.js",
-     "pw:load"
+     "pw:load",
+     "legacy:RTPE/create-lookup-data.js"
     ],
     "load": [
      "k6:heavy-create",
      "k6:high-create",
-     "legacy:RTPE/create-lookup-data.js",
-     "legacy:RTPE/create-rtpe-data.js"
+     "legacy:RTPE/create-rtpe-data.js",
+     "legacy:RTPE/create-lookup-data.js"
     ],
     "security": [
      "security-operations"
@@ -13336,15 +13349,15 @@
      "legacy:RTPE-E2E/create-lookup-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
-     "legacy:RTPE/create-lookup-data.js",
      "legacy:RTPE/create-rtpe-data.js",
-     "pw:load"
+     "pw:load",
+     "legacy:RTPE/create-lookup-data.js"
     ],
     "load": [
      "k6:heavy-create",
      "k6:high-create",
-     "legacy:RTPE/create-lookup-data.js",
-     "legacy:RTPE/create-rtpe-data.js"
+     "legacy:RTPE/create-rtpe-data.js",
+     "legacy:RTPE/create-lookup-data.js"
     ],
     "security": [
      "security-operations"
@@ -13589,11 +13602,11 @@
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
      "k6:smoke",
-     "k6:smoke-cleanup",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
-     "legacy:RTPE/delete-lookup-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
-     "pw:delete"
+     "pw:delete",
+     "k6:smoke-cleanup",
+     "legacy:RTPE/delete-lookup-data.js"
     ],
     "load": [
      "k6:heavy-delete",
@@ -15360,8 +15373,8 @@
    ],
    "cells": {
     "e2e": [
-     "pw:load",
-     "legacy:UOM-E2E/create-uom-data.js"
+     "legacy:UOM-E2E/create-uom-data.js",
+     "pw:excluded-specs"
     ]
    }
   },
@@ -15414,8 +15427,8 @@
    ],
    "cells": {
     "e2e": [
-     "pw:load",
-     "legacy:UOM-E2E/create-prod-uoms-data.js"
+     "legacy:UOM-E2E/create-prod-uoms-data.js",
+     "pw:excluded-specs"
     ],
     "security": [
      "security-operations"
@@ -15570,8 +15583,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units",
-     "pw:load",
-     "legacy:UOM-E2E/create-uom-data.js"
+     "legacy:UOM-E2E/create-uom-data.js",
+     "pw:excluded-specs"
     ],
     "security": [
      "security-operations"
@@ -15656,8 +15669,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units",
-     "pw:delete",
-     "legacy:UOM-E2E/create-prod-uoms-data.js"
+     "legacy:UOM-E2E/create-prod-uoms-data.js",
+     "pw:excluded-specs"
     ],
     "security": [
      "security-operations"
@@ -15720,8 +15733,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units",
-     "pw:load",
-     "legacy:UOM-E2E/create-uom-data.js"
+     "legacy:UOM-E2E/create-uom-data.js",
+     "pw:excluded-specs"
     ],
     "security": [
      "security-operations"

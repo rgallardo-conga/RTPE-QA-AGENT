@@ -31,6 +31,7 @@ CATALOG_FILES = (
     "legacy-k6",
     "suite-routes",
     "lifecycles",
+    "leftovers",
 )
 
 

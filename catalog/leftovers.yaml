@@ -1,0 +1,22 @@
+# Read-only leftover checks (`rtpe-qa leftovers`): objects whose name, code or id carries a run tag. Nothing is ever
+# deleted from here. What is found is reported and left in place (user decision 2026-11-27: the agent deletes only
+# what it creates in the same run; objects of earlier runs are existing data).
+lists:   # list endpoints: every string of the response that carries the tag is reported (nothing else is printed)
+  - {call: dimension.listDimensions}
+  - {call: lookup.getAllIdAndNames, known: lookup-list-500-control-developers}   # 500 for Control Developers: by_name below
+  - {call: evaluation.getAll_3}      # pricing methods
+  - {call: evaluation.getAll}        # credential names (values are never requested)
+  - {call: evaluation.getAll_1}      # request preprocessors
+  - {call: conversion.currencyList}
+  - {call: conversion.currencyCodeList}
+  - {call: conversion.listUom}
+  - {call: conversion.listCategories}
+  - {call: uom.GetUomCategory}
+  - {call: uom.GetUom}
+by_name:  # no usable list: GET each name that a recipe (or the security probes, <tag>_SEC) gives such objects; 404 = absent
+  - {call: lookup.getTableMetadataByName, param: table-name, from: {lookup.createTableMetadata: body.name, lookup.renameTableMetadata: body}}
+  - {call: lookup.getLinkByName, param: linkName, from: {lookup.create: body.name}}
+  - {call: dimension.getUserData, param: name, from: {dimension.saveUserData: path.name}}
+  - {call: lookup.getUserData, param: name, from: {lookup.saveUserData: path.name}}
+  - {call: prontoui.getUserData, param: name, from: {prontoui.saveUserData: path.name}}
+  - {call: uom.getUserData, param: name, from: {uom.saveUserData: path.name}}

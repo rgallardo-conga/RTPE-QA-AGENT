@@ -21,6 +21,16 @@
 #   read_defaults       headers/query/retry for those reads (dropped where the operation does not declare them)
 # Payloads follow the spec examples and the existing k6/Playwright suites. They are not verified live yet: the first
 # live run's differences go to catalog/verified-behavior.yaml (that file wins over the specs).
+#
+# Policy decisions (do not raise them again):
+decisions:
+  - id: disruptive-on-run-owned-objects
+    by: user
+    date: 2026-11-27
+    decision: >
+      Disruptive operations on objects the run owns (dimension and node indexing, dimension versions, the run's own
+      evaluation credentials and preprocessors) are not excluded by rule. They run only in the heavy lifecycles, with an
+      EC account, in qa2 (CLAUDE.md rule 7). Tenant-wide operations (tenant_wide_paths) stay excluded.
 
 x-read: &read {headers: {pros-dimension-consistency: HIGHEST}, retry: {attempts: 5, delay_s: 2}}
 x-labels: &labels [{locale: en, value: "${tag}"}]

@@ -11,7 +11,6 @@ destructive: false
 prod_safe: false
 cleanup: delete_currency
 executor:
-  call: conversion.upsertConversion
+  recipe: lifecycle-conversion-currencies
   k6_modern: smoke
-  k6_legacy: RTPE/create-conversion-data.js
   playwright: tests/api/e2e/load-currency-conversions.spec.ts

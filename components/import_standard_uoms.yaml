@@ -10,6 +10,5 @@ produces: [standard UoMs in the tenant]
 destructive: true
 prod_safe: false
 cleanup: null
-executor:
-  k6_legacy: UOM-E2E/create-uom-data.js
-  playwright: tests/api/e2e/load-uom-data.spec.ts
+blocked: "imports the standard UoMs into the whole tenant (tenant-wide, excluded by rule) (user decision 2026-11-27)"
+executor: {}

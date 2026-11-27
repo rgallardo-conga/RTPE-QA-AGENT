@@ -40,6 +40,17 @@ _ENV_PATTERNS = (
     re.compile(r"process\s*\.\s*env\s*\[\s*['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]\s*\]"),
     re.compile(r"\b\w*[Ee]nv\w*\s*\(\s*['\"]([A-Z][A-Z0-9_]+)['\"]"),
 )
+# Environment variables that name objects, and their default: `code` when the default is built from CODE (DIM-${CODE}-),
+# `literal` when it is a fixed name ('PM1', 'DIM997'), `none` without a default. Only the class is kept, never the value.
+_NAME_VAR = re.compile(r"(?i)name|\w+_names?|\w*prefix\w*|\w*pricing_method|\w*curr(ency)?_id")
+_ENV_DEFAULT = re.compile(r"(?:__ENV\s*\.\s*([A-Za-z_]\w*)|process\s*\.\s*env\s*\.\s*([A-Za-z_]\w*))(\s*(?:\|\||\?\?)\s*([^;\n]*))?")
+_NAME_KIND_RANK = {"code": 0, "none": 1, "literal": 2}
+
+
+def name_default_kind(default: str | None) -> str:
+    if default is None:
+        return "none"
+    return "code" if re.search(r"\bCODE\b|\bcode\b|RESOURCE_PREFIX", default) else "literal"
 
 
 # ----------------------------------------------------------------------------- lexing
@@ -759,6 +770,7 @@ class EntryFacts:
     latency_thresholds: bool = False
     broken_imports: set[str] = field(default_factory=set)
     modules: set[str] = field(default_factory=set)
+    name_env: dict[str, str] = field(default_factory=dict)  # object-naming env var -> code | none | literal (its default)
 
     def as_dict(self) -> dict:
         out: dict = {"ops": sorted(self.ops)}
@@ -769,6 +781,8 @@ class EntryFacts:
                 out[name] = sorted(value)
         if self.accounts:
             out["accounts"] = dict(sorted(self.accounts.items()))
+        if self.name_env:
+            out["name_env"] = dict(sorted(self.name_env.items()))
         if self.latency_thresholds:
             out["latency_thresholds"] = True
         return out
@@ -872,6 +886,13 @@ def _module_facts(mod: Module, facts: EntryFacts, root: Path) -> None:
     facts.broken_imports.update(mod.broken_imports)
     for rx in _ENV_PATTERNS:
         facts.env.update(rx.findall(mod.code))
+    for m in _ENV_DEFAULT.finditer(mod.code):
+        var = m.group(1) or m.group(2)
+        if not _NAME_VAR.fullmatch(var):
+            continue
+        kind = name_default_kind(m.group(4) if m.group(3) else None)
+        if _NAME_KIND_RANK[kind] >= _NAME_KIND_RANK.get(facts.name_env.get(var, "code"), 0):
+            facts.name_env[var] = kind
     for m in re.finditer(r"\bopen\(\s*['\"]([^'\"]+)['\"]", mod.code):
         facts.opens.add(m.group(1))
     for var in set(re.findall(r"\bopen\(\s*([A-Za-z_$][\w$]*)\s*\)", mod.code)):

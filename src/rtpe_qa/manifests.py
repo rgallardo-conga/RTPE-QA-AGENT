@@ -39,6 +39,7 @@ class Component:
     executor: dict[str, tuple[str, ...]]
     file: str
     raw: dict[str, Any]
+    blocked: str | None = None  # why the agent never runs this business action (then executor may be empty)
 
     @property
     def writes(self) -> bool:
@@ -79,6 +80,7 @@ def load_all() -> dict[str, Component]:
             executor=executor,
             file=path.name,
             raw=raw,
+            blocked=raw.get("blocked"),
         )
     return out
 
@@ -212,8 +214,8 @@ def validate() -> list[str]:
             problems.append(f"{where}: cleanup {comp.cleanup!r} is not a component")
         if comp.cleanup and comp.cleanup in comps and not comps[comp.cleanup].destructive:
             problems.append(f"{where}: cleanup {comp.cleanup!r} is not destructive (it must delete)")
-        if not comp.executor:
-            problems.append(f"{where}: executor is empty")
+        if not comp.executor and not comp.blocked:
+            problems.append(f"{where}: executor is empty (or say why the agent never runs it: blocked)")
         for kind, refs in comp.executor.items():
             for ref in refs:
                 try:
@@ -223,12 +225,34 @@ def validate() -> list[str]:
                     continue
                 if sent is not None and not sent & set(comp.operations):
                     problems.append(f"{where}: executor {kind}: {ref} sends none of the component's operations")
+                why = executor_blocked(kind, ref)
+                if why:
+                    problems.append(f"{where}: executor {kind}: {ref} cannot run ({why}); list only runnable executors")
     return problems
+
+
+def executor_blocked(kind: str, ref: str) -> str | None:
+    """Why an executor reference can never run (None when it can): `call` only reads; blocked legacy scripts and k6
+    scenarios; Playwright specs excluded from every group (user decision 2026-11-27)."""
+    from . import executors, legacy
+
+    if kind == "call":
+        service, _, op_id = ref.partition(".")
+        return None if openapi.classify(openapi.find(service, op_id)) == "read" else "`rtpe-qa call` only reads"
+    if kind == "k6_legacy":
+        script = legacy.scripts().get(ref)
+        return script.blocked if script else None
+    if kind == "k6_modern":
+        return (catalog.load("executors")["k6_modern_runner"]["scenarios"].get(ref) or {}).get("blocked")
+    if kind == "playwright":
+        return executors.playwright_excluded().get(ref)
+    return None
 
 
 def format_list() -> str:
     lines = []
     for name, comp in load_all().items():
         flags = ("destructive " if comp.destructive else "") + ("prod-safe" if comp.prod_safe else "")
-        lines.append(f"{name:<28} {comp.service:<11} {len(comp.operations):>2} ops  {flags:<22} executors: {', '.join(executor_assets(comp)) or 'call only'}")
+        runs = f"BLOCKED: {comp.blocked}" if comp.blocked else f"executors: {', '.join(executor_assets(comp)) or 'call only'}"
+        lines.append(f"{name:<28} {comp.service:<11} {len(comp.operations):>2} ops  {flags:<22} {runs}")
     return "\n".join(lines)

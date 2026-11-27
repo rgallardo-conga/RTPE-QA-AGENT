@@ -30,10 +30,14 @@ def test_ec_accounts_are_qa2_only():
 
 
 def test_no_key_material_in_repo():
+    """Reports under runs/ are scanned too. Only pytest's own scratch (.pytest-tmp: throwaway keys the tests generate)
+    is skipped. The message names the file, never its content."""
     marker = "-" * 5 + "BEGIN"  # built from parts so this file does not match itself
+    leaks = []
     for path in ROOT.rglob("*"):
         if path.is_file() and path.suffix in {".py", ".yaml", ".md", ".toml", ".json", ".txt", ".pem", ".key"}:
-            if ".venv" in path.parts or "__pycache__" in path.parts:
+            if {".venv", "__pycache__", ".pytest-tmp", ".pytest_cache"} & set(path.parts):
                 continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            assert marker not in text, f"key material in {path.relative_to(ROOT)}"
+            if marker in path.read_text(encoding="utf-8", errors="ignore"):
+                leaks.append(str(path.relative_to(ROOT)))
+    assert not leaks, f"key material in {', '.join(leaks)}"

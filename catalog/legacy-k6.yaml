@@ -9,7 +9,11 @@
 #   dataset     cataloged dataset it READS (read-only) | own (objects named with CODE by an earlier run) | none
 #   data        read | own (creates objects named with CODE) | delete_by_code | blocked scripts may say modifies/bulk
 #   code        sets  = the agent sets CODE to a new run tag (names carry the tag)
-#               reads = needs --run-tag of the run that created the data (same CODE, same service account)
+#               reads = uses objects created with the same CODE: after its creator in the same invocation; with
+#                       --run-tag of an earlier run only when it only reads
+#               Only when the script's own object names come from CODE: every naming variable it reads defaults to a
+#               CODE-built name (catalog/suite-routes.yaml name_env: code). A writer whose names default to fixed names
+#               (name_env: literal, e.g. NAME || 'PM1') is blocked: it would write or delete existing objects.
 #   credential  key   = PRIVATE_KEY = path of the signing key, taken from PRIVATE_KEY_PATH (child env only)
 #               token:<service> = TOKEN = an access token the agent requests at run time (child env only)
 #   realms      the script hard-codes these realms in its hosts; namespace: it ignores NAMESPACE
@@ -29,21 +33,20 @@ runner:
 scripts:
   # ---------------------------------------------------------------- RTPE: coded data generator (qa-rtpe-load-test)
   RTPE/create-rtpe-data.js:       {types: [e2e, load], suite: heavy, dataset: none, data: own, code: sets, credential: key, cleanup: RTPE/delete-rtpe-data.js}
-  RTPE/create-conversion-data.js: {types: [e2e, load], suite: heavy, dataset: none, data: own, code: sets, credential: key, cleanup: RTPE/delete-conversion-data.js}
-  RTPE/create-dimension-data.js:  {types: [e2e, load], suite: heavy, dataset: none, data: own, code: sets, credential: key, cleanup: RTPE/delete-dimension-data.js}
-  RTPE/create-hierarchy-data.js:  {types: [e2e], suite: heavy, dataset: own, data: own, code: reads, credential: key, cleanup: RTPE/delete-hierarchy-data.js}
-  RTPE/create-lookup-data.js:     {types: [e2e, load], suite: heavy, dataset: own, data: own, code: reads, credential: key, cleanup: RTPE/delete-lookup-data.js}
-  RTPE/create-evaluation-data.js: {types: [e2e], suite: heavy, dataset: own, data: own, code: reads, credential: key, cleanup: RTPE/delete-evaluation-data.js}
-  RTPE/create-pm-guidance.js:     {types: [e2e], suite: heavy, dataset: own, data: own, code: reads, credential: key, cleanup: RTPE/delete-pm-guidance.js}
+  RTPE/create-conversion-data.js: {types: [e2e, load], suite: heavy, dataset: none, data: modifies, credential: key, blocked: "names its currencies from NAME (default 'CUR': CUR1..CUR100, dataset names), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/create-dimension-data.js:  {types: [e2e, load], suite: heavy, dataset: none, data: modifies, credential: key, blocked: "names its dimension from NAME (default 'DIM997'), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/create-hierarchy-data.js:  {types: [e2e], suite: heavy, dataset: none, data: modifies, credential: key, blocked: "names its hierarchy from NAME (default 'H1'), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/create-lookup-data.js:     {types: [e2e, load], suite: heavy, dataset: none, data: modifies, credential: key, blocked: "names its lookup from NAME (default 'LOOKUP5', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/create-evaluation-data.js: {types: [e2e], suite: heavy, dataset: none, data: modifies, credential: key, blocked: "names its pricing method from NAME (default 'PM1', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/create-pm-guidance.js:     {types: [e2e], suite: heavy, dataset: none, data: modifies, credential: key, blocked: "names its pricing method from NAME (default 'RTPE-GUIDANCE-INTEGRATION', an existing method), not from CODE (catalog/suite-routes.yaml name_env)"}
   RTPE/evaluate-price-items.js:   {types: [load, performance], suite: heavy, dataset: own, data: read, code: reads, credential: key}
   RTPE/delete-rtpe-data.js:       {types: [e2e], role: cleanup, suite: heavy, dataset: own, data: delete_by_code, code: reads, credential: key}
-  RTPE/delete-conversion-data.js: {types: [e2e], role: cleanup, suite: heavy, dataset: own, data: delete_by_code, code: reads, credential: key}
-  RTPE/delete-dimension-data.js:  {types: [e2e], role: cleanup, suite: heavy, dataset: own, data: delete_by_code, code: reads, credential: key}
-  RTPE/delete-hierarchy-data.js:  {types: [e2e], role: cleanup, suite: heavy, dataset: own, data: delete_by_code, code: reads, credential: key}
-  RTPE/delete-lookup-data.js:     {types: [e2e], role: cleanup, suite: heavy, dataset: own, data: delete_by_code, code: reads, credential: key}
-  RTPE/delete-evaluation-data.js: {types: [e2e], role: cleanup, suite: heavy, dataset: own, data: delete_by_code, code: reads, credential: key}
-  RTPE/delete-pm-guidance.js:     {types: [e2e], role: cleanup, suite: heavy, dataset: own, data: delete_by_code, code: reads, credential: key}
-
+  RTPE/delete-conversion-data.js: {types: [e2e], role: cleanup, suite: heavy, dataset: none, data: modifies, credential: key, blocked: "deletes currencies named from NAME (default 'CUR': CUR1..CUR100, dataset names), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/delete-dimension-data.js:  {types: [e2e], role: cleanup, suite: heavy, dataset: none, data: modifies, credential: key, blocked: "deletes the dimension named by NAME (default 'DIM997'), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/delete-hierarchy-data.js:  {types: [e2e], role: cleanup, suite: heavy, dataset: none, data: modifies, credential: key, blocked: "deletes the hierarchy named by NAME (default 'H1'), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/delete-lookup-data.js:     {types: [e2e], role: cleanup, suite: heavy, dataset: none, data: modifies, credential: key, blocked: "deletes the lookup named by NAME (default 'LOOKUP111'), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/delete-evaluation-data.js: {types: [e2e], role: cleanup, suite: heavy, dataset: none, data: modifies, credential: key, blocked: "deletes the pricing method named by NAME (default 'PM1', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)"}
+  RTPE/delete-pm-guidance.js:     {types: [e2e], role: cleanup, suite: heavy, dataset: none, data: modifies, credential: key, blocked: "deletes the pricing method named by NAME (default 'RTPE-GUIDANCE-INTEGRATION', an existing method), not from CODE (catalog/suite-routes.yaml name_env)"}
   # ---------------------------------------------------------------- RTPE-E2E (qa-rtpe-e2e-api-test): create, use, delete
   RTPE-E2E/create-rtpe-data.js:      {types: [e2e], suite: heavy, dataset: none, data: own, code: sets, credential: key, cleanup: RTPE-E2E/delete-rtpe-data.js}
   RTPE-E2E/create-currency-data.js:  {types: [e2e], suite: heavy, dataset: none, data: own, code: sets, credential: key, cleanup: RTPE-E2E/delete-rtpe-data.js}
@@ -99,14 +102,17 @@ scripts:
   uom/auth.js:              {types: [], role: helper, data: read, blocked: "token helper with a default function: not a test"}
   script.js:                {types: [load], suite: performance, data: read, blocked: "2022 POC: static bearer token in config.json (remove it from that file) and hard-coded staging host"}
 
-# Sequences that mirror the ADO pipelines (catalog/pipelines.yaml). One CODE (run tag) for every step; the cleanup
-# of every creator runs at the end, in reverse order, also when a step fails. A script with `code: reads` runs only
-# inside a flow (after its creator) or with --run-tag of the run that created the data.
+# Sequences that mirror the ADO pipelines (catalog/pipelines.yaml). One CODE (run tag, new for the invocation) for every
+# step; the cleanup of every creator runs at the end, in reverse order, also when a step fails. A script with
+# `code: reads` that writes runs only inside a flow, after its creator; one that only reads may also take --run-tag of an
+# earlier run (it never writes or deletes that run's data: user decision 2026-11-27).
 flows:
   rtpe-load: [RTPE/create-rtpe-data.js, RTPE/evaluate-price-items.js]                      # RTPE/qa-rtpe-load-test.yaml
-  rtpe-data-operations: [RTPE/create-dimension-data.js, RTPE/create-hierarchy-data.js, RTPE/create-conversion-data.js,
-                         RTPE/create-lookup-data.js, RTPE/create-evaluation-data.js]        # RTPE/qa-rtpe-data-operations.yaml
-  rtpe-guidance-method: [RTPE/create-rtpe-data.js, RTPE/create-pm-guidance.js]
   rtpe-e2e: [RTPE-E2E/create-currency-data.js, RTPE-E2E/create-dimension-data.js, RTPE-E2E/create-lookup-data.js,
              RTPE-E2E/currency-conversions.js, RTPE-E2E/dimension-nodes-search.js, RTPE-E2E/retrieve-lookups.js,
              RTPE-E2E/evaluate-price-items.js]                                              # RTPE/qa-rtpe-e2e-api-test.yaml
+
+# Pipelines the agent cannot run: their scripts are blocked (shown so the gap stays visible).
+blocked_flows:
+  rtpe-data-operations: "RTPE/create-{dimension,hierarchy,conversion,lookup,evaluation}-data.js name objects from NAME with dataset defaults, not CODE"   # RTPE/qa-rtpe-data-operations.yaml
+  rtpe-guidance-method: "RTPE/create-pm-guidance.js writes the existing method RTPE-GUIDANCE-INTEGRATION (NAME default), not a CODE-named one"
