@@ -348,8 +348,8 @@ lifecycles:
           - {}
           - {id: "attribute_X{n}_is_gone", call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "X{n}"},
              <<: *read, expect: {status: [404]}}
-      - match: '^updateAttributeValue'   # text/plain body holding the typed value
-        body: '{"type":"integer","integer":"{n}"}'
+      - match: '^updateAttributeValue'   # the typed value as JSON (verified-behavior dimension-attribute-value-media)
+        body: {type: integer, integer: "{n}"}
         expect: {status: [204]}
         steps:
           - {}

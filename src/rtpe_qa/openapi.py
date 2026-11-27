@@ -221,10 +221,23 @@ def request_schema(op: Operation) -> dict[str, Any] | None:
     return None
 
 
+def media_override(op: Operation) -> str | None:
+    """Content type catalog/verified-behavior.yaml `media` says the service really accepts (it wins over the spec)."""
+    for entry in catalog.load("verified-behavior") or []:
+        for rule in entry.get("media") or []:
+            if rule["service"] == op.service and re.search(rule["op"], op.operation_id):
+                return str(rule["send"])
+    return None
+
+
 def request_media(op: Operation) -> str | None:
-    """Content type to send: JSON (vendor JSON types kept as is), then text/plain, then form; `*/*` -> JSON."""
+    """Content type to send: a verified override, then JSON (vendor JSON types kept as is), then text/plain, then
+    form; `*/*` -> JSON."""
     if not op.has_body:
         return None
+    override = media_override(op)
+    if override:
+        return override
     media = [m.split(";", 1)[0].strip() for m in (resolve(op.service, raw_operation(op).get("requestBody") or {}).get("content") or {})]
     for test in (lambda m: m == "application/json", lambda m: "json" in m, lambda m: m == "text/plain",
                  lambda m: m == "application/x-www-form-urlencoded"):

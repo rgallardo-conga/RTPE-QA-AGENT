@@ -180,7 +180,18 @@
     UUID route (/dimensions/id/{dimID}/..., /table/id/{table-id}/...) answers 404, and so do lookup record routes whose
     scope/accessLevel segment is not `nameKey;D=node` / `exact;dimID=aspectID` and evaluation getValue without a
     `key;D=node` segment. All 67 name-addressed dimension routes answer 401. Not a vulnerability: no handler runs.
-    The two dimension attribute-value PUTs (updateAttributeValue_19/_23) answer 415 to the documented text/plain body
-    before the auth check.
+    The dimension attribute-value PUTs answer 415 to the documented text/plain body before the auth check
+    (dimension-attribute-value-media).
   verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa security --operations --live (QA202611272243A2FT: 1012 such answers on 253 operations)"}
   consequence: "The per-operation probes send well-formed values: catalog/security.yaml operation_probes; ids are the run's probe UUID."
+
+- id: dimension-attribute-value-media
+  services: [dimension]
+  spec_says: "PUT .../attributes/(id|name)/{attribute} (updateAttributeValue, _1.._23) takes a text/plain body"
+  observed: >
+    All 24 routes answer 415 to Content-Type text/plain, before the auth check (per-operation probes without a token,
+    QA202611272307NYQM: 96 answers). With application/json the route reaches the auth check (401, QA202611272313LNZ5).
+    The agent sends the typed value as JSON ({"type":"integer","integer":"14"}).
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa security --operations --live"}
+  media:      # rtpe_qa.openapi.request_media: the content type the service accepts (wins over the spec)
+    - {service: dimension, op: '^updateAttributeValue(_\d+)?$', send: application/json}

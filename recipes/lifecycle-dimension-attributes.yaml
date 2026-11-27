@@ -523,7 +523,7 @@ steps:
 - id: updateAttributeValue
   call: dimension.updateAttributeValue
   path: {dimID: '${dim_id}', aspectID: '${l2_id}', nodeID: '${n1_id}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"14"}'
+  body: {type: integer, integer: '14'}
   expect:
     status: [204]
 - id: getAttributeValue
@@ -543,7 +543,7 @@ steps:
 - id: updateAttributeValue_1
   call: dimension.updateAttributeValue_1
   path: {dimID: '${dim_id}', aspectID: '${l2_id}', nodeID: '${n1_id}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"15"}'
+  body: {type: integer, integer: '15'}
   expect:
     status: [204]
 - id: getAttributeValue_1
@@ -563,7 +563,7 @@ steps:
 - id: updateAttributeValue_2
   call: dimension.updateAttributeValue_2
   path: {dimID: '${dim_id}', aspectID: '${l2_id}', nodeName: '${N1}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"16"}'
+  body: {type: integer, integer: '16'}
   expect:
     status: [204]
 - id: getAttributeValue_2
@@ -583,7 +583,7 @@ steps:
 - id: updateAttributeValue_3
   call: dimension.updateAttributeValue_3
   path: {dimID: '${dim_id}', aspectID: '${l2_id}', nodeName: '${N1}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"17"}'
+  body: {type: integer, integer: '17'}
   expect:
     status: [204]
 - id: getAttributeValue_3
@@ -603,7 +603,7 @@ steps:
 - id: updateAttributeValue_4
   call: dimension.updateAttributeValue_4
   path: {dimID: '${dim_id}', aspectName: '${L2}', nodeID: '${n1_id}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"18"}'
+  body: {type: integer, integer: '18'}
   expect:
     status: [204]
 - id: getAttributeValue_4
@@ -623,7 +623,7 @@ steps:
 - id: updateAttributeValue_5
   call: dimension.updateAttributeValue_5
   path: {dimID: '${dim_id}', aspectName: '${L2}', nodeID: '${n1_id}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"19"}'
+  body: {type: integer, integer: '19'}
   expect:
     status: [204]
 - id: getAttributeValue_5
@@ -643,7 +643,7 @@ steps:
 - id: updateAttributeValue_6
   call: dimension.updateAttributeValue_6
   path: {dimID: '${dim_id}', aspectName: '${L2}', nodeName: '${N1}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"20"}'
+  body: {type: integer, integer: '20'}
   expect:
     status: [204]
 - id: getAttributeValue_6
@@ -663,7 +663,7 @@ steps:
 - id: updateAttributeValue_7
   call: dimension.updateAttributeValue_7
   path: {dimID: '${dim_id}', aspectName: '${L2}', nodeName: '${N1}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"21"}'
+  body: {type: integer, integer: '21'}
   expect:
     status: [204]
 - id: getAttributeValue_7
@@ -683,7 +683,7 @@ steps:
 - id: updateAttributeValue_8
   call: dimension.updateAttributeValue_8
   path: {dimID: '${dim_id}', nodeID: '${n1_id}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"22"}'
+  body: {type: integer, integer: '22'}
   expect:
     status: [204]
 - id: getAttributeValue_8
@@ -703,7 +703,7 @@ steps:
 - id: updateAttributeValue_9
   call: dimension.updateAttributeValue_9
   path: {dimID: '${dim_id}', nodeID: '${n1_id}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"23"}'
+  body: {type: integer, integer: '23'}
   expect:
     status: [204]
 - id: getAttributeValue_9
@@ -723,7 +723,7 @@ steps:
 - id: updateAttributeValue_10
   call: dimension.updateAttributeValue_10
   path: {dimID: '${dim_id}', nodeName: '${N1}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"24"}'
+  body: {type: integer, integer: '24'}
   expect:
     status: [204]
 - id: getAttributeValue_10
@@ -743,7 +743,7 @@ steps:
 - id: updateAttributeValue_11
   call: dimension.updateAttributeValue_11
   path: {dimID: '${dim_id}', nodeName: '${N1}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"25"}'
+  body: {type: integer, integer: '25'}
   expect:
     status: [204]
 - id: getAttributeValue_11
@@ -763,7 +763,7 @@ steps:
 - id: updateAttributeValue_12
   call: dimension.updateAttributeValue_12
   path: {dimName: '${D}', aspectID: '${l2_id}', nodeID: '${n1_id}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"26"}'
+  body: {type: integer, integer: '26'}
   expect:
     status: [204]
 - id: getAttributeValue_12
@@ -783,7 +783,7 @@ steps:
 - id: updateAttributeValue_13
   call: dimension.updateAttributeValue_13
   path: {dimName: '${D}', aspectID: '${l2_id}', nodeID: '${n1_id}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"27"}'
+  body: {type: integer, integer: '27'}
   expect:
     status: [204]
 - id: getAttributeValue_13
@@ -803,7 +803,7 @@ steps:
 - id: updateAttributeValue_14
   call: dimension.updateAttributeValue_14
   path: {dimName: '${D}', aspectID: '${l2_id}', nodeName: '${N1}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"28"}'
+  body: {type: integer, integer: '28'}
   expect:
     status: [204]
 - id: getAttributeValue_14
@@ -823,7 +823,7 @@ steps:
 - id: updateAttributeValue_15
   call: dimension.updateAttributeValue_15
   path: {dimName: '${D}', aspectID: '${l2_id}', nodeName: '${N1}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"29"}'
+  body: {type: integer, integer: '29'}
   expect:
     status: [204]
 - id: getAttributeValue_15
@@ -843,7 +843,7 @@ steps:
 - id: updateAttributeValue_16
   call: dimension.updateAttributeValue_16
   path: {dimName: '${D}', aspectName: '${L2}', nodeID: '${n1_id}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"30"}'
+  body: {type: integer, integer: '30'}
   expect:
     status: [204]
 - id: getAttributeValue_16
@@ -863,7 +863,7 @@ steps:
 - id: updateAttributeValue_17
   call: dimension.updateAttributeValue_17
   path: {dimName: '${D}', aspectName: '${L2}', nodeID: '${n1_id}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"31"}'
+  body: {type: integer, integer: '31'}
   expect:
     status: [204]
 - id: getAttributeValue_17
@@ -883,7 +883,7 @@ steps:
 - id: updateAttributeValue_18
   call: dimension.updateAttributeValue_18
   path: {dimName: '${D}', aspectName: '${L2}', nodeName: '${N1}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"32"}'
+  body: {type: integer, integer: '32'}
   expect:
     status: [204]
 - id: getAttributeValue_18
@@ -903,7 +903,7 @@ steps:
 - id: updateAttributeValue_19
   call: dimension.updateAttributeValue_19
   path: {dimName: '${D}', aspectName: '${L2}', nodeName: '${N1}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"33"}'
+  body: {type: integer, integer: '33'}
   expect:
     status: [204]
 - id: getAttributeValue_19
@@ -923,7 +923,7 @@ steps:
 - id: updateAttributeValue_20
   call: dimension.updateAttributeValue_20
   path: {dimName: '${D}', nodeID: '${n1_id}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"34"}'
+  body: {type: integer, integer: '34'}
   expect:
     status: [204]
 - id: getAttributeValue_20
@@ -943,7 +943,7 @@ steps:
 - id: updateAttributeValue_21
   call: dimension.updateAttributeValue_21
   path: {dimName: '${D}', nodeID: '${n1_id}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"35"}'
+  body: {type: integer, integer: '35'}
   expect:
     status: [204]
 - id: getAttributeValue_21
@@ -963,7 +963,7 @@ steps:
 - id: updateAttributeValue_22
   call: dimension.updateAttributeValue_22
   path: {dimName: '${D}', nodeName: '${N1}', attributeId: '${a1_id}'}
-  body: '{"type":"integer","integer":"36"}'
+  body: {type: integer, integer: '36'}
   expect:
     status: [204]
 - id: getAttributeValue_22
@@ -983,7 +983,7 @@ steps:
 - id: updateAttributeValue_23
   call: dimension.updateAttributeValue_23
   path: {dimName: '${D}', nodeName: '${N1}', attributeName: '${A1}'}
-  body: '{"type":"integer","integer":"37"}'
+  body: {type: integer, integer: '37'}
   expect:
     status: [204]
 - id: getAttributeValue_23

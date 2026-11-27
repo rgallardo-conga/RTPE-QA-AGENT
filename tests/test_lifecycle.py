@@ -196,6 +196,8 @@ def test_operation_probes_send_well_formed_route_values():
     assert exact == {"table-name": name, "columnSpec": "data", "scope": f"nameKey;{name}={name}", "accessLevel": f"exact;{pid}={pid}"}
     assert security.probe_request(openapi.find("prontoui", "getRecordByNameKey"), TAG)["path"]["columnSpec"] == f"nameKey;{name}={name}"
     assert security.probe_request(openapi.find("evaluation", "getValue"), TAG)["path"]["key"] == f"key;{name}={name}"
+    attr = openapi.find("dimension", "updateAttributeValue_23")  # spec: text/plain; the service answers 415 to it
+    assert openapi.request_media(attr) == "application/json" and isinstance(security.probe_request(attr, TAG)["body"], dict)
     fixed = {"data", "name", "values"}
     for op in security.probe_operations():
         req = security.probe_request(op, TAG)
