@@ -25,14 +25,20 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    inside them (nodes, lookup items, conversions): automated tests depend on them.
    The agent may write or delete only objects it created in the current run (their names carry the run tag
    `QA<yyyymmddHHMM><4 chars>`), only in `safe` realms, and always cleans them up. No bulk or tenant-wide
-   deletes (truncate, delete-all, rename). Enforced in code by `rtpe_qa.protected.DataGuard`.
+   deletes (truncate, delete-all, rename). Enforced in code by `rtpe_qa.protected.DataGuard`; external suites get the
+   run tag as their name prefix (k6 suite RESOURCE_PREFIX, legacy k6 and Playwright CODE) and their cleanups always run.
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new
    difference, add it there.
-6. Prefer an existing executor (see `catalog/executors.yaml`) over writing a new test.
+6. Prefer an existing executor (see `catalog/executors.yaml`, `catalog/legacy-k6.yaml`) over writing a new test.
+   `rtpe-qa test` picks it from the endpoint x test-type matrix (`docs/test-matrix.md`, generated: never edit it).
 
 ## Workflow
-- Intent -> pick recipe/components -> check dataset exists (read-only) -> dry run -> run -> collect ->
+- Intent -> `rtpe-qa test --service <svc> [--operation <id>] --type <type> --realm <realm>` (dry run: realm, account,
+  dataset, executor, exact command) -> check dataset exists (read-only) -> run with --live -> collect ->
   compare with Prometheus baseline -> report (what ran, where, result, evidence, next step).
+- Nothing covers it: the planner says so; use `rtpe-qa call` or a new recipe step (`rtpe-qa example`). UI has no suite yet.
+- After changing catalogs, recipes, components or the external suites: `rtpe-qa inventory --refresh` (suites) and
+  `rtpe-qa matrix --write`; `rtpe-qa components --validate`.
 - Degradation: isolate by component, vary one factor at a time (data size, concurrency, cache cold/warm).
 - Ticket: reproduce, minimize payload, isolate dependency, compare with a known-good tenant, post findings,
   save as regression tagged with the ticket key.

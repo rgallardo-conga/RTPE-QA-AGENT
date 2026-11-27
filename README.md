@@ -15,6 +15,21 @@ uv run pytest                                                   # unit tests, no
 ## Commands
 
 ```powershell
+# One entry point: the best EXISTING executor for a service (or one operation) and a test type. Dry run by default.
+uv run rtpe-qa test --service lookup --operation getTableMetadataByName --type contract --realm qa2
+uv run rtpe-qa test --service evaluation --path "POST /method/{method-reference-type}/{method-reference}/{values}/batch" --type performance --realm qa2
+uv run rtpe-qa test --service conversion --type e2e --realm qa2          # whole service: the executors that together cover it
+uv run rtpe-qa test --service evaluation --operation getValues --type load --realm qa1 --dataset dataset2
+uv run rtpe-qa test --service lookup --operation getTableMetadataByName --type contract --realm qa2 --live   # runs the planned command
+# types: smoke functional contract e2e load soak spike stress performance security ui (catalog/test-types.yaml)
+
+uv run rtpe-qa matrix                                  # endpoint x test-type summary and main gaps
+uv run rtpe-qa matrix --executors                      # executor ids (for rtpe-qa test --executor)
+uv run rtpe-qa matrix --write                          # regenerate docs/test-matrix.md and docs/test-matrix.json
+uv run rtpe-qa inventory --check                       # did the external suites change since catalog/suite-routes.yaml?
+uv run rtpe-qa inventory --refresh                     # rescan them (static analysis, nothing is executed)
+uv run rtpe-qa components --validate                   # component manifests (components/*.yaml)
+
 uv run rtpe-qa realms                                  # enabled realms: qa1 (= qa1s1, congacloud), qa2 (= staging, proscloud)
 uv run rtpe-qa accounts --realm qa2 --suite load --dataset dataset1
 uv run rtpe-qa capacity --realm qa2                    # resources, last-month load and load budget
@@ -50,8 +65,12 @@ uv run rtpe-qa load --realm qa2 --profile b2bl3-10596 --live       # 29 -> 106 r
 uv run rtpe-qa load --realm qa2 --profile spike --workload evaluation-dataset1 --rate 60
 uv run rtpe-qa load --realm qa2 --profile soak --workload lookup-dataset1 --rate 5 --duration 4h
 uv run rtpe-qa k6-suite high-evaluate --realm qa2        # existing k6 suite with the agent's target
-uv run rtpe-qa k6-suite heavy-create --realm qa2 --service-account rtpe-ec2 --live
-uv run rtpe-qa playwright verify --realm qa2 --service-account rtpe-ec --live
+uv run rtpe-qa k6-suite heavy-create heavy-evaluate --realm qa2 --service-account rtpe-ec2 --live   # heavy-delete always runs after
+uv run rtpe-qa k6-legacy --list                          # legacy tools/k6 scripts: status, types, flows
+uv run rtpe-qa k6-legacy evaluation/evaluate-price-items.js --realm qa2 --env RATE=20 --env DURATION=5
+uv run rtpe-qa k6-legacy rtpe-e2e --realm qa2 --service-account rtpe-ec --live   # create -> use -> delete, one CODE
+uv run rtpe-qa k6-legacy RTPE/delete-rtpe-data.js --realm qa2 --service-account rtpe-ec --run-tag <tag> --live   # leftovers of a run
+uv run rtpe-qa playwright load verify --realm qa2 --service-account rtpe-ec --live   # delete always runs after load
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --urls   # browser mode: prints URLs, no token
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --baseline-json b1.json --baseline-json b2.json --current-json c1.json --current-json c2.json
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h   # direct mode: needs PROM_TOKEN or GRAFANA_TOKEN
@@ -67,7 +86,15 @@ resolved target. Writes and deletes need `--run-tag`, a safe realm, and objects 
 create calls are tracked as owned); anything on a cataloged dataset, bulk/tenant-wide (truncate, delete-all, cache clear) is
 refused; tenant-wide changes (indexing, versions, configuration) need an EC account (qa2). Specs live in `specs/`.
 
-Dry run is the default. Exit codes: 0 ok, 1 checks failed, 2 a guard refused or a service account must be chosen.
+Dry run is the default. Exit codes: 0 ok, 1 checks failed, 2 a guard refused or a choice is needed (also: nothing covers
+the requested combination; the planner prints the closest option).
+
+External suites (k6 suite, legacy k6, Playwright) follow the same rules: credentials only through the child environment
+(PRIVATE_KEY_PATH, or a token the agent requests), objects named with the run tag (k6 suite RESOURCE_PREFIX, legacy and
+Playwright CODE), the cleanup of every creator always runs at the end, deletes only with the run tag of the data
+(`--run-tag` / `--code`), bulk scripts never. Legacy scripts that cannot meet these rules are listed as blocked in
+`catalog/legacy-k6.yaml` (still counted in the matrix as existing coverage). The matrix is generated from code:
+`docs/test-matrix.md` (summary per service x test type, main gaps, per-operation detail).
 
 ## Layout
 
@@ -76,8 +103,10 @@ recipes/            functional / e2e scenarios (YAML)
 k6/                 load template driven by the agent
 pipelines/          unified ADO pipeline
 specs/              OpenAPI specs of the 6 services (source of truth for routes)
-catalog/            realms, service accounts, datasets, services, observability, credentials, executors
-components/         component manifests (YAML)
+catalog/            realms, service accounts, datasets, services, observability, credentials, executors,
+                    test-types (matrix columns), legacy-k6 (legacy scripts: guards, flows), suite-routes (GENERATED)
+components/         component manifests (YAML), one business action each
+docs/               design.md (Spanish), test-matrix.md/.json (GENERATED by rtpe-qa matrix --write)
 src/rtpe_qa/
   target.py         realm/tier/suite/service-account guards and host resolution
   auth.py           JWT-bearer token provider (key from PRIVATE_KEY_PATH only)
@@ -85,18 +114,23 @@ src/rtpe_qa/
   redact.py         redaction of tokens and paths
   openapi.py        index of the operations in specs/ (519), classification read/write/delete
   generic.py        GenericClient: call any operation through the guards
-  coverage.py       coverage report (agent, sweep, optional source scan)
+  coverage.py       coverage report and the endpoint x test-type matrix (executor registry)
+  planner.py        rtpe-qa test: best existing executor per service/operation and test type
+  jsscan.py         static analysis of k6/Playwright sources: operations each script calls
+  inventory.py      snapshot of the external suites (catalog/suite-routes.yaml)
+  legacy.py         legacy k6 scripts as guarded executors (flows, run tag, cleanups)
+  manifests.py      component manifests: loading and validation
   schema.py         response validation and body skeletons from the specs
   sweep.py          read sweep with contract checks
   recipe.py         YAML recipes (functional/e2e) with guaranteed cleanup
   security.py       read-only security checks
   load.py           k6 load profiles (k6/rtpe-load.js)
-  executors.py      existing k6 and Playwright suites
+  executors.py      existing k6 suite and Playwright runners (sequences, run tag, cleanups)
   observe.py        degradation compare from Prometheus
   preflight.py      noise control
   report.py         run reports in runs/
   components/       health_check.py, lookup_probe.py, evaluation.py
   observability/    prometheus.py (direct or through the Grafana datasource proxy)
-  doctor.py, cli.py
+  doctor.py, cli.py, cli_more.py
 tests/
 ```

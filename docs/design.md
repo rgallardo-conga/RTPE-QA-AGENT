@@ -14,7 +14,7 @@ El agente es una capa de orquestación y análisis en Python. Los ejecutores (k6
 
 ## Ejecutores existentes (ver `catalog/executors.yaml`)
 - k6 moderno: tools/testing/RTPEPerformanceTestSuite/k6 (DRY_RUN=true por defecto, redacción de secretos, smoke/high/heavy, health check read-only).
-- k6 anterior: tools/k6 (RTPE, RTPE-E2E, UOM-E2E y escenarios por servicio).
+- k6 anterior: tools/k6 (RTPE, RTPE-E2E, UOM-E2E y escenarios por servicio). Se ejecuta con `rtpe-qa k6-legacy`; clasificación y bloqueos en `catalog/legacy-k6.yaml`.
 - Playwright API: tools/playwright/RTPE-API-Test-Suite (lista permitida de realms por nivel safe/preview/prod).
 - Pipelines ADO: pronto-azure-devops/azure-devops/pipelines/load-testing/qa2usc.
 
@@ -80,3 +80,24 @@ Reportes en `runs/<testid>/` (JSON + Markdown, redactados, git-ignored). Pipelin
 Límites conocidos: las consultas PromQL de `catalog/observability.yaml` hay que confirmarlas en cada realm la
 primera vez (nombres de namespace y de métricas); Playwright solo acepta STAGING_EC / QA1_EC / smoke (env.ts);
 la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
+
+## Matriz endpoint x tipo de prueba y planificador (2026-11-27)
+
+- `rtpe-qa test --service <svc> [--operation <id> | --path "<METHOD /ruta>"] --type <tipo> --realm <realm>` elige el
+  mejor ejecutor EXISTENTE (regla 6) para esa operación (o para todo el servicio: el conjunto de ejecutores que lo
+  cubre), resuelve realm, cloud, tenant, environment, service account y dataset con los catálogos y muestra el comando
+  exacto. Solo envía con `--live`. Si nada lo cubre lo dice y sugiere lo más cercano (`call`, `example`; UI: no hay suite).
+  Prioridad: comandos y recetas del agente, carga del agente, suite k6, k6 legado, Playwright; escrituras masivas bajo
+  carga van a una cuenta EC (regla 7).
+- Tipos (`catalog/test-types.yaml`): smoke, functional, contract, e2e, load, soak/spike/stress, performance, security, ui.
+- Matriz generada desde código (`rtpe-qa matrix --write` -> `docs/test-matrix.md` y `.json`): 519 operaciones x tipo ->
+  ejecutores que las envían. Un test verifica que el documento publicado coincide con el generador.
+- Las suites externas se leen por análisis estático (`rtpe_qa.jsscan`, nada se ejecuta): `rtpe-qa inventory --refresh`
+  escribe `catalog/suite-routes.yaml` (operaciones, variables de entorno, hosts y archivos que usa cada script).
+- k6 legado (`tools/k6`) como ejecutor: `rtpe-qa k6-legacy <script|flujo>`, clasificado en `catalog/legacy-k6.yaml`
+  (tipo, suite, dataset, CODE, credencial, limpieza). CODE = run tag, la limpieza de cada creador corre siempre al final,
+  los borrados solo con el run tag de esos datos, bulk nunca, credenciales solo por entorno. Los scripts que no pueden
+  cumplirlo (tokens en archivos, hosts fijos de otro realm, nombres sin CODE, imports rotos) quedan bloqueados.
+- La suite k6 y Playwright siguen las mismas reglas: RESOURCE_PREFIX / CODE = run tag, secuencias con limpieza.
+- Componentes L1 (`components/*.yaml`, 45): una acción de negocio cada uno, con operaciones y ejecutores existentes;
+  `rtpe-qa components --validate` comprueba cada referencia.
