@@ -201,5 +201,10 @@
     200) answered 500 after 5.3 s: {"code":500,"message":"There was an error processing your request. It has been
     logged (ID edcc1bc3c4aa630f)."}. The currency still exists (GET 200, list and code list show it). One occurrence;
     the same run deleted its method, table and dimension (204).
+  hypothesis: >
+    The run's lookup records used this currency (col1 currency) and their table was deleted (204) about 0.3 s before;
+    the 5.3 s answer looks like a downstream reference check timing out. NOT confirmed: compare with
+    lifecycle-conversion-currencies (currencies no lookup record uses) and ask the conversion team for error id
+    edcc1bc3c4aa630f.
   verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa recipe run e2e-mini --live (QA202611272317CRRZ)"}
   status: "open. Needs the conversion team (error id) and a reproduction; the leftover is deleted only with the user's approval."
