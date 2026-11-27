@@ -94,3 +94,20 @@
     conversion routes, which 404 on the uom host. Counts: conversion 34, dimension 309, evaluation 45, lookup 47,
     prontoui 24, uom 60.
   verified: {date: 2026-11-19, realm: n/a (spec analysis)}
+
+- id: spec-quirks-lifecycle-recipes
+  services: [dimension, lookup, evaluation, uom]
+  spec_says: "Request/response shapes as documented in specs/openapi-*.yaml"
+  observed: >
+    Inconsistencies inside the specs that the generated lifecycle recipes (catalog/lifecycles.yaml) work around:
+    dimension createDimensionNode* documents an array 201 body but the example is one node (ids are read back by name);
+    getAttributeDefinitionMetadata* documents an array (ids are captured from `id` or `[0].id`); createVersion* answers
+    a bare id with a JSON content type (captured as text); hierarchies are read and updated through their own name/id
+    as a dimension, and node search needs the dimension index and goes through a hierarchy (k6 smoke: DIM-010006
+    otherwise). lookup retrieve/delete record routes name their path parameters data/idKey/exact while the templates
+    say columnSpec/scope/accessLevel (segments `data;col`, `nameKey;D=node`, `idKey;dimID=nodeID`, `exact;dimID=aspectID`);
+    POST /link documents a table as its 201 body. evaluation POST /method documents 200 and `methodId` (e2e-mini expects
+    201). uom PATCH /pop/uom/category/id/{categoryId} documents the UoM fields (categoryId, uomDescription,
+    conversionFactor); the recipe sends the category fields. None of this is verified live yet: confirm or correct on the
+    first live run of the lifecycle recipes.
+  verified: {date: 2026-11-27, realm: n/a (spec and suite analysis, not verified live)}
