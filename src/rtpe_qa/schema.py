@@ -29,17 +29,26 @@ def validate(service: str, schema: dict[str, Any] | None, data: Any, path: str =
     return errors[:MAX_ERRORS]
 
 
+def _kinds(schema: dict[str, Any]) -> tuple[list[str], bool]:
+    """(documented types, null allowed). OpenAPI 3.1 writes nullable types as a list: type: [string, "null"]."""
+    kind = schema.get("type")
+    kinds = [k for k in kind if k != "null"] if isinstance(kind, list) else ([kind] if isinstance(kind, str) else [])
+    nullable = bool(schema.get("nullable")) or (isinstance(kind, list) and "null" in kind) or kind in (None, "null")
+    return [k for k in kinds if k != "null"], nullable
+
+
 def _validate(service: str, schema: Any, data: Any, path: str, errors: list[str], depth: int) -> None:
     if len(errors) >= MAX_ERRORS or depth > 12 or not isinstance(schema, dict):
         return
     schema = openapi.resolve(service, schema)
     if not isinstance(schema, dict):
         return
+    kinds, nullable = _kinds(schema)
     if data is None:
-        if schema.get("nullable") or schema.get("type") in (None, "null"):
+        if nullable:
             return
         # many specs omit nullable; a null where a value is documented is reported but rarely critical
-        errors.append(f"{path}: null where {schema.get('type')} is documented")
+        errors.append(f"{path}: null where {'/'.join(kinds)} is documented")
         return
     for branch in schema.get("allOf") or []:
         _validate(service, branch, data, path, errors, depth + 1)
@@ -48,16 +57,11 @@ def _validate(service: str, schema: Any, data: Any, path: str, errors: list[str]
         if not any(not validate(service, o, data, path) for o in options):
             errors.append(f"{path}: matches none of the {len(options)} documented alternatives")
         return
-    kind = schema.get("type")
-    expected = _TYPES.get(kind)
-    if expected is not None:
-        ok = isinstance(data, expected) and not (kind in ("integer", "number") and isinstance(data, bool))
-        if kind == "integer" and isinstance(data, float) and data.is_integer():
-            ok = True
-        if not ok:
-            errors.append(f"{path}: expected {kind}, got {type(data).__name__}")
-            return
-    if "enum" in schema and data not in schema["enum"]:
+    known = [k for k in kinds if k in _TYPES]
+    if known and not any(_is(k, data) for k in known):
+        errors.append(f"{path}: expected {'/'.join(known)}, got {type(data).__name__}")
+        return
+    if isinstance(schema.get("enum"), list) and data not in schema["enum"]:
         errors.append(f"{path}: {data!r} not in documented enum {schema['enum'][:8]}")
     if isinstance(data, dict):
         for name in schema.get("required") or []:
@@ -70,6 +74,14 @@ def _validate(service: str, schema: Any, data: Any, path: str, errors: list[str]
     elif isinstance(data, list) and "items" in schema:
         for i, item in enumerate(data[:50]):
             _validate(service, schema["items"], item, f"{path}[{i}]", errors, depth + 1)
+
+
+def _is(kind: str, data: Any) -> bool:
+    if kind in ("integer", "number") and isinstance(data, bool):
+        return False
+    if kind == "integer" and isinstance(data, float):
+        return data.is_integer()
+    return isinstance(data, _TYPES[kind])
 
 
 def check_response(op: openapi.Operation, status: int, data: Any) -> list[str]:
@@ -100,7 +112,8 @@ def example(service: str, schema: Any, depth: int = 0, *, full: bool = False) ->
             return example(service, schema[key][0], depth + 1, full=full)
     if "enum" in schema:
         return schema["enum"][0]
-    kind = schema.get("type") or ("object" if "properties" in schema else None)
+    kinds, _ = _kinds(schema)
+    kind = kinds[0] if kinds else ("object" if "properties" in schema else None)
     if kind == "object":
         props = schema.get("properties") or {}
         names = list(props) if full else (schema.get("required") or list(props))

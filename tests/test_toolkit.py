@@ -85,6 +85,17 @@ def test_schema_validate_and_example():
     assert "name" in body and "columns" in body
 
 
+def test_schema_accepts_openapi_31_type_lists():
+    """lookup ColumnDTO documents currency/unit as type: [string, "null"]: the validator must not crash (live sweep 2026-11-27)."""
+    nullable_string = {"type": ["string", "null"]}
+    assert schema.validate("lookup", nullable_string, None) == [] and schema.validate("lookup", nullable_string, "EUR") == []
+    assert schema.validate("lookup", nullable_string, 5) == ["$: expected string, got int"]
+    assert schema.example("lookup", {"type": ["integer", "null"]}) == 0
+    op = openapi.find("lookup", "getTableMetadataByName")
+    columns = [{"name": "col1", "dataType": "DECIMAL", "currency": None, "unit": "Each", "perQuantity": 1}]
+    assert not [e for e in schema.check_response(op, 200, {"name": "T", "columns": columns}) if "columns" in e]
+
+
 # ----------------------------------------------------------------------------- sweep
 
 def test_extract():
@@ -121,6 +132,17 @@ def test_sweep_classifies(key_path):
     assert "getDimensionMetadata_1" in verdicts
     assert "GETs sent" in sweep.summarize(results)
     assert all(c.method == "GET" or c.url.endswith("/oauth2/token") for c in client.http.calls)
+
+
+def test_sweep_passes_documented_drift_and_expected_answers_only():
+    """qa2 2026-11-27: differences catalog/verified-behavior.yaml documents pass with their id; new ones stay contract."""
+    op = openapi.find("dimension", "getAspectMetadata")
+    assert sweep.documented_drift(op, ["$.label.locale: expected object, got str"]) == "locale-fields-are-strings"
+    assert sweep.documented_drift(op, ["$.label.locale: expected object, got str", "$.name: expected string, got int"]) is None
+    assert sweep.documented_drift(openapi.find("conversion", "currencyList"), ["$: expected object, got list"]) is None  # ops-scoped
+    get_1 = openapi.find("evaluation", "get_1")
+    assert "EVAL-016011" in sweep.expected_answer(get_1, 404, '{"errorID":"EVAL-016011"}')
+    assert sweep.expected_answer(get_1, 404, '{"errorID":"EVAL-999999"}') is None
 
 
 # ----------------------------------------------------------------------------- recipes

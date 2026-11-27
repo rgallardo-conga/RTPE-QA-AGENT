@@ -1,6 +1,7 @@
 """Lifecycle recipes, exclusion policy and per-operation security probes (milestone 2). No network."""
 
 import json
+import re
 
 import httpx
 import pytest
@@ -175,6 +176,31 @@ def test_operation_probes_cover_every_eligible_operation_with_tagged_values():
     body = security.probe_request(openapi.find("conversion", "upsert"), TAG)["body"]
     strings = [v for v in json.dumps(body).split('"') if v and v.isupper() and v.startswith("QA")]
     assert strings and all(TAG in s for s in strings)
+    for op, _, _ in planned:  # every body can be sent: JSON (spec examples hold YAML dates, live run 2026-11-27) or text
+        sent = security.probe_request(op, TAG).get("body")
+        assert sent is None or isinstance(sent, str) or json.dumps(sent), op.key
+    record = security.probe_request(openapi.find("lookup", "createRecord"), TAG)["body"]
+    assert record["start"] == f"{TAG}_SEC"
+
+
+def test_operation_probes_send_well_formed_route_values():
+    """qa2 2026-11-27: a plain name where the route expects a UUID or `nameKey;D=node` answers 404 before auth."""
+    import uuid
+
+    from rtpe_qa.protected import probe_uuid
+
+    name, pid = f"{TAG}_SEC", probe_uuid(TAG)
+    assert security.probe_request(openapi.find("dimension", "deleteAspect"), TAG)["path"] == {"dimID": pid, "aspectID": pid}
+    assert uuid.UUID(pid).version == 5
+    exact = security.probe_request(openapi.find("lookup", "retrieveExactRecord_2"), TAG)["path"]
+    assert exact == {"table-name": name, "columnSpec": "data", "scope": f"nameKey;{name}={name}", "accessLevel": f"exact;{pid}={pid}"}
+    assert security.probe_request(openapi.find("prontoui", "getRecordByNameKey"), TAG)["path"]["columnSpec"] == f"nameKey;{name}={name}"
+    assert security.probe_request(openapi.find("evaluation", "getValue"), TAG)["path"]["key"] == f"key;{name}={name}"
+    fixed = {"data", "name", "values"}
+    for op in security.probe_operations():
+        req = security.probe_request(op, TAG)
+        for value in list(req["path"].values()) + list(req["query"].values()):
+            assert TAG in value or pid in value or value in fixed, (op.key, value)
 
 
 def test_operation_probes_live_never_send_a_valid_token(key_path):
@@ -194,6 +220,27 @@ def test_operation_probes_live_never_send_a_valid_token(key_path):
     assert findings[3].verdict == "fail" and "run tag" in findings[3].detail  # the mock accepts any issued token
     assert f"Bearer {TOKEN}" not in seen[:3]
     assert cli.main(["security", "--realm", "qa2", "--operations", "--service", "uom"], env={}) == 0
+
+
+def test_operation_probes_grade_verified_public_routes_and_retry_what_did_not_pass(key_path, tmp_path, monkeypatch, capsys):
+    from rtpe_qa import report
+
+    client = _live_client(lambda request: httpx.Response(200, text="pong"), key_path, suite="health")
+    findings = security.run_operation_probes(client.target, client, client.tokens, ["evaluation"], "ping")
+    assert [f.verdict for f in findings] == ["pass"] * 4 and "evaluation-ping-public" in findings[0].detail
+    other = security.run_operation_probes(client.target, client, client.tokens, ["evaluation"], "getFunctions")
+    assert {f.verdict for f in other} == {"fail"}  # 200 without a valid token elsewhere stays a fail
+
+    monkeypatch.setattr(report, "runs_dir", lambda: tmp_path)
+    (tmp_path / "QA202611271200PREV").mkdir()
+    (tmp_path / "QA202611271200PREV" / "security-operations.json").write_text(json.dumps({"data": [
+        {"check": "S1 no token", "service": "evaluation.ping", "verdict": "fail", "detail": "HTTP 200"},
+        {"check": "S1 no token", "service": "evaluation.getFunctions", "verdict": "pass", "detail": "HTTP 401"}]}))
+    assert cli.main(["security", "--realm", "qa2", "--operations", "--retry-from", "QA202611271200PREV"], env={}) == 0
+    out = capsys.readouterr().out
+    assert "1 operations that did not pass" in out and re.search(r"evaluation\s+1 operations", out)
+    assert cli.main(["security", "--realm", "qa2", "--operations", "--retry-from", "../x"], env={}) != 0
+    assert "invalid test id" in capsys.readouterr().err
 
 
 # ----------------------------------------------------------------------------- leftover checks (read-only)

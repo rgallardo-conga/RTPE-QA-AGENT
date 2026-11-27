@@ -243,3 +243,21 @@ def test_security_probes_never_use_the_valid_token_and_stay_run_tagged():
         client.plan("dimension", "deleteDimension_1", path={"dimName": "DIM1"}, probe=True)
     with pytest.raises(ProtectedDataError, match="bulk or tenant-wide"):
         client.plan("dimension", "upsertIndexv2", body={}, probe=True)
+
+
+def test_probe_uuid_is_accepted_only_in_probes_of_the_same_run():
+    import uuid
+
+    from rtpe_qa.protected import probe_uuid
+
+    pid = probe_uuid(TAG)
+    assert uuid.UUID(pid).version == 5 and pid != probe_uuid("QA202611271200WXYZ")  # services issue v3/v4 ids
+    client = _client(suite="health")
+    client.plan("dimension", "deleteDimension", path={"dimID": pid}, probe=True)
+    with pytest.raises(ProtectedDataError, match="not returned by a create call"):  # never for a real write
+        _client().plan("dimension", "deleteDimension", path={"dimID": pid})
+    with pytest.raises(ProtectedDataError, match="not returned by a create call"):  # nor another run's probe id
+        client.plan("dimension", "deleteDimension", path={"dimID": probe_uuid("QA202611271200WXYZ")}, probe=True)
+    reused = GenericClient(client.target, client.http, client.tokens, guard=DataGuard(TAG, reused=True))
+    with pytest.raises(ProtectedDataError):
+        reused.plan("dimension", "deleteDimension", path={"dimID": pid}, probe=True)

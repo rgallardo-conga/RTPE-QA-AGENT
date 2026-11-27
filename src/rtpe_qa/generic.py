@@ -21,7 +21,7 @@ from urllib.parse import quote
 from . import catalog, openapi
 from .auth import TokenProvider
 from .http import Http
-from .protected import DataGuard, ProtectedDataError
+from .protected import DataGuard, ProtectedDataError, probe_uuid
 from .redact import redact_body
 from .target import GuardError, Target
 
@@ -249,17 +249,18 @@ class GenericClient:
             self.guard.check_bulk(f"{op.key} (DELETE without an object in the path)")
         if tenant_wide(op):
             self.guard.check_bulk(f"{op.key} (tenant-wide configuration, catalog/generic-client.yaml tenant_wide_paths)")
-        self._check_ownership(op, path, body)
+        self._check_ownership(op, path, body, probe)
         return notes
 
-    def _check_ownership(self, op: openapi.Operation, path: Mapping[str, str], body: Any) -> None:
+    def _check_ownership(self, op: openapi.Operation, path: Mapping[str, str], body: Any, probe: bool = False) -> None:
         assert self.guard is not None
         objects = object_params(op)
         if objects:
             first = objects[0]  # children (nodes, items, labels) inherit the ownership of the first object
             value = str(path[first])
             if _is_id_param(first):
-                if value not in self.owned_ids and not self.guard.owns(value):
+                probe_id = probe and not self.guard.reused and value == probe_uuid(self.guard.run_tag)
+                if value not in self.owned_ids and not self.guard.owns(value) and not probe_id:
                     if not _UUID.fullmatch(value):  # a name used as id (currency codes): say whose it is
                         self.guard.check_write(_kind_of(op), value, op=f"{op.method} {op.key}")
                     raise ProtectedDataError(

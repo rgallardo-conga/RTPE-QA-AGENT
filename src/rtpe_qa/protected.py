@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 import secrets
 import string
+import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
 
@@ -26,6 +27,16 @@ _ALPHABET = string.ascii_uppercase + string.digits
 
 class ProtectedDataError(Exception):
     """A write or delete was refused to protect data the run does not own."""
+
+
+_PROBE_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "urn:rtpe-qa:security-probe")
+
+
+def probe_uuid(run_tag: str) -> str:
+    """The id the security probes of a run put in UUID path parameters (routes match only well-formed ids). A
+    version-5 UUID derived from the run tag: the services issue version-3/4 ids, so it never names an existing object.
+    Only probe plans (never sent with a valid token) may carry it."""
+    return str(uuid.uuid5(_PROBE_NAMESPACE, run_tag))
 
 
 def new_run_tag(now: datetime | None = None, suffix: str | None = None) -> str:

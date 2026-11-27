@@ -44,3 +44,11 @@ datasets:
 skip:
   - {service: prontoui, op: getRecordByNameKey,       reason: "columnSpec format of the BFF not documented"}
   - {service: prontoui, op: getRecordByNameKeyWithId, reason: "columnSpec format of the BFF not documented"}
+
+# Non-2xx answers the dataset tenant gives by data: the route works, the object or the configuration is absent. The
+# sweep counts them as pass (with the reason). Verified live in qa2 (staging) on 2026-11-27, sweep QA202611272233V0GA.
+expect:
+  - {service: dimension,  op: accessDefaultHierarchy,   status: 404, error: DIM-010006,  reason: "DIM1 has no default hierarchy configured"}
+  - {service: dimension,  op: accessDefaultHierarchy_1, status: 404, error: DIM-010006,  reason: "DIM1 has no default hierarchy configured"}
+  - {service: evaluation, op: get_1,                    status: 404, error: EVAL-016011, reason: "iteration limits are not configured for the tenant"}
+  - {service: evaluation, op: get_3,                    status: 404, error: EVAL-017002, reason: "PM1 has no preprocessor"}

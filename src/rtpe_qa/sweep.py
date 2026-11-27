@@ -146,6 +146,37 @@ def known_issue(target: Target, service: str, path: str) -> str | None:
     return None
 
 
+def documented_drift(op: openapi.Operation, errors: list[str]) -> str | None:
+    """Ids of the verified-behavior entries whose `contract` rules explain every schema difference, or None."""
+    import re
+
+    ids: list[str] = []
+    for error in errors:
+        hit = None
+        for entry in catalog.load("verified-behavior"):
+            for rule in entry.get("contract") or []:
+                if rule["service"] == op.service and op.operation_id in rule.get("ops", [op.operation_id]) \
+                        and re.search(rule["error"], error):
+                    hit = entry["id"]
+                    break
+            if hit:
+                break
+        if hit is None:
+            return None
+        if hit not in ids:
+            ids.append(hit)
+    return ", ".join(ids) if ids else None
+
+
+def expected_answer(op: openapi.Operation, status: int, body: str) -> str | None:
+    """Reason when catalog/sweep.yaml `expect` documents this non-2xx answer for the dataset tenant (the route works;
+    the object or the configuration is absent by data), else None."""
+    for e in catalog.load("sweep").get("expect", []):
+        if e["service"] == op.service and e["op"] == op.operation_id and e["status"] == status and e["error"] in body:
+            return f"{e['error']}: {e['reason']}"
+    return None
+
+
 def plan(client: GenericClient, resolver: Resolver, services: list[str] | None = None,
          operation: str | None = None) -> list[tuple[openapi.Operation, Any, str]]:
     """[(op, PlannedCall | None, reason)] for every GET of the selected services (or one operationId)."""
@@ -185,8 +216,11 @@ def run(client: GenericClient, resolver: Resolver, services: list[str] | None = 
         concrete = planned.url.split("/api", 1)[1] if "/api" in planned.url else planned.url
         verdict, detail = classify(op, res.status, res.data, res.body)
         if verdict not in ("pass", "contract"):
+            expected = expected_answer(op, res.status, res.body)
             issue = known_issue(client.target, op.service, concrete)
-            if issue:
+            if expected:
+                verdict, detail = "pass", f"expected for the dataset tenant ({expected}, catalog/sweep.yaml)"
+            elif issue:
                 verdict, detail = "known", f"{issue}: {detail}"
         results.append(SweepResult(op, planned.url, res.status, res.elapsed_ms, verdict, detail))
         if pause_s:
@@ -197,7 +231,12 @@ def run(client: GenericClient, resolver: Resolver, services: list[str] | None = 
 def classify(op: openapi.Operation, status: int, data: Any, body: str) -> tuple[str, str]:
     if 200 <= status < 300:
         errors = schema.check_response(op, status, data)
-        return ("contract", "; ".join(errors[:3])) if errors else ("pass", "")
+        if not errors:
+            return "pass", ""
+        documented = documented_drift(op, errors)
+        if documented:
+            return "pass", f"documented spec drift (catalog/verified-behavior.yaml {documented})"
+        return "contract", "; ".join(errors[:3])
     if status in (404, 405, 501) and str(status) not in openapi.response_schemas(op):
         return "drift", f"HTTP {status}: route documented but not served (or object absent) | {body[:150]}"
     if status >= 500:
@@ -221,10 +260,13 @@ def summarize(results: list[SweepResult]) -> str:
                 lines.append(f"       {r.detail[:220]}")
     counts = Counter(r.verdict for r in results)
     sent = sum(1 for r in results if r.verdict != "skipped")
+    noted = [r for r in results if r.verdict == "pass" and r.detail]
     lines.append(
         f"\n{sent} GETs sent, {len(results) - sent} skipped (no value for a parameter). "
         + ", ".join(f"{k} {counts[k]}" for k in order if counts[k])
+        + (f" ({len(noted)} of the passes with documented spec drift or an expected answer for the dataset tenant)" if noted else "")
     )
-    lines.append("pass = 2xx and matches the spec; contract = 2xx but the body differs from the spec; drift = documented route not served;"
+    lines.append("pass = 2xx and matches the spec (or differs only as catalog/verified-behavior.yaml documents); contract = 2xx "
+                 "but the body differs from the spec; drift = documented route not served;"
                  " known = open issue in catalog/verified-behavior.yaml")
     return "\n".join(lines)

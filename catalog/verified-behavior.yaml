@@ -111,3 +111,76 @@
     conversionFactor); the recipe sends the category fields. None of this is verified live yet: confirm or correct on the
     first live run of the lifecycle recipes.
   verified: {date: 2026-11-27, realm: n/a (spec and suite analysis, not verified live)}
+
+# ------------------------------------------------------------------ live validation, qa2 (staging), 2026-11-27
+# Evidence: runs/QA202611272233V0GA (sweep), runs/QA202611272243A2FT (per-operation auth probes). Status codes and
+# error ids only; no tokens.
+
+- id: user-endpoint-dimension-lookup
+  services: [dimension, lookup]
+  spec_says: "GET /user (current user) exists on dimension and lookup"
+  observed: >
+    404 with the generic body {"code":404,"message":"HTTP 404 Not Found"} on both, with a valid token (the route is not
+    served). GET /user/data/{name} answers 404 for an absent name on both (prontoui and uom answer 204).
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live"}
+  not_served:
+    - {service: dimension, path: '^/user$'}
+    - {service: lookup, path: '^/user$'}
+
+- id: locale-fields-are-strings
+  services: [dimension, prontoui, uom, conversion]
+  spec_says: "label.locale, display.locale, locales[] and defaultLocale are Locale objects"
+  observed: "They are strings (e.g. \"en\") in every 2xx body that has them: dimension metadata, the prontoui gateway, uom SearchProduct, conversion getUomLegacy."
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live (39 operations)"}
+  contract:   # rtpe_qa.sweep: a 2xx body whose only differences match these rules passes as documented drift
+    - {service: dimension,  error: '\.locale: expected object, got str$'}
+    - {service: prontoui,   error: '\.(locale|defaultLocale): expected object, got str$'}
+    - {service: prontoui,   error: '\.locales\[\d+\]: expected object, got str$'}
+    - {service: uom,        error: '\.locale: expected object, got str$'}
+    - {service: conversion, error: '\.locale: expected object, got str$'}
+
+- id: dimension-datasets-omit-unmapped
+  services: [dimension]
+  spec_says: "AspectDataset requires nodeDataset and labelDataset"
+  observed: "getAspectDataset* and getDimensionDatasets* omit both fields when the aspect has no dataset mapped (DIM1)."
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live"}
+  contract:
+    - {service: dimension, error: "required property '(labelDataset|nodeDataset)' missing$"}
+
+- id: list-shapes-differ
+  services: [conversion, evaluation]
+  spec_says: "conversion currencyCodeList and listUom answer an object; evaluation getAll (credential names) answers an array"
+  observed: "conversion currencyCodeList and listUom answer a JSON array; evaluation getAll answers a JSON object."
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live"}
+  contract:
+    - {service: conversion, ops: [currencyCodeList, listUom], error: '^\$: expected object, got list$'}
+    - {service: evaluation, ops: [getAll], error: '^\$: expected array, got dict$'}
+
+- id: lookup-cache-config-no-version
+  services: [lookup]
+  spec_says: "The cache configuration of a table requires configVersion"
+  observed: "getCacheConfigurationForLookup and getCacheConfigurationForLookupById answer without configVersion (LOOKUP1)."
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live"}
+  contract:
+    - {service: lookup, ops: [getCacheConfigurationForLookup, getCacheConfigurationForLookupById], error: "required property 'configVersion' missing$"}
+
+- id: evaluation-ping-public
+  services: [evaluation]
+  spec_says: "GET /ping 'Ensures Evaluation Service is online'; declared without a security requirement (44 of the 45 evaluation operations declare one)"
+  observed: "200 without a token, with a malformed token, with an unsigned JWT and with another service's token: a public liveness route by design."
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa security --operations --live (QA202611272243A2FT)"}
+  note: "A missing security requirement in a spec does not make a route public: conversion deleteCurrency declares none and answers 401."
+  public:     # rtpe_qa.security: a 2xx without a valid token passes for these routes
+    - {service: evaluation, method: GET, path: '^/ping$'}
+
+- id: probe-routing-before-auth
+  services: [dimension, lookup, prontoui, evaluation]
+  observed: >
+    The services match the route before they check the token. Without a valid token, an id that is not a UUID in a
+    UUID route (/dimensions/id/{dimID}/..., /table/id/{table-id}/...) answers 404, and so do lookup record routes whose
+    scope/accessLevel segment is not `nameKey;D=node` / `exact;dimID=aspectID` and evaluation getValue without a
+    `key;D=node` segment. All 67 name-addressed dimension routes answer 401. Not a vulnerability: no handler runs.
+    The two dimension attribute-value PUTs (updateAttributeValue_19/_23) answer 415 to the documented text/plain body
+    before the auth check.
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa security --operations --live (QA202611272243A2FT: 1012 such answers on 253 operations)"}
+  consequence: "The per-operation probes send well-formed values: catalog/security.yaml operation_probes; ids are the run's probe UUID."

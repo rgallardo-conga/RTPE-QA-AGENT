@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +59,9 @@ def add_parsers(sub: Any) -> None:
     sec.add_argument("--service", action="append", help="with --operations: limit to a service (repeatable)")
     sec.add_argument("--operation", help="with --operations: one operationId (with --service)")
     sec.add_argument("--pause", type=float, default=0.0, help="with --operations: seconds between requests")
+    sec.add_argument("--retry-from", metavar="TESTID",
+                     help="with --operations: probe only the operations that did not pass in that earlier report "
+                          "(runs/<TESTID>/security-operations.json); the probes get a new run tag")
 
     ld = sub.add_parser("load", help="load / stepped / spike / soak / breakpoint runs with k6 (read requests only)")
     _target_args(ld)
@@ -429,8 +433,8 @@ def _recipe(args, env) -> int:
 def _security(args, env) -> int:
     from . import security
 
-    if (args.service or args.operation) and not args.operations:
-        raise GuardError("--service/--operation select operations for --operations (per-operation auth probes).")
+    if (args.service or args.operation or args.retry_from) and not args.operations:
+        raise GuardError("--service/--operation/--retry-from select operations for --operations (per-operation auth probes).")
     client, live, testid = _client(args, env, suite="health")
     print(client.target.describe())
     if client.target.tier != "safe":
@@ -453,19 +457,36 @@ def _security(args, env) -> int:
     return 1 if fails else 0
 
 
+def _not_passed(testid: str) -> set[str]:
+    """Operation keys with at least one non-pass finding in runs/<testid>/security-operations.json."""
+    from .report import runs_dir
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", testid or ""):
+        raise GuardError(f"--retry-from: invalid test id {testid!r}.")
+    path = runs_dir() / testid / "security-operations.json"
+    if not path.is_file():
+        raise GuardError(f"--retry-from: no report {path}.")
+    data = json.loads(path.read_text(encoding="utf-8")).get("data") or []
+    return {f["service"] for f in data if f.get("verdict") != "pass"}
+
+
 def _security_operations(args, client: GenericClient, live: bool, testid: str) -> int:
     from collections import Counter
 
     from . import security
 
     print(f"run tag          : {client.guard.run_tag}\n")
+    only = _not_passed(args.retry_from) if args.retry_from else None
+    if only is not None:
+        print(f"retry            : {len(only)} operations that did not pass in {args.retry_from}\n")
     if not live:
-        planned = security.plan_operation_probes(client, args.service, args.operation)
+        planned = [p for p in security.plan_operation_probes(client, args.service, args.operation)
+                   if only is None or p[0].key in only]
         ok = [p for p in planned if p[1] is not None]
         by_kind = Counter(p.kind for _, p, _ in ok)
         print(f"DRY_RUN: nothing was sent. {len(ok)} operations x {len(security.AUTH_PROBES)} probes "
               f"({', '.join(security.AUTH_PROBES)}); {by_kind['read']} reads, {by_kind['write']} writes, {by_kind['delete']} deletes.")
-        print("No probe carries a valid token; every path value, query value and body string carries the run tag.")
+        print("No probe carries a valid token; names carry the run tag and ids are the run's probe UUID (never an existing object).")
         for op, p, reason in planned:
             if p is None:
                 print(f"  refused  {op.key}: {reason}")
@@ -476,13 +497,15 @@ def _security_operations(args, client: GenericClient, live: bool, testid: str) -
                 print(f"  {p.describe()}")
         print("\nRe-run with --live to send them.")
         return 0 if len(ok) == len(planned) else 2
-    findings = security.run_operation_probes(client.target, client, client.tokens, args.service, args.operation, pause_s=args.pause)
+    findings = security.run_operation_probes(client.target, client, client.tokens, args.service, args.operation,
+                                             pause_s=args.pause, only=only)
     client.http.close()
     text = security.summarize_operations(findings)
     print(text)
     fails = [f for f in findings if f.verdict == "fail"]
     _report("security-operations", client, live, testid, text, findings, not fails,
-            "open a ticket for every FAIL; a 2xx on a write means an object named with the run tag may exist: delete it")
+            "open a ticket for every FAIL; a 2xx on a write is critical: run `rtpe-qa leftovers --run-tag "
+            f"{client.guard.run_tag}` (read-only) and report what it finds; delete nothing without the user's approval")
     return 1 if fails else 0
 
 

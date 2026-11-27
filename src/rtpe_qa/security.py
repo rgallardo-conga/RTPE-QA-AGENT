@@ -187,26 +187,42 @@ def _safe_call(client: GenericClient, planned, auth):
 # with the operation's own valid token.
 
 AUTH_PROBES = ("S1 no token", "S2 malformed token", "S3 unsigned JWT", "S4 token of another service")
-_FIXED_PARAMS = {"columnSpec": "data", "method-reference-type": "name", "values": "values"}
+
+
+def _probe_value(op, param, tag: str) -> str:
+    """Well-formed value for one path/query parameter (catalog/security.yaml operation_probes.values): names carry the
+    run tag, ids are the run's probe UUID (never an existing object)."""
+    from .protected import probe_uuid
+
+    values = (catalog.load("security").get("operation_probes") or {}).get("values") or {}
+    template = values.get(f"{op.service}.{param.name}", values.get(param.name))
+    if template is None:
+        template = "{id}" if param.format == "uuid" else "{name}"
+    return str(template).format(name=f"{tag}_SEC", id=probe_uuid(tag))
 
 
 def _tagged(value: Any, tag: str) -> Any:
-    if isinstance(value, str):
-        return f"{tag}_SEC"
+    """Every scalar that is not a number or a boolean becomes the run-tagged name (strings, and dates that YAML parsed
+    out of the spec examples), so the body is JSON and names only the run's own objects."""
     if isinstance(value, list):
         return [_tagged(v, tag) for v in value]
     if isinstance(value, dict):
         return {k: _tagged(v, tag) for k, v in value.items()}
-    return value
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return f"{tag}_SEC"
 
 
 def probe_request(op, tag: str) -> dict[str, Any]:
-    """path / query / body of the auth probes of one operation (no network): every value carries the run tag."""
+    """path / query / body of the auth probes of one operation (no network): names carry the run tag, ids are the
+    run's probe UUID."""
     from . import openapi
     from .generic import _skeleton
 
-    path = {p: _FIXED_PARAMS.get(p, f"{tag}_SEC") for p in op.path_params}
-    query = {p.name: f"{tag}_SEC" for p in op.params if p.where == "query" and p.required}
+    declared = {(p.where, p.name): p for p in op.params}
+    path = {n: _probe_value(op, declared.get(("path", n)) or openapi.Param(n, "path", True, "string"), tag)
+            for n in op.path_params}
+    query = {p.name: _probe_value(op, p, tag) for p in op.params if p.where == "query" and p.required}
     out: dict[str, Any] = {"path": path, "query": query}
     if op.has_body:
         media = openapi.request_media(op)
@@ -254,8 +270,11 @@ def plan_operation_probes(client: GenericClient, services: list[str] | None = No
 
 
 def run_operation_probes(target: Target, client: GenericClient, tokens: TokenProvider, services: list[str] | None = None,
-                         operation: str | None = None, *, pause_s: float = 0.0) -> list[Finding]:
+                         operation: str | None = None, *, pause_s: float = 0.0, only: set[str] | None = None) -> list[Finding]:
+    """only: operation keys to probe (e.g. the ones that did not pass in an earlier report); None = all."""
     import time
+
+    from . import policy
 
     if target.tier != "safe":
         raise GuardError("Security checks run only in safe realms (qa1, qa2).")
@@ -264,14 +283,24 @@ def run_operation_probes(target: Target, client: GenericClient, tokens: TokenPro
     all_services = list(cfg["probes"])
     findings: list[Finding] = []
     for op, planned, reason in plan_operation_probes(client, services, operation):
+        if only is not None and op.key not in only:
+            continue
         if planned is None:
             findings.append(Finding("S1-S4 per operation", op.key, "skip", reason))
             continue
+        public = policy.public(op)
         other = next(s for s in all_services if target.host_service(s) != target.host_service(op.service))
         for check, auth in zip(AUTH_PROBES, (None, "not-a-jwt", _unsigned_jwt(target), tokens.token(other))):
-            res = _safe_call(client, planned, auth)
+            try:
+                res = _safe_call(client, planned, auth)
+            except Exception as exc:  # noqa: BLE001 - one broken probe never stops the run (nothing was sent)
+                findings.append(Finding(check, op.key, "warn", f"not sent: {type(exc).__name__}: {exc}"[:200]))
+                continue
             if res is None:
                 findings.append(Finding(check, op.key, "warn", "transport error"))
+            elif public and res.status < 500:
+                verdict = "pass" if 200 <= res.status < 300 else "warn"
+                findings.append(Finding(check, op.key, verdict, f"HTTP {res.status} (public by design: verified-behavior {public})"))
             elif res.status in auth_fail:
                 findings.append(Finding(check, op.key, "pass", f"HTTP {res.status}"))
             elif 200 <= res.status < 300:
@@ -280,7 +309,8 @@ def run_operation_probes(target: Target, client: GenericClient, tokens: TokenPro
             elif res.status >= 500:
                 findings.append(Finding(check, op.key, "fail", f"HTTP {res.status} instead of 401/403"))
             else:
-                findings.append(Finding(check, op.key, "warn", f"HTTP {res.status} instead of 401/403 (validation before auth?)"))
+                findings.append(Finding(check, op.key, "warn", f"HTTP {res.status} instead of 401/403 (rejected before auth: "
+                                                               "route not matched or request validated first)"))
             if pause_s:
                 time.sleep(pause_s)
     return findings

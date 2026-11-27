@@ -69,7 +69,7 @@
    "types": [
     "security"
    ],
-   "operations": 464,
+   "operations": 462,
    "writes": false,
    "suite": "health",
    "dataset": null,
@@ -82,7 +82,7 @@
    "types": [
     "contract"
    ],
-   "operations": 126,
+   "operations": 124,
    "writes": false,
    "suite": "health",
    "dataset": "dataset1",
@@ -333,7 +333,7 @@
     "functional",
     "contract"
    ],
-   "operations": 17,
+   "operations": 15,
    "writes": true,
    "suite": "functional",
    "dataset": null,
@@ -1539,9 +1539,9 @@
   },
   "dimension": {
    "total": 309,
-   "excluded": 4,
-   "eligible": 305,
-   "any": 305,
+   "excluded": 5,
+   "eligible": 304,
+   "any": 304,
    "any_blocked_only": 0,
    "columns": {
     "smoke": {
@@ -1549,15 +1549,15 @@
      "blocked_only": 0
     },
     "functional": {
-     "covered": 305,
+     "covered": 304,
      "blocked_only": 0
     },
     "contract": {
-     "covered": 305,
+     "covered": 304,
      "blocked_only": 0
     },
     "e2e": {
-     "covered": 305,
+     "covered": 304,
      "blocked_only": 0
     },
     "load": {
@@ -1573,7 +1573,7 @@
      "blocked_only": 0
     },
     "security": {
-     "covered": 305,
+     "covered": 304,
      "blocked_only": 0
     },
     "ui": {
@@ -1629,9 +1629,9 @@
   },
   "lookup": {
    "total": 47,
-   "excluded": 7,
-   "eligible": 40,
-   "any": 40,
+   "excluded": 8,
+   "eligible": 39,
+   "any": 39,
    "any_blocked_only": 0,
    "columns": {
     "smoke": {
@@ -1639,15 +1639,15 @@
      "blocked_only": 0
     },
     "functional": {
-     "covered": 40,
+     "covered": 39,
      "blocked_only": 0
     },
     "contract": {
-     "covered": 40,
+     "covered": 39,
      "blocked_only": 0
     },
     "e2e": {
-     "covered": 39,
+     "covered": 38,
      "blocked_only": 0
     },
     "load": {
@@ -1663,7 +1663,7 @@
      "blocked_only": 0
     },
     "security": {
-     "covered": 40,
+     "covered": 39,
      "blocked_only": 0
     },
     "ui": {
@@ -2821,24 +2821,13 @@
    "kind": "read",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by dimension (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "sweep",
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   }
+   "cells": {}
   },
   "dimension.getUserData": {
    "service": "dimension",
@@ -12643,24 +12632,13 @@
    "kind": "read",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by lookup (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "sweep",
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   }
+   "cells": {}
   },
   "lookup.getUserData": {
    "service": "lookup",
@@ -15910,8 +15888,8 @@
  ],
  "gaps": [
   "ui: no executor covers any operation (no browser test suite for the Pronto UI exists yet).",
-  "soak/spike/stress: only 8 of 464 eligible operations (2%).",
-  "performance: only 10 of 464 eligible operations (2%).",
+  "soak/spike/stress: only 8 of 462 eligible operations (2%).",
+  "performance: only 10 of 462 eligible operations (2%).",
   "prontoui: nothing runnable for load, soak/spike/stress, performance.",
   "uom: nothing runnable for load, soak/spike/stress, performance.",
   "eligible write/delete operations without e2e coverage: uom 2.",

@@ -36,6 +36,24 @@ def not_served(op: openapi.Operation) -> str | None:
     return None
 
 
+@lru_cache(maxsize=None)
+def _public() -> tuple[tuple[str, str, str, str], ...]:
+    out = []
+    for entry in catalog.load("verified-behavior") or []:
+        for rule in entry.get("public") or []:
+            out.append((rule["service"], rule["method"].upper(), rule["path"], entry["id"]))
+    return tuple(out)
+
+
+def public(op: openapi.Operation) -> str | None:
+    """Id of the verified-behavior entry that says the route answers without a token by design (liveness), or None.
+    A missing `security` in a spec does not make a route public: conversion deleteCurrency has none and asks for auth."""
+    for service, method, pattern, entry_id in _public():
+        if service == op.service and method == op.method and re.search(pattern, op.path):
+            return entry_id
+    return None
+
+
 def exclusion(op: openapi.Operation) -> tuple[str, str] | None:
     """(category, reason) when the agent never sends this operation, else None."""
     from . import generic

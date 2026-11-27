@@ -29,6 +29,7 @@ class Param:
     where: str  # path | query | header
     required: bool
     type: str
+    format: str = ""  # e.g. uuid: the services match such routes only for well-formed values
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ def _params(spec: dict[str, Any], path_item: dict[str, Any], op: dict[str, Any])
             where=p["in"],
             required=bool(p.get("required")) or p["in"] == "path",
             type=str((schema or {}).get("type", "string")),
+            format=str((schema or {}).get("format", "")),
         )
     return tuple(merged.values())
 

@@ -1,4 +1,5 @@
-# Read-only security checks (rtpe-qa security). Safe realms only. Nothing here writes data.
+# Security checks (rtpe-qa security). Safe realms only. Service-level checks only read; per-operation probes
+# (--operations) never carry a valid token and name only the run's own objects.
 probes:            # one representative GET per service (avoid known failures such as lookup GET /table)
   dimension:  {op: getDimensionMetadata_1, path: {dimName: DIM1}, missing_param: dimName}
   lookup:     {op: getTableMetadataByName, path: {table-name: LOOKUP1}, missing_param: table-name}
@@ -21,6 +22,18 @@ hostile_inputs:    # sent only in GET path parameters of read operations; must n
   - "X_LONG"       # replaced by a 4000-character name
 stack_trace_markers: ['\bat [a-z]+(\.[a-zA-Z0-9_$]+){2,}\(', '\.java:\d+', 'Traceback \(most recent', 'NullPointerException', 'org\.springframework', 'io\.dropwizard\.[a-zA-Z.]+Exception']
 expected_auth_failure: [401, 403]
+operation_probes:  # rtpe-qa security --operations: path/query values of the per-operation auth probes
+  # Routes match only well-formed values: a plain name where the route expects `nameKey;D=node` answers 404 before
+  # auth (qa2 2026-11-27, verified-behavior probe-routing-before-auth). {name} = <run tag>_SEC, {id} = the run's probe
+  # UUID (rtpe_qa.protected.probe_uuid). `service.param` overrides `param`. Parameters with format uuid get {id}.
+  values:
+    columnSpec: "data"
+    prontoui.columnSpec: "nameKey;{name}={name}"   # the BFF's columnSpec is a scope
+    scope: "nameKey;{name}={name}"
+    accessLevel: "exact;{id}={id}"
+    key: "key;{name}={name}"
+    method-reference-type: name
+    values: values
 headers:
   must_not: ['X-Powered-By']
   server_version_leak: '\d+\.\d+'
