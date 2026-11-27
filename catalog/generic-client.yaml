@@ -21,8 +21,20 @@ disruptive_paths: ['/configure/', '/index($|/)', '/cache', 'activate$', '/versio
 # "delete all references to the currency", which is a single, owned object).
 forbidden_operation_patterns: ['(?i)truncate', '(?i)purge', '(?i)delete[-_]?all', '(?i)clear[-_]?all', '/cache($|/)', 'deleteScopedBatchRecords']
 
-# Body keys that name the object being written, besides name/code/*Name/*Code (currencies use id, pairs base/quote).
-body_name_keys: [name, code, id, base, quote, category, unit]
+# Body keys that name the object being written, besides name/code/*Name/*Code (currencies use id, pairs base/quote,
+# UoM categories a client-chosen categoryId, unit conversions origin/target units).
+body_name_keys: [name, code, id, base, quote, category, unit, categoryId, origin, target]
+
+# Body keys holding a list of names ({"uom": ["A", "B"]} deletes UoMs A and B): every element must carry the tag.
+body_name_list_keys: [uom]
+
+# Body keys holding a nested object whose name keys also name the object ({"key": {"origin": "M", "target": "CM"}}).
+body_name_nested_keys: [key]
+
+# Writes that change configuration for the whole tenant even when they name something: never sent by the agent, not
+# even as a security probe (a broken auth check would change the tenant). Matched with re.search on the route.
+tenant_wide_paths: ['^/configure/unit/product-dimension$', '^/configure/(iteration-limits|post-conversion|rate-throttling)$',
+                    '^/unit/version', '^/index$']
 
 # Path parameters that do not name an object (they select a representation or a variant).
 non_object_path_params: [columnSpec, method-reference-type, values, version]

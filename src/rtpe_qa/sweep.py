@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 import httpx
 
-from . import catalog, openapi, schema
+from . import catalog, openapi, policy, schema
 from .generic import GenericClient
 from .target import GuardError, Target
 
@@ -26,6 +26,10 @@ class Unresolved(Exception):
 
 
 def extract(data: Any, expr: str) -> Any:
+    if expr == "$":  # the whole body is the value (e.g. a bare version id)
+        if isinstance(data, (dict, list)) or data is None:
+            raise Unresolved("the body is not a scalar")
+        return data
     cur = data
     for part in expr.split("."):
         if part == "first":
@@ -152,6 +156,10 @@ def plan(client: GenericClient, resolver: Resolver, services: list[str] | None =
             continue
         if (op.service, op.operation_id) in skips:
             out.append((op, None, f"skip: {skips[(op.service, op.operation_id)]}"))
+            continue
+        served = policy.not_served(op)
+        if served:
+            out.append((op, None, f"skip: not served (catalog/verified-behavior.yaml {served})"))
             continue
         try:
             path = {p: resolver.value(p, op) for p in op.path_params}

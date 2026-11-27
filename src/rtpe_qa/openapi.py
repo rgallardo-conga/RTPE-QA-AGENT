@@ -19,6 +19,8 @@ from . import catalog
 
 METHODS = ("get", "post", "put", "patch", "delete", "head")
 _PARAM_RE = re.compile(r"\{([^}]+)\}")
+# springdoc documents the injected security principal as a request body; it is not one
+_PSEUDO_BODY_REFS = ("/AuthenticatedPrincipal",)
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,22 @@ def _params(spec: dict[str, Any], path_item: dict[str, Any], op: dict[str, Any])
     return tuple(merged.values())
 
 
+def _real_body(body: dict[str, Any]) -> bool:
+    """False for request bodies that are spec artifacts: the security principal, or `*/*` without a schema."""
+    content = body.get("content") or {}
+    if not content:
+        return bool(body)
+    for media, value in content.items():
+        schema = (value or {}).get("schema") or {}
+        ref = schema.get("$ref", "") if isinstance(schema, dict) else ""
+        if any(ref.endswith(p) for p in _PSEUDO_BODY_REFS):
+            continue
+        if media == "*/*" and not schema:
+            continue
+        return True
+    return False
+
+
 def parse_spec(service: str, spec: dict[str, Any]) -> list[Operation]:
     server = (spec.get("servers") or [{}])[0].get("url")
     ops: list[Operation] = []
@@ -108,6 +126,7 @@ def parse_spec(service: str, spec: dict[str, Any]) -> list[Operation]:
             if not isinstance(op, dict):
                 continue
             body = _resolve(spec, op.get("requestBody") or {})
+            real = _real_body(body) if isinstance(body, dict) else False
             ops.append(
                 Operation(
                     service=service,
@@ -118,8 +137,8 @@ def parse_spec(service: str, spec: dict[str, Any]) -> list[Operation]:
                     summary=(op.get("summary") or "").strip(),
                     tags=tuple(op.get("tags") or ()),
                     params=_params(spec, item, op),
-                    has_body=bool(body),
-                    body_required=bool(body.get("required")) if body else False,
+                    has_body=real,
+                    body_required=bool(body.get("required")) and real if body else False,
                     deprecated=bool(op.get("deprecated")),
                 )
             )
@@ -191,11 +210,38 @@ def resolve(service: str, node: Any) -> Any:
 
 
 def request_schema(op: Operation) -> dict[str, Any] | None:
+    if not op.has_body:
+        return None
     body = resolve(op.service, raw_operation(op).get("requestBody") or {})
     for media, content in (body.get("content") or {}).items():
         if "json" in media or media == "*/*":
             return content.get("schema")
     return None
+
+
+def request_media(op: Operation) -> str | None:
+    """Content type to send: JSON (vendor JSON types kept as is), then text/plain, then form; `*/*` -> JSON."""
+    if not op.has_body:
+        return None
+    media = [m.split(";", 1)[0].strip() for m in (resolve(op.service, raw_operation(op).get("requestBody") or {}).get("content") or {})]
+    for test in (lambda m: m == "application/json", lambda m: "json" in m, lambda m: m == "text/plain",
+                 lambda m: m == "application/x-www-form-urlencoded"):
+        for m in media:
+            if test(m):
+                return m
+    return "application/json"
+
+
+def request_examples(op: Operation) -> dict[str, Any]:
+    """Request examples of the spec (name -> value), the ones documented as errors excluded."""
+    out: dict[str, Any] = {}
+    body = resolve(op.service, raw_operation(op).get("requestBody") or {})
+    for content in (body.get("content") or {}).values():
+        for name, example in (content.get("examples") or {}).items():
+            example = resolve(op.service, example)
+            if isinstance(example, dict) and "value" in example and not name.upper().startswith("ERROR"):
+                out[name] = example["value"]
+    return out
 
 
 def response_schemas(op: Operation) -> dict[str, dict[str, Any] | None]:

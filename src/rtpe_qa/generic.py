@@ -42,10 +42,12 @@ class PlannedCall:
     body: Any
     notes: tuple[str, ...] = ()
     headers: Mapping[str, str] = field(default_factory=dict)
+    media: str | None = None  # content type of the body
+    probe: bool = False  # security probe: may never be sent with the operation's own valid token
 
     def describe(self) -> str:
         q = ("?" + "&".join(f"{k}={v}" for k, v in self.query.items())) if self.query else ""
-        flags = [self.kind] + (["disruptive"] if self.disruptive else [])
+        flags = [self.kind] + (["disruptive"] if self.disruptive else []) + (["probe"] if self.probe else [])
         extra = "".join(f"  {k}: {v}" for k, v in self.headers.items())
         return f"{self.operation.method} {self.url}{q}{extra}   [{self.operation.key}, {', '.join(flags)}]"
 
@@ -68,27 +70,92 @@ def _body_names(body: Any) -> list[str]:
 
     A dict with its own name/code/id: only those (nested lists such as columns or elements are parts of the
     object, not other objects). A dict without one (e.g. {"currencies": [...]}, {"nodes": [...]}): the
-    elements of its lists. A list: its elements.
+    elements of its lists, and the strings of lists under a name-list key ({"uom": ["A", "B"]}).
+    A list: its elements. A plain-text body: the text itself (it is the name).
     """
+    list_keys = {k.lower() for k in catalog.load("generic-client").get("body_name_list_keys", [])}
+    nested = {k.lower() for k in catalog.load("generic-client").get("body_name_nested_keys", [])}
 
     def own(obj: Any) -> list[str]:
         if not isinstance(obj, dict):
             return []
-        return [v for k, v in obj.items() if isinstance(v, str) and _is_name_key(k)]
+        names = [v for k, v in obj.items() if isinstance(v, str) and _is_name_key(k)]
+        for key, value in obj.items():  # {"key": {"origin": "M", "target": "CM"}} names a unit conversion
+            if key.lower() in nested and isinstance(value, dict):
+                names += [v for k, v in value.items() if isinstance(v, str) and _is_name_key(k)]
+        return names
 
+    if isinstance(body, str):
+        return [body]
     if isinstance(body, dict):
         names = own(body)
         if names:
             return names
         found: list[str] = []
-        for value in body.values():
+        for key, value in body.items():
             if isinstance(value, list):
                 for element in value:
+                    if isinstance(element, str) and key.lower() in list_keys:
+                        found.append(element)
                     found.extend(own(element))
         return found
     if isinstance(body, list):
         return [n for element in body for n in own(element)]
     return []
+
+
+def object_params(op: openapi.Operation) -> list[str]:
+    """Path parameters that name objects (the first one anchors the ownership of the whole request)."""
+    skip = set(catalog.load("generic-client")["non_object_path_params"])
+    return [n for n in op.path_params if n not in skip]
+
+
+def anchor_names(op: openapi.Operation, body: Any) -> list[str]:
+    """New names a write gives to its anchor object: the text of a rename (PUT /dimensions/name/{d}/name) or the
+    top-level name/code of an update of the object itself (PUT /table/name/{t}). They must carry the run tag."""
+    objects = object_params(op)
+    if op.method not in ("PUT", "PATCH", "POST") or len(objects) != 1:
+        return []
+    tail = op.path.rstrip("/")
+    if tail.endswith("{" + objects[0] + "}/name") and isinstance(body, str):
+        return [body]
+    if tail.endswith("{" + objects[0] + "}") and isinstance(body, dict):
+        return [v for k, v in body.items() if isinstance(v, str) and _is_name_key(k)]
+    return []
+
+
+def tenant_wide(op: openapi.Operation) -> bool:
+    """Writes that change configuration for the whole tenant even when they name something (product dimension,
+    iteration limits, unit catalog versions, the global search index): never sent, not even as a probe."""
+    if openapi.classify(op) == "read":
+        return False
+    return any(re.search(p, op.path) for p in catalog.load("generic-client").get("tenant_wide_paths", []))
+
+
+def ownable(op: openapi.Operation) -> bool:
+    """A write/delete the guards can tie to objects of the run: an object in the path, or names in the body."""
+    if openapi.classify(op) == "read":
+        return True
+    if tenant_wide(op):
+        return False
+    if object_params(op):
+        return True
+    if op.method == "DELETE":
+        return False
+    if openapi.request_media(op) == "text/plain":
+        return True
+    skeleton = _skeleton(op)
+    return bool(skeleton is not None and not isinstance(skeleton, str) and _body_names(skeleton))
+
+
+def _skeleton(op: openapi.Operation) -> Any:
+    """A body with every documented field (spec example first), to see which fields name objects."""
+    from . import schema
+
+    examples = openapi.request_examples(op)
+    if examples:
+        return next(iter(examples.values()))
+    return schema.example(op.service, openapi.request_schema(op), full=True)
 
 
 @dataclass
@@ -110,7 +177,10 @@ class GenericClient:
         query: Mapping[str, str] | None = None,
         body: Any = None,
         headers: Mapping[str, str] | None = None,
+        probe: bool = False,
     ) -> PlannedCall:
+        """probe=True plans a security probe: it is never sent with the operation's own valid token (call()
+        refuses), so the EC-account and read-only-target rules do not apply; the run tag ownership still does."""
         op = openapi.find(service, operation_id)
         path = {k: str(v) for k, v in (path or {}).items()}
         query = {k: str(v) for k, v in (query or {}).items()}
@@ -136,16 +206,21 @@ class GenericClient:
         if missing:
             raise GuardError(f"{op.key}: missing required parameter(s) {', '.join(missing)}.")
         if op.has_body and op.body_required and body is None:
-            raise GuardError(f"{op.key}: this operation needs a JSON body.")
+            raise GuardError(f"{op.key}: this operation needs a body.")
         if body is not None and not op.has_body:
             raise GuardError(f"{op.key}: this operation takes no body.")
+        media = openapi.request_media(op) if body is not None else None
+        if media == "text/plain" and not isinstance(body, str):
+            raise GuardError(f"{op.key}: the body is plain text (text/plain); pass a string.")
+        if media == "application/x-www-form-urlencoded" and not isinstance(body, dict):
+            raise GuardError(f"{op.key}: the body is a form (application/x-www-form-urlencoded); pass an object.")
 
-        notes = self._check_guards(op, kind, disruptive, path, body)
+        notes = self._check_guards(op, kind, disruptive, path, body, probe)
         url = self.target.service_base_url(op.service) + _fill(op.path, path)
-        return PlannedCall(op, kind, disruptive, url, query, body, tuple(notes), headers)
+        return PlannedCall(op, kind, disruptive, url, query, body, tuple(notes), headers, media, probe)
 
     def _check_guards(
-        self, op: openapi.Operation, kind: str, disruptive: bool, path: Mapping[str, str], body: Any
+        self, op: openapi.Operation, kind: str, disruptive: bool, path: Mapping[str, str], body: Any, probe: bool = False
     ) -> list[str]:
         forbidden = openapi.is_forbidden(op)
         if forbidden:
@@ -156,9 +231,9 @@ class GenericClient:
             return []
         if self.target.tier != "safe":
             raise GuardError(f"{op.key} writes data: refused in a {self.target.tier} realm (only read operations through the generic client).")
-        if self.target.suite == "health":
+        if self.target.suite == "health" and not probe:
             raise GuardError(f"{op.key} writes data: not allowed in a health (read-only) target.")
-        if disruptive and self.target.suite != "heavy":
+        if disruptive and self.target.suite != "heavy" and not probe:
             raise GuardError(
                 f"{op.key} changes tenant-wide behavior (indexing, versions, configuration): it needs an EC account "
                 "(qa2 only), i.e. a target resolved with suite 'heavy'."
@@ -166,15 +241,16 @@ class GenericClient:
         if self.guard is None:
             raise GuardError(f"{op.key} writes data: a run tag is required (rtpe-qa run-tag, then --run-tag).")
         notes = [f"run tag {self.guard.run_tag}"]
-        if kind == "delete" and not op.path_params:
+        if kind == "delete" and not object_params(op):
             self.guard.check_bulk(f"{op.key} (DELETE without an object in the path)")
+        if tenant_wide(op):
+            self.guard.check_bulk(f"{op.key} (tenant-wide configuration, catalog/generic-client.yaml tenant_wide_paths)")
         self._check_ownership(op, path, body)
         return notes
 
     def _check_ownership(self, op: openapi.Operation, path: Mapping[str, str], body: Any) -> None:
         assert self.guard is not None
-        skip = set(catalog.load("generic-client")["non_object_path_params"])
-        objects = [n for n in op.path_params if n not in skip]
+        objects = object_params(op)
         if objects:
             first = objects[0]  # children (nodes, items, labels) inherit the ownership of the first object
             value = str(path[first])
@@ -186,6 +262,8 @@ class GenericClient:
                     )
             else:
                 self.guard.check_write(_kind_of(op), value, op=f"{op.method} {op.key}")
+            for name in anchor_names(op, body):  # a rename or an update must keep the object inside the run
+                self.guard.check_write(_kind_of(op), name, op=f"{op.method} {op.key} (new name)")
             return
         names = _body_names(body)
         if not names:
@@ -201,23 +279,32 @@ class GenericClient:
         """auth: 'default' = token of the operation's service; None = no Authorization header (security tests);
         any other string is sent verbatim as the bearer value (security tests with malformed tokens)."""
         op = planned.operation
+        if planned.probe and auth == "default":
+            raise GuardError(f"{op.key}: a security probe is never sent with the operation's own valid token.")
         headers = dict(planned.headers)
         if auth == "default":
             headers["Authorization"] = f"Bearer {self.tokens.token(op.service)}"
         elif auth is not None:
             headers["Authorization"] = f"Bearer {auth}"
-        response = self.http.request(
-            op.method, planned.url, headers=headers, params=planned.query or None, json=planned.body
-        )
+        send: dict[str, Any] = {}
+        if planned.body is not None:
+            if planned.media == "text/plain":
+                headers["Content-Type"] = "text/plain"
+                send["content"] = planned.body.encode("utf-8")
+            elif planned.media == "application/x-www-form-urlencoded":
+                send["data"] = planned.body
+            elif planned.media and planned.media != "application/json":  # vendor JSON types
+                headers["Content-Type"] = planned.media
+                send["content"] = json.dumps(planned.body).encode("utf-8")
+            else:
+                send["json"] = planned.body
+        response = self.http.request(op.method, planned.url, headers=headers, params=planned.query or None, **send)
         record = self.http.calls[-1]
         if planned.kind != "read" and 200 <= response.status_code < 300:
             self._track_ids(response)
-        try:
-            data = response.json() if response.content else None
-        except ValueError:
-            data = None
         return ApiResult(
-            response.status_code, record.elapsed_ms, redact_body(response.content, max_chars), data, dict(response.headers)
+            response.status_code, record.elapsed_ms, redact_body(response.content, max_chars), _parse(response.content),
+            dict(response.headers),
         )
 
     def _track_ids(self, response: Any) -> None:
@@ -231,6 +318,20 @@ class GenericClient:
                 for key in ("id", "dimID", "tableId", "methodId"):
                     if isinstance(item.get(key), str):
                         self.owned_ids.add(item[key])
+
+
+_BARE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
+
+
+def _parse(content: bytes) -> Any:
+    """Parsed JSON body; a bare identifier (some endpoints answer a raw id with a JSON content type) as a string."""
+    if not content:
+        return None
+    try:
+        return json.loads(content)
+    except ValueError:
+        text = content.decode("utf-8", "replace").strip()
+        return text if _BARE_ID.fullmatch(text) else None
 
 
 def _kind_of(op: openapi.Operation) -> str:

@@ -154,3 +154,59 @@ def test_body_with_quotes_stripped_by_powershell_gets_a_hint():
 
     with pytest.raises(GuardError, match="PowerShell"):
         parse_body("{batchItems:[]}", None)
+
+
+# ----------------------------------------------------------------------------- media types, probes, renames (milestone 2)
+
+def test_bodies_are_sent_with_the_spec_media_type(key_path):
+    seen = []
+
+    def handler(request):
+        if request.url.path == "/api/login/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t" * 40, "expires_in": 7200})
+        seen.append((request.headers.get("content-type", ""), request.content.decode()))
+        if request.url.path.endswith("/versions"):
+            return httpx.Response(200, content=b"f8b2b49e-cf19-4fe3-94f1-7465821ac6a5", headers={"content-type": "application/json"})
+        return httpx.Response(204)
+
+    client = _client(suite="heavy", account="rtpe-ec", handler=handler, key_path=key_path)
+    client.call(client.plan("dimension", "renameNode_11", path={"dimName": f"{TAG}_D", "nodeName": "N2"}, body="N2R"))
+    client.call(client.plan("dimension", "upsertDimensionIndexV2_1", path={"dimName": f"{TAG}_D"}, body={}))
+    client.call(client.plan("dimension", "batchRetrieveNodesByName_5", path={"dimName": f"{TAG}_D"}, body={"name": ["N1", "N2"]}))
+    res = client.call(client.plan("dimension", "createVersion_1", path={"dimName": f"{TAG}_D"}))
+    assert seen[0] == ("text/plain", "N2R")
+    assert seen[1] == ("application/vnd.pros-v2.0+json", "{}")
+    assert seen[2][0].startswith("application/x-www-form-urlencoded") and seen[2][1] == "name=N1&name=N2"
+    assert res.data == "f8b2b49e-cf19-4fe3-94f1-7465821ac6a5"  # a bare id is returned as a string
+    with pytest.raises(GuardError, match="plain text"):
+        client.plan("dimension", "renameNode_11", path={"dimName": f"{TAG}_D", "nodeName": "N2"}, body={"name": "x"})
+
+
+def test_pseudo_bodies_and_spec_examples():
+    assert not openapi.find("dimension", "getUser").has_body  # the security principal is not a request body
+    assert openapi.request_media(openapi.find("dimension", "upsertDimensionIndexV2_1")) == "application/vnd.pros-v2.0+json"
+    assert openapi.request_examples(openapi.find("evaluation", "getDetailedFunctions"))["Example 1"] == ["SUM"]
+
+
+def test_renames_and_updates_must_keep_the_run_tag():
+    client = _client()
+    client.plan("dimension", "renameDimension_1", path={"dimName": f"{TAG}_D"}, body=f"{TAG}_D_R1")
+    with pytest.raises(ProtectedDataError, match="new name"):
+        client.plan("dimension", "renameDimension_1", path={"dimName": f"{TAG}_D"}, body="DIM1")
+    with pytest.raises(ProtectedDataError, match="new name"):
+        client.plan("lookup", "updateTableMetadataByName", path={"table-name": f"{TAG}_L"}, body={"name": "LOOKUP1"})
+    client.plan("dimension", "renameNode_11", path={"dimName": f"{TAG}_D", "nodeName": "N2"}, body="N2R")  # inside an own object
+
+
+def test_security_probes_never_use_the_valid_token_and_stay_run_tagged():
+    client = _client(suite="health")
+    probe = client.plan("dimension", "deleteDimension_1", path={"dimName": f"{TAG}_SEC"}, probe=True)
+    assert probe.probe and "probe" in probe.describe()
+    with pytest.raises(GuardError, match="never sent with the operation's own valid token"):
+        client.call(probe)
+    with pytest.raises(GuardError, match="health"):  # a normal write in a health target stays refused
+        client.plan("dimension", "deleteDimension_1", path={"dimName": f"{TAG}_SEC"})
+    with pytest.raises(ProtectedDataError):  # probes only name the run's own objects
+        client.plan("dimension", "deleteDimension_1", path={"dimName": "DIM1"}, probe=True)
+    with pytest.raises(ProtectedDataError, match="bulk or tenant-wide"):
+        client.plan("dimension", "upsertIndexv2", body={}, probe=True)

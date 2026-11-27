@@ -80,8 +80,8 @@ def check_response(op: openapi.Operation, status: int, data: Any) -> list[str]:
     return validate(op.service, schema, data)
 
 
-def example(service: str, schema: Any, depth: int = 0) -> Any:
-    """Skeleton value for a schema: required fields only (all fields when nothing is required)."""
+def example(service: str, schema: Any, depth: int = 0, *, full: bool = False) -> Any:
+    """Skeleton value for a schema: required fields only (all fields when nothing is required, or when full)."""
     schema = openapi.resolve(service, schema) if isinstance(schema, dict) else {}
     if not isinstance(schema, dict) or depth > 6:
         return None
@@ -91,20 +91,20 @@ def example(service: str, schema: Any, depth: int = 0) -> Any:
         if schema.get(key):
             merged: dict[str, Any] = {}
             for branch in schema[key]:
-                value = example(service, branch, depth + 1)
+                value = example(service, branch, depth + 1, full=full)
                 if isinstance(value, dict):
                     merged.update(value)
             return merged
     for key in ("oneOf", "anyOf"):
         if schema.get(key):
-            return example(service, schema[key][0], depth + 1)
+            return example(service, schema[key][0], depth + 1, full=full)
     if "enum" in schema:
         return schema["enum"][0]
     kind = schema.get("type") or ("object" if "properties" in schema else None)
     if kind == "object":
         props = schema.get("properties") or {}
-        names = schema.get("required") or list(props)
-        return {n: example(service, props.get(n, {}), depth + 1) for n in names}
+        names = list(props) if full else (schema.get("required") or list(props))
+        return {n: example(service, props.get(n, {}), depth + 1, full=full) for n in names}
     if kind == "array":
-        return [example(service, schema.get("items", {}), depth + 1)]
+        return [example(service, schema.get("items", {}), depth + 1, full=full)]
     return {"string": "<string>", "integer": 0, "number": 0, "boolean": False}.get(kind or "", None)

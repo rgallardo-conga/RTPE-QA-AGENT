@@ -7,6 +7,9 @@
   spec_says: "GET /version (Application tag) exists"
   observed: "404 on the gateway for dimension and lookup. Use a real list endpoint for liveness."
   verified: {date: 2026-09-23, realm: staging}
+  not_served:   # read by rtpe_qa.policy: excluded from the matrix gaps, the sweep and the security probes
+    - {service: dimension, path: '^/version$'}
+    - {service: lookup, path: '^/version$'}
 
 - id: no-pps-host-uom-prontoui
   services: [uom, prontoui]
@@ -23,6 +26,8 @@
   spec_says: "openapi-uom documents /unit, /unit/category, /currency, /currency/code, /unit/version"
   observed: "404 (with a real UOM-<id> error) on the uom host. Those routes are served by the conversion service. Only /pop/uom/* is served by uom."
   verified: {date: 2026-09-23, realm: staging}
+  not_served:   # the conversion routes the uom spec repeats (the conversion service serves and tests them)
+    - {service: uom, path: '^/(unit|currency|configure)(/|$)'}
 
 - id: dry-run-default
   scope: k6 suite

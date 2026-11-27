@@ -47,8 +47,9 @@ class Http:
         *,
         headers: dict[str, str] | None = None,
         params: dict[str, Any] | None = None,
-        data: dict[str, str] | None = None,
+        data: dict[str, Any] | None = None,
         json: Any = None,
+        content: str | bytes | None = None,
     ) -> httpx.Response:
         if self.dry_run:
             raise DryRunViolation(
@@ -61,7 +62,7 @@ class Http:
         started = time.perf_counter()
         try:
             response = self._get_client().request(
-                method, url, headers=merged, params=params, data=data, json=json
+                method, url, headers=merged, params=params, data=data, json=json, content=content
             )
         except httpx.HTTPError as exc:
             elapsed = (time.perf_counter() - started) * 1000
