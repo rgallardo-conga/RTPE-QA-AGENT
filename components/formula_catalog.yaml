@@ -1,0 +1,14 @@
+name: formula_catalog
+service: evaluation
+description: >
+  Read the formula language catalog: data types, functions, operators (read-only).
+operations: [evaluation.getAll_2, evaluation.getFunctions, evaluation.getFunctionByName, evaluation.getOperators, evaluation.getOperatorByName, evaluation.getTypes]
+inputs: []
+outputs: [catalog]
+requires: []
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: [health, sweep]

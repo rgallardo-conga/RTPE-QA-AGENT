@@ -1,0 +1,15 @@
+name: resolve_product_uom
+service: uom
+description: >
+  Resolve product UoMs (read-only POST).
+operations: [uom.ResolveProductUom]
+inputs: [products]
+outputs: [resolved uoms]
+requires: [create_product_uom]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  call: uom.ResolveProductUom
+  playwright: tests/api/e2e/verify-prod-uom.spec.ts

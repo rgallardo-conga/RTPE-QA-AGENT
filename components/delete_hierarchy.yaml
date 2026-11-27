@@ -1,0 +1,17 @@
+name: delete_hierarchy
+service: dimension
+description: >
+  Delete a hierarchy this run created (by name, never a cataloged one).
+operations: [dimension.deleteHierarchyByName]
+inputs: [dimension, hierarchy]
+outputs: []
+requires: [create_hierarchy]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  call: dimension.deleteHierarchyByName
+  k6_modern: smoke-cleanup
+  k6_legacy: RTPE/delete-hierarchy-data.js
+  playwright: tests/api/e2e/delete-dimension-nodes.spec.ts

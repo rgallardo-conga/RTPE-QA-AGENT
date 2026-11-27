@@ -1,0 +1,18 @@
+name: delete_dimension
+service: dimension
+description: >
+  Delete a dimension this run created; its levels, nodes and index go with it.
+operations: [dimension.deleteDimension_1]
+inputs: [dimension]
+outputs: []
+requires: [create_dimension]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  recipe: e2e-mini#create_dimension.cleanup
+  call: dimension.deleteDimension_1
+  k6_modern: smoke-cleanup
+  k6_legacy: [RTPE/delete-dimension-data.js, RTPE-E2E/delete-rtpe-data.js]
+  playwright: tests/api/e2e/delete-dimension-nodes.spec.ts

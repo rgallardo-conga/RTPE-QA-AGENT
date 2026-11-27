@@ -1,0 +1,14 @@
+name: create_link
+service: lookup
+description: >
+  Create a lookup link to a table this run created. Only reachable through the generic client today.
+operations: [lookup.create]
+inputs: [link name with the run tag, table]
+outputs: [link id]
+requires: [create_lookup_table]
+produces: [link]
+destructive: false
+prod_safe: false
+cleanup: delete_link
+executor:
+  call: lookup.create

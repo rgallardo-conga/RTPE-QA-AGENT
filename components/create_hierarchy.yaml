@@ -1,0 +1,17 @@
+name: create_hierarchy
+service: dimension
+description: >
+  Create a hierarchy on a dimension this run created.
+operations: [dimension.createHierarchy_1]
+inputs: [dimension, hierarchy name with the run tag]
+outputs: [hierarchy]
+requires: [add_nodes_batch]
+produces: [hierarchy]
+destructive: false
+prod_safe: false
+cleanup: delete_hierarchy
+executor:
+  call: dimension.createHierarchy_1
+  k6_modern: smoke
+  k6_legacy: RTPE/create-hierarchy-data.js
+  playwright: tests/api/e2e/load-dimension-nodes.spec.ts

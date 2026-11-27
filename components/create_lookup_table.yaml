@@ -1,0 +1,18 @@
+name: create_lookup_table
+service: lookup
+description: >
+  Create a lookup table whose access sequence uses dimensions this run created.
+operations: [lookup.createTableMetadata]
+inputs: [table name with the run tag, columns, access sequence]
+outputs: [table id]
+requires: [add_nodes_batch]
+produces: [lookup table]
+destructive: false
+prod_safe: false
+cleanup: delete_lookup_table
+executor:
+  recipe: e2e-mini#create_lookup
+  call: lookup.createTableMetadata
+  k6_modern: smoke
+  k6_legacy: RTPE/create-lookup-data.js
+  playwright: tests/api/e2e/load-lookup-items.spec.ts

@@ -1,0 +1,15 @@
+name: bff_evaluation_gateway
+service: prontoui
+description: >
+  Pricing methods and debug evaluation through the BFF gateway (read-only).
+operations: [prontoui.getAllMethods, prontoui.methodEvaluateByNameDebug, prontoui.methodEvaluateByIdDebug]
+inputs: [method, batch items]
+outputs: [item results]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: health
+  playwright: tests/api/e2e/rtpe-evaluation-gateway.spec.ts

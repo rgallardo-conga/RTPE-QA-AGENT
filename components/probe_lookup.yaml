@@ -1,0 +1,15 @@
+name: probe_lookup
+service: lookup
+description: >
+  Read-only diagnosis of lookup GET /table failures (consistency levels, cache, per table).
+operations: [lookup.getAllIdAndNames, lookup.getTableMetadataByName, lookup.getTableMetadataByID, evaluation.getByName]
+inputs: [dataset tables]
+outputs: [per-table status]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: probe-lookup
+  python: rtpe_qa.components.lookup_probe

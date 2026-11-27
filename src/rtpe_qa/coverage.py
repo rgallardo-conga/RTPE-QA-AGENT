@@ -7,8 +7,11 @@ route match the operation's template. `--scan` greps URL path literals in k6/Pla
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from collections import defaultdict
+from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from . import catalog, openapi
@@ -192,4 +195,341 @@ def format_report(report: dict, *, uncovered: bool = False) -> str:
             lines.append(f"\n{service}: {len(row['uncovered'])} not covered")
             for op_id, method, path, kind in row["uncovered"]:
                 lines.append(f"  {kind:<6} {method:<6} {path}   ({op_id})")
+    return "\n".join(lines)
+
+
+# ============================================================================ endpoint x test-type matrix
+# Every operation of specs/ x every test type of catalog/test-types.yaml -> the existing executors that send it.
+# Built only from code and catalogs: the agent's components, recipes, sweep, security probes and load workloads,
+# plus the external suites through the static-analysis snapshot (catalog/suite-routes.yaml).
+
+KIND_ORDER = ("agent", "recipe", "load", "k6", "legacy", "playwright")
+KIND_LABELS = {"agent": "agent command", "recipe": "agent recipe", "load": "agent load workload", "k6": "k6 suite (modern)",
+               "legacy": "k6 legacy script", "playwright": "Playwright group"}
+
+
+@dataclass(frozen=True)
+class Asset:
+    """An existing executor and the operations it sends."""
+
+    id: str
+    kind: str  # agent | recipe | load | k6 | legacy | playwright
+    types: tuple[str, ...]
+    ops: frozenset[str]
+    suite: str | None = None
+    dataset: str | None = None
+    writes: bool = False
+    blocked: str | None = None
+    role: str | None = None
+    source: str = ""
+
+
+def type_catalog() -> dict:
+    return catalog.load("test-types")
+
+
+def columns() -> list[str]:
+    return list(type_catalog()["columns"])
+
+
+def column_of(test_type: str) -> str:
+    types = type_catalog()["types"]
+    if test_type not in types:
+        raise KeyError(f"Unknown test type {test_type!r}. Known: {', '.join(types)}.")
+    return types[test_type]["column"]
+
+
+def _route_keys(routes: list[tuple[str, str, str]]) -> frozenset[str]:
+    keys = set()
+    for service, method, path in routes:
+        op = openapi.match_concrete(service, method, path)
+        if op is None:
+            raise ValueError(f"{service} {method} {path} matches no operation in specs/.")
+        keys.add(op.key)
+    return frozenset(keys)
+
+
+def _default_datasets() -> tuple[str, ...]:
+    from .target import load_service_accounts
+
+    accounts = catalog.load("service-accounts")
+    default = (accounts.get("selection") or {}).get("default_in_safe_realms")
+    return load_service_accounts()[default].datasets if default else ("dataset1",)
+
+
+@lru_cache(maxsize=None)
+def assets() -> tuple[Asset, ...]:
+    import yaml
+
+    from . import executors, inventory, legacy
+
+    agent = type_catalog()["agent"]
+    comp = component_routes()
+    out: list[Asset] = []
+    for name in ("health", "eval-smoke", "probe-lookup"):
+        cfg = agent[name]
+        out.append(Asset(name, "agent", tuple(cfg["types"]), _route_keys(comp[cfg["component"]]),
+                         suite="smoke" if name == "eval-smoke" else "health", dataset="dataset1" if name == "eval-smoke" else None,
+                         source=f"rtpe_qa components: {cfg['component']}"))
+    out.append(Asset("sweep", "agent", tuple(agent["sweep"]["types"]), frozenset(sweep_operations(_default_datasets())),
+                     suite="health", dataset="dataset1", source="rtpe_qa.sweep + catalog/sweep.yaml"))
+    sec = catalog.load("security")
+    sec_ops = {f"{s}.{p['op']}" for s, p in sec["probes"].items()} | {f"{o['service']}.{o['op']}" for o in sec["cross_tenant"]["objects"]}
+    out.append(Asset("security", "agent", tuple(agent["security"]["types"]), frozenset(sec_ops), suite="health",
+                     source="rtpe_qa.security + catalog/security.yaml"))
+    folder = catalog.root() / "recipes"
+    for path in sorted(folder.glob("*.yaml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        types = tuple(data.get("types") or agent["recipe_suite"].get(data["suite"], ()))
+        out.append(Asset(f"recipe:{data['name']}", "recipe", types, frozenset(_calls_in(data)), suite=data["suite"],
+                         dataset=data.get("dataset"), writes=bool(data.get("writes")), source=f"recipes/{path.name}"))
+    for name, wl in (catalog.load("load-profiles").get("workloads") or {}).items():
+        out.append(Asset(f"load:{name}", "load", tuple(agent["load"]["types"]), frozenset(_calls_in(wl)), suite="load",
+                         dataset=wl.get("dataset"), source="catalog/load-profiles.yaml + k6/rtpe-load.js"))
+    ex = catalog.load("executors")
+    modern = inventory.entries("k6_modern")
+    for name, sc in ex["k6_modern_runner"]["scenarios"].items():
+        out.append(Asset(f"k6:{name}", "k6", tuple(sc.get("types") or ()), frozenset((modern.get(sc["file"]) or {}).get("ops") or ()),
+                         suite=executors.k6_scenario_suite(name), writes=bool(sc.get("writes")), role=sc.get("role"),
+                         source=f"RTPEPerformanceTestSuite/k6/{sc['file']}"))
+    for script in legacy.scripts().values():
+        out.append(Asset(f"legacy:{script.name}", "legacy", script.types, frozenset(script.ops), suite=script.suite,
+                         dataset=script.dataset, writes=script.writes, blocked=script.blocked, role=script.role,
+                         source=f"tools/k6/{script.name}"))
+    pw = ex["playwright_runner"]
+    specs = inventory.entries("playwright")
+    for group, pattern in pw["groups"].items():
+        files = sorted(f for f in specs if fnmatch.fnmatch(f, pattern))
+        out.append(Asset(f"pw:{group}", "playwright", tuple((pw.get("types") or {}).get(group) or ()),
+                         frozenset(op for f in files for op in specs[f].get("ops", [])), suite="e2e" if pw["writes"][group] else "smoke",
+                         writes=bool(pw["writes"][group]), role="cleanup" if group == "delete" else None,
+                         source=f"RTPE-API-Test-Suite/{pattern}"))
+    known = {o.key for o in openapi.load_operations()}
+    for asset in out:
+        unknown = sorted(asset.ops - known)
+        if unknown:
+            raise ValueError(f"{asset.id} sends operations that are not in specs/: {', '.join(unknown)}")
+        bad = sorted(set(asset.types) - set(type_catalog()["types"]))
+        if bad:
+            raise ValueError(f"{asset.id} declares unknown test types: {', '.join(bad)}")
+    return tuple(out)
+
+
+def asset(asset_id: str) -> Asset:
+    for a in assets():
+        if a.id == asset_id:
+            return a
+    raise KeyError(f"Unknown executor {asset_id!r}. See `rtpe-qa matrix --executors`.")
+
+
+def _asset_rank(a: Asset) -> tuple:
+    return (a.blocked is not None, KIND_ORDER.index(a.kind), a.id)
+
+
+def build_matrix(service: str | None = None) -> dict:
+    from . import inventory, manifests
+
+    cols = columns()
+    type_cols = {t: v["column"] for t, v in type_catalog()["types"].items()}
+    ops = [o for o in openapi.load_operations() if service in (None, o.service)]
+    all_assets = sorted(assets(), key=_asset_rank)
+    blocked = {a.id for a in all_assets if a.blocked}
+    cells: dict[str, dict[str, list[str]]] = {o.key: {c: [] for c in cols} for o in ops}
+    for a in all_assets:
+        a_cols = sorted({type_cols[t] for t in a.types}, key=cols.index)
+        for key in a.ops & cells.keys():
+            for c in a_cols:
+                cells[key][c].append(a.id)
+    by_op = manifests.components_by_operation()
+    operations: dict[str, dict] = {}
+    for o in ops:
+        operations[o.key] = {
+            "service": o.service, "operation_id": o.operation_id, "method": o.method, "path": o.path,
+            "kind": openapi.classify(o), "forbidden": bool(openapi.is_forbidden(o)), "disruptive": openapi.is_disruptive(o),
+            "deprecated": o.deprecated, "components": by_op.get(o.key, []),
+            "cells": {c: ids for c, ids in cells[o.key].items() if ids},
+        }
+    summary: dict[str, dict] = {}
+    for o in ops:
+        row = summary.setdefault(o.service, {"total": 0, "any": 0, "any_blocked_only": 0, "columns": {c: {"covered": 0, "blocked_only": 0} for c in cols}})
+        row["total"] += 1
+        runnable_any = blocked_any = False
+        for c in cols:
+            ids = cells[o.key][c]
+            if any(i not in blocked for i in ids):
+                row["columns"][c]["covered"] += 1
+                runnable_any = True
+            elif ids:
+                row["columns"][c]["blocked_only"] += 1
+                blocked_any = True
+        row["any"] += runnable_any
+        row["any_blocked_only"] += (blocked_any and not runnable_any)
+    unmatched = sorted({f"{suite}:{name}: {route}" for suite in ("k6_legacy", "k6_modern", "playwright")
+                        for name, facts in inventory.entries(suite).items() for route in facts.get("unmatched", [])})
+    data = {
+        "columns": cols,
+        "assets": {a.id: {"kind": a.kind, "types": list(a.types), "operations": len(a.ops), "writes": a.writes, "suite": a.suite,
+                          "dataset": a.dataset, "blocked": a.blocked, "role": a.role, "source": a.source} for a in all_assets},
+        "summary": dict(sorted(summary.items())),
+        "operations": operations,
+        "unmatched_routes": unmatched,
+    }
+    data["gaps"] = _gaps(data)
+    return data
+
+
+def _pct(n: int, total: int) -> str:
+    return f"{round(100 * n / total)}%" if total else "-"
+
+
+def _gaps(m: dict) -> list[str]:
+    cols, summary, ops = m["columns"], m["summary"], m["operations"]
+    total = sum(r["total"] for r in summary.values())
+    gaps = []
+    per_col = {c: sum(r["columns"][c]["covered"] for r in summary.values()) for c in cols}
+    for c in cols:
+        if per_col[c] == 0:
+            hint = " (no browser test suite for the Pronto UI exists yet)" if c == "ui" else ""
+            gaps.append(f"{c}: no executor covers any operation{hint}.")
+    for c in ("security", "contract", "soak/spike/stress", "performance"):
+        if c in per_col and 0 < per_col[c] < total * 0.1:
+            gaps.append(f"{c}: only {per_col[c]} of {total} operations ({_pct(per_col[c], total)}).")
+    for service, row in summary.items():
+        empty = [c for c in cols if c != "ui" and row["columns"][c]["covered"] == 0]
+        if empty:
+            gaps.append(f"{service}: nothing runnable for {', '.join(empty)}.")
+    for service, row in summary.items():
+        none = [o for o in ops.values() if o["service"] == service and not o["cells"]]
+        if none:
+            kinds = {k: sum(1 for o in none if o["kind"] == k) for k in ("read", "write", "delete")}
+            gaps.append(f"{service}: {len(none)} of {row['total']} operations have no executor at all "
+                        f"({kinds['read']} read, {kinds['write']} write, {kinds['delete']} delete).")
+    writes_no_e2e = [o for o in ops.values() if o["kind"] != "read" and not o["forbidden"] and "e2e" not in o["cells"]]
+    if writes_no_e2e:
+        by_service: dict[str, int] = defaultdict(int)
+        for o in writes_no_e2e:
+            by_service[o["service"]] += 1
+        gaps.append("write/delete operations without e2e coverage: "
+                    + ", ".join(f"{s} {n}" for s, n in sorted(by_service.items())) + ".")
+    blocked_ids = {i for i, a in m["assets"].items() if a["blocked"]}
+    blocked_only = sorted(k for k, o in ops.items() if o["cells"] and all(i in blocked_ids for ids in o["cells"].values() for i in ids))
+    if blocked_only:
+        gaps.append(f"covered only by blocked legacy scripts (need a fix in tools/k6 first): {', '.join(blocked_only)}.")
+    if m["unmatched_routes"]:
+        gaps.append(f"{len(m['unmatched_routes'])} routes called by the suites are not in specs/ (spec drift candidates, see the end).")
+    return gaps
+
+
+def _cell(ids: list[str], blocked: set[str]) -> str:
+    runnable = [i for i in ids if i not in blocked]
+    if runnable:
+        return str(len(runnable))
+    return "b" if ids else ""
+
+
+def matrix_markdown(m: dict) -> str:
+    cols, summary, ops, assets_ = m["columns"], m["summary"], m["operations"], m["assets"]
+    blocked = {i for i, a in assets_.items() if a["blocked"]}
+    total = sum(r["total"] for r in summary.values())
+    out = [
+        "# RTPE test matrix: endpoint x test type",
+        "",
+        f"Generated by `rtpe-qa matrix --write` (`rtpe_qa.coverage`) from `specs/` ({total} operations), the agent's own",
+        "executors (components, recipes, sweep, security probes, load workloads) and the external suites, read through",
+        "the static-analysis snapshot `catalog/suite-routes.yaml` (`rtpe-qa inventory --refresh`). Do not edit by hand.",
+        "",
+        "A cell counts the operations that at least one **runnable** executor sends for that test type (percent of the",
+        "service's operations). `+n b` = n more operations sent only by **blocked** scripts (existing coverage the agent",
+        "refuses to run, see the executor list). Plan any cell with",
+        "`rtpe-qa test --service <svc> [--operation <id>] --type <type> --realm qa2` (dry run by default).",
+        "",
+        "## Summary",
+        "",
+        "| service | ops | " + " | ".join(cols) + " | any type |",
+        "|---|---:|" + "---:|" * (len(cols) + 1),
+    ]
+    totals = {c: [0, 0] for c in cols}
+    any_total = [0, 0]
+    for service, row in summary.items():
+        cells = []
+        for c in cols:
+            v = row["columns"][c]
+            totals[c][0] += v["covered"]
+            totals[c][1] += v["blocked_only"]
+            cells.append(_summary_cell(v["covered"], v["blocked_only"], row["total"]))
+        any_total[0] += row["any"]
+        any_total[1] += row["any_blocked_only"]
+        out.append(f"| {service} | {row['total']} | " + " | ".join(cells) + f" | {_summary_cell(row['any'], row['any_blocked_only'], row['total'])} |")
+    out.append(f"| **total** | **{total}** | " + " | ".join(_summary_cell(*totals[c], total) for c in cols)
+               + f" | {_summary_cell(*any_total, total)} |")
+    out += ["", "## Main gaps", ""] + [f"- {g}" for g in m["gaps"]]
+    out += ["", "## Executors", "", "| executor | kind | types | ops | writes | suite / dataset | status |", "|---|---|---|---:|---|---|---|"]
+    for aid, a in assets_.items():
+        status = f"blocked: {a['blocked']}" if a["blocked"] else ("cleanup" if a["role"] == "cleanup" else "runnable")
+        ds = f"{a['suite'] or '-'} / {a['dataset'] or '-'}"
+        out.append(f"| `{aid}` | {KIND_LABELS[a['kind']]} | {', '.join(a['types']) or '-'} | {a['operations']} | "
+                   f"{'yes' if a['writes'] else 'no'} | {ds} | {status} |")
+    out += ["", "## Operations with no executor", "",
+            "Closest option for each: `rtpe-qa call` (one guarded request) or a recipe step from `rtpe-qa example <service> <operationId>`.",
+            "`!` = forbidden (bulk/tenant-wide, never sent by the agent), `~` = disruptive (EC account).", ""]
+    for service in summary:
+        none = [o for o in ops.values() if o["service"] == service and not o["cells"]]
+        if not none:
+            continue
+        out.append(f"<details><summary>{service}: {len(none)} operations</summary>\n")
+        for o in none:
+            flag = "!" if o["forbidden"] else ("~" if o["disruptive"] else "")
+            out.append(f"- {flag}`{o['method']} {o['path']}` ({o['operation_id']}, {o['kind']})")
+        out.append("\n</details>\n")
+    out += ["## Per-operation matrix", "",
+            "Covered operations only. Numbers = runnable executors for that type, `b` = only blocked scripts.", ""]
+    for service in summary:
+        covered = [o for o in ops.values() if o["service"] == service and o["cells"]]
+        if not covered:
+            continue
+        out.append(f"<details><summary>{service}: {len(covered)} operations</summary>\n")
+        out.append("| operation | method and path | " + " | ".join(cols) + " | executors |")
+        out.append("|---|---|" + "---|" * (len(cols) + 1))
+        for o in covered:
+            ids = sorted({i for v in o["cells"].values() for i in v}, key=lambda i: (i in blocked, list(assets_).index(i)))
+            shown = ", ".join(f"`{i}`" + (" (blocked)" if i in blocked else "") for i in ids)
+            row = " | ".join(_cell(o["cells"].get(c, []), blocked) for c in cols)
+            out.append(f"| {o['operation_id']} | `{o['method']} {o['path']}` | {row} | {shown} |")
+        out.append("\n</details>\n")
+    if m["unmatched_routes"]:
+        out += ["## Routes the suites call that are not in specs/", "",
+                "Candidates for `catalog/verified-behavior.yaml` (spec drift) or for a fix in the scripts.", ""]
+        out += [f"- {r}" for r in m["unmatched_routes"]]
+    return "\n".join(out) + "\n"
+
+
+def _summary_cell(covered: int, blocked_only: int, total: int) -> str:
+    text = f"{covered} ({_pct(covered, total)})" if covered else "0"
+    return text + (f" +{blocked_only} b" if blocked_only else "")
+
+
+def matrix_json(m: dict) -> str:
+    import json
+
+    return json.dumps(m, indent=1, sort_keys=False) + "\n"
+
+
+def write_matrix(folder: Path | None = None) -> tuple[Path, Path]:
+    folder = folder or catalog.root() / "docs"
+    m = build_matrix()
+    md, js = folder / "test-matrix.md", folder / "test-matrix.json"
+    md.write_text(matrix_markdown(m), encoding="utf-8", newline="\n")
+    js.write_text(matrix_json(m), encoding="utf-8", newline="\n")
+    return md, js
+
+
+def format_matrix_summary(m: dict) -> str:
+    cols, summary = m["columns"], m["summary"]
+    width = max(len(c) for c in cols)
+    lines = [f"{'service':<11}{'ops':>5}  " + " ".join(f"{c[:width]:>{max(6, len(c))}}" for c in cols)]
+    for service, row in summary.items():
+        lines.append(f"{service:<11}{row['total']:>5}  " + " ".join(
+            f"{row['columns'][c]['covered']:>{max(6, len(c))}}" for c in cols))
+    lines.append("\nOperations with at least one runnable executor per test type. docs/test-matrix.md has percentages, gaps "
+                 "and the per-operation detail.")
     return "\n".join(lines)

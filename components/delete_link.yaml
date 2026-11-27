@@ -1,0 +1,14 @@
+name: delete_link
+service: lookup
+description: >
+  Delete a link this run created.
+operations: [lookup.deleteLinkByName]
+inputs: [link]
+outputs: []
+requires: [create_link]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  call: lookup.deleteLinkByName

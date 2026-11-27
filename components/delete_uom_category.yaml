@@ -1,0 +1,15 @@
+name: delete_uom_category
+service: uom
+description: >
+  Delete a UoM category this run created and the product-dimension configuration it set.
+operations: [uom.DeleteCategory, conversion.deleteProductDim]
+inputs: [category id]
+outputs: []
+requires: [create_uom_category]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  call: uom.DeleteCategory
+  playwright: tests/api/e2e/delete-uom-data.spec.ts

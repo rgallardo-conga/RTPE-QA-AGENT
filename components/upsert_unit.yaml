@@ -1,0 +1,15 @@
+name: upsert_unit
+service: conversion
+description: >
+  Create or update units of measure in a category this run created.
+operations: [conversion.upsertUom]
+inputs: [unit name with the run tag, category]
+outputs: [unit]
+requires: [upsert_unit_category]
+produces: [units]
+destructive: false
+prod_safe: false
+cleanup: delete_unit
+executor:
+  call: conversion.upsertUom
+  k6_legacy: conversion/unit/dataSetup.js

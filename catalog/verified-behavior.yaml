@@ -69,6 +69,16 @@
     the service returned the 500s above. Do not use that metric alone for 5xx gates: count failures client-side too.
   verified: {date: 2026-11-19, realm: staging}
 
+- id: suite-routes-not-in-spec
+  services: [conversion, dimension]
+  spec_says: "No PUT /configure/currency/bridge (conversion) and no GET /dimensions/name/{dimName}/hierarchies/name/{name} (dimension)"
+  observed: >
+    The existing suites call both routes: tools/k6/conversion/bridge-currency-conversions/load-bridge-currency-conversions.js
+    (PUT /configure/currency/bridge) and RTPEPerformanceTestSuite/k6/scenarios/high|heavy create-rtpe-data.js and
+    high/get-rtpe-data.js (GET a hierarchy by name). Found by static analysis (rtpe-qa inventory, catalog/suite-routes.yaml),
+    not yet confirmed against a live service: check them with `rtpe-qa call` before relying on the specs.
+  verified: {date: 2026-11-27, realm: n/a (static analysis of the suites)}
+
 - id: spec-quirks-generic-client
   services: [prontoui, uom, conversion]
   spec_says: "Paths and operations exactly as in specs/openapi-*.yaml (519 operations)"

@@ -1,0 +1,14 @@
+name: bff_navigation
+service: prontoui
+description: >
+  Menus and localized resources of the Pronto UI BFF (read-only).
+operations: [prontoui.getMenus, prontoui.getResources]
+inputs: []
+outputs: [menus, resources]
+requires: []
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: [health, security]

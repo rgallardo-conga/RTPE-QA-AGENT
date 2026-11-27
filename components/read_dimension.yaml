@@ -1,0 +1,17 @@
+name: read_dimension
+service: dimension
+description: >
+  Read dimension metadata, levels and nodes of a cataloged dataset (read-only).
+operations: [dimension.listDimensions, dimension.getDimensionMetadata_1, dimension.getNodeMetadata_9]
+inputs: [dimension, level, node]
+outputs: [metadata]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: [health, sweep]
+  recipe: [dataset1-functional#dimension_levels, dataset1-functional#node_level5]
+  load: dimension-dataset1
+  k6_modern: get-data

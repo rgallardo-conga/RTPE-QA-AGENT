@@ -1,0 +1,17 @@
+name: search_nodes
+service: dimension
+description: >
+  Advanced node search on a hierarchy level (read-only POST).
+operations: [dimension.searchAdvanced_4]
+inputs: [hierarchy, level, query]
+outputs: [nodes]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  call: dimension.searchAdvanced_4
+  k6_modern: smoke
+  k6_legacy: dimension/dimension-nodes-search.js
+  playwright: tests/api/e2e/verify-dimension.spec.ts

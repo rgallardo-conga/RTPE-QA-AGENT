@@ -1,0 +1,20 @@
+name: evaluate_price_items
+service: evaluation
+description: >
+  Evaluate a batch of price items with a pricing method (v1 and v2). Read-only: changes no data.
+operations: [evaluation.getValues, evaluation.getValuesV2]
+inputs: [pricing method, batch items, currency]
+outputs: [item results]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: eval-smoke
+  python: rtpe_qa.components.evaluation
+  recipe: [dataset1-functional#pm1, dataset1-functional#pm5_v2]
+  load: [evaluation-dataset1, evaluation-dataset1-v2]
+  k6_modern: [high-evaluate, smoke]
+  k6_legacy: [evaluation/evaluate-price-items.js, evaluation/large-batch-size-QA.js]
+  playwright: tests/api/e2e/verify-evaluation.spec.ts

@@ -1,0 +1,16 @@
+name: read_pricing_method
+service: evaluation
+description: >
+  List and read pricing methods and their versions (read-only).
+operations: [evaluation.getAll_3, evaluation.getByName, evaluation.getVersionsByName]
+inputs: [method name]
+outputs: [method]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: [health, sweep, security]
+  recipe: [dataset1-functional#method_exists, negative-reads#missing_method]
+  k6_modern: get-data

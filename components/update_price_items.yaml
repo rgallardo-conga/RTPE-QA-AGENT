@@ -1,0 +1,15 @@
+name: update_price_items
+service: lookup
+description: >
+  Change the lookup records that feed a pricing method (own table) and check that evaluation follows (event-based cache eviction).
+operations: [lookup.upsertMultipleScopeBatchRecords, evaluation.getValues]
+inputs: [table id, new values]
+outputs: [propagation time]
+requires: [load_lookup_records, create_pricing_method]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  call: lookup.upsertMultipleScopeBatchRecords
+  k6_legacy: evaluation/event-based-cache-eviction/update-lookup-items.js

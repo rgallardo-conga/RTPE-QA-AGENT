@@ -1,0 +1,14 @@
+name: delete_unit
+service: conversion
+description: >
+  Delete a unit this run created.
+operations: [conversion.deleteUom]
+inputs: [unit]
+outputs: []
+requires: [upsert_unit]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  call: conversion.deleteUom

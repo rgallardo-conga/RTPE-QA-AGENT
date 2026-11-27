@@ -1,0 +1,16 @@
+name: bff_dimension_gateway
+service: prontoui
+description: >
+  Dimensions and nodes through the BFF gateway (read-only).
+operations: [prontoui.retrieveDimensions, prontoui.retrieveDimensionByName, prontoui.retrieveDimensionById, prontoui.retrieveDimensionByNameAndNodeByName, prontoui.searchSimpleQueryString]
+inputs: [dimension, node]
+outputs: [dimension]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: [health, sweep]
+  recipe: dataset1-functional#bff_dimension
+  playwright: tests/api/e2e/rtpe-dimension-gateway.spec.ts

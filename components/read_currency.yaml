@@ -1,0 +1,16 @@
+name: read_currency
+service: conversion
+description: >
+  List and read currencies and currency codes (read-only).
+operations: [conversion.currencyList, conversion.currencyOne, conversion.currencyCodeList]
+inputs: [currency id]
+outputs: [currency]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: [health, sweep, security]
+  recipe: [dataset1-functional#currency, negative-reads#missing_currency]
+  load: metadata-reads

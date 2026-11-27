@@ -1,0 +1,16 @@
+name: bff_lookup_gateway
+service: prontoui
+description: >
+  Lookup tables and records through the BFF gateway (read-only).
+operations: [prontoui.getLookups, prontoui.getLookupByName, prontoui.getLookupById, prontoui.getRecordByNameKey, prontoui.getRecordByNameKeyWithId]
+inputs: [table, column spec]
+outputs: [records]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: health
+  recipe: [dataset1-functional#bff_lookup, negative-reads#bff_missing_lookup]
+  playwright: tests/api/e2e/rtpe-lookup-gateway.spec.ts

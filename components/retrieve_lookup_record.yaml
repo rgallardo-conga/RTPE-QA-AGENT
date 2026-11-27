@@ -1,0 +1,19 @@
+name: retrieve_lookup_record
+service: lookup
+description: >
+  Read lookup metadata and records by name key (read-only).
+operations: [lookup.retrieveRecord_2, lookup.getTableMetadataByName]
+inputs: [table, column spec, scope]
+outputs: [record]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: sweep
+  recipe: [dataset1-functional#lookup_record, dataset1-functional#lookup_metadata]
+  load: lookup-dataset1
+  k6_modern: smoke
+  k6_legacy: lookup/retrieve-lookups.js
+  playwright: tests/api/e2e/verify-lookup.spec.ts

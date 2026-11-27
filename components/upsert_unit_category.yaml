@@ -1,0 +1,15 @@
+name: upsert_unit_category
+service: conversion
+description: >
+  Create or update a unit-of-measure category in the conversion service. Only blocked legacy scripts (config-file tokens) exist.
+operations: [conversion.upsertCategory]
+inputs: [category name with the run tag]
+outputs: [category]
+requires: []
+produces: [unit category]
+destructive: false
+prod_safe: false
+cleanup: delete_unit_category
+executor:
+  call: conversion.upsertCategory
+  k6_legacy: conversion/unit/dataSetup.js

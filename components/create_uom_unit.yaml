@@ -1,0 +1,16 @@
+name: create_uom_unit
+service: uom
+description: >
+  Create UoMs in a category this run created.
+operations: [uom.CreateUom]
+inputs: [uom name with the run tag, category]
+outputs: [uom]
+requires: [create_uom_category]
+produces: [uoms]
+destructive: false
+prod_safe: false
+cleanup: delete_uom_category
+executor:
+  call: uom.CreateUom
+  k6_legacy: UOM-E2E/create-uom-data.js
+  playwright: tests/api/e2e/load-uom-data.spec.ts

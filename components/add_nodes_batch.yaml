@@ -1,0 +1,18 @@
+name: add_nodes_batch
+service: dimension
+description: >
+  Add a batch of nodes to a level of a dimension this run created.
+operations: [dimension.createDimensionNodesBatch_4]
+inputs: [dimension, level, nodes]
+outputs: [created nodes]
+requires: [create_dimension]
+produces: [nodes]
+destructive: false
+prod_safe: false
+cleanup: delete_dimension
+executor:
+  recipe: e2e-mini#create_nodes
+  call: dimension.createDimensionNodesBatch_4
+  k6_modern: smoke
+  k6_legacy: RTPE/create-dimension-data.js
+  playwright: tests/api/e2e/load-dimension-nodes.spec.ts

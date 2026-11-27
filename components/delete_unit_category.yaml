@@ -1,0 +1,14 @@
+name: delete_unit_category
+service: conversion
+description: >
+  Delete a unit category this run created.
+operations: [conversion.deleteCategory]
+inputs: [category]
+outputs: []
+requires: [upsert_unit_category]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  call: conversion.deleteCategory

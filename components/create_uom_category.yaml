@@ -1,0 +1,16 @@
+name: create_uom_category
+service: uom
+description: >
+  Create a UoM category (/pop/uom) whose name carries the run tag.
+operations: [uom.CreateUomCategory]
+inputs: [category name with the run tag]
+outputs: [category id]
+requires: []
+produces: [uom category]
+destructive: false
+prod_safe: false
+cleanup: delete_uom_category
+executor:
+  call: uom.CreateUomCategory
+  k6_legacy: UOM-E2E/create-uom-data.js
+  playwright: tests/api/e2e/load-uom-data.spec.ts

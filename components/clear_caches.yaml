@@ -1,0 +1,14 @@
+name: clear_caches
+service: dimension
+description: >
+  Tenant-wide cache clear (dimension and conversion). Forbidden through the generic client; only the blocked event-based cache-eviction scripts send it, with an EC account.
+operations: [dimension.clearCache, conversion.deleteVersion]
+inputs: []
+outputs: []
+requires: []
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  k6_legacy: evaluation/event-based-cache-eviction/update-lookup-items.js

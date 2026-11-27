@@ -1,0 +1,18 @@
+name: upsert_currency
+service: conversion
+description: >
+  Create or update currencies whose ids carry the run tag.
+operations: [conversion.upsertCurrencyOne, conversion.upsertCurrency]
+inputs: [currency id name with the run tag]
+outputs: [currency]
+requires: []
+produces: [currencies]
+destructive: false
+prod_safe: false
+cleanup: delete_currency
+executor:
+  recipe: e2e-mini#create_currency
+  call: conversion.upsertCurrencyOne
+  k6_modern: smoke
+  k6_legacy: RTPE/create-conversion-data.js
+  playwright: tests/api/e2e/load-currency-conversions.spec.ts

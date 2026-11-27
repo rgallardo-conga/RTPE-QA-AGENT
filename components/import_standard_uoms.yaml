@@ -1,0 +1,15 @@
+name: import_standard_uoms
+service: uom
+description: >
+  Import the standard UoMs into the tenant (names without the run tag: overwrites shared tenant data).
+operations: [uom.importStandardUom_1]
+inputs: [standard units]
+outputs: []
+requires: []
+produces: [standard UoMs in the tenant]
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  k6_legacy: UOM-E2E/create-uom-data.js
+  playwright: tests/api/e2e/load-uom-data.spec.ts

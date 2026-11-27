@@ -1,0 +1,14 @@
+name: delete_user_preferences
+service: prontoui
+description: >
+  Delete a user-data entry this run saved.
+operations: [prontoui.deleteUserData]
+inputs: [entry]
+outputs: []
+requires: [save_user_preferences]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  call: prontoui.deleteUserData

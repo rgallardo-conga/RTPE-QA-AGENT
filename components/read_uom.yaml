@@ -1,0 +1,15 @@
+name: read_uom
+service: uom
+description: >
+  List and read UoMs, categories and standard units (read-only).
+operations: [uom.GetUom, uom.GetUomCategory, uom.GetUomCategoryById, uom.getStandardUom_1, uom.getStandardUomCategory_1]
+inputs: [category id]
+outputs: [uoms]
+requires: []
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  agent: [health, sweep, security]
+  recipe: negative-reads#missing_uom_category

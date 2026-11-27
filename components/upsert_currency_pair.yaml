@@ -1,0 +1,17 @@
+name: upsert_currency_pair
+service: conversion
+description: >
+  Create or update conversion rates between currencies this run created.
+operations: [conversion.upsertConversion]
+inputs: [base, quote, rate]
+outputs: [conversion]
+requires: [upsert_currency]
+produces: [conversion rates]
+destructive: false
+prod_safe: false
+cleanup: delete_currency
+executor:
+  call: conversion.upsertConversion
+  k6_modern: smoke
+  k6_legacy: RTPE/create-conversion-data.js
+  playwright: tests/api/e2e/load-currency-conversions.spec.ts

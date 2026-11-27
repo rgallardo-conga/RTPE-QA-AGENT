@@ -1,0 +1,14 @@
+name: save_user_preferences
+service: prontoui
+description: >
+  Save a user-data entry of the BFF (PostgreSQL). Only reachable through the generic client today.
+operations: [prontoui.saveUserData]
+inputs: [entry name with the run tag, value]
+outputs: []
+requires: []
+produces: [user data entry]
+destructive: false
+prod_safe: false
+cleanup: delete_user_preferences
+executor:
+  call: prontoui.saveUserData

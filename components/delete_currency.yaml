@@ -1,0 +1,18 @@
+name: delete_currency
+service: conversion
+description: >
+  Delete a currency this run created (and every reference to it).
+operations: [conversion.deleteCurrency]
+inputs: [currency id]
+outputs: []
+requires: [upsert_currency]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  recipe: e2e-mini#create_currency.cleanup
+  call: conversion.deleteCurrency
+  k6_modern: smoke-cleanup
+  k6_legacy: RTPE/delete-conversion-data.js
+  playwright: tests/api/e2e/delete-currencies.spec.ts

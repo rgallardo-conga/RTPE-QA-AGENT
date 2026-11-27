@@ -1,0 +1,15 @@
+name: index_dimension
+service: dimension
+description: >
+  Index (or re-index) a dimension so nodes/search resolves. Tenant-wide work: EC account (qa2).
+operations: [dimension.upsertDimensionIndexV2_1]
+inputs: [dimension]
+outputs: [index request accepted]
+requires: [add_nodes_batch]
+produces: [search index]
+destructive: false
+prod_safe: false
+cleanup: delete_dimension
+executor:
+  call: dimension.upsertDimensionIndexV2_1
+  k6_modern: smoke

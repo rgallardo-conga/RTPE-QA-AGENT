@@ -1,0 +1,18 @@
+name: delete_lookup_table
+service: lookup
+description: >
+  Delete a lookup table this run created (by name; never truncate).
+operations: [lookup.deleteTableMetadataByName]
+inputs: [table]
+outputs: []
+requires: [create_lookup_table]
+produces: []
+destructive: true
+prod_safe: false
+cleanup: null
+executor:
+  recipe: e2e-mini#create_lookup.cleanup
+  call: lookup.deleteTableMetadataByName
+  k6_modern: smoke-cleanup
+  k6_legacy: RTPE/delete-lookup-data.js
+  playwright: tests/api/e2e/delete-lookups.spec.ts

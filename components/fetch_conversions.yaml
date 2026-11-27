@@ -1,0 +1,17 @@
+name: fetch_conversions
+service: conversion
+description: >
+  Fetch currency conversions (read-only POST).
+operations: [conversion.conversionFetch]
+inputs: [pairs, date]
+outputs: [rates]
+requires: [dataset1]
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  call: conversion.conversionFetch
+  k6_modern: smoke
+  k6_legacy: conversion/currencies-conversions.js
+  playwright: tests/api/e2e/verify-conversion.spec.ts
