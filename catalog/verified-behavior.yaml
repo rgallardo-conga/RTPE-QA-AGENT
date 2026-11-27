@@ -133,11 +133,10 @@
   observed: "They are strings (e.g. \"en\") in every 2xx body that has them: dimension metadata, the prontoui gateway, uom SearchProduct, conversion getUomLegacy."
   verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live (39 operations)"}
   contract:   # rtpe_qa.sweep: a 2xx body whose only differences match these rules passes as documented drift
-    - {service: dimension,  error: '\.locale: expected object, got str$'}
-    - {service: prontoui,   error: '\.(locale|defaultLocale): expected object, got str$'}
-    - {service: prontoui,   error: '\.locales\[\d+\]: expected object, got str$'}
-    - {service: uom,        error: '\.locale: expected object, got str$'}
-    - {service: conversion, error: '\.locale: expected object, got str$'}
+    - {service: dimension,  error: '(\.locale|\.defaultLocale|\.locales\[\d+\]): expected object, got str$'}
+    - {service: prontoui,   error: '(\.locale|\.defaultLocale|\.locales\[\d+\]): expected object, got str$'}
+    - {service: uom,        error: '(\.locale|\.defaultLocale|\.locales\[\d+\]): expected object, got str$'}
+    - {service: conversion, error: '(\.locale|\.defaultLocale|\.locales\[\d+\]): expected object, got str$'}
 
 - id: dimension-datasets-omit-unmapped
   services: [dimension]

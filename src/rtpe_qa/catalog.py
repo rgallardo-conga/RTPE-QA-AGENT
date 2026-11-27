@@ -32,6 +32,7 @@ CATALOG_FILES = (
     "suite-routes",
     "lifecycles",
     "leftovers",
+    "verified-live",
 )
 
 

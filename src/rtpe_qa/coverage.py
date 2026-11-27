@@ -336,7 +336,7 @@ def _asset_rank(a: Asset) -> tuple:
 
 
 def build_matrix(service: str | None = None) -> dict:
-    from . import inventory, manifests
+    from . import inventory, manifests, verified
 
     cols = columns()
     type_cols = {t: v["column"] for t, v in type_catalog()["types"].items()}
@@ -344,6 +344,8 @@ def build_matrix(service: str | None = None) -> dict:
     all_assets = sorted(assets(), key=_asset_rank)
     blocked = {a.id for a in all_assets if a.blocked}
     excluded = policy.excluded()
+    record = verified.load()
+    live = {k: {a: v["verdict"] for a, v in per.items()} for k, per in record["operations"].items()}
     cells: dict[str, dict[str, list[str]]] = {o.key: {c: [] for c in cols} for o in ops}
     for a in all_assets:
         a_cols = sorted({type_cols[t] for t in a.types}, key=cols.index)
@@ -360,17 +362,20 @@ def build_matrix(service: str | None = None) -> dict:
             "excluded": {"category": why[0], "reason": why[1]} if why else None,
             "deprecated": o.deprecated, "components": by_op.get(o.key, []),
             "cells": {c: ids for c, ids in cells[o.key].items() if ids},
+            "live": dict(sorted(live.get(o.key, {}).items())),
         }
     summary: dict[str, dict] = {}
     for o in ops:
         row = summary.setdefault(o.service, {"total": 0, "excluded": 0, "eligible": 0, "any": 0, "any_blocked_only": 0,
-                                             "columns": {c: {"covered": 0, "blocked_only": 0} for c in cols}})
+                                             "verified_any": 0,
+                                             "columns": {c: {"covered": 0, "blocked_only": 0, "verified": 0} for c in cols}})
         row["total"] += 1
         if o.key in excluded:  # excluded by rule: shown apart, never counted as covered or as a gap
             row["excluded"] += 1
             continue
         row["eligible"] += 1
-        runnable_any = blocked_any = False
+        runnable_any = blocked_any = verified_any = False
+        good = {a for a, v in live.get(o.key, {}).items() if v in verified.GOOD}
         for c in cols:
             ids = cells[o.key][c]
             if any(i not in blocked for i in ids):
@@ -379,8 +384,12 @@ def build_matrix(service: str | None = None) -> dict:
             elif ids:
                 row["columns"][c]["blocked_only"] += 1
                 blocked_any = True
+            if good & set(ids):
+                row["columns"][c]["verified"] += 1
+                verified_any = True
         row["any"] += runnable_any
         row["any_blocked_only"] += (blocked_any and not runnable_any)
+        row["verified_any"] += verified_any
     unmatched = sorted({f"{suite}:{name}: {route}" for suite in ("k6_legacy", "k6_modern", "playwright")
                         for name, facts in inventory.entries(suite).items() for route in facts.get("unmatched", [])})
     data = {
@@ -389,6 +398,7 @@ def build_matrix(service: str | None = None) -> dict:
                           "dataset": a.dataset, "blocked": a.blocked, "role": a.role, "source": a.source} for a in all_assets},
         "summary": dict(sorted(summary.items())),
         "operations": operations,
+        "live_runs": record["runs"],
         "unmatched_routes": unmatched,
     }
     data["gaps"] = _gaps(data)
@@ -486,6 +496,7 @@ def matrix_markdown(m: dict) -> str:
                    + f" | {_summary_cell(row['any'], row['any_blocked_only'], row['eligible'])} |")
     out.append(f"| **total** | **{total}** | **{total - eligible}** | **{eligible}** | "
                + " | ".join(_summary_cell(*totals[c], eligible) for c in cols) + f" | {_summary_cell(*any_total, eligible)} |")
+    out += _verified_section(m)
     out += ["", "## Main gaps", ""] + [f"- {g}" for g in m["gaps"]]
     out += ["", "## Excluded by rule", "",
             "Never sent by the agent (not even as a security probe). Categories: **forbidden** (bulk or tenant-wide deletes,",
@@ -528,19 +539,21 @@ def matrix_markdown(m: dict) -> str:
             out.append(f"- {flag}`{o['method']} {o['path']}` ({o['operation_id']}, {o['kind']})")
         out.append("\n</details>\n")
     out += ["## Per-operation matrix", "",
-            "Eligible operations with at least one executor. Numbers = runnable executors for that type, `b` = only blocked scripts.", ""]
+            "Eligible operations with at least one executor. Numbers = runnable executors for that type, `b` = only blocked scripts.",
+            "`live` = latest live result per executor (catalog/verified-live.yaml).", ""]
     for service in summary:
         covered = [o for o in ops.values() if o["service"] == service and o["cells"] and not o["excluded"]]
         if not covered:
             continue
         out.append(f"<details><summary>{service}: {len(covered)} operations</summary>\n")
-        out.append("| operation | method and path | " + " | ".join(cols) + " | executors |")
-        out.append("|---|---|" + "---|" * (len(cols) + 1))
+        out.append("| operation | method and path | " + " | ".join(cols) + " | executors | live |")
+        out.append("|---|---|" + "---|" * (len(cols) + 2))
         for o in covered:
             ids = sorted({i for v in o["cells"].values() for i in v}, key=lambda i: (i in blocked, list(assets_).index(i)))
             shown = ", ".join(f"`{i}`" + (" (blocked)" if i in blocked else "") for i in ids)
             row = " | ".join(_cell(o["cells"].get(c, []), blocked) for c in cols)
-            out.append(f"| {o['operation_id']} | `{o['method']} {o['path']}` | {row} | {shown} |")
+            live = ", ".join(f"{a}: {v}" for a, v in o["live"].items())
+            out.append(f"| {o['operation_id']} | `{o['method']} {o['path']}` | {row} | {shown} | {live} |")
         out.append("\n</details>\n")
     if m["unmatched_routes"]:
         out += ["## Routes the suites call that are not in specs/", "",
@@ -552,6 +565,29 @@ def matrix_markdown(m: dict) -> str:
 def _summary_cell(covered: int, blocked_only: int, total: int) -> str:
     text = f"{covered} ({_pct(covered, total)})" if covered else "0"
     return text + (f" +{blocked_only} b" if blocked_only else "")
+
+
+def _verified_section(m: dict) -> list[str]:
+    cols, summary, ops, runs = m["columns"], m["summary"], m["operations"], m.get("live_runs") or {}
+    out = ["", "## Verified live", "",
+           "The summary above is **planned** coverage: an executor would send the operation. **Verified live** counts the",
+           "eligible operations such an executor sent in a live run whose latest result passed (or met a known issue of",
+           "`catalog/verified-behavior.yaml`), as `verified / planned`. Recorded with `rtpe-qa verified --record` into",
+           "`catalog/verified-live.yaml`."]
+    if not runs:
+        return out + ["", "No live run recorded yet."]
+    realms = sorted({r["realm"] for r in runs.values()})
+    days = sorted({r["when_utc"][:10] for r in runs.values()})
+    out += ["", f"Runs: {len(runs)} ({', '.join(realms)}; {days[0]}" + (f" to {days[-1]}" if days[-1] != days[0] else "") + ").", "",
+            "| service | eligible | " + " | ".join(cols) + " | any type |", "|---|---:|" + "---:|" * (len(cols) + 1)]
+    for service, row in summary.items():
+        cells = [f"{v['verified']} / {v['covered']}" if v["covered"] else "-" for v in (row["columns"][c] for c in cols)]
+        out.append(f"| {service} | {row['eligible']} | " + " | ".join(cells) + f" | {row['verified_any']} / {row['any']} |")
+    bad = [(k, a, v) for k, o in ops.items() if not o["excluded"] for a, v in o["live"].items() if v not in ("pass", "known")]
+    if bad:
+        out += ["", f"Latest live result is not a pass ({len(bad)}; details in the run reports):", ""]
+        out += [f"- `{k}` {a}: **{v}**" for k, a, v in sorted(bad)]
+    return out
 
 
 def matrix_json(m: dict) -> str:
@@ -578,4 +614,7 @@ def format_matrix_summary(m: dict) -> str:
             f"{row['columns'][c]['covered']:>{max(6, len(c))}}" for c in cols))
     lines.append("\nEligible operations with at least one runnable executor per test type (excluded by rule: never sent). "
                  "docs/test-matrix.md has percentages, gaps, the exclusions and the per-operation detail.")
+    verified_ops = sum(r["verified_any"] for r in summary.values())
+    lines.append(f"Verified live (latest live run passed or known): {verified_ops} of "
+                 f"{sum(r['eligible'] for r in summary.values())} eligible operations (rtpe-qa verified).")
     return "\n".join(lines)

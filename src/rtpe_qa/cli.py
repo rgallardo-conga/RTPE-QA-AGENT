@@ -222,7 +222,18 @@ def _cmd_eval_smoke(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         http.close()
     print()
     print(evaluation.summarize(results))
-    return 0 if all(r.ok for r in results) else 1
+    ok = all(r.ok for r in results)
+    _write_report("eval-smoke", target, evaluation.summarize(results), results, ok)
+    return 0 if ok else 1
+
+
+def _write_report(kind: str, target, text: str, data, ok: bool) -> None:
+    """Live runs only: runs/<new run tag>/<kind>.json|md (the source of `rtpe-qa verified --record`)."""
+    from . import report
+    from .protected import new_run_tag
+
+    path = report.write(new_run_tag(), kind, target, live=True, summary_text=text, data=data, ok=ok)
+    print(f"\nReport: {path}")
 
 
 def _cmd_probe_lookup(args: argparse.Namespace, env: Mapping[str, str]) -> int:
@@ -317,7 +328,9 @@ def _cmd_health(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         http.close()
     print()
     print(health_check.summarize(results))
-    return 0 if health_check.all_failures_known(results) else 1
+    ok = health_check.all_failures_known(results)
+    _write_report("health", target, health_check.summarize(results), results, ok)
+    return 0 if ok else 1
 
 
 def _more_errors() -> tuple[type[Exception], ...]:

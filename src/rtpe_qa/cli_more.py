@@ -150,9 +150,13 @@ def add_parsers(sub: Any) -> None:
     group.add_argument("--any-tag", action="store_true", help="any run tag QA<yyyymmddHHMM><4> (list endpoints only)")
     lo.add_argument("--service", action="append", help="limit to a service (repeatable)")
 
+    vf = sub.add_parser("verified", help="verified live: record the results of live runs per operation (catalog/verified-live.yaml)")
+    vf.add_argument("--record", nargs="*", metavar="TESTID",
+                    help="record these live runs (runs/<TESTID>/); no TESTID = every live report under runs/")
+
 
 COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
-            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers")
+            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
@@ -217,7 +221,23 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _test(args, env)
     if cmd == "leftovers":
         return _leftovers(args, env)
+    if cmd == "verified":
+        return _verified(args)
     raise GuardError(f"Unknown command {cmd}")
+
+
+def _verified(args) -> int:
+    from . import verified
+
+    if args.record is not None:
+        for testid in args.record:
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", testid):
+                raise GuardError(f"Invalid test id {testid!r}.")
+        path, n = verified.write(args.record or None)
+        print(f"recorded {n} live reports into {path}")
+        print("Next: `rtpe-qa matrix --write` (the matrix shows the verified-live results).")
+    print(verified.summary(verified.load()))
+    return 0
 
 
 def _leftovers(args, env) -> int:

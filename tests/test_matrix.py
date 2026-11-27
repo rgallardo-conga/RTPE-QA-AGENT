@@ -42,6 +42,48 @@ def test_published_matrix_is_generated_from_code():
     assert json.loads((docs / "test-matrix.json").read_text(encoding="utf-8")) == json.loads(coverage.matrix_json(m))
 
 
+def _report(testid, kind, when, data, live=True):
+    return {"testid": testid, "kind": kind, "when_utc": when, "live": live, "data": data,
+            "where": {"realm": "staging"}, "who": {"service_account": "control-developers"}}
+
+
+def test_verified_live_extracts_every_report_kind_and_the_latest_run_wins(tmp_path):
+    from rtpe_qa import verified
+
+    sweep_row = {"op": {"service": "lookup", "operation_id": "getTableMetadataByName"}, "verdict": "pass"}
+    probes = [{"check": c, "service": "uom.GetUom", "verdict": v, "detail": ""} for c, v in (("S1", "pass"), ("S2", "warn"))]
+    health = [{"request": {"service": "lookup", "method": "GET", "url": "https://lookup-pps.x/api/table"}, "ok": False,
+               "known_issue": "lookup-list-500-control-developers"}]
+    smoke = [{"url": "https://evaluation-pps.x/api/method/name/PM1/values/batch", "status": 200, "items": 10, "correct": 10}]
+    steps = [{"call": "dimension.createDimension", "ok": True}, {"call": "dimension.deleteDimension_1", "ok": False}]
+    assert verified.extract(_report("A", "sweep", "1", [sweep_row])) == {"lookup.getTableMetadataByName": {"sweep": "pass"}}
+    assert verified.extract(_report("A", "security-operations", "1", probes)) == {"uom.GetUom": {"security-operations": "warn"}}
+    assert verified.extract(_report("A", "health", "1", health)) == {"lookup.getAllIdAndNames": {"health": "known"}}
+    assert verified.extract(_report("A", "eval-smoke", "1", smoke)) == {"evaluation.getValues": {"eval-smoke": "pass"}}
+    assert verified.extract(_report("A", "recipe-x", "1", steps))["dimension.deleteDimension_1"] == {"recipe:x": "fail"}
+    assert verified.extract(_report("A", "sweep", "1", [sweep_row], live=False)) == {}  # dry runs verify nothing
+
+    failed = {**sweep_row, "verdict": "server"}
+    newer = verified.merge({}, [_report("QA2", "sweep", "2026-11-27T23:00", [sweep_row]),
+                                _report("QA1", "sweep", "2026-11-27T22:00", [failed])])
+    assert newer["operations"]["lookup.getTableMetadataByName"]["sweep"] == {"verdict": "pass", "run": "QA2"}
+    assert list(newer["runs"]) == ["QA2"]  # runs no operation points to are dropped
+    again = verified.merge(newer, [_report("QA3", "sweep", "2026-11-28T09:00", [failed])])
+    assert again["operations"]["lookup.getTableMetadataByName"]["sweep"]["verdict"] == "fail"
+    path = tmp_path / "verified-live.yaml"
+    path.write_text(verified.dump(again), encoding="utf-8")
+    assert verified.load(path) == again
+
+
+def test_matrix_separates_planned_from_verified_live():
+    m = coverage.build_matrix()
+    for row in m["summary"].values():
+        assert row["verified_any"] <= row["any"]
+        assert all(v["verified"] <= v["covered"] + v["blocked_only"] for v in row["columns"].values())
+    text = coverage.matrix_markdown(m)
+    assert "## Verified live" in text and "verified / planned" in text
+
+
 def test_component_manifests_are_valid():
     assert manifests.validate() == []
     comps = manifests.load_all()

@@ -1,0 +1,153 @@
+"""Verified live: the result of every operation an executor sent in a live run, recorded from the run reports.
+
+runs/ is git-ignored, so `rtpe-qa verified --record` keeps the durable record in catalog/verified-live.yaml (generated,
+committed). The matrix shows it next to the planned coverage: planned = an executor would send the operation for that
+test type; verified live = that executor sent it in a live run, and the latest such run passed (or met a known,
+documented issue). Per operation and executor the latest live run wins.
+
+Verdicts: pass, known (an open issue in catalog/verified-behavior.yaml), warn (works, but differs from the spec or was
+rejected before auth), fail.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterable
+
+import yaml
+
+from . import catalog, openapi
+
+RECORD = "verified-live"
+ORDER = {"pass": 0, "known": 1, "warn": 2, "fail": 3}
+GOOD = ("pass", "known")
+_SWEEP = {"pass": "pass", "known": "known", "contract": "warn", "drift": "fail", "client": "fail", "server": "fail", "error": "fail"}
+_HEADER = ("# Live results per operation and executor, recorded from the live run reports (runs/<testid>/*.json) by\n"
+           "# `rtpe-qa verified --record`. Generated: do not edit by hand. Per operation and executor the latest live run\n"
+           "# wins. Verdicts: pass, known (open issue in verified-behavior.yaml), warn, fail. docs/test-matrix.md shows it.\n")
+
+
+def record_path() -> Path:
+    return catalog.root() / "catalog" / f"{RECORD}.yaml"
+
+
+def _worse(a: str | None, b: str) -> str:
+    return b if a is None or ORDER[b] > ORDER[a] else a
+
+
+def _concrete(service: str, method: str, url: str) -> str | None:
+    path = url.split("/api", 1)[1] if "/api" in url else url
+    op = openapi.match_concrete(service, method, path.split("?", 1)[0])
+    return op.key if op else None
+
+
+def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """{operation key: {executor id: verdict}} for one live report; {} for dry runs and reports without operations."""
+    if not report.get("live"):
+        return {}
+    kind, data = report.get("kind", ""), report.get("data") or []
+    out: dict[str, dict[str, str]] = {}
+
+    def add(key: str | None, asset: str, verdict: str | None) -> None:
+        if key and verdict:
+            out.setdefault(key, {})[asset] = _worse(out.get(key, {}).get(asset), verdict)
+
+    if kind == "sweep":
+        for r in data:
+            op = r.get("op") or {}
+            add(f"{op.get('service')}.{op.get('operation_id')}", "sweep", _SWEEP.get(r.get("verdict")))
+    elif kind == "security-operations":
+        for f in data:
+            add(f.get("service"), "security-operations", {"pass": "pass", "warn": "warn", "fail": "fail"}.get(f.get("verdict")))
+    elif kind == "security":
+        cfg = catalog.load("security")
+        probe_op = {s: f"{s}.{p['op']}" for s, p in cfg["probes"].items()}
+        cross_op = {o["service"]: f"{o['service']}.{o['op']}" for o in cfg["cross_tenant"]["objects"]}
+        for f in data:
+            ops = cross_op if f.get("check", "").startswith("S5") else probe_op
+            add(ops.get(f.get("service")), "security", {"pass": "pass", "warn": "warn", "fail": "fail"}.get(f.get("verdict")))
+    elif kind == "health":
+        for r in data:
+            req = r.get("request") or {}
+            verdict = "pass" if r.get("ok") else ("known" if r.get("known_issue") else "fail")
+            add(_concrete(req.get("service", ""), req.get("method", "GET"), req.get("url", "")), "health", verdict)
+    elif kind == "eval-smoke":
+        for r in data:  # mirrors components.evaluation.EvalResult.ok
+            good = r.get("status") == 200 and (r.get("items") or 0) > 0 and r.get("correct") == r.get("items")
+            add(_concrete("evaluation", "POST", r.get("url", "")), "eval-smoke", "pass" if good else "fail")
+    elif kind.startswith("recipe-"):
+        asset = f"recipe:{kind[len('recipe-'):]}"
+        for r in data:
+            add(r.get("call"), asset, "pass" if r.get("ok") else "fail")
+    return out
+
+
+def load(path: Path | None = None) -> dict[str, Any]:
+    path = path or record_path()
+    if not path.is_file():
+        return {"runs": {}, "operations": {}}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return {"runs": data.get("runs") or {}, "operations": data.get("operations") or {}}
+
+
+def live_reports(testids: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    from .report import runs_dir
+
+    root = runs_dir()
+    folders = [root / t for t in testids] if testids else sorted(p for p in root.glob("*") if p.is_dir()) if root.is_dir() else []
+    reports = []
+    for folder in folders:
+        if not folder.is_dir():
+            raise FileNotFoundError(f"No run folder {folder}.")
+        for f in sorted(folder.glob("*.json")):
+            data = json.loads(f.read_text(encoding="utf-8"))
+            if data.get("live") and extract(data):
+                reports.append(data)
+    return reports
+
+
+def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """New record: every (operation, executor) keeps the result of its latest live run."""
+    runs = dict(record.get("runs") or {})
+    ops = {k: dict(v) for k, v in (record.get("operations") or {}).items()}
+    for rep in sorted(reports, key=lambda r: r["when_utc"]):
+        where, who = rep.get("where") or {}, rep.get("who") or {}
+        runs[rep["testid"]] = {"kind": rep["kind"], "when_utc": rep["when_utc"], "realm": where.get("realm"),
+                               "account": who.get("service_account")}
+        for key, per_asset in extract(rep).items():
+            for asset, verdict in per_asset.items():
+                old = ops.get(key, {}).get(asset)
+                if old is None or (runs.get(old["run"]) or {}).get("when_utc", "") <= rep["when_utc"]:
+                    ops.setdefault(key, {})[asset] = {"verdict": verdict, "run": rep["testid"]}
+    used = {v["run"] for per in ops.values() for v in per.values()}
+    return {"runs": {t: runs[t] for t in sorted(used) if runs.get(t)},
+            "operations": {k: dict(sorted(v.items())) for k, v in sorted(ops.items())}}
+
+
+def dump(record: dict[str, Any]) -> str:
+    return _HEADER + yaml.safe_dump(record, sort_keys=False, default_flow_style=None, width=120, allow_unicode=True)
+
+
+def write(testids: Iterable[str] | None = None, path: Path | None = None) -> tuple[Path, int]:
+    path = path or record_path()
+    reports = live_reports(testids)
+    record = merge(load(path), reports)
+    path.write_text(dump(record), encoding="utf-8", newline="\n")
+    return path, len(reports)
+
+
+def summary(record: dict[str, Any]) -> str:
+    from collections import Counter
+
+    lines = []
+    by: dict[tuple[str, str], Counter] = {}
+    for key, per in record["operations"].items():
+        for asset, v in per.items():
+            by.setdefault((key.split(".", 1)[0], asset), Counter())[v["verdict"]] += 1
+    for (service, asset), c in sorted(by.items()):
+        lines.append(f"  {service:<11}{asset:<44}" + "  ".join(f"{v} {c[v]}" for v in ORDER if c[v]))
+    runs = record["runs"]
+    lines.append(f"\n{len(record['operations'])} operations verified live in {len(runs)} runs: "
+                 + ", ".join(f"{t} ({r['kind']}, {r['realm']})" for t, r in runs.items()))
+    return "\n".join(lines)
