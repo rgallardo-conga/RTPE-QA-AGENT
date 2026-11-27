@@ -58,6 +58,10 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
   into the generated `recipes/lifecycle-*.yaml`.
 - After changing catalogs, recipes, components or the external suites: `rtpe-qa inventory --refresh` (suites),
   `rtpe-qa recipe generate` (lifecycles) and `rtpe-qa matrix --write`; `rtpe-qa components --validate`.
+- After live runs: `rtpe-qa leftovers --run-tag <tag>` (read-only, must be zero) for every run that wrote, then
+  `rtpe-qa verified --record` and `rtpe-qa matrix --write` (planned vs verified live). Service-vs-spec differences go to
+  `catalog/verified-behavior.yaml` with date, realm and evidence (machine-readable `not_served`, `contract`, `media`,
+  `public`, `known_failures` where the code should honor them).
 - Degradation: isolate by component, vary one factor at a time (data size, concurrency, cache cold/warm).
 - Ticket: reproduce, minimize payload, isolate dependency, compare with a known-good tenant, post findings,
   save as regression tagged with the ticket key.

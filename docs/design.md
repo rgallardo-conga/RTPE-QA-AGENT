@@ -122,3 +122,26 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
   (`rule7_exception` en `catalog/executors.yaml`); el planificador no lo penaliza ni se vuelve a plantear.
 - Los payloads salen de los ejemplos del spec y de las suites existentes; aún no se verificaron en vivo. Las diferencias
   de la primera ejecución real van a `catalog/verified-behavior.yaml`.
+
+## Validación en vivo en qa2 (2026-11-27)
+
+- Decisiones del usuario (2026-11-27): el agente solo borra, actualiza o renombra lo que creó en la misma ejecución
+  (los objetos de ejecuciones anteriores son datos existentes: `rtpe-qa leftovers` los reporta y solo se borran con la
+  aprobación del usuario para esa limpieza concreta); solo escribe dentro de la carpeta del agente; las operaciones
+  disruptivas sobre objetos propios (indexado, versiones, credenciales y preprocesadores propios) solo en los ciclos
+  heavy, con cuenta EC, en qa2.
+- Ejecutado en staging (qa2) con control-developers: preflight, health (20/22 + 2 KNOWN), sweep, eval-smoke (5/5),
+  security S1-S11 (0 fallos), sondas por operación (0 accesos sin token válido; evaluation /ping es pública por
+  diseño), dataset1-functional, negative-reads y e2e-mini. Tras cada escritura, `leftovers` de solo lectura.
+- Lo aprendido va a `catalog/verified-behavior.yaml` en forma legible por el código: `not_served` (GET /user en
+  dimension y lookup), `contract` (locales como texto, datasets sin mapear, formas de listas, configVersion; el sweep
+  las da por buenas citando la entrada), `media` (los valores de atributos de dimensión van como JSON, no text/plain),
+  `public` (ping) y `expect` en `catalog/sweep.yaml` (404 con id de error cuando el tenant no tiene esa configuración).
+- Las sondas por operación mandan valores bien formados: los servicios resuelven la ruta antes de comprobar el token,
+  así que un id que no es UUID daba 404 sin llegar a la autenticación. Los ids de las sondas son un UUID versión 5
+  derivado del run tag (nunca coincide con ids que emiten los servicios) y el guard solo lo acepta en sondas.
+- Verificado en vivo: `rtpe-qa verified --record` guarda el último resultado en vivo por operación y ejecutor en
+  `catalog/verified-live.yaml`; la matriz muestra cobertura planificada frente a verificada.
+- Hallazgo abierto: DELETE /currency/id/{id} de una divisa propia devolvió 500 (id de error edcc1bc3c4aa630f) y la
+  divisa sigue existiendo (`conversion-delete-currency-500`); la validación de escrituras se detuvo hasta que el
+  usuario decida.
