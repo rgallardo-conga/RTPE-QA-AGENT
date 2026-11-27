@@ -1,0 +1,30 @@
+# Test types of the endpoint x test-type matrix (rtpe_qa.coverage.build_matrix, docs/test-matrix.md) and of
+# `rtpe-qa test --type`. A cell of the matrix lists the existing executors that send the operation for that type.
+columns: [smoke, functional, contract, e2e, load, soak/spike/stress, performance, security, ui]
+
+types:
+  smoke:       {column: smoke, description: "Is it up and answering with a valid token? Minimal reads, or a tiny own fixture."}
+  functional:  {column: functional, description: "Checks business results (values, fields, error codes) on known data."}
+  contract:    {column: contract, description: "Response validated against the OpenAPI spec (status and JSON schema)."}
+  e2e:         {column: e2e, description: "Creates its own data across services, uses it and deletes it."}
+  load:        {column: load, description: "Sustained request rate on the operation (k6 arrival-rate executors)."}
+  soak:        {column: soak/spike/stress, description: "Long constant rate (hours), token-lifetime aware.", profile: soak}
+  spike:       {column: soak/spike/stress, description: "Baseline, sudden jump, recovery.", profile: spike}
+  stress:      {column: soak/spike/stress, description: "Steps x1.5 up to the capacity ceiling or until a gate breaks.", profile: breakpoint}
+  performance: {column: performance, description: "Latency/error gates (p95/p99 thresholds) and baseline comparison."}
+  security:    {column: security, description: "Auth, tenant isolation, headers, hostile inputs (read-only)."}
+  ui:          {column: ui, description: "Browser tests of the Pronto UI application. No suite exists yet."}
+
+# Which types each kind of executor serves. External suites declare theirs in catalog/executors.yaml
+# (k6_modern_runner.scenarios.*.types, playwright_runner.types) and catalog/legacy-k6.yaml (scripts.*.types).
+agent:
+  health: {types: [smoke], component: health_check}                   # rtpe_qa.components.health_check (22 GETs)
+  eval-smoke: {types: [smoke, functional], component: evaluation_smoke}   # rtpe_qa.components.evaluation (PMn values, dataset1)
+  probe-lookup: {types: [functional], component: lookup_probe}        # rtpe_qa.components.lookup_probe (read-only diagnosis)
+  sweep: {types: [contract]}                                          # every GET parameterizable from the account's datasets
+  security: {types: [security]}                                       # S1-S11 (catalog/security.yaml)
+  load: {types: [load, soak, spike, stress, performance]}             # k6/rtpe-load.js workloads (catalog/load-profiles.yaml)
+  recipe_suite: {smoke: [smoke], functional: [functional], e2e: [e2e]}   # recipes/*.yaml by their suite
+
+# Not counted as test coverage: `rtpe-qa call` can send any operation (reach, not a test). The planner offers it
+# as the closest option when nothing covers a combination.

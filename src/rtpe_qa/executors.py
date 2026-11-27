@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Mapping
 
 from . import catalog
+from .protected import new_run_tag
 from .target import GuardError, Target
 
 
@@ -42,7 +43,73 @@ def _extra_env(pairs: Mapping[str, str], forbidden: list[str]) -> dict[str, str]
     return dict(pairs)
 
 
-def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[str, str] | None = None) -> ExecPlan:
+def k6_scenario_suite(scenario: str) -> str:
+    """Suite used to resolve the account of a k6 RTPEPerformanceTestSuite scenario (heavy = EC account)."""
+    sc = catalog.load("executors")["k6_modern_runner"]["scenarios"].get(scenario) or {}
+    return sc.get("suite") or ("smoke" if scenario.startswith("smoke") else "health" if not sc.get("writes") else "functional")
+
+
+def suite_target(suite: str, realm: str, *, namespace: str = "PODPPS", service_account: str | None = None,
+                 cloud: str | None = None, dataset: str | None = None, env: Mapping[str, str] | None = None) -> Target:
+    """Target for an external suite. An explicitly chosen EC account means the heavy suite (qa2 only); another
+    explicitly chosen account is accepted through the first suite its purpose allows."""
+    from .target import NeedsChoice, resolve_target
+
+    accounts = catalog.load("service-accounts")
+    pool = accounts["ec_pool"]["members"]
+    if service_account and any(service_account in (n, accounts["service_accounts"][n]["id"]) for n in pool):
+        suite = "heavy"
+    tried = [suite] + ([s for s in ("customer_like", "e2e", "functional", "smoke") if s != suite]
+                       if service_account and suite != "heavy" else [])
+    last: Exception | None = None
+    for candidate in tried:
+        try:
+            return resolve_target(realm, suite=candidate, namespace=namespace, service_account=service_account,
+                                  cloud=cloud, dataset=dataset, env=env)
+        except NeedsChoice:
+            raise
+        except GuardError as exc:
+            last = exc
+    raise last or GuardError("No valid target.")
+
+
+def k6_sequence(scenarios: list[str], *, run_tag: str | None) -> tuple[list[str], list[str]]:
+    """(steps, cleanups) for k6 suite scenarios: own-data creators get their cleanup scenario appended (always run,
+    reverse order); a cleanup scenario listed explicitly runs in the cleanup phase and needs the run tag of the data."""
+    known = catalog.load("executors")["k6_modern_runner"]["scenarios"]
+    steps: list[str] = []
+    cleanups: list[str] = []
+    for name in scenarios:
+        sc = known.get(name)
+        if sc is None:
+            raise GuardError(f"Unknown k6 scenario {name!r}. Known: {', '.join(known)}.")
+        if sc.get("role") == "cleanup":
+            if run_tag is None and not steps:
+                raise GuardError(f"k6 {name} deletes the data of one run: pass --run-tag of the run that created it.")
+            if name not in cleanups:
+                cleanups.append(name)
+            continue
+        steps.append(name)
+        cleanup = sc.get("cleanup")
+        if cleanup and cleanup != "self" and cleanup not in cleanups:
+            cleanups.append(cleanup)
+    return steps, list(reversed(cleanups))
+
+
+def k6_plans(target: Target, steps: list[str], cleanups: list[str], *, live: bool, extra: Mapping[str, str] | None = None,
+             run_tag: str | None = None) -> tuple[str | None, list[ExecPlan], list[ExecPlan]]:
+    """Plans for a k6 sequence. One RESOURCE_PREFIX (run tag) for the data the sequence creates; a read scenario
+    alone keeps the suite's default prefix unless --run-tag names the run whose data it must read."""
+    known = catalog.load("executors")["k6_modern_runner"]["scenarios"]
+    creates = any(known[s].get("own_data") for s in steps)
+    tag = run_tag or (new_run_tag() if creates or cleanups else None)
+    plans = [k6_suite_plan(target, s, live=live, extra=extra, run_tag=tag if (creates or run_tag or known[s].get("own_data")) else None)
+             for s in steps]
+    return tag, plans, [k6_suite_plan(target, s, live=live, extra=extra, run_tag=tag) for s in cleanups]
+
+
+def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[str, str] | None = None,
+                  run_tag: str | None = None) -> ExecPlan:
     ex = catalog.load("executors")
     runner = ex["k6_modern_runner"]
     sc = runner["scenarios"].get(scenario)
@@ -71,8 +138,39 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
         env["ALLOW_PROD"] = "true"
     env.update(sc.get("env") or {})
     env.update(_extra_env(extra or {}, runner["forbidden_env"]))
+    if sc.get("own_data"):
+        # objects of the run are named <run tag>_DIM_1, <run tag>_PM_1, ... (CLAUDE.md rule 4)
+        env["RESOURCE_PREFIX"] = run_tag or new_run_tag()
+    elif run_tag:
+        env["RESOURCE_PREFIX"] = run_tag  # read the data that run created
     path = ex["k6_modern"]["path"]
     return ExecPlan("k6", path, ["k6", "run", sc["file"]], env, {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")))
+
+
+def playwright_sequence(groups: list[str], *, code: str | None) -> tuple[list[str], list[str], list[str]]:
+    """(steps, cleanups, notes) for Playwright groups: `load` gets `delete` appended (always run, same CODE);
+    `delete` alone needs the CODE of the run whose data it removes."""
+    runner = catalog.load("executors")["playwright_runner"]
+    cleanup_of = runner.get("cleanup") or {}
+    steps: list[str] = []
+    cleanups: list[str] = []
+    notes: list[str] = []
+    for group in groups:
+        if group not in runner["groups"]:
+            raise GuardError(f"Unknown Playwright group {group!r}. Known: {', '.join(runner['groups'])}.")
+        creators = [s for s in steps if s in cleanup_of]
+        if group in cleanup_of.values():
+            if code is None and not creators:
+                raise GuardError(f"Playwright {group} deletes the data of one run: pass --code of the run that created it.")
+            if group not in cleanups:
+                cleanups.append(group)
+            continue
+        if group in (runner.get("reads_code") or []) and code is None and not creators:
+            notes.append(f"{group} reads data named with CODE: without load before it (or --code of an earlier run) it finds nothing")
+        steps.append(group)
+        if cleanup_of.get(group) and cleanup_of[group] not in cleanups:
+            cleanups.append(cleanup_of[group])
+    return steps, cleanups, notes
 
 
 def playwright_plan(target: Target, group: str, *, code: str, extra: Mapping[str, str] | None = None) -> ExecPlan:

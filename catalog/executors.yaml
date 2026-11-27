@@ -13,6 +13,7 @@ k6_modern:
 
 k6_legacy:
   path: C:\Projects\Projects\tools\k6
+  runner: "rtpe-qa k6-legacy <script|flow>: catalog/legacy-k6.yaml (classification, guards, flows); facts in catalog/suite-routes.yaml"
   folders:
     RTPE: create/delete/evaluate data for the full flow
     RTPE-E2E: e2e variants
@@ -69,18 +70,19 @@ destructive_scripts:
 k6_modern_runner:
   cloud_value: {proscloud: pros, congacloud: conga}
   region_value: {staging: staging, qa1s1: staging, us0s1: us1-preview, eu0s1: eu1-preview, us1s1: us1, eu1s1: eu1, au1s1: au1}
-  forbidden_env: [ALLOW_HOST_OVERRIDE, LOGIN_HOST_OVERRIDE, REALM_FRAGMENT_OVERRIDE, SERVICE_HOST_TEMPLATE_OVERRIDE, PRIVATE_KEY_PATH, DRY_RUN]
-  scenarios:
-    health:          {file: scenarios/read-only/service-health-check.js, writes: false}
-    get-data:        {file: scenarios/high/get-rtpe-data.js, writes: false}
-    smoke:           {file: scenarios/smoke/smoke-test.js, writes: true, own_data: true}
-    smoke-cleanup:   {file: scenarios/smoke/delete-smoke-data.js, writes: true, own_data: true}
-    high-create:     {file: scenarios/high/create-rtpe-data.js, writes: true, own_data: true, suite: performance}
-    high-evaluate:   {file: scenarios/high/evaluate-price-items.js, writes: false, suite: performance}
-    high-delete:     {file: scenarios/high/delete-rtpe-data.js, writes: true, own_data: true, suite: performance}
-    heavy-create:    {file: scenarios/heavy/create-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}}
-    heavy-evaluate:  {file: scenarios/heavy/evaluate-price-items.js, writes: false, suite: heavy, env: {PROFILE: heavy}}
-    heavy-delete:    {file: scenarios/heavy/delete-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}}
+  # RESOURCE_PREFIX names the objects of a run (the agent sets it to the run tag for scenarios with own_data).
+  forbidden_env: [ALLOW_HOST_OVERRIDE, LOGIN_HOST_OVERRIDE, REALM_FRAGMENT_OVERRIDE, SERVICE_HOST_TEMPLATE_OVERRIDE, PRIVATE_KEY_PATH, DRY_RUN, RESOURCE_PREFIX]
+  scenarios:   # types: catalog/test-types.yaml (matrix and `rtpe-qa test`); role cleanup = deletes what a create left
+    health:          {file: scenarios/read-only/service-health-check.js, writes: false, types: [smoke]}
+    get-data:        {file: scenarios/high/get-rtpe-data.js, writes: false, types: [load]}
+    smoke:           {file: scenarios/smoke/smoke-test.js, writes: true, own_data: true, cleanup: self, types: [smoke, e2e]}
+    smoke-cleanup:   {file: scenarios/smoke/delete-smoke-data.js, writes: true, own_data: true, types: [e2e], role: cleanup}
+    high-create:     {file: scenarios/high/create-rtpe-data.js, writes: true, own_data: true, suite: performance, cleanup: high-delete, types: [load]}
+    high-evaluate:   {file: scenarios/high/evaluate-price-items.js, writes: false, suite: performance, types: [load, performance]}
+    high-delete:     {file: scenarios/high/delete-rtpe-data.js, writes: true, own_data: true, suite: performance, types: [load], role: cleanup}
+    heavy-create:    {file: scenarios/heavy/create-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}, cleanup: heavy-delete, types: [load]}
+    heavy-evaluate:  {file: scenarios/heavy/evaluate-price-items.js, writes: false, suite: heavy, env: {PROFILE: heavy}, types: [load, performance]}
+    heavy-delete:    {file: scenarios/heavy/delete-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}, types: [load], role: cleanup}
 
 playwright_runner:
   accounts_by_realm: {staging: [rtpe-ec, smoke-test], qa1s1: [company-p, smoke-test]}   # env.ts REALM_RULES
@@ -91,3 +93,8 @@ playwright_runner:
     load:    "tests/api/e2e/load-*.spec.ts"
     delete:  "tests/api/e2e/delete-*.spec.ts"
   writes: {verify: false, gateway: false, load: true, delete: true}
+  types: {verify: [functional], gateway: [functional], load: [e2e], delete: [e2e]}
+  # CODE names the data of a run: the agent passes the run tag. load creates the data and delete (always run after
+  # load, same CODE) removes it; verify and gateway read it, so they run after load or with --code of that run.
+  cleanup: {load: delete}
+  reads_code: [verify, gateway]
