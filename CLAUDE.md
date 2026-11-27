@@ -29,12 +29,25 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    `QA<yyyymmddHHMM><4 chars>`), only in `safe` realms, and always cleans them up. No bulk or tenant-wide
    deletes (truncate, delete-all, rename). Enforced in code by `rtpe_qa.protected.DataGuard`; external suites get the
    run tag as their name prefix (k6 suite RESOURCE_PREFIX, legacy k6 and Playwright CODE) and their cleanups always run.
+   User decision 2026-11-27: delete, update or rename only what this run created at runtime: ids that this run's
+   create calls returned, or names with the run tag this run generated (the exact tag, never the pattern). Objects of
+   earlier runs (older QA tags, k6/Playwright CODE or RESOURCE_PREFIX data) and anything that already existed are
+   existing data: never deleted, updated or renamed, only reported. No target is ever taken from a list or search
+   result. A delete runs only in the invocation that created the data; a tag passed in (--run-tag, --code) only reads.
+   Leftover checks (`rtpe-qa leftovers`) are read-only: found objects stay until the user approves that specific cleanup.
    Operations excluded by rule (`rtpe_qa.policy`: forbidden, tenant-wide, not served) are never sent, not even as
    security probes; security probes on writes and deletes carry no valid token and only run-tagged names.
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new
    difference, add it there.
 6. Prefer an existing executor (see `catalog/executors.yaml`, `catalog/legacy-k6.yaml`) over writing a new test.
    `rtpe-qa test` picks it from the endpoint x test-type matrix (`docs/test-matrix.md`, generated: never edit it).
+8. User decision 2026-11-27: write only inside this folder (C:\Projects\Projects-Rafa\RTPE-QA-AGENT): code, catalogs,
+   docs, recipes, run reports, temp files (`.tmp/` and pytest's `.pytest-tmp/`, git-ignored) and the outputs of external
+   suites (`runs/<id>/outputs`: k6 runs from there with absolute script paths, Playwright gets `--output` there and a
+   console reporter, TEMP/TMP/TMPDIR point there). Outside it, read only: C:\Projects\Projects\tools (k6, Playwright,
+   RTPEPerformanceTestSuite), C:\Projects\Projects\pronto-azure-devops, other repos and C:\RAFA\pem. No edits, no
+   generated files, no dependency installs (a missing node_modules blocks that suite), no git command that writes there
+   (read-only checks: `git --no-optional-locks`). Scripts that need a fix in tools stay blocked and are reported.
 
 ## Workflow
 - Intent -> `rtpe-qa test --service <svc> [--operation <id>] --type <type> --realm <realm>` (dry run: realm, account,

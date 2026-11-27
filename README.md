@@ -47,7 +47,7 @@ uv run rtpe-qa ops --service lookup --kind read          # list operations (! fo
 uv run rtpe-qa call --realm qa2 lookup <operationId> --path table-name=LOOKUP1            # DRY RUN: guards + planned URL
 uv run rtpe-qa call --realm qa2 lookup <operationId> --path table-name=LOOKUP1 --live     # read: allowed anywhere
 uv run rtpe-qa run-tag                                   # QA<yyyymmddHHMM><4 chars>
-uv run rtpe-qa call --realm qa2 dimension createDimension --body '{"name":"<TAG>_D1"}' --run-tag <TAG> --live   # write: only run-tagged objects
+uv run rtpe-qa leftovers --realm qa2 --run-tag <TAG> --live   # read-only: objects carrying a run tag (never deletes)
 uv run rtpe-qa coverage                                  # operations vs what the components exercise
 uv run rtpe-qa coverage --uncovered --service evaluation
 uv run rtpe-qa coverage --scan C:\Projects\Projects\tools\k6   # also grep k6/Playwright sources for routes (heuristic)
@@ -72,8 +72,7 @@ uv run rtpe-qa k6-suite high-evaluate --realm qa2        # existing k6 suite wit
 uv run rtpe-qa k6-suite heavy-create heavy-evaluate --realm qa2 --service-account rtpe-ec2 --live   # heavy-delete always runs after
 uv run rtpe-qa k6-legacy --list                          # legacy tools/k6 scripts: status, types, flows
 uv run rtpe-qa k6-legacy evaluation/evaluate-price-items.js --realm qa2 --env RATE=20 --env DURATION=5
-uv run rtpe-qa k6-legacy rtpe-e2e --realm qa2 --service-account rtpe-ec --live   # create -> use -> delete, one CODE
-uv run rtpe-qa k6-legacy RTPE/delete-rtpe-data.js --realm qa2 --service-account rtpe-ec --run-tag <tag> --live   # leftovers of a run
+uv run rtpe-qa k6-legacy rtpe-e2e --realm qa2 --service-account rtpe-ec --live   # create -> use -> delete, one new CODE
 uv run rtpe-qa playwright load verify --realm qa2 --service-account rtpe-ec --live   # delete always runs after load
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --urls   # browser mode: prints URLs, no token
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --baseline-json b1.json --baseline-json b2.json --current-json c1.json --current-json c2.json
@@ -86,11 +85,16 @@ Reports of live runs: `runs/<testid>/*.json|md` (git-ignored). ADO: `pipelines/r
 On Windows PowerShell 5.1 pass JSON with `--body-file` (it strips double quotes from arguments).
 
 Generic client rules: reads (GET/HEAD and the allowlisted read-only POSTs in `catalog/generic-client.yaml`) work in any
-resolved target. Writes and deletes need `--run-tag`, a safe realm, and objects whose names carry the tag (ids returned by
-create calls are tracked as owned; a rename or an update of an object must keep the tag in its new name); anything on a
+resolved target; `rtpe-qa call` only reads. Writes and deletes run inside recipes, in safe realms, with the run tag the
+run generates: only objects whose names carry that tag, or ids that the run's own create calls returned for them (a
+rename or an update must keep the tag in the new name). A tag passed in (`--run-tag`) only reads. Anything on a
 cataloged dataset, bulk/tenant-wide (truncate, delete-all, cache clear) is refused; tenant-wide changes (indexing,
 versions, configuration) need an EC account (qa2). Bodies go out with the media type of the spec (JSON, vendor JSON,
 text/plain, form). Specs live in `specs/`.
+
+User decision 2026-11-27: the agent deletes, updates or renames only what it created in the same run. Objects of
+earlier runs (older run tags, k6/Playwright CODE or RESOURCE_PREFIX data) are existing data: `rtpe-qa leftovers` reports
+them (read-only) and they stay until the user approves that specific cleanup.
 
 Excluded by rule (`rtpe_qa.policy`): forbidden bulk/tenant-wide deletes, tenant-wide configuration writes
 (`tenant_wide_paths`), writes that cannot be tied to run-tagged objects, and routes the service does not serve
@@ -108,10 +112,12 @@ Dry run is the default. Exit codes: 0 ok, 1 checks failed, 2 a guard refused or 
 the requested combination; the planner prints the closest option).
 
 External suites (k6 suite, legacy k6, Playwright) follow the same rules: credentials only through the child environment
-(PRIVATE_KEY_PATH, or a token the agent requests), objects named with the run tag (k6 suite RESOURCE_PREFIX, legacy and
-Playwright CODE), the cleanup of every creator always runs at the end, deletes only with the run tag of the data
-(`--run-tag` / `--code`), bulk scripts never. Legacy scripts that cannot meet these rules are listed as blocked in
-`catalog/legacy-k6.yaml` (still counted in the matrix as existing coverage). The matrix is generated from code:
+(PRIVATE_KEY_PATH, or a token the agent requests), objects named with a new run tag (k6 suite RESOURCE_PREFIX, legacy and
+Playwright CODE), the cleanup of every creator always runs at the end of the same invocation, deletes never run alone
+and never with an earlier run's tag (`--run-tag` / `--code` only for steps that read), naming variables never come from
+`--env`, bulk scripts never. Scripts and specs that cannot meet these rules (fixed object names, tenant-wide
+configuration) are listed as blocked in `catalog/legacy-k6.yaml` and `catalog/executors.yaml` (still counted in the matrix
+as existing coverage). The matrix is generated from code:
 `docs/test-matrix.md` (summary per service x test type over the eligible operations, main gaps, exclusions,
 per-operation detail).
 
@@ -146,6 +152,7 @@ src/rtpe_qa/
   lifecycle.py      generator of the lifecycle recipes (catalog/lifecycles.yaml -> recipes/lifecycle-*.yaml)
   policy.py         operations excluded by rule (forbidden, tenant-wide, not served)
   security.py       security checks: service level (read-only) and per-operation auth probes
+  leftovers.py      read-only leftover checks: objects carrying a run tag (never deletes)
   load.py           k6 load profiles (k6/rtpe-load.js)
   executors.py      existing k6 suite and Playwright runners (sequences, run tag, cleanups)
   observe.py        degradation compare from Prometheus
