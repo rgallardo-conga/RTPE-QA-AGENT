@@ -190,6 +190,21 @@ def test_recipe_failure_still_cleans_up(key_path):
     assert all(TAG in p for p in deletes)
 
 
+def test_failed_cleanup_is_reported_not_retried_by_a_later_run(key_path):
+    """qa2 2026-11-27: DELETE /currency/id/<own currency> answered 500; a later run may not delete it on its own."""
+    def handler(request):
+        if request.method == "DELETE" and "/currency/" in request.url.path:
+            return httpx.Response(500, json={"code": 500, "message": "logged (ID x)"})
+        return ok(request)
+
+    ok, _ = _ok_server()
+    client = make(handler, key_path, suite="e2e")
+    run = recipe.RecipeRun(recipe.load_recipe("e2e-mini"), client, sweep.Resolver(client.target), live=True)
+    run.run()
+    text = recipe.summarize(run)
+    assert "3/4 cleanups ok" in text and f"leftovers --run-tag {TAG}" in text and "re-run the cleanup" not in text
+
+
 def test_recipes_dry_run_and_dataset_rules(capsys):
     for name in ("e2e-mini", "dataset1-functional", "negative-reads"):
         assert cli.main(["recipe", "run", name, "--realm", "qa2"], env={}) == 0, capsys.readouterr()

@@ -195,3 +195,12 @@
   verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa security --operations --live"}
   media:      # rtpe_qa.openapi.request_media: the content type the service accepts (wins over the spec)
     - {service: dimension, op: '^updateAttributeValue(_\d+)?$', send: application/json}
+- id: conversion-delete-currency-500
+  services: [conversion]
+  observed: >
+    DELETE /api/currency/id/QA202611272317CRRZ_C (a currency the agent created 1 minute earlier with POST /api/currency,
+    200) answered 500 after 5.3 s: {"code":500,"message":"There was an error processing your request. It has been
+    logged (ID edcc1bc3c4aa630f)."}. The currency still exists (GET 200, list and code list show it). One occurrence;
+    the same run deleted its method, table and dimension (204).
+  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa recipe run e2e-mini --live (QA202611272317CRRZ)"}
+  status: "open. Needs the conversion team (error id) and a reproduction; the leftover is deleted only with the user's approval."

@@ -306,7 +306,10 @@ def summarize(run: RecipeRun) -> str:
         lines.append(f"{len(run.contract_warnings)} responses differ from the spec (contract warnings, not failures): "
                      + ", ".join(step for step, _ in run.contract_warnings[:10]))
     if run.live and any(not r.ok for r in clean):
-        lines.append("A cleanup failed: objects of this run may remain. Their names carry the run tag; re-run the cleanup.")
+        tag = run.client.guard.run_tag if run.client.guard else "<run tag>"
+        lines.append(f"A cleanup failed: objects of this run may remain. Check with `rtpe-qa leftovers --run-tag {tag}` "
+                     "(read-only) and report them; a later run deletes them only with the user's approval of that "
+                     "specific cleanup (user decision 2026-11-27).")
     return "\n".join(lines)
 
 
