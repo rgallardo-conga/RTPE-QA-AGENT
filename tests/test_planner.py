@@ -1,0 +1,112 @@
+"""`rtpe-qa test` planner (rtpe_qa.planner). Dry runs only: nothing is sent and no process is started."""
+
+import pytest
+
+from rtpe_qa import cli, cli_more, planner
+from rtpe_qa.target import GuardError
+
+
+@pytest.fixture(autouse=True)
+def no_processes(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("a dry run must not start any process")
+
+    for module in ("rtpe_qa.executors", "rtpe_qa.legacy", "rtpe_qa.load"):
+        monkeypatch.setattr(f"{module}.subprocess.run", refuse)
+
+
+def plan(**kw):
+    return planner.plan_test(**{"realm": "qa2", **kw})
+
+
+def test_contract_uses_the_sweep_for_one_operation():
+    p = plan(service="lookup", operation_id="getTableMetadataByName", test_type="contract")
+    assert p.chosen.asset.id == "sweep"
+    assert p.chosen.argv[:5] == ["sweep", "--service", "lookup", "--operation", "getTableMetadataByName"]
+    assert p.chosen.target.realm == "staging" and p.chosen.target.service_account.name == "control-developers"
+    text = planner.format_plan(p)
+    for label in ("realm", "cloud / tier", "tenant", "environment", "service account", "dataset", "command"):
+        assert f"\n{label:<17}: " in text, label
+    assert "retrieve_lookup_record" in text  # business action from components/
+
+
+def test_path_and_types_pick_the_agent_first():
+    p = plan(service="lookup", path="GET /table/name/LOOKUP1", test_type="functional")
+    assert p.operations[0].operation_id == "getTableMetadataByName" and p.chosen.asset.id == "probe-lookup"
+    perf = plan(service="evaluation", operation_id="getValues", test_type="performance")
+    assert perf.chosen.asset.id == "load:evaluation-dataset1"
+    assert perf.chosen.argv[:4] == ["load", "--profile", "load", "--workload"] and "--rate" in perf.chosen.argv
+    soak = plan(service="evaluation", operation_id="getValues", test_type="soak")
+    assert soak.chosen.argv[2] == "soak" and "4h" in soak.chosen.argv
+    e2e = plan(service="dimension", operation_id="createDimension", test_type="e2e")
+    assert e2e.chosen.asset.id == "recipe:e2e-mini"
+
+
+def test_mass_writes_under_load_go_to_an_ec_account():
+    p = plan(service="dimension", operation_id="createDimension", test_type="load")
+    assert p.chosen.asset.suite == "heavy" and p.chosen.target.service_account.name == "rtpe-ec"
+    assert p.chosen.account_choice == ["rtpe-ec", "rtpe-ec2", "rtpe-ec3"]
+    assert any("cleanup always runs" in n for n in p.chosen.notes)
+    args = cli.build_parser().parse_args(["test", "--service", "dimension", "--operation", "createDimension", "--type", "load",
+                                          "--realm", "qa2", "--live"])
+    with pytest.raises(GuardError, match="choose one with --service-account"):
+        cli_more.run(args, {})
+
+
+def test_dataset_restricts_the_executors():
+    p = plan(service="evaluation", operation_id="getValues", test_type="load", realm="qa1", dataset="dataset2")
+    assert p.chosen.asset.id == "legacy:evaluation/large-batch-size-QA.js" and p.chosen.dataset == "dataset2"
+    assert any(c.asset.id == "load:evaluation-dataset1" and "does not read dataset2" in c.problem for c in p.unusable)
+
+
+def test_service_wide_plan_lists_a_cover_set():
+    p = plan(service="conversion", test_type="e2e")
+    assert p.service_wide and len(p.cover) >= 2 and p.cover[0] is p.chosen
+    covered = set().union(*(c.asset.ops for c in p.cover))
+    assert {o.key for o in p.operations} - covered == {o.key for o in p.uncovered}
+    assert "whole service" in planner.format_plan(p)
+
+
+def test_nothing_covers_ui_and_forbidden_operations(capsys):
+    assert cli.main(["test", "--service", "prontoui", "--type", "ui", "--realm", "qa2"], env={}) == 2
+    assert "no UI suite yet" in capsys.readouterr().out
+    p = plan(service="lookup", operation_id="truncateTable", test_type="e2e")
+    assert p.chosen is None and "never sends it" in p.suggestions[0]
+    p = plan(service="lookup", operation_id="create", test_type="functional")
+    assert p.chosen is None and any("rtpe-qa call --realm qa2 lookup create" in s for s in p.suggestions)
+    assert any("rtpe-qa example lookup create" in s for s in p.suggestions)
+
+
+def test_live_runs_the_planned_command(monkeypatch):
+    seen = []
+    monkeypatch.setattr(cli, "main", lambda argv, env=None: seen.append(argv) or 0)
+    args = cli.build_parser().parse_args(["test", "--service", "lookup", "--operation", "getTableMetadataByName",
+                                          "--type", "contract", "--realm", "qa2", "--live"])
+    assert cli_more.run(args, {}) == 0
+    assert seen == [["sweep", "--service", "lookup", "--operation", "getTableMetadataByName", "--realm", "qa2",
+                     "--namespace", "PODPPS", "--live"]]
+
+
+def test_pipeline_offers_the_planner_with_every_test_type():
+    import yaml
+
+    from rtpe_qa import catalog
+    from rtpe_qa.coverage import type_catalog
+
+    data = yaml.safe_load((catalog.root() / "pipelines" / "rtpe-qa-agent.yml").read_text(encoding="utf-8"))
+    params = {p["name"]: p for p in data["parameters"]}
+    assert "test" in params["TEST"]["values"] and "k6-legacy" in params["TEST"]["values"]
+    assert params["TEST_TYPE"]["values"] == list(type_catalog()["types"])
+
+
+def test_cli_dry_runs_of_the_new_commands(capsys):
+    for argv in (["test", "--service", "evaluation", "--operation", "getValues", "--type", "smoke", "--realm", "qa1"],
+                 ["k6-legacy", "rtpe-load", "--realm", "qa2", "--service-account", "rtpe-ec"],
+                 ["k6-legacy", "--list"], ["k6-suite", "smoke", "--realm", "qa2"],
+                 ["playwright", "load", "verify", "--realm", "qa2", "--service-account", "rtpe-ec"],
+                 ["matrix"], ["components", "--validate"], ["inventory"]):
+        assert cli.main(argv, env={}) == 0, argv
+    out = capsys.readouterr().out
+    assert "DRY_RUN" in out and "RTPE/delete-rtpe-data.js" in out and "CODE (run tag)" in out
+    assert cli.main(["k6-legacy", "conversion/bridge-currency-conversions/delete-all-currencies.js", "--realm", "qa2"], env={}) == 2
+    assert cli.main(["playwright", "delete", "--realm", "qa2", "--service-account", "rtpe-ec"], env={}) == 2

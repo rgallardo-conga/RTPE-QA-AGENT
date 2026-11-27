@@ -1,0 +1,411 @@
+"""`rtpe-qa test`: pick the best EXISTING executor for a service, an operation (or all of them) and a test type,
+resolve realm, cloud, tenant, environment, service account and dataset through the catalogs, and print the exact
+command. Nothing is sent: the plan only runs (through that command, with all its guards) with --live.
+
+Rule 6 of CLAUDE.md: prefer an existing executor. Candidates come from the endpoint x test-type matrix
+(rtpe_qa.coverage). Ranking: runnable on the requested target first, then the agent's own executors (full guards,
+reports), then the modern k6 suite, the legacy k6 scripts and Playwright; for one operation, the most precise
+executor (fewest other operations); for a whole service, the one that covers most of its operations.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Mapping
+
+from . import capacity, catalog, coverage, executors, legacy, manifests, openapi
+from .coverage import Asset
+from .recipe import load_recipe
+from .target import GuardError, NeedsChoice, Target, resolve_target
+
+RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5}
+LOAD_PROFILE = {"load": "stepped", "performance": "load", "soak": "soak", "spike": "spike", "stress": "breakpoint"}
+DATASET_AGNOSTIC = ("health", "security", "probe-lookup", "sweep")  # run with an account that holds the requested dataset
+
+
+@dataclass
+class Choice:
+    asset: Asset
+    argv: list[str]
+    covers: int
+    target: Target | None = None
+    dataset: str | None = None
+    problem: str | None = None  # why it cannot run on this target
+    account_choice: list[str] = field(default_factory=list)  # valid accounts when the user must choose
+    underlying: str = ""
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TestPlan:
+    service: str
+    test_type: str
+    column: str
+    operations: list[openapi.Operation]
+    service_wide: bool
+    chosen: Choice | None
+    alternatives: list[Choice]
+    unusable: list[Choice]
+    blocked: list[Asset]
+    components: list[str]
+    suggestions: list[str]
+    uncovered: list[openapi.Operation]
+    cover: list[Choice] = field(default_factory=list)  # service-wide: executors that together cover every coverable operation
+
+
+def resolve_operations(service: str, operation_id: str | None = None, path: str | None = None) -> list[openapi.Operation]:
+    """The operations of a request: one (by operationId or 'METHOD /path') or every operation of the service."""
+    if service not in {o.service for o in openapi.load_operations()}:
+        raise GuardError(f"Unknown service {service!r}. Known: conversion, dimension, evaluation, lookup, prontoui, uom.")
+    if operation_id and path:
+        raise GuardError("Use --operation or --path, not both.")
+    if operation_id:
+        return [openapi.find(service, operation_id)]
+    if path:
+        m = re.fullmatch(r"\s*(GET|POST|PUT|PATCH|DELETE|HEAD)\s+(\S+)\s*", path, re.I)
+        if not m:
+            raise GuardError(f"--path must look like 'GET /table/name/{{table-name}}' (method and route), got {path!r}.")
+        method, route = m.group(1).upper(), m.group(2)
+        route = route.split("/api", 1)[1] if route.startswith(("http://", "https://")) and "/api" in route else route
+        route = route.removeprefix("/api") if route.startswith("/api/") else route
+        for op in openapi.load_operations():
+            if op.service == service and op.method == method and op.path == route:
+                return [op]
+        op = openapi.match_concrete(service, method, route)
+        if op is None:
+            raise GuardError(f"No {service} operation matches {method} {route} (see `rtpe-qa ops --service {service}`).")
+        return [op]
+    return [o for o in openapi.load_operations() if o.service == service]
+
+
+def candidates(keys: set[str], test_type: str) -> list[Asset]:
+    return [a for a in coverage.assets() if test_type in a.types and a.ops & keys]
+
+
+# ----------------------------------------------------------------------------- per executor: command and target
+
+
+def _target_argv(ctx: dict, *, account: str | None = None) -> list[str]:
+    argv = ["--realm", ctx["realm"], "--namespace", ctx["namespace"]]
+    account = ctx.get("service_account") or account
+    if account:
+        argv += ["--service-account", account]
+    if ctx.get("cloud"):
+        argv += ["--cloud", ctx["cloud"]]
+    return argv
+
+
+def _load_rates(ctx: dict, asset: Asset, test_type: str) -> list[str]:
+    services = sorted({k.split(".")[0] for k in asset.ops})
+    try:
+        realm = ctx["target_realm"]
+        start = min(float((capacity.service_entry(realm, s, ctx["namespace"]).get("budget") or {}).get("start_rps") or 1) for s in services)
+        ceiling = min(capacity.limit_rps(realm, s, ctx["namespace"]) for s in services)
+    except GuardError:
+        start, ceiling = 1.0, 5.0
+    start = round(max(1.0, min(start, ceiling)), 1)
+    if test_type == "performance":
+        return ["--rate", str(start)]
+    if test_type == "soak":
+        return ["--rate", str(start), "--duration", "4h"]
+    if test_type == "spike":
+        return ["--rate", str(round(min(ceiling, max(2 * start, start + 1)), 1)), "--base", str(start)]
+    return []
+
+
+def _legacy_items(asset: Asset, ctx: dict) -> list[str]:
+    name = asset.id.removeprefix("legacy:")
+    script = legacy.scripts()[name]
+    if script.role == "cleanup" or (script.code == "reads" and not ctx.get("run_tag")):
+        for flow, steps in legacy.flows().items():
+            if name in steps:
+                return [flow]
+    return [name]
+
+
+def _k6_items(asset: Asset) -> list[str]:
+    name = asset.id.removeprefix("k6:")
+    sc = catalog.load("executors")["k6_modern_runner"]["scenarios"][name]
+    if sc.get("role") == "cleanup":  # a delete scenario is planned with its create
+        for other, conf in catalog.load("executors")["k6_modern_runner"]["scenarios"].items():
+            if conf.get("cleanup") == name:
+                return [other]
+    return [name]
+
+
+def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: Mapping[str, str]) -> Choice:
+    """Command and target of one executor for this request (never sends anything)."""
+    choice = Choice(asset, [], len(asset.ops & keys))
+    kind, name = asset.kind, asset.id.split(":", 1)[-1]
+    dataset = ctx.get("dataset")
+    if dataset and asset.id not in DATASET_AGNOSTIC and asset.dataset != dataset:
+        choice.problem = f"does not read {dataset} (it uses {asset.dataset or 'its own data'})."
+        return choice
+    try:
+        if kind == "agent":
+            suite = "smoke" if asset.id == "eval-smoke" else "health"
+            ds = asset.dataset
+            choice.argv = [asset.id]
+            if asset.id == "sweep":
+                choice.argv += ["--service", ctx["service"]] + (["--operation", ctx["operation"]] if ctx.get("operation") else [])
+            choice.target = _resolve(ctx, env, suite=suite, dataset=dataset or ds)
+            choice.dataset = dataset or ds
+        elif kind == "recipe":
+            data = load_recipe(name)
+            ds = data.get("dataset")
+            if dataset and ds and dataset != ds:
+                raise GuardError(f"recipe {name} runs on {ds}, not {dataset}.")
+            choice.argv = ["recipe", "run", name] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
+            choice.target = _resolve(ctx, env, suite=data["suite"], dataset=ds)
+            choice.dataset = ds
+        elif kind == "load":
+            profile = LOAD_PROFILE.get(test_type, "stepped")
+            suite = {"soak": "soak", "spike": "spike"}.get(profile, "load")
+            wl = catalog.load("load-profiles")["workloads"][name]
+            if dataset and wl.get("dataset") and dataset != wl["dataset"]:
+                raise GuardError(f"workload {name} reads {wl['dataset']}, not {dataset}.")
+            choice.target = _resolve(ctx, env, suite=suite, dataset=wl.get("dataset"))
+            ctx["target_realm"] = choice.target.realm
+            choice.argv = ["load", "--profile", profile, "--workload", name] + _load_rates(ctx, asset, test_type)
+            choice.dataset = wl.get("dataset")
+            choice.notes.append("run --profile sanity first (1 rps, 30 s); compare with the Prometheus baseline afterwards (rtpe-qa compare)")
+        elif kind == "k6":
+            items = _k6_items(asset)
+            steps, cleanups = executors.k6_sequence(items, run_tag=ctx.get("run_tag"))
+            suite = next(s for s in ("heavy", "performance", "functional", "smoke", "health")
+                         if s in {executors.k6_scenario_suite(x) for x in steps + cleanups})
+            choice.target = _suite_target(ctx, env, suite)
+            _tag, step_plans, cleanup_plans = executors.k6_plans(choice.target, steps, cleanups, live=False, run_tag=ctx.get("run_tag"))
+            choice.underlying = "\n".join(f"[{s}] cd {p.cwd}; {' '.join(p.command)}  env: " + " ".join(f"{k}={v}" for k, v in p.env.items())
+                                          for s, p in zip(steps + cleanups, step_plans + cleanup_plans))
+            choice.argv = ["k6-suite", *items] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
+            if cleanups:
+                choice.notes.append(f"cleanup always runs at the end: {', '.join(cleanups)}")
+        elif kind == "legacy":
+            items = _legacy_items(asset, ctx)
+            names = legacy.resolve_names(items)
+            ds = legacy.sequence_dataset(names)
+            if dataset and ds and dataset != ds:
+                raise GuardError(f"{name} reads {ds}, not {dataset}.")
+            choice.target = _suite_target(ctx, env, legacy.sequence_suite(names), dataset=ds)
+            plan = legacy.plan(choice.target, items, run_tag=ctx.get("run_tag"))
+            choice.underlying = "\n".join(f"cd {p.cwd}; {' '.join(p.command)}  env: " + " ".join(f"{k}={v}" for k, v in p.env.items())
+                                          + f"  secrets: {', '.join(p.secret_env)}" for p in plan.steps + plan.cleanups)
+            choice.argv = ["k6-legacy", *items] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
+            choice.dataset = ds
+            if plan.cleanups:
+                choice.notes.append(f"cleanup always runs at the end: {', '.join(p.command[-1] for p in plan.cleanups)}")
+        elif kind == "playwright":
+            runner = catalog.load("executors")["playwright_runner"]
+            canonical = _canonical(ctx["realm"])
+            allowed = runner["accounts_by_realm"].get(canonical) or []
+            account = ctx.get("service_account") or (allowed[0] if allowed else None)
+            if not account:
+                raise GuardError(f"the Playwright suite allows no account in {canonical} (env.ts REALM_RULES).")
+            creators = list((runner.get("cleanup") or {}))
+            if name in (runner.get("cleanup") or {}).values():
+                items = creators  # a delete group is planned with the group that creates the data
+            elif name in (runner.get("reads_code") or []) and not ctx.get("run_tag"):
+                items = creators + [name]
+            else:
+                items = [name]
+            steps, cleanups, _notes = executors.playwright_sequence(items, code=ctx.get("run_tag"))
+            writes = any(runner["writes"][g] for g in steps + cleanups)
+            choice.target = _suite_target({**ctx, "service_account": account}, env, "e2e" if writes else "smoke")
+            plans = [executors.playwright_plan(choice.target, g, code=ctx.get("run_tag") or "<run tag>") for g in steps + cleanups]
+            choice.underlying = "\n".join(f"[{g}] cd {p.cwd}; {' '.join(p.command)}" for g, p in zip(steps + cleanups, plans))
+            choice.argv = ["playwright", *items] + (["--code", ctx["run_tag"]] if ctx.get("run_tag") else [])
+            if cleanups:
+                choice.notes.append(f"cleanup always runs at the end: {', '.join(cleanups)} (same CODE)")
+            ctx = {**ctx, "service_account": account}
+        else:
+            raise GuardError(f"unknown executor kind {kind}")
+    except NeedsChoice as exc:
+        choice.account_choice = [a.name for a in exc.candidates]
+        choice.problem = None
+        recommended = choice.account_choice[0]
+        choice.notes.append(f"choose the service account: {', '.join(choice.account_choice)} (recommended: {recommended}, "
+                            "one EC account per concurrent run)" if asset.suite == "heavy" or "rtpe-ec" in recommended
+                            else f"choose the service account: {', '.join(choice.account_choice)} (recommended: {recommended})")
+        retry = build_choice(asset, {**ctx, "service_account": recommended}, test_type, keys, env)
+        retry.account_choice, retry.notes = choice.account_choice, choice.notes + retry.notes
+        return retry
+    except (GuardError, KeyError) as exc:
+        choice.problem = str(exc.args[0] if exc.args else exc)
+    choice.argv = choice.argv + _target_argv(ctx) if choice.argv else []
+    return choice
+
+
+def _canonical(realm: str) -> str:
+    from .target import canonical_realm
+
+    return canonical_realm(realm)[0]
+
+
+def _resolve(ctx: dict, env: Mapping[str, str], *, suite: str, dataset: str | None) -> Target:
+    return resolve_target(ctx["realm"], suite=suite, namespace=ctx["namespace"], service_account=ctx.get("service_account"),
+                          dataset=dataset, cloud=ctx.get("cloud"), env=env)
+
+
+def _suite_target(ctx: dict, env: Mapping[str, str], suite: str, dataset: str | None = None) -> Target:
+    return executors.suite_target(suite, ctx["realm"], namespace=ctx["namespace"], service_account=ctx.get("service_account"),
+                                  cloud=ctx.get("cloud"), dataset=dataset, env=env)
+
+
+# ----------------------------------------------------------------------------- planning
+
+
+def plan_test(*, service: str, test_type: str, realm: str, operation_id: str | None = None, path: str | None = None,
+              namespace: str = "PODPPS", service_account: str | None = None, cloud: str | None = None,
+              dataset: str | None = None, run_tag: str | None = None, executor: str | None = None,
+              env: Mapping[str, str] | None = None) -> TestPlan:
+    env = {} if env is None else env
+    column = coverage.column_of(test_type)
+    ops = resolve_operations(service, operation_id, path)
+    service_wide = not (operation_id or path)
+    keys = {o.key for o in ops}
+    ctx = {"realm": realm, "namespace": namespace, "service_account": service_account, "cloud": cloud, "dataset": dataset,
+           "run_tag": run_tag, "service": service,
+           "operation": ops[0].operation_id if not service_wide else None}
+    found = candidates(keys, test_type)
+    if executor:
+        found = [a for a in found if a.id == executor]
+        if not found:
+            raise GuardError(f"{executor} does not cover this request for type {test_type} (see `rtpe-qa matrix --executors`).")
+    blocked = [a for a in found if a.blocked]
+    choices = [build_choice(a, dict(ctx), test_type, keys, env) for a in found if not a.blocked]
+    usable = [c for c in choices if c.problem is None]
+    unusable = [c for c in choices if c.problem is not None]
+    if service_wide:
+        usable.sort(key=lambda c: (-c.covers, RANK[c.asset.kind], c.asset.writes, _ec_mismatch(c.asset, test_type), c.asset.id))
+    else:
+        usable.sort(key=lambda c: (RANK[c.asset.kind], c.asset.writes, _ec_mismatch(c.asset, test_type), len(c.asset.ops), c.asset.id))
+    by_op = manifests.components_by_operation()
+    components = sorted({name for k in keys for name in by_op.get(k, [])}) if not service_wide else []
+    cover = _cover(usable, keys) if service_wide else usable[:1]
+    covered = set().union(*(c.asset.ops for c in cover)) if cover else set()
+    uncovered = [o for o in ops if o.key not in covered]
+    plan = TestPlan(service, test_type, column, ops, service_wide, usable[0] if usable else None, usable[1:], unusable,
+                    blocked, components, [], uncovered, cover)
+    plan.suggestions = _suggestions(plan, ctx)
+    return plan
+
+
+def _cover(usable: list[Choice], keys: set[str]) -> list[Choice]:
+    """Greedy set cover: the executors (in ranking order on ties) that together send every coverable operation."""
+    remaining, out = set(keys), []
+    while remaining:
+        best = max(usable, key=lambda c: len(c.asset.ops & remaining), default=None)
+        if best is None or not best.asset.ops & remaining:
+            break
+        out.append(best)
+        remaining -= best.asset.ops
+    return out
+
+
+def _ec_mismatch(asset: Asset, test_type: str) -> bool:
+    """CLAUDE.md rule 7: mass writes under load belong to an EC account (heavy suite); everything else should not
+    need one. True when the executor is on the wrong side of that rule (ranked later)."""
+    mass_writes = asset.writes and test_type in ("load", "soak", "spike", "stress", "performance")
+    return mass_writes != (asset.suite == "heavy")
+
+
+def _suggestions(plan: TestPlan, ctx: dict) -> list[str]:
+    out = []
+    if plan.test_type == "ui":
+        out.append("ui: no UI suite yet. Browser tests of the Pronto UI do not exist; the matrix keeps the ui column so the gap "
+                   "stays visible (docs/test-matrix.md).")
+    if plan.chosen is not None:
+        return out
+    if not plan.service_wide:
+        op = plan.operations[0]
+        if openapi.is_forbidden(op):
+            out.append(f"{op.key} is bulk/tenant-wide: the agent never sends it (catalog/generic-client.yaml).")
+            return out
+        other = {}
+        for a in coverage.assets():
+            if op.key in a.ops and not a.blocked:
+                for t in a.types:
+                    if t != plan.test_type:
+                        other.setdefault(t, []).append(a.id)
+        if other:
+            out.append("other test types that cover it: " + "; ".join(f"{t}: {', '.join(ids)}" for t, ids in sorted(other.items())))
+        path_args = " ".join(f"--path {p}=<{p}>" for p in op.path_params)
+        kind = openapi.classify(op)
+        realm = ctx["realm"]
+        if kind == "read":
+            out.append(f"closest option, one guarded request: rtpe-qa call --realm {realm} {op.service} {op.operation_id} {path_args}".rstrip())
+        else:
+            out.append(f"closest option, one guarded write: rtpe-qa run-tag, then rtpe-qa call --realm {realm} {op.service} "
+                       f"{op.operation_id} {path_args} --body-file <file.json> --run-tag <tag> (objects must carry the tag)".replace("  ", " "))
+        out.append(f"to add a test: rtpe-qa example {op.service} {op.operation_id} (body skeleton from the spec), then a step in "
+                   "recipes/*.yaml (cleanups always run)")
+        if plan.test_type == "contract" and op.method != "GET":
+            out.append("contract checks (rtpe-qa sweep) only cover GET operations.")
+    else:
+        if plan.test_type != "ui":
+            out.append(f"no executor covers any {plan.service} operation for {plan.test_type}; see docs/test-matrix.md for the "
+                       "types that do, or add a recipe (rtpe-qa example <service> <operationId>).")
+    if plan.blocked:
+        out.append("existing but blocked: " + "; ".join(f"{a.id} ({a.blocked})" for a in plan.blocked))
+    if plan.unusable:
+        out.append("covered, but not runnable on this target: " + "; ".join(f"{c.asset.id} ({c.problem})" for c in plan.unusable))
+    return out
+
+
+def _line(label: str, value: str) -> str:
+    return f"{label:<17}: {value}"
+
+
+INDENT = " " * 19
+
+
+def format_plan(plan: TestPlan) -> str:
+    what = (f"all {len(plan.operations)} operations of {plan.service}" if plan.service_wide
+            else f"{plan.operations[0].key} ({plan.operations[0].method} {plan.operations[0].path})")
+    lines = [f"Plan: {plan.test_type} test of {what}  [matrix column: {plan.column}]"]
+    if plan.components:
+        comps = manifests.load_all()
+        lines.append(_line("business action", "; ".join(
+            f"{n} (requires: {', '.join(comps[n].requires) or '-'}; cleanup: {comps[n].cleanup or '-'})" for n in plan.components)))
+    c = plan.chosen
+    if c is None:
+        lines.append(f"\nNo existing executor covers {what} for {plan.test_type}.")
+        lines += [f"  - {s}" for s in plan.suggestions]
+        return "\n".join(lines)
+    a = c.asset
+    status = "writes only run-tagged data of this run" if a.writes else "read-only"
+    lines.append(_line("executor", f"{a.id} ({coverage.KIND_LABELS[a.kind]}; types {', '.join(a.types)}; {status})"))
+    lines.append(_line("covers", f"{c.covers} of {len(plan.operations)} requested operation(s); source {a.source}"))
+    if c.target is not None:
+        lines.append(c.target.describe())
+    lines.append(_line("dataset", (c.dataset or "-") + (" (read-only, catalog/datasets.yaml)" if c.dataset else "")))
+    lines.append(_line("command", "rtpe-qa " + " ".join(c.argv)))
+    lines.append(INDENT + "(dry run: nothing is sent; `rtpe-qa test ... --live` runs this command with --live)")
+    if c.underlying:
+        lines.append(_line("underlying", c.underlying.replace("\n", "\n" + INDENT)))
+    for note in c.notes:
+        lines.append(_line("note", note))
+    if plan.service_wide and plan.uncovered:
+        shown = ", ".join(o.operation_id for o in plan.uncovered[:12])
+        more = f" (+{len(plan.uncovered) - 12} more)" if len(plan.uncovered) > 12 else ""
+        lines.append(_line("not covered", f"{len(plan.uncovered)} of {len(plan.operations)} operations for {plan.test_type}: {shown}{more}"))
+    if plan.service_wide and len(plan.cover) > 1:
+        reach = len(plan.operations) - len(plan.uncovered)
+        lines.append(_line("whole service", f"{len(plan.cover)} executors cover the {reach} coverable operations "
+                                            "(run in this order; with --live all of them run):"))
+        for i, step in enumerate(plan.cover, 1):
+            lines.append(f"  {i}) rtpe-qa {' '.join(step.argv)}   [{step.asset.id}, {step.covers} operations]")
+    if plan.alternatives:
+        lines.append(_line("alternatives", ""))
+        for alt in plan.alternatives[:6]:
+            lines.append(f"  - {alt.asset.id} (covers {alt.covers}): rtpe-qa {' '.join(alt.argv)}")
+    if plan.unusable:
+        lines.append(_line("not usable here", ""))
+        for bad in plan.unusable[:6]:
+            lines.append(f"  - {bad.asset.id}: {bad.problem}")
+    if plan.blocked:
+        lines.append(_line("blocked scripts", "; ".join(b.id for b in plan.blocked[:6])))
+    lines += [f"  - {s}" for s in plan.suggestions]
+    return "\n".join(lines)

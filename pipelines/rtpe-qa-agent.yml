@@ -11,7 +11,21 @@ parameters:
     displayName: Test
     type: string
     default: health
-    values: [health, sweep, security, recipe, load, k6-suite, playwright, compare]
+    values: [test, health, sweep, security, recipe, load, k6-suite, k6-legacy, playwright, compare]
+  - name: TEST_SERVICE
+    displayName: Service (TEST=test)
+    type: string
+    default: evaluation
+    values: [conversion, dimension, evaluation, lookup, prontoui, uom]
+  - name: TEST_TYPE
+    displayName: Test type (TEST=test, catalog/test-types.yaml)
+    type: string
+    default: smoke
+    values: [smoke, functional, contract, e2e, load, soak, spike, stress, performance, security, ui]
+  - name: OPERATION
+    displayName: operationId (TEST=test; '-' = every operation of the service)
+    type: string
+    default: "-"
   - name: REALM
     type: string
     default: qa2
@@ -44,7 +58,7 @@ parameters:
     type: string
     default: 10m
   - name: SCENARIO
-    displayName: k6 scenario (TEST=k6-suite) or Playwright group (TEST=playwright)
+    displayName: k6 scenario (TEST=k6-suite), legacy k6 script or flow (TEST=k6-legacy) or Playwright group (TEST=playwright)
     type: string
     default: health
   - name: LIVE
@@ -94,13 +108,17 @@ stages:
           - script: |
               set -e
               COMMON="--realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) --testid $(TESTID)"
+              OP_ARG=""
+              if [ "${{ parameters.OPERATION }}" != "-" ]; then OP_ARG="--operation ${{ parameters.OPERATION }}"; fi
               case "${{ parameters.TEST }}" in
+                test)       uv run rtpe-qa test --service ${{ parameters.TEST_SERVICE }} $OP_ARG --type ${{ parameters.TEST_TYPE }} $COMMON ;;
                 health)     uv run rtpe-qa health --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) ;;
                 sweep)      uv run rtpe-qa sweep $COMMON ;;
                 security)   uv run rtpe-qa security $COMMON ;;
                 recipe)     uv run rtpe-qa recipe run ${{ parameters.RECIPE }} $COMMON ;;
                 load)       uv run rtpe-qa load --profile ${{ parameters.PROFILE }} --workload ${{ parameters.WORKLOAD }} --rate ${{ parameters.RATE }} --duration ${{ parameters.DURATION }} $COMMON ;;
                 k6-suite)   uv run rtpe-qa k6-suite ${{ parameters.SCENARIO }} $COMMON ;;
+                k6-legacy)  uv run rtpe-qa k6-legacy ${{ parameters.SCENARIO }} --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) ;;
                 playwright) uv run rtpe-qa playwright ${{ parameters.SCENARIO }} $COMMON ;;
                 compare)    uv run rtpe-qa compare --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} --baseline 26h..24h --current 2h ;;
               esac

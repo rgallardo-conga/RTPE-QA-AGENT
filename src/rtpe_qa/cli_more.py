@@ -38,6 +38,7 @@ def add_parsers(sub: Any) -> None:
     sw = sub.add_parser("sweep", help="every GET of the specs parameterized from the datasets, with contract checks")
     _target_args(sw)
     sw.add_argument("--service", action="append", help="limit to a service (repeatable)")
+    sw.add_argument("--operation", help="limit to one operationId (with --service)")
     sw.add_argument("--pause", type=float, default=0.0, help="seconds between requests")
 
     rc = sub.add_parser("recipe", help="functional / e2e scenarios from recipes/*.yaml")
@@ -62,15 +63,52 @@ def add_parsers(sub: Any) -> None:
     ld.add_argument("--allow-above-budget", action="store_true", help="exceed the capacity ceiling (you take responsibility)")
     ld.add_argument("--prom-rw", action="store_true", help="send k6 metrics to the realm's Prometheus remote write")
 
-    ks = sub.add_parser("k6-suite", help="run a scenario of the existing k6 RTPEPerformanceTestSuite with the agent's target")
-    ks.add_argument("scenario")
+    ks = sub.add_parser("k6-suite", help="run scenarios of the existing k6 RTPEPerformanceTestSuite with the agent's target")
+    ks.add_argument("scenario", nargs="+", help="one or more scenarios (catalog/executors.yaml); cleanups always run at the end")
     _target_args(ks)
+    ks.add_argument("--run-tag", help="RESOURCE_PREFIX of the data (default: a new run tag); needed to delete/read an earlier run's data")
     ks.add_argument("--env", action="append", metavar="K=V", help="extra k6 variable (repeatable), e.g. RATE=10")
 
-    pw = sub.add_parser("playwright", help="run a group of the Playwright RTPE-API-Test-Suite (verify, gateway, load, delete)")
-    pw.add_argument("group")
+    kl = sub.add_parser("k6-legacy", help="run legacy k6 scripts or flows (tools/k6) with the agent's guards; --list shows them")
+    kl.add_argument("items", nargs="*", help="script paths relative to tools/k6, or flow names (catalog/legacy-k6.yaml)")
+    kl.add_argument("--list", action="store_true", help="list the cataloged scripts, their status and the flows")
+    kl.add_argument("--realm", help="qa1, qa2 or a realm name from catalog/realms.yaml")
+    kl.add_argument("--namespace", default="PODPPS", type=str.upper, choices=("POD", "PODPPS"))
+    kl.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
+    kl.add_argument("--cloud", choices=("proscloud", "congacloud"))
+    kl.add_argument("--run-tag", help="CODE of an earlier run (to read or delete its data); default: a new run tag")
+    kl.add_argument("--env", action="append", metavar="K=V", help="tuning knob for the scripts (rate, duration, sizes)")
+    kl.add_argument("--live", action="store_true", help="really start k6 (default is a dry run)")
+
+    inv = sub.add_parser("inventory", help="static-analysis snapshot of the external suites (catalog/suite-routes.yaml)")
+    inv.add_argument("--refresh", action="store_true", help="rescan the suite folders and rewrite the snapshot")
+    inv.add_argument("--check", action="store_true", help="report what changed in the sources since the snapshot")
+
+    mx = sub.add_parser("matrix", help="endpoint x test-type matrix: which existing executors cover each operation")
+    mx.add_argument("--service")
+    mx.add_argument("--json", action="store_true", help="print the full matrix as JSON")
+    mx.add_argument("--executors", action="store_true", help="list the executors (ids for `rtpe-qa test --executor`)")
+    mx.add_argument("--write", action="store_true", help="regenerate docs/test-matrix.md and docs/test-matrix.json")
+
+    cp = sub.add_parser("components", help="component manifests (components/*.yaml): list, or --validate them")
+    cp.add_argument("--validate", action="store_true")
+
+    from .coverage import type_catalog
+
+    ts = sub.add_parser("test", help="plan (and with --live run) the best existing executor for a service/operation and test type")
+    ts.add_argument("--service", required=True, choices=("conversion", "dimension", "evaluation", "lookup", "prontoui", "uom"))
+    ts.add_argument("--operation", help="operationId (rtpe-qa ops --service <svc>); omit for the whole service")
+    ts.add_argument("--path", help="'METHOD /route' instead of --operation, e.g. 'GET /table/name/{table-name}' or a concrete path")
+    ts.add_argument("--type", required=True, choices=tuple(type_catalog()["types"]))
+    _target_args(ts)
+    ts.add_argument("--dataset", help="dataset the test must use (catalog/datasets.yaml)")
+    ts.add_argument("--run-tag", help="reuse the run tag of an earlier run")
+    ts.add_argument("--executor", help="force one executor id (rtpe-qa matrix --executors)")
+
+    pw = sub.add_parser("playwright", help="run groups of the Playwright RTPE-API-Test-Suite (verify, gateway, load, delete)")
+    pw.add_argument("group", nargs="+", help="one or more groups; load is always followed by delete (same CODE)")
     _target_args(pw)
-    pw.add_argument("--code", help="CODE of the Playwright data (default: from the run tag)")
+    pw.add_argument("--code", help="CODE of the Playwright data (default: the run tag); needed to delete an earlier run's data")
     pw.add_argument("--env", action="append", metavar="K=V")
 
     cmp_ = sub.add_parser("compare", help="degradation analysis: Prometheus baseline window vs current window")
@@ -95,7 +133,8 @@ def add_parsers(sub: Any) -> None:
     ex.add_argument("operation_id")
 
 
-COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example")
+COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
+            "k6-legacy", "inventory", "matrix", "components", "test")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
@@ -148,7 +187,120 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _compare(args, env)
     if cmd == "preflight":
         return _preflight(args, env)
+    if cmd == "k6-legacy":
+        return _k6_legacy(args, env)
+    if cmd == "inventory":
+        return _inventory(args)
+    if cmd == "matrix":
+        return _matrix(args)
+    if cmd == "components":
+        return _components(args)
+    if cmd == "test":
+        return _test(args, env)
     raise GuardError(f"Unknown command {cmd}")
+
+
+def _k6_legacy(args, env) -> int:
+    from . import executors, legacy
+
+    if args.list:
+        print(legacy.format_list())
+        return 0
+    if not args.items or not args.realm:
+        raise GuardError("Give one or more scripts or flows and --realm (or --list).")
+    names = legacy.resolve_names(args.items)
+    dataset = legacy.sequence_dataset(names)
+    target = executors.suite_target(legacy.sequence_suite(names), args.realm, namespace=args.namespace,
+                                    service_account=args.service_account, cloud=args.cloud, dataset=dataset, env=env)
+    print(target.describe())
+    print(f"dataset          : {dataset or '-'}" + (" (read-only)" if dataset else ""))
+    plan = legacy.plan(target, args.items, run_tag=args.run_tag, extra=parse_kv(args.env))
+    print()
+    print(plan.describe())
+    if not _is_live(args, env):
+        print("\nDRY_RUN: k6 was not started. Re-run with --live (key path only from PRIVATE_KEY_PATH; tokens requested at run time).")
+        return 0
+    http = Http(dry_run=False)
+    try:
+        tokens = TokenProvider(target, http, dry_run=False, env=env)
+        return legacy.run(plan, env, token_for=tokens.token)
+    finally:
+        http.close()
+
+
+def _inventory(args) -> int:
+    from . import inventory
+
+    if args.refresh:
+        print(inventory.format_summary(inventory.refresh()))
+        print("Snapshot written to catalog/suite-routes.yaml. Regenerate the matrix: rtpe-qa matrix --write")
+        return 0
+    if args.check:
+        problems = inventory.check()
+        print("\n".join(problems) if problems else "catalog/suite-routes.yaml matches the sources.")
+        return 1 if problems else 0
+    print(inventory.format_summary(inventory.snapshot()))
+    return 0
+
+
+def _matrix(args) -> int:
+    from . import coverage
+
+    if args.write:
+        if args.service:
+            raise GuardError("--write regenerates the full matrix: do not combine it with --service.")
+        for path in coverage.write_matrix():
+            print(f"written {path}")
+        return 0
+    m = coverage.build_matrix(args.service)
+    if args.json:
+        print(coverage.matrix_json(m), end="")
+        return 0
+    if args.executors:
+        for aid, a in m["assets"].items():
+            status = f"BLOCKED: {a['blocked']}" if a["blocked"] else ("cleanup" if a["role"] == "cleanup" else "")
+            print(f"{aid:<78} {','.join(a['types']) or '-':<36} {a['operations']:>3} ops  {status}")
+        return 0
+    print(coverage.format_matrix_summary(m))
+    print("\nMain gaps:")
+    for gap in m["gaps"]:
+        print(f"  - {gap}")
+    return 0
+
+
+def _components(args) -> int:
+    from . import manifests
+
+    if args.validate:
+        problems = manifests.validate()
+        print("\n".join(problems) if problems else f"{len(manifests.load_all())} component manifests are valid.")
+        return 1 if problems else 0
+    print(manifests.format_list())
+    return 0
+
+
+def _test(args, env) -> int:
+    from . import cli, planner
+
+    plan = planner.plan_test(service=args.service, test_type=args.type, realm=args.realm, operation_id=args.operation,
+                             path=args.path, namespace=args.namespace, service_account=args.service_account, cloud=args.cloud,
+                             dataset=args.dataset, run_tag=args.run_tag, executor=args.executor, env=env)
+    print(planner.format_plan(plan))
+    if plan.chosen is None:
+        return 2
+    if not _is_live(args, env):
+        print("\nDRY_RUN: nothing was sent and nothing was started. Re-run with --live to run the command above.")
+        return 0
+    steps = plan.cover if plan.service_wide else [plan.chosen]
+    for step in steps:
+        if step.account_choice and not args.service_account:
+            raise GuardError(f"{step.asset.id}: more than one service account is valid; choose one with --service-account "
+                             "before a live run.")
+    worst = 0
+    for step in steps:
+        print(f"\nRunning: rtpe-qa {' '.join(step.argv)} --live\n")
+        worst = max(worst, cli.main(step.argv + ["--live"], env))
+    return worst
 
 
 def _sweep(args, env) -> int:
@@ -165,14 +317,14 @@ def _sweep(args, env) -> int:
 
     resolver = sweep.Resolver(client.target, fetch if live else None)
     if not live:
-        planned = sweep.plan(client, resolver, args.service)
+        planned = sweep.plan(client, resolver, args.service, operation=args.operation)
         sent = [p for p in planned if p[1] is not None]
         print(f"\nDRY_RUN: nothing was sent. {len(sent)} GETs planned, {len(planned) - len(sent)} skipped.")
         for op, p, reason in planned:
             print(f"  {'GET ' + p.url if p else 'skip':<110} {op.key}" + (f"  ({reason})" if reason else ""))
         print("\nRe-run with --live to send them (read-only).")
         return 0
-    results = sweep.run(client, resolver, args.service, pause_s=args.pause)
+    results = sweep.run(client, resolver, args.service, pause_s=args.pause, operation=args.operation)
     client.http.close()
     text = sweep.summarize(results)
     print(text)
@@ -274,43 +426,70 @@ def _suite(args, env) -> int:
     from . import executors
 
     if args.cmd == "k6-suite":
-        sc = catalog.load("executors")["k6_modern_runner"]["scenarios"].get(args.scenario) or {}
-        suite = sc.get("suite") or ("smoke" if args.scenario.startswith("smoke") else "health" if not sc.get("writes") else "functional")
+        if args.run_tag is not None:
+            DataGuard(args.run_tag)  # validates the format
+        steps, cleanups = executors.k6_sequence(args.scenario, run_tag=args.run_tag)
+        order = ("heavy", "performance", "functional", "smoke", "health")
+        suites = {executors.k6_scenario_suite(s) for s in steps + cleanups}
+        suite = next(s for s in order if s in suites)
     else:
-        writes = catalog.load("executors")["playwright_runner"]["writes"].get(args.group)
-        suite = "e2e" if writes else "smoke"
-    pool = catalog.load("service-accounts")["ec_pool"]["members"]
-    accounts = catalog.load("service-accounts")["service_accounts"]
-    if args.service_account and any(args.service_account in (n, accounts[n]["id"]) for n in pool):
-        suite = "heavy"  # EC accounts are selected through the heavy suite (qa2 only)
-    target = None
-    tried = [suite] + ([s for s in ("customer_like", "e2e", "functional", "smoke") if s != suite] if args.service_account and suite != "heavy" else [])
-    last: Exception | None = None
-    for candidate in tried:  # an explicitly chosen account is accepted through the suite its purpose allows
-        try:
-            target = resolve_target(args.realm, suite=candidate, namespace=args.namespace, service_account=args.service_account,
+        pw_steps, pw_cleanups, pw_notes = executors.playwright_sequence(args.group, code=args.code)
+        writes = catalog.load("executors")["playwright_runner"]["writes"]
+        suite = "e2e" if any(writes[g] for g in pw_steps + pw_cleanups) else "smoke"
+    target = executors.suite_target(suite, args.realm, namespace=args.namespace, service_account=args.service_account,
                                     cloud=args.cloud, env=env)
-            break
-        except GuardError as exc:
-            last = exc
-    if target is None:
-        raise last or GuardError("No valid target.")
     live = _is_live(args, env)
     print(target.describe())
-    if args.cmd == "k6-suite":
-        plan = executors.k6_suite_plan(target, args.scenario, live=live, extra=parse_kv(args.env))
-    else:
-        tag = new_run_tag()
-        plan = executors.playwright_plan(target, args.group, code=args.code or f"Q{tag[-4:]}", extra=parse_kv(args.env))
-    print()
-    print(plan.describe())
+    if args.cmd == "playwright":
+        code = args.code or new_run_tag()
+        extra = parse_kv(args.env)
+        plans = [executors.playwright_plan(target, g, code=code, extra=extra) for g in pw_steps]
+        cleanup_plans = [executors.playwright_plan(target, g, code=code, extra=extra) for g in pw_cleanups]
+        print(f"CODE (run tag)   : {code}" + (" (given)" if args.code else " (new)"))
+        for i, plan in enumerate(plans, 1):
+            print(f"\nstep {i}: {pw_steps[i - 1]}\n{plan.describe()}")
+        for i, plan in enumerate(cleanup_plans, 1):
+            print(f"\ncleanup {i}: {pw_cleanups[i - 1]} (always runs, after the steps)\n{plan.describe()}")
+        for note in pw_notes:
+            print(f"  note: {note}")
+        if not live:
+            print("\nDRY_RUN: not started. Re-run with --live.")
+            return 0
+        worst = 0
+        try:
+            for plan in plans:
+                code_ = executors.run(plan, env)
+                worst = max(worst, code_)
+                if code_ != 0:
+                    break
+        finally:
+            for plan in cleanup_plans:
+                worst = max(worst, executors.run(plan, env))
+        return worst
+    extra = parse_kv(args.env)
+    tag, plans, cleanup_plans = executors.k6_plans(target, steps, cleanups, live=live, extra=extra, run_tag=args.run_tag)
+    if tag:
+        print(f"run tag          : {tag}" + (" (reused)" if args.run_tag else " (new; RESOURCE_PREFIX of the data this run creates)"))
+    for i, plan in enumerate(plans, 1):
+        print(f"\nstep {i}: {steps[i - 1]}\n{plan.describe()}")
+    for i, plan in enumerate(cleanup_plans, 1):
+        print(f"\ncleanup {i}: {cleanups[i - 1]} (always runs, after the steps)\n{plan.describe()}")
     if not live:
-        note = " (k6 runs its own DRY_RUN rehearsal with DRY_RUN=true)" if args.cmd == "k6-suite" else ""
-        print(f"\nDRY_RUN: not started{note}. Re-run with --live.")
-        if args.cmd == "k6-suite":
-            return executors.run(plan, env) if env.get("PRIVATE_KEY_PATH") and _has(plan) else 0
+        print("\nDRY_RUN: not started (k6 runs its own DRY_RUN rehearsal with DRY_RUN=true). Re-run with --live.")
+        if env.get("PRIVATE_KEY_PATH") and all(_has(p) for p in plans + cleanup_plans):
+            return max(executors.run(p, env) for p in plans + cleanup_plans)
         return 0
-    return executors.run(plan, env)
+    worst = 0
+    try:
+        for plan in plans:
+            code = executors.run(plan, env)
+            worst = max(worst, code)
+            if code != 0:
+                break
+    finally:
+        for plan in cleanup_plans:
+            worst = max(worst, executors.run(plan, env))
+    return worst
 
 
 def _has(plan) -> bool:

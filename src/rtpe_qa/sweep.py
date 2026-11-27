@@ -142,12 +142,13 @@ def known_issue(target: Target, service: str, path: str) -> str | None:
     return None
 
 
-def plan(client: GenericClient, resolver: Resolver, services: list[str] | None = None) -> list[tuple[openapi.Operation, Any, str]]:
-    """[(op, PlannedCall | None, reason)] for every GET of the selected services."""
+def plan(client: GenericClient, resolver: Resolver, services: list[str] | None = None,
+         operation: str | None = None) -> list[tuple[openapi.Operation, Any, str]]:
+    """[(op, PlannedCall | None, reason)] for every GET of the selected services (or one operationId)."""
     out = []
     skips = _skips()
     for op in openapi.load_operations():
-        if op.method != "GET" or (services and op.service not in services):
+        if op.method != "GET" or (services and op.service not in services) or (operation and op.operation_id != operation):
             continue
         if (op.service, op.operation_id) in skips:
             out.append((op, None, f"skip: {skips[(op.service, op.operation_id)]}"))
@@ -161,9 +162,10 @@ def plan(client: GenericClient, resolver: Resolver, services: list[str] | None =
     return out
 
 
-def run(client: GenericClient, resolver: Resolver, services: list[str] | None = None, pause_s: float = 0.0) -> list[SweepResult]:
+def run(client: GenericClient, resolver: Resolver, services: list[str] | None = None, pause_s: float = 0.0,
+        operation: str | None = None) -> list[SweepResult]:
     results: list[SweepResult] = []
-    for op, planned, reason in plan(client, resolver, services):
+    for op, planned, reason in plan(client, resolver, services, operation):
         if planned is None:
             results.append(SweepResult(op, None, None, 0.0, "skipped", reason))
             continue

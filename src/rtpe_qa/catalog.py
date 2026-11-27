@@ -27,6 +27,9 @@ CATALOG_FILES = (
     "sweep",
     "load-profiles",
     "security",
+    "test-types",
+    "legacy-k6",
+    "suite-routes",
 )
 
 
