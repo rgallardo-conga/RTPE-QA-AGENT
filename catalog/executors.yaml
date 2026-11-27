@@ -1,0 +1,93 @@
+# Existing test assets the agent reuses. Paths are on the user's computer.
+
+k6_modern:
+  path: C:\Projects\Projects\tools\testing\RTPEPerformanceTestSuite\k6
+  notes: "DRY_RUN=true default; PRIVATE_KEY_PATH has no default; PROFILE=smoke|high|heavy (default high); node --test for unit tests."
+  scenarios:
+    read_only_health_check: scenarios/read-only/service-health-check.js   # 22 GETs, 6 services, safe anywhere
+    smoke: scenarios/smoke/smoke-test.js                                  # creates and deletes its own fixture
+    smoke_cleanup: scenarios/smoke/delete-smoke-data.js
+    high: [scenarios/high/create-rtpe-data.js, scenarios/high/evaluate-price-items.js, scenarios/high/get-rtpe-data.js, scenarios/high/delete-rtpe-data.js]
+    heavy: [scenarios/heavy/create-rtpe-data.js, scenarios/heavy/evaluate-price-items.js, scenarios/heavy/delete-rtpe-data.js]
+  specs: C:\Projects\Projects\tools\testing\RTPEPerformanceTestSuite\api-documentation   # newest copy; use as source of truth
+
+k6_legacy:
+  path: C:\Projects\Projects\tools\k6
+  folders:
+    RTPE: create/delete/evaluate data for the full flow
+    RTPE-E2E: e2e variants
+    UOM-E2E: UoM data and conversion e2e
+    conversion/bridge-currency-conversions: direct vs bridge conversions, evaluation
+    conversion/unit: unit category and unit CRUD tests
+    dimension: dimension-nodes-search
+    evaluation: evaluate-price-items, large-batch-size, rtpe-300, guidance/scoring integration
+    evaluation/event-based-cache-eviction: rename dim/nodes/lookup, update lookup items
+    lookup: retrieve-lookups
+    uom: load-uoms, load-product-uoms
+  notes: "auth.js is copied per folder. Candidate for consolidation into the modern suite."
+
+playwright_api:
+  path: C:\Projects\Projects\tools\playwright\RTPE-API-Test-Suite
+  notes: "Realm/service-account guard in tests/api/helpers/env.ts. CI needs PRIVATE_KEY (secret). Do not rely on the hard-coded local PEM path."
+  specs: tests/api/e2e/*.spec.ts   # load-*, verify-*, delete-*, rtpe-*-gateway
+
+ado_pipelines:
+  repo_path: C:\Projects\Projects\pronto-azure-devops\azure-devops\pipelines\load-testing\qa2usc
+  organization_project: https://dev.azure.com/prosinc/RtpeDevops
+  common_parameters: [CLOUD, REALM, NAMESPACE, SERVICE_ACCOUNT_ID, DURATION, RATE_DIM, RATE_LOOKUP, RATE_CONV, RATE_EVAL, BATCH_SIZE_CONV, BATCH_SIZE_EVAL, NOTIFY_FAILURE]
+  observability_env: {PROMETHEUS_RW_URL: "https://prometheus.<REALM>.<CLOUD>.com/api/v1/write"}
+  duplication_note: "Most pipelines have a '-conga' twin; the CLOUD parameter makes the twin unnecessary."
+  folders: [RTPE, evaluation, dimension, conversion, lookups, bridge-currency-conversion, event-based-cache-eviction, performance/smoke, performance/high, performance/heavy, performance/read-only, pronto-api, uom-service]
+
+observability: "see catalog/observability.yaml"
+
+# Scripts that delete, rename or modify data. Never point them at a cataloged dataset (catalog/datasets.yaml
+# protection). Allowed only with a CODE / name that carries the current run tag, in a safe realm.
+destructive_scripts:
+  bulk_never:     # wipe whole collections: never run against a tenant that holds datasets
+    - tools/k6/conversion/bridge-currency-conversions/delete-all-currencies.js
+  by_code_only:   # delete what a CODE created: pass CODE=<run tag> only
+    - RTPEPerformanceTestSuite/k6/scenarios/high/delete-rtpe-data.js
+    - RTPEPerformanceTestSuite/k6/scenarios/heavy/delete-rtpe-data.js
+    - RTPEPerformanceTestSuite/k6/scenarios/smoke/delete-smoke-data.js
+    - tools/k6/RTPE/delete-*-data.js
+    - tools/k6/RTPE-E2E/delete-rtpe-data.js
+    - tools/k6/UOM-E2E/delete-uom-data-no.js
+    - tools/k6/conversion/unit/deleteTest.js
+    - tools/playwright/RTPE-API-Test-Suite/tests/api/e2e/delete-*.spec.ts
+  modifies_existing_data:   # rename/update objects in place: only on objects this run created
+    - tools/k6/evaluation/event-based-cache-eviction/rename-*.js
+    - tools/k6/evaluation/event-based-cache-eviction/update-lookup-items.js
+    - tools/k6/evaluation/event-based-cache-eviction/Dimension/rename-*.js
+    - tools/k6/evaluation/event-based-cache-eviction/Dimension/delete-*.js
+
+# How the agent drives the existing suites (rtpe_qa.executors). Verified against the sources 2026-11-19:
+# k6 config/environments.js reads CLOUD (pros|conga), REALM|REGION (staging for both qa1s1 and staging),
+# NAMESPACE, TENANT_ID, TENANT_ENVIRONMENT_ID, SERVICE_ACCOUNT_ID, PRIVATE_KEY_PATH, DRY_RUN, PROFILE.
+# Playwright tests/api/helpers/env.ts reads CLOUD (proscloud|congacloud), REALM (staging|qa1s1), SA_ID,
+# NAMESPACE, CODE, PRIVATE_KEY (PEM content; CI) and only allows STAGING_EC/QA1_EC/smoke accounts.
+k6_modern_runner:
+  cloud_value: {proscloud: pros, congacloud: conga}
+  region_value: {staging: staging, qa1s1: staging, us0s1: us1-preview, eu0s1: eu1-preview, us1s1: us1, eu1s1: eu1, au1s1: au1}
+  forbidden_env: [ALLOW_HOST_OVERRIDE, LOGIN_HOST_OVERRIDE, REALM_FRAGMENT_OVERRIDE, SERVICE_HOST_TEMPLATE_OVERRIDE, PRIVATE_KEY_PATH, DRY_RUN]
+  scenarios:
+    health:          {file: scenarios/read-only/service-health-check.js, writes: false}
+    get-data:        {file: scenarios/high/get-rtpe-data.js, writes: false}
+    smoke:           {file: scenarios/smoke/smoke-test.js, writes: true, own_data: true}
+    smoke-cleanup:   {file: scenarios/smoke/delete-smoke-data.js, writes: true, own_data: true}
+    high-create:     {file: scenarios/high/create-rtpe-data.js, writes: true, own_data: true, suite: performance}
+    high-evaluate:   {file: scenarios/high/evaluate-price-items.js, writes: false, suite: performance}
+    high-delete:     {file: scenarios/high/delete-rtpe-data.js, writes: true, own_data: true, suite: performance}
+    heavy-create:    {file: scenarios/heavy/create-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}}
+    heavy-evaluate:  {file: scenarios/heavy/evaluate-price-items.js, writes: false, suite: heavy, env: {PROFILE: heavy}}
+    heavy-delete:    {file: scenarios/heavy/delete-rtpe-data.js, writes: true, own_data: true, suite: heavy, env: {PROFILE: heavy}}
+
+playwright_runner:
+  accounts_by_realm: {staging: [rtpe-ec, smoke-test], qa1s1: [company-p, smoke-test]}   # env.ts REALM_RULES
+  forbidden_env: [PRIVATE_KEY]
+  groups:
+    verify:  "tests/api/e2e/verify-*.spec.ts"
+    gateway: "tests/api/e2e/rtpe-*-gateway.spec.ts"
+    load:    "tests/api/e2e/load-*.spec.ts"
+    delete:  "tests/api/e2e/delete-*.spec.ts"
+  writes: {verify: false, gateway: false, load: true, delete: true}

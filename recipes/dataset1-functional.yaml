@@ -1,0 +1,63 @@
+name: dataset1-functional
+description: >
+  Read-only functional checks on Dataset1 (DIM1..5, LOOKUP1..5, PM1..5): metadata, nodes, lookup records and
+  evaluation values for node 7 (PMn = 7 x n without conversion). Changes no data.
+suite: functional
+dataset: dataset1
+writes: false
+steps:
+  - id: dimension_levels
+    call: dimension.getDimensionMetadata_1
+    path: {dimName: DIM1}
+    expect: {status: [200], json: [{path: "aspects[name=LEVEL5].name", equals: LEVEL5}, {path: name, equals: DIM1}]}
+  - id: node_level5
+    call: dimension.getNodeMetadata_9
+    path: {dimName: "DIM${d}", aspectName: LEVEL5, nodeName: "7"}
+    for_each: {d: [1, 2, 3, 4, 5]}
+    expect: {status: [200], json: [{path: name, equals: "7"}]}
+  - id: lookup_metadata
+    call: lookup.getTableMetadataByName
+    path: {table-name: "LOOKUP${n}"}
+    for_each: {n: [1, 2, 3, 4, 5]}
+    expect: {status: [200], json: [{path: "columns[name=col1].dataType", equals: DECIMAL}]}
+  - id: lookup_record
+    call: lookup.retrieveRecord_2
+    path: {table-name: LOOKUP1, columnSpec: "data;col1;col2;col3", scope: "nameKey;DIM1=7;DIM2=7;DIM3=7;DIM4=7;DIM5=7"}
+    expect: {status: [200]}
+  - id: method_exists
+    call: evaluation.getByName
+    path: {method-name: "PM${n}"}
+    for_each: {n: [1, 2, 3, 4, 5]}
+    expect: {status: [200], json: [{path: name, contains: PM}]}
+  - id: pm1
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: PM1, values: values}
+    body: &node7 {batchItems: [{key: [{dimName: DIM1, nodeName: 7}, {dimName: DIM2, nodeName: 7}, {dimName: DIM3, nodeName: 7}, {dimName: DIM4, nodeName: 7}, {dimName: DIM5, nodeName: 7}]}]}
+    expect: {status: [200], max_ms: 5000, json: [{path: "itemResults[0].elements[-1].value", equals: 7}]}
+  - id: pm3
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: PM3, values: values}
+    body: *node7
+    expect: {status: [200], max_ms: 5000, json: [{path: "itemResults[0].elements[-1].value", equals: 21}]}
+  - id: pm5
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: PM5, values: values}
+    body: *node7
+    expect: {status: [200], max_ms: 5000, json: [{path: "itemResults[0].elements[-1].value", equals: 35}]}
+  - id: pm5_v2
+    call: evaluation.getValuesV2
+    path: {method-reference-type: name, method-reference: PM5, values: values}
+    body: *node7
+    expect: {status: [200], max_ms: 5000}
+  - id: currency
+    call: conversion.currencyOne
+    path: {id: CUR1}
+    expect: {status: [200], json: [{path: id, equals: CUR1}]}
+  - id: bff_dimension
+    call: prontoui.retrieveDimensionByName
+    path: {dimensionName: DIM1}
+    expect: {status: [200]}
+  - id: bff_lookup
+    call: prontoui.getLookupByName
+    path: {table-name: LOOKUP1}
+    expect: {status: [200]}

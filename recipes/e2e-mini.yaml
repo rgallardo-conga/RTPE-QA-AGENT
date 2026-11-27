@@ -1,0 +1,115 @@
+name: e2e-mini
+description: >
+  Own mini dataset across the 4 RTPE services: currency, dimension (1 level, 3 nodes), lookup table with 3
+  records, pricing method reading the lookup; evaluate and check the values; read back; delete everything.
+  All names carry the run tag. Mirrors the payloads of RTPEPerformanceTestSuite/k6/services/*.js.
+suite: e2e
+writes: true
+vars:
+  D: "${tag}_D"
+  L: "${tag}_L"
+  PM: "${tag}_PM"
+  C: "${tag}_C"
+steps:
+  - id: create_currency
+    call: conversion.upsertCurrencyOne
+    body: {id: "${C}", precision: {numerator: 1, denominator: 1}, rounding: {mode: HALF_UP},
+           label: {locale: en-US, value: "${C}"}, symbol: {locale: en-US, left: "$", right: ""}, source: default}
+    expect: {status: [200, 201]}
+    cleanup: {call: conversion.deleteCurrency, path: {id: "${C}"}, expect: {status: [200, 204, 404]}}
+
+  - id: create_dimension
+    call: dimension.createDimension
+    body: {name: "${D}", defaultLocale: en, labels: [{locale: en, value: "${D}"}]}
+    expect: {status: [201]}
+    capture: {dim_id: id}
+    cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}"}, expect: {status: [204, 404]}}
+
+  - id: create_level
+    call: dimension.createAspect_1
+    path: {dimName: "${D}"}
+    body: {name: LEVEL1, labels: [{locale: en, value: LEVEL1}]}
+    expect: {status: [201]}
+
+  - id: create_nodes
+    call: dimension.createDimensionNodesBatch_4
+    path: {dimName: "${D}", aspectName: LEVEL1}
+    body:
+      nodes:
+        - {name: "1", labels: [{locale: en, value: "1"}], ancestors: []}
+        - {name: "2", labels: [{locale: en, value: "2"}], ancestors: []}
+        - {name: "3", labels: [{locale: en, value: "3"}], ancestors: []}
+    expect: {status: [200]}
+
+  - id: read_node
+    call: dimension.getNodeMetadata_9
+    path: {dimName: "${D}", aspectName: LEVEL1, nodeName: "2"}
+    expect: {status: [200], json: [{path: name, equals: "2"}]}
+    retry: {attempts: 10, delay_s: 2}
+
+  - id: create_lookup
+    call: lookup.createTableMetadata
+    body:
+      name: "${L}"
+      columns: [{name: col1, dataType: DECIMAL, required: "true"}]
+      accessSequence: [{accessLevel: [{dimName: "${D}", aspectName: LEVEL1}]}]
+    expect: {status: [201]}
+    capture: {table_id: id}
+    cleanup: {call: lookup.deleteTableMetadataByName, path: {table-name: "${L}"}, expect: {status: [204, 404]}}
+
+  - id: load_records
+    call: lookup.upsertMultipleScopeBatchRecords
+    path: {table-id: "${table_id}", columnSpec: data}
+    body:
+      batch:
+        - key: [{dimName: "${D}", nodeName: "1"}]
+          records: [{start: "2025-01-01T00:00:00", end: "2035-01-01T00:00:00",
+                     values: [{name: col1, value: "10", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]
+        - key: [{dimName: "${D}", nodeName: "2"}]
+          records: [{start: "2025-01-01T00:00:00", end: "2035-01-01T00:00:00",
+                     values: [{name: col1, value: "20", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]
+        - key: [{dimName: "${D}", nodeName: "3"}]
+          records: [{start: "2025-01-01T00:00:00", end: "2035-01-01T00:00:00",
+                     values: [{name: col1, value: "30", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]
+    expect: {status: [200]}
+
+  - id: read_record
+    call: lookup.retrieveRecord_2
+    path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=2"}
+    expect: {status: [200]}
+    retry: {attempts: 15, delay_s: 2}
+
+  - id: create_method
+    call: evaluation.add
+    body:
+      name: "${PM}"
+      effectiveStart: "2025-01-01"
+      effectiveEnd: "2035-12-31"
+      description: "rtpe-qa-agent e2e-mini ${tag}"
+      elements:
+        - {name: Element1, type: DECIMAL, internal: false,
+           formula: "LOOKUP_RESULT(LOOKUP(SEARCH,\"${L}\",CURRDATE(\"CST\")),DECIMAL_COLUMN,\"col1\")"}
+    expect: {status: [201]}
+    cleanup: {call: evaluation.deleteByName, path: {method-name: "${PM}"}, expect: {status: [204, 404]}}
+
+  - id: evaluate
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: "${PM}", values: values}
+    body:
+      batchItems:
+        - key: [{dimName: "${D}", nodeName: "1"}]
+        - key: [{dimName: "${D}", nodeName: "2"}]
+        - key: [{dimName: "${D}", nodeName: "3"}]
+    expect:
+      status: [200]
+      json:
+        - {path: "itemResults[0].elements[-1].value", equals: "10"}
+        - {path: "itemResults[1].elements[-1].value", equals: "20"}
+        - {path: "itemResults[2].elements[-1].value", equals: "30"}
+    retry: {attempts: 15, delay_s: 2}
+
+  - id: evaluate_v2
+    call: evaluation.getValuesV2
+    path: {method-reference-type: name, method-reference: "${PM}", values: values}
+    body: {batchItems: [{key: [{dimName: "${D}", nodeName: "3"}]}]}
+    expect: {status: [200]}

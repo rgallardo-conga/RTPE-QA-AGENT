@@ -1,0 +1,402 @@
+# Resources and last-month load of the RTPE services per realm, plus an estimated load budget.
+# Source: Prometheus of each realm, read-only queries from the built-in browser on 2026-11-19.
+#   qa2 = staging via grafana.proscloud.com (datasource PrometheusAKSQA2); others = prometheus.<realm>.congacloud.com
+# Window: last 30 days (2026-10-20 .. 2026-11-19), 1 h resolution.
+#
+# Units: cpu in cores, memory in GiB. cpu_req/cpu_lim/mem_req_gib/mem_lim_gib are PER POD.
+# cpu_*/mem_* usage values are the SUM over all pods of the deployment. rps = requests/s (jetty requests_count).
+# p99_s = average over the month of the p99 latency in seconds. r5xx_rps = 5xx responses/s. throttle = CFS ratio.
+# cpu_lim 'none' or missing = no CPU limit (pods can burst). Namespaces: pod/pods1 = POD, podpps/podppss1 = PODPPS.
+#
+# CAUTION: in qa1/qa2 the last month includes our own perf tests, so *_max values are mostly test traffic.
+# CAUTION: preview and prod are smoke-only for the agent (target.py); their budget is informative, never a permission.
+#
+# Budget model (derived): capacity_cores = replicas * per-pod CPU limit (per-pod request when there is no limit) usable_cores   = 0.70 * capacity_cores           (keep pods under 70 % CPU) headroom_cores = usable_cores - cpu_p95          (what the last month's busy hour already uses) cores_per_rps  = max(cpu_avg/rps_avg, cpu_max/rps_max) when the traffic is large enough to measure est_extra_rps  = headroom_cores / cores_per_rps ceiling_rps    = min(est_extra_rps, 2 * observed max rps)   (first exploration never doubles the peak) start_rps      = max(1, rps_p95) rounded; ramp x1.5 per stage until the gates break or the ceiling is hit
+
+collected: 2026-11-19
+window_days: 30
+gates_during_load: see catalog/observability.yaml default_gates (p99 <= 1.2x baseline, 5xx <= 0.1 %, throttling <= 5 %, no OOM/restarts)
+
+realms:
+  staging:
+    alias: qa2
+    cloud: proscloud
+    tier: safe
+    redis_cluster_replicas: {'podpps/redis-cluster': 6}
+    autoscalers_max_replicas: {'keda-hpa-devops-metrics-scaledobject/podpps': 3}
+    nodes_hosting_rtpe: {'count': 16, 'cpu_allocatable': 338.96, 'mem_allocatable_gib': 2687.231, 'cpu_requested_all_ns': 346.761, 'cpu_used_avg30d': 10.881}
+    scheduling_headroom_cores: -7.8   # no free CPU requests on the nodes: autoscaling or extra pods cannot be scheduled, load must fit the current pods
+    services:
+      cache-broker-service/pod:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 2, mem_lim_gib: 2, cpu_avg: 0.007, cpu_p95: 0.008, cpu_max: 0.012, mem_avg_gib: 0.554, mem_max_gib: 1.548, throttle: 0, rps_avg: 0, rps_p95: 0, rps_max: 0, p99_s: 0.065, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.79, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      cache-broker-service/podpps:
+        namespace_kind: PODPPS
+        observed: {replicas: 3, cpu_req: 4, cpu_lim: 4, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.02, cpu_p95: 0.012, cpu_max: 2.587, mem_avg_gib: 3.574, mem_max_gib: 4.081, throttle: 0, rps_avg: 10.723, rps_p95: 0.178, rps_max: 3310.593, p99_s: 0.005, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.39, cores_per_rps: 0.0019, est_extra_rps: 4497.2, ceiling_rps: 4497.2, start_rps: 1}
+      conversion-service/pod:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 2, mem_req_gib: 1, mem_lim_gib: 1, cpu_avg: 0.014, cpu_p95: 0.015, cpu_max: 0.02, mem_avg_gib: 1.315, mem_max_gib: 1.679, throttle: 0, rps_avg: 0.003, rps_p95: 0.008, rps_max: 0.45, p99_s: 0.003, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.78, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      conversion-service/podpps:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 1, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.015, cpu_p95: 0.016, cpu_max: 0.065, mem_avg_gib: 1.324, mem_max_gib: 1.966, throttle: 0, rps_avg: 0.118, rps_p95: 0.33, rps_max: 39.588, p99_s: 0.093, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 2, usable_cores_70pct: 1.4, headroom_cores: 1.38, cores_per_rps: 0.0016, est_extra_rps: 842.9, ceiling_rps: 79.2, start_rps: 1}
+      dimension-service/pod:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 8, mem_lim_gib: 8, cpu_avg: 0.429, cpu_p95: 0.444, cpu_max: 1.064, mem_avg_gib: 1.413, mem_max_gib: 1.872, throttle: 0, rps_avg: 0.033, rps_p95: 0.013, rps_max: 4.471, p99_s: 0.005, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.56, cores_per_rps: 0.238, est_extra_rps: 27.5, ceiling_rps: 8.9, start_rps: 1}
+      dimension-service/podpps:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2.5, cpu_lim: 5, mem_req_gib: 3, mem_lim_gib: 3, cpu_avg: 0.446, cpu_p95: 0.445, cpu_max: 3.683, mem_avg_gib: 1.578, mem_max_gib: 2.592, throttle: 0, rps_avg: 0.466, rps_p95: 0.623, rps_max: 123.322, p99_s: 0.142, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.55, cores_per_rps: 0.0299, est_extra_rps: 219.5, ceiling_rps: 219.5, start_rps: 1}
+      evaluation-service/pod:
+        namespace_kind: POD
+        observed: {replicas: 3, cpu_req: 6, cpu_lim: 6, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.039, cpu_p95: 0.048, cpu_max: 0.081, mem_avg_gib: 3.056, mem_max_gib: 3.605, throttle: 0, rps_avg: 0.604, rps_p95: 0.608, rps_max: 0.96, p99_s: 0.004, r5xx_rps: 0, restarts_30d: 9}
+        budget: {capacity_cores: 18, usable_cores_70pct: 12.6, headroom_cores: 12.55, cores_per_rps: 0.0844, est_extra_rps: 148.8, ceiling_rps: 1.9, start_rps: 1}
+      evaluation-service/podpps:
+        namespace_kind: PODPPS
+        observed: {replicas: 6, cpu_req: 18, cpu_lim: 18, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 1.621, cpu_p95: 0.201, cpu_max: 50.126, mem_avg_gib: 50.1, mem_max_gib: 63.93, throttle: 0, rps_avg: 5.219, rps_p95: 29.019, rps_max: 70.688, p99_s: 0.056, r5xx_rps: 0, restarts_30d: 19}
+        budget: {capacity_cores: 108, usable_cores_70pct: 75.6, headroom_cores: 75.4, cores_per_rps: 0.7091, est_extra_rps: 106.3, ceiling_rps: 106.3, start_rps: 29}
+      lookup-service/pod:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.035, cpu_p95: 0.037, cpu_max: 0.04, mem_avg_gib: 1.294, mem_max_gib: 1.357, throttle: 0, rps_avg: 0.404, rps_p95: 0.408, rps_max: 1.033, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.96, cores_per_rps: 0.0387, est_extra_rps: 179.8, ceiling_rps: 2.1, start_rps: 1}
+      lookup-service/podpps:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.037, cpu_p95: 0.02, cpu_max: 4.505, mem_avg_gib: 2.967, mem_max_gib: 3.671, throttle: 0, rps_avg: 0.646, rps_p95: 0.617, rps_max: 8.408, p99_s: 0.053, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.98, cores_per_rps: 0.5358, est_extra_rps: 13.0, ceiling_rps: 13.0, start_rps: 1}
+      pronto-ui-service/podpps:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 2, mem_req_gib: 2, mem_lim_gib: 2, cpu_avg: 0.002, cpu_p95: 0.002, cpu_max: 0.003, mem_avg_gib: 0.602, mem_max_gib: 0.616, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.8, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      redis-cluster/podpps:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 2, cpu_lim: 2, mem_req_gib: 12, mem_lim_gib: 12, cpu_avg: 0.322, cpu_p95: 0.343, cpu_max: 0.748, mem_avg_gib: 1.819, mem_max_gib: 2.691, throttle: 0, restarts_30d: 2}
+      redis-exporter/podpps:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 0.1, cpu_lim: 0.1, mem_req_gib: 0.5, mem_lim_gib: 0.5, cpu_avg: 0.026, cpu_p95: 0.028, cpu_max: 0.029, mem_avg_gib: 0.113, mem_max_gib: 0.124, throttle: 0.735, restarts_30d: 2}
+      uom-management-service/podpps:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 4, cpu_lim: 4, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.038, cpu_p95: 0.048, cpu_max: 3.698, mem_avg_gib: 2.05, mem_max_gib: 6.325, throttle: 0, rps_avg: 1.513, rps_p95: 0, rps_max: 893.155, p99_s: 0.089, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 8, usable_cores_70pct: 5.6, headroom_cores: 5.55, cores_per_rps: 0.0251, est_extra_rps: 221.1, ceiling_rps: 221.1, start_rps: 1}
+  qa1s1:
+    alias: qa1
+    cloud: congacloud
+    tier: safe
+    redis_cluster_replicas: {'podppss1/redis-cluster': 6}
+    autoscalers_max_replicas: {'keda-hpa-usfd-evaluation-service-scaledobject/podppss1': 16}
+    nodes_hosting_rtpe: {'count': 9, 'cpu_allocatable': 284.22, 'mem_allocatable_gib': 2253.31, 'cpu_requested_all_ns': 258.18, 'cpu_used_avg30d': 36.341}
+    scheduling_headroom_cores: 26.0   # about 26.0 cores of CPU requests are still free on these nodes
+    services:
+      cache-broker-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 3, cpu_req: 6, cpu_lim: 6, mem_req_gib: 16, mem_lim_gib: 16, cpu_avg: 0.261, cpu_p95: 1.536, cpu_max: 17.568, mem_avg_gib: 7.444, mem_max_gib: 21.997, throttle: 0.007, restarts_30d: 37}
+        budget: {capacity_cores: 18, usable_cores_70pct: 12.6, headroom_cores: 11.06, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      cache-broker-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 2, mem_lim_gib: 2, cpu_avg: 0.007, cpu_p95: 0.008, cpu_max: 0.845, mem_avg_gib: 0.487, mem_max_gib: 1.418, throttle: 0, restarts_30d: 25}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.79, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      conversion-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.015, cpu_p95: 0.016, cpu_max: 0.569, mem_avg_gib: 1.423, mem_max_gib: 1.812, throttle: 0, rps_avg: 0.135, rps_p95: 0.339, rps_max: 54.629, p99_s: 0.039, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.78, cores_per_rps: 0.0104, est_extra_rps: 267.3, ceiling_rps: 109.3, start_rps: 1}
+      conversion-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 2, mem_req_gib: 1, mem_lim_gib: 1, cpu_avg: 0.013, cpu_p95: 0.015, cpu_max: 0.019, mem_avg_gib: 0.915, mem_max_gib: 1.446, throttle: 0, rps_avg: 0.001, rps_p95: 0.008, rps_max: 0.025, p99_s: 0.002, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.78, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      dimension-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2.5, cpu_lim: 5, mem_req_gib: 3, mem_lim_gib: 3, cpu_avg: 0.458, cpu_p95: 0.575, cpu_max: 0.84, mem_avg_gib: 1.945, mem_max_gib: 3.35, throttle: 0, rps_avg: 1.347, rps_p95: 6.228, rps_max: 100.017, p99_s: 0.144, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.42, cores_per_rps: 0.34, est_extra_rps: 18.9, ceiling_rps: 18.9, start_rps: 6}
+      dimension-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 8, mem_lim_gib: 8, cpu_avg: 0.427, cpu_p95: 0.497, cpu_max: 0.591, mem_avg_gib: 1.512, mem_max_gib: 2.131, throttle: 0, rps_avg: 0.004, rps_p95: 0.004, rps_max: 0.158, p99_s: 0.002, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.5, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      evaluation-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 6, cpu_req: 18, cpu_lim: 18, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 0.597, cpu_p95: 2.806, cpu_max: 49.284, mem_avg_gib: 41.512, mem_max_gib: 523.454, throttle: 0, rps_avg: 5.198, rps_p95: 23.491, rps_max: 156.708, p99_s: 0.3, r5xx_rps: 0.021, restarts_30d: 1084}
+        budget: {capacity_cores: 108, usable_cores_70pct: 75.6, headroom_cores: 72.79, cores_per_rps: 0.3145, est_extra_rps: 231.5, ceiling_rps: 231.5, start_rps: 23}
+      evaluation-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 3, cpu_req: 6, cpu_lim: 6, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.044, cpu_p95: 0.066, cpu_max: 1.193, mem_avg_gib: 2.508, mem_max_gib: 9.261, throttle: 0, rps_avg: 0.687, rps_p95: 0.604, rps_max: 23.092, p99_s: 0.004, r5xx_rps: 0, restarts_30d: 24}
+        budget: {capacity_cores: 18, usable_cores_70pct: 12.6, headroom_cores: 12.53, cores_per_rps: 0.064, est_extra_rps: 195.7, ceiling_rps: 46.2, start_rps: 1}
+      lookup-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.122, cpu_p95: 0.055, cpu_max: 3.107, mem_avg_gib: 4.744, mem_max_gib: 6.401, throttle: 0, rps_avg: 6.57, rps_p95: 0.699, rps_max: 206.642, p99_s: 0.012, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.95, cores_per_rps: 0.0186, est_extra_rps: 374.0, ceiling_rps: 374.0, start_rps: 1}
+      lookup-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.033, cpu_p95: 0.036, cpu_max: 0.054, mem_avg_gib: 1.171, mem_max_gib: 1.445, throttle: 0, rps_avg: 0.39, rps_p95: 0.404, rps_max: 0.667, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.96, cores_per_rps: 0.081, est_extra_rps: 86.0, ceiling_rps: 1.3, start_rps: 1}
+      pronto-ui-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 2, mem_req_gib: 2, mem_lim_gib: 2, cpu_avg: 0.002, cpu_p95: 0.003, cpu_max: 0.008, mem_avg_gib: 0.594, mem_max_gib: 0.653, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.8, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      redis-cluster/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 2, cpu_lim: 2, mem_req_gib: 12, mem_lim_gib: 12, cpu_avg: 0.358, cpu_p95: 0.694, cpu_max: 3.589, mem_avg_gib: 5.025, mem_max_gib: 14.929, throttle: 0, restarts_30d: 0}
+      redis-exporter/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 0.1, cpu_lim: 0.1, mem_req_gib: 0.5, mem_lim_gib: 0.5, cpu_avg: 0.018, cpu_p95: 0.019, cpu_max: 0.021, mem_avg_gib: 0.06, mem_max_gib: 0.074, throttle: 0.641, restarts_30d: 0}
+      uom-management-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 4, cpu_lim: 4, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.04, cpu_p95: 0.04, cpu_max: 2.194, mem_avg_gib: 2.147, mem_max_gib: 5.242, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 8, usable_cores_70pct: 5.6, headroom_cores: 5.56, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+  us0s1:
+    cloud: congacloud
+    tier: preview
+    redis_cluster_replicas: {'podppss1/redis-cluster': 6}
+    autoscalers_max_replicas: {}
+    nodes_hosting_rtpe: {'count': 4, 'cpu_allocatable': 126.32, 'mem_allocatable_gib': 1001.471, 'cpu_requested_all_ns': 137.64, 'cpu_used_avg30d': None}
+    scheduling_headroom_cores: -11.3   # no free CPU requests on the nodes: autoscaling or extra pods cannot be scheduled, load must fit the current pods
+    services:
+      cache-broker-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 3, cpu_req: 4, cpu_lim: 4, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.014, cpu_p95: 0.013, cpu_max: 0.315, mem_avg_gib: 0.98, mem_max_gib: 1.023, throttle: 0, restarts_30d: 2}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.39, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      cache-broker-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 2, mem_lim_gib: 2, cpu_avg: 0.008, cpu_p95: 0.009, cpu_max: 0.018, mem_avg_gib: 0.58, mem_max_gib: 0.636, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.79, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      conversion-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 1, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.015, cpu_p95: 0.016, cpu_max: 0.025, mem_avg_gib: 1.105, mem_max_gib: 1.999, throttle: 0, rps_avg: 0.012, rps_p95: 0.021, rps_max: 0.108, p99_s: 0.026, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 2, usable_cores_70pct: 1.4, headroom_cores: 1.38, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      conversion-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 1, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.014, cpu_p95: 0.015, cpu_max: 0.157, mem_avg_gib: 1.221, mem_max_gib: 1.646, throttle: 0, rps_avg: 0.008, rps_p95: 0.008, rps_max: 0.008, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 2, usable_cores_70pct: 1.4, headroom_cores: 1.39, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      dimension-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 3, cpu_lim: 3, mem_req_gib: 8, mem_lim_gib: 8, cpu_avg: 0.501, cpu_p95: 0.515, cpu_max: 1.212, mem_avg_gib: 1.108, mem_max_gib: 1.325, throttle: 0, rps_avg: 0.107, rps_p95: 0.217, rps_max: 29.904, p99_s: 0.019, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 6, usable_cores_70pct: 4.2, headroom_cores: 3.68, cores_per_rps: 0.0405, est_extra_rps: 90.9, ceiling_rps: 59.8, start_rps: 1}
+      dimension-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 3, cpu_lim: 3, mem_req_gib: 8, mem_lim_gib: 8, cpu_avg: 0.47, cpu_p95: 0.483, cpu_max: 0.494, mem_avg_gib: 0.933, mem_max_gib: 0.964, throttle: 0, rps_avg: 0.004, rps_p95: 0.004, rps_max: 0.004, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 6, usable_cores_70pct: 4.2, headroom_cores: 3.72, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      evaluation-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 6, cpu_lim: 6, mem_req_gib: 10, mem_lim_gib: 10, cpu_avg: 0.05, cpu_p95: 0.06, cpu_max: 0.068, mem_avg_gib: 1.818, mem_max_gib: 1.98, throttle: 0, rps_avg: 0.722, rps_p95: 0.771, rps_max: 1.192, p99_s: 0.028, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.34, cores_per_rps: 0.0693, est_extra_rps: 120.4, ceiling_rps: 2.4, start_rps: 1}
+      evaluation-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 6, cpu_lim: 6, mem_req_gib: 10, mem_lim_gib: 10, cpu_avg: 0.037, cpu_p95: 0.052, cpu_max: 0.686, mem_avg_gib: 3.323, mem_max_gib: 3.862, throttle: 0, rps_avg: 0.419, rps_p95: 0.488, rps_max: 2.733, p99_s: 0.13, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.35, cores_per_rps: 0.251, est_extra_rps: 33.3, ceiling_rps: 5.5, start_rps: 1}
+      lookup-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 3, cpu_lim: 3, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.035, cpu_p95: 0.034, cpu_max: 0.985, mem_avg_gib: 1.434, mem_max_gib: 2.193, throttle: 0, rps_avg: 1.006, rps_p95: 0.104, rps_max: 243.696, p99_s: 0.076, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 6, usable_cores_70pct: 4.2, headroom_cores: 4.17, cores_per_rps: 0.0348, est_extra_rps: 119.7, ceiling_rps: 119.7, start_rps: 1}
+      lookup-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 3, cpu_lim: 3, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.008, cpu_p95: 0.008, cpu_max: 0.009, mem_avg_gib: 0.707, mem_max_gib: 0.722, throttle: 0, rps_avg: 0.004, rps_p95: 0.004, rps_max: 0.004, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 6, usable_cores_70pct: 4.2, headroom_cores: 4.19, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      pronto-ui-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.002, cpu_p95: 0.003, cpu_max: 0.003, mem_avg_gib: 0.642, mem_max_gib: 0.652, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.8, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      redis-cluster/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 2, cpu_lim: 2, mem_req_gib: 12, mem_lim_gib: 12, cpu_avg: 0.339, cpu_p95: 0.348, cpu_max: 0.599, mem_avg_gib: 0.218, mem_max_gib: 0.308, throttle: 0, restarts_30d: 0}
+      redis-exporter/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 0.2, cpu_lim: 0.2, mem_req_gib: 1, mem_lim_gib: 1, cpu_avg: 0.017, cpu_p95: 0.019, cpu_max: 0.074, mem_avg_gib: 0.069, mem_max_gib: 0.079, throttle: 0.292, restarts_30d: 0}
+      uom-management-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 1, cpu_lim: 1, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.029, cpu_p95: 0.03, cpu_max: 0.122, mem_avg_gib: 5.906, mem_max_gib: 6.517, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 2, usable_cores_70pct: 1.4, headroom_cores: 1.37, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+  eu0s1:
+    cloud: congacloud
+    tier: preview
+    redis_cluster_replicas: {'podppss1/redis-cluster': 6}
+    autoscalers_max_replicas: {}
+    nodes_hosting_rtpe: {'count': 7, 'cpu_allocatable': 221.06, 'mem_allocatable_gib': 1752.575, 'cpu_requested_all_ns': 250.17, 'cpu_used_avg30d': None}
+    scheduling_headroom_cores: -29.1   # no free CPU requests on the nodes: autoscaling or extra pods cannot be scheduled, load must fit the current pods
+    services:
+      cache-broker-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 3, cpu_req: 4, cpu_lim: 4, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.027, cpu_p95: 0.128, cpu_max: 0.632, mem_avg_gib: 1.034, mem_max_gib: 1.071, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.27, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      cache-broker-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 6, cpu_lim: 6, mem_req_gib: 37, mem_lim_gib: 37, cpu_avg: 0.008, cpu_p95: 0.01, cpu_max: 0.069, mem_avg_gib: 1.213, mem_max_gib: 1.498, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.39, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      conversion-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.016, cpu_p95: 0.017, cpu_max: 0.025, mem_avg_gib: 0.779, mem_max_gib: 0.814, throttle: 0, rps_avg: 0.012, rps_p95: 0.017, rps_max: 3.971, p99_s: 0.036, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.78, cores_per_rps: 0.0063, est_extra_rps: 442.1, ceiling_rps: 7.9, start_rps: 1}
+      conversion-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.014, cpu_p95: 0.016, cpu_max: 0.021, mem_avg_gib: 0.749, mem_max_gib: 0.757, throttle: 0, rps_avg: 0.004, rps_p95: 0.008, rps_max: 0.008, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.78, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      dimension-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 8, mem_lim_gib: 8, cpu_avg: 0.464, cpu_p95: 0.48, cpu_max: 0.901, mem_avg_gib: 2.302, mem_max_gib: 2.621, throttle: 0, rps_avg: 0.931, rps_p95: 0.025, rps_max: 80.713, p99_s: 0.032, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.52, cores_per_rps: 0.4984, est_extra_rps: 13.1, ceiling_rps: 13.1, start_rps: 1}
+      dimension-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 8, mem_lim_gib: 8, cpu_avg: 0.444, cpu_p95: 0.456, cpu_max: 0.472, mem_avg_gib: 1.565, mem_max_gib: 1.832, throttle: 0, rps_avg: 0.004, rps_p95: 0.004, rps_max: 0.025, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.54, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      evaluation-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 18, cpu_lim: 18, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 0.057, cpu_p95: 0.063, cpu_max: 1.689, mem_avg_gib: 8.494, mem_max_gib: 18.741, throttle: 0, rps_avg: 0.77, rps_p95: 0.758, rps_max: 31.254, p99_s: 0.102, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 36, usable_cores_70pct: 25.2, headroom_cores: 25.14, cores_per_rps: 0.074, est_extra_rps: 339.6, ceiling_rps: 62.5, start_rps: 1}
+      evaluation-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 18, cpu_lim: 18, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 0.132, cpu_p95: 0.351, cpu_max: 5.065, mem_avg_gib: 17.406, mem_max_gib: 37.789, throttle: 0, rps_avg: 0.487, rps_p95: 0.588, rps_max: 8.929, p99_s: 1.284, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 36, usable_cores_70pct: 25.2, headroom_cores: 24.85, cores_per_rps: 0.5673, est_extra_rps: 43.8, ceiling_rps: 17.9, start_rps: 1}
+      lookup-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.066, cpu_p95: 0.3, cpu_max: 1.646, mem_avg_gib: 2.15, mem_max_gib: 2.538, throttle: 0, rps_avg: 11.899, rps_p95: 78.23, rps_max: 483.025, p99_s: 0.028, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.7, cores_per_rps: 0.0055, est_extra_rps: 1207.9, ceiling_rps: 966.0, start_rps: 78}
+      lookup-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 2, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.01, cpu_p95: 0.01, cpu_max: 0.013, mem_avg_gib: 1.001, mem_max_gib: 1.055, throttle: 0, rps_avg: 0.004, rps_p95: 0.004, rps_max: 0.067, p99_s: 0.002, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 10, usable_cores_70pct: 7.0, headroom_cores: 6.99, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      pronto-ui-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.002, cpu_p95: 0.003, cpu_max: 0.006, mem_avg_gib: 0.643, mem_max_gib: 0.65, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.8, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      redis-cluster/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 2, cpu_lim: 2, mem_req_gib: 12, mem_lim_gib: 12, cpu_avg: 0.318, cpu_p95: 0.351, cpu_max: 0.5, mem_avg_gib: 0.637, mem_max_gib: 2.809, throttle: 0, restarts_30d: 0}
+      redis-exporter/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 0.1, cpu_lim: 0.1, mem_req_gib: 0.5, mem_lim_gib: 0.5, cpu_avg: 0.017, cpu_p95: 0.017, cpu_max: 0.017, mem_avg_gib: 0.061, mem_max_gib: 0.071, throttle: 0.462, restarts_30d: 0}
+      uom-management-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.028, cpu_p95: 0.029, cpu_max: 0.035, mem_avg_gib: 1.146, mem_max_gib: 1.19, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.77, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+  us1s1:
+    cloud: congacloud
+    tier: prod
+    redis_cluster_replicas: {'podppss1/redis-cluster': 6}
+    autoscalers_max_replicas: {'keda-hpa-evaluation-service-scaledobject/podinternals1': 22}
+    nodes_hosting_rtpe: {'count': 77, 'cpu_allocatable': 2431.66, 'mem_allocatable_gib': 19285.842, 'cpu_requested_all_ns': 1712.47, 'cpu_used_avg30d': None}
+    scheduling_headroom_cores: 719.2   # about 719.2 cores of CPU requests are still free on these nodes
+    services:
+      cache-broker-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 6, cpu_req: 18, cpu_lim: 18, mem_req_gib: 75, mem_lim_gib: 75, cpu_avg: 2.615, cpu_p95: 6.576, cpu_max: 13.39, mem_avg_gib: 19.463, mem_max_gib: 55.882, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 108, usable_cores_70pct: 75.6, headroom_cores: 69.02, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      cache-broker-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 6, cpu_req: 6, cpu_lim: 6, mem_req_gib: 37, mem_lim_gib: 37, cpu_avg: 0.092, cpu_p95: 0.116, cpu_max: 3.852, mem_avg_gib: 5.393, mem_max_gib: 61.336, throttle: 0, restarts_30d: 1}
+        budget: {capacity_cores: 36, usable_cores_70pct: 25.2, headroom_cores: 25.08, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      conversion-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 4, cpu_req: 4, cpu_lim: 4, mem_req_gib: 8, mem_lim_gib: 8, cpu_avg: 0.049, cpu_p95: 0.053, cpu_max: 0.36, mem_avg_gib: 2.473, mem_max_gib: 3.884, throttle: 0, rps_avg: 1.44, rps_p95: 0.655, rps_max: 135.413, p99_s: 0.33, r5xx_rps: 0.005, restarts_30d: 0}
+        budget: {capacity_cores: 16, usable_cores_70pct: 11.2, headroom_cores: 11.15, cores_per_rps: 0.034, est_extra_rps: 327.6, ceiling_rps: 270.8, start_rps: 1}
+      conversion-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 4, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.034, cpu_p95: 0.037, cpu_max: 0.044, mem_avg_gib: 1.581, mem_max_gib: 2.56, throttle: 0, rps_avg: 0.008, rps_p95: 0.008, rps_max: 0.021, p99_s: 0.002, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 8, usable_cores_70pct: 5.6, headroom_cores: 5.56, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      dimension-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 12, cpu_req: 16, cpu_lim: 16, mem_req_gib: 40, mem_lim_gib: 40, cpu_avg: 9.526, cpu_p95: 24.793, cpu_max: 40.767, mem_avg_gib: 29.976, mem_max_gib: 33.522, throttle: 0, rps_avg: 1044.897, rps_p95: 3453.681, rps_max: 7578.475, p99_s: 0.792, r5xx_rps: 0.003, restarts_30d: 0}
+        budget: {capacity_cores: 192, usable_cores_70pct: 134.4, headroom_cores: 109.61, cores_per_rps: 0.0091, est_extra_rps: 12022.7, ceiling_rps: 12022.7, start_rps: 3454}
+      dimension-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 8, cpu_req: 5, cpu_lim: 5, mem_req_gib: 12, mem_lim_gib: 12, cpu_avg: 0.157, cpu_p95: 0.176, cpu_max: 0.319, mem_avg_gib: 8.242, mem_max_gib: 9.283, throttle: 0, rps_avg: 0.049, rps_p95: 0.075, rps_max: 0.692, p99_s: 0.106, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 40, usable_cores_70pct: 28.0, headroom_cores: 27.82, cores_per_rps: 0.461, est_extra_rps: 60.4, ceiling_rps: 1.4, start_rps: 1}
+      evaluation-service/podinternals1:
+        namespace_kind: INTERNAL
+        observed: {replicas: 2, cpu_req: 18, cpu_lim: none, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 0.683, cpu_p95: 0.309, cpu_max: 75.123, mem_avg_gib: 12.44, mem_max_gib: 99.039, rps_avg: 1.5, rps_p95: 4.4, rps_max: 60.933, p99_s: 0.052, r5xx_rps: 0.004, restarts_30d: 3}
+        budget: {capacity_cores: 36, usable_cores_70pct: 25.2, headroom_cores: 24.89, cores_per_rps: 1.2329, est_extra_rps: 20.2, ceiling_rps: 20.2, start_rps: 4}
+      evaluation-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 12, cpu_req: 18, cpu_lim: none, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 5.619, cpu_p95: 16.953, cpu_max: 33.304, mem_avg_gib: 252.707, mem_max_gib: 450.481, rps_avg: 33.873, rps_p95: 97.815, rps_max: 230.617, p99_s: 1.262, r5xx_rps: 0.04, restarts_30d: 9}
+        budget: {capacity_cores: 216, usable_cores_70pct: 151.2, headroom_cores: 134.25, cores_per_rps: 0.1659, est_extra_rps: 809.3, ceiling_rps: 461.2, start_rps: 98}
+      evaluation-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 36, cpu_req: 18, cpu_lim: none, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 44.176, cpu_p95: 116.402, cpu_max: 185.279, mem_avg_gib: 715.692, mem_max_gib: 756.581, rps_avg: 41.635, rps_p95: 88.646, rps_max: 174.6, p99_s: 1.362, r5xx_rps: 0, restarts_30d: 3}
+        budget: {capacity_cores: 648, usable_cores_70pct: 453.6, headroom_cores: 337.2, cores_per_rps: 1.0612, est_extra_rps: 317.8, ceiling_rps: 317.8, start_rps: 89}
+      lookup-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 6, cpu_req: 18, cpu_lim: 18, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 14.458, cpu_p95: 27.848, cpu_max: 39.008, mem_avg_gib: 52.241, mem_max_gib: 62.9, throttle: 0, rps_avg: 2000.408, rps_p95: 5463.095, rps_max: 9277.092, p99_s: 0.173, r5xx_rps: 0.173, restarts_30d: 1}
+        budget: {capacity_cores: 108, usable_cores_70pct: 75.6, headroom_cores: 47.75, cores_per_rps: 0.0072, est_extra_rps: 6607.0, ceiling_rps: 6607.0, start_rps: 5463}
+      lookup-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 3, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.025, cpu_p95: 0.033, cpu_max: 1.161, mem_avg_gib: 2.418, mem_max_gib: 3.112, throttle: 0, rps_avg: 0.894, rps_p95: 1.375, rps_max: 208.267, p99_s: 0.095, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 15, usable_cores_70pct: 10.5, headroom_cores: 10.47, cores_per_rps: 0.028, est_extra_rps: 374.3, ceiling_rps: 374.3, start_rps: 1}
+      pronto-ui-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.002, cpu_p95: 0.003, cpu_max: 0.006, mem_avg_gib: 0.691, mem_max_gib: 0.708, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.8, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      redis-cluster/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 3, cpu_lim: 3, mem_req_gib: 64, mem_lim_gib: 64, cpu_avg: 1.341, cpu_p95: 2.637, cpu_max: 3.471, mem_avg_gib: 23.484, mem_max_gib: 65.757, throttle: 0, restarts_30d: 0}
+      redis-exporter/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 0.1, cpu_lim: 0.1, mem_req_gib: 0.5, mem_lim_gib: 0.5, cpu_avg: 0.012, cpu_p95: 0.016, cpu_max: 0.018, mem_avg_gib: 0.062, mem_max_gib: 0.073, throttle: 0.605, restarts_30d: 0}
+      uom-management-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 18, cpu_lim: none, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 0.154, cpu_p95: 1.276, cpu_max: 2.138, mem_avg_gib: 6.353, mem_max_gib: 8.617, restarts_30d: 5}
+        budget: {capacity_cores: 36, usable_cores_70pct: 25.2, headroom_cores: 23.92, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+  eu1s1:
+    cloud: congacloud
+    tier: prod
+    redis_cluster_replicas: {'podppss1/redis-cluster': 6}
+    autoscalers_max_replicas: {}
+    nodes_hosting_rtpe: {'count': 35, 'cpu_allocatable': 1105.3, 'mem_allocatable_gib': 8762.874, 'cpu_requested_all_ns': 1026.05, 'cpu_used_avg30d': None}
+    scheduling_headroom_cores: 79.2   # about 79.2 cores of CPU requests are still free on these nodes
+    services:
+      cache-broker-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 6, cpu_req: 9, cpu_lim: 9, mem_req_gib: 56, mem_lim_gib: 56, cpu_avg: 0.325, cpu_p95: 0.843, cpu_max: 2.141, mem_avg_gib: 6.09, mem_max_gib: 7.554, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 54, usable_cores_70pct: 37.8, headroom_cores: 36.96, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      cache-broker-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 3, cpu_req: 4, cpu_lim: 4, mem_req_gib: 25, mem_lim_gib: 25, cpu_avg: 0.011, cpu_p95: 0.012, cpu_max: 0.013, mem_avg_gib: 1.435, mem_max_gib: 1.531, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.39, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      conversion-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 4, cpu_req: 4, cpu_lim: 4, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.361, cpu_p95: 1.227, cpu_max: 2.553, mem_avg_gib: 2.685, mem_max_gib: 3.078, throttle: 0, rps_avg: 7.956, rps_p95: 17.607, rps_max: 484.017, p99_s: 0.587, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 16, usable_cores_70pct: 11.2, headroom_cores: 9.97, cores_per_rps: 0.0454, est_extra_rps: 219.8, ceiling_rps: 219.8, start_rps: 18}
+      conversion-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 6, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.053, cpu_p95: 0.055, cpu_max: 0.073, mem_avg_gib: 2.282, mem_max_gib: 2.484, throttle: 0, rps_avg: 0.008, rps_p95: 0.008, rps_max: 0.05, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 12, usable_cores_70pct: 8.4, headroom_cores: 8.34, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      dimension-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 8, cpu_req: 12, cpu_lim: 12, mem_req_gib: 20, mem_lim_gib: 20, cpu_avg: 2.731, cpu_p95: 4.45, cpu_max: 10.436, mem_avg_gib: 15.198, mem_max_gib: 16.309, throttle: 0, rps_avg: 72.748, rps_p95: 274.74, rps_max: 1280.462, p99_s: 0.466, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 96, usable_cores_70pct: 67.2, headroom_cores: 62.75, cores_per_rps: 0.0375, est_extra_rps: 1671.5, ceiling_rps: 1671.5, start_rps: 275}
+      dimension-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 4, cpu_req: 5, cpu_lim: 5, mem_req_gib: 12, mem_lim_gib: 12, cpu_avg: 0.066, cpu_p95: 0.072, cpu_max: 0.084, mem_avg_gib: 3.583, mem_max_gib: 3.963, throttle: 0, rps_avg: 0.001, rps_p95: 0, rps_max: 0.196, p99_s: 0.025, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 20, usable_cores_70pct: 14.0, headroom_cores: 13.93, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      evaluation-service/podinternals1:
+        namespace_kind: INTERNAL
+        observed: {replicas: 12, cpu_req: 18, cpu_lim: none, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 0.15, cpu_p95: 0.156, cpu_max: 0.161, mem_avg_gib: 19.415, mem_max_gib: 20.303, rps_avg: 2.4, rps_p95: 2.4, rps_max: 2.4, p99_s: 0.001, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 216, usable_cores_70pct: 151.2, headroom_cores: 151.04, cores_per_rps: 0.0671, est_extra_rps: 2251.6, ceiling_rps: 4.8, start_rps: 2}
+      evaluation-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 6, cpu_req: 18, cpu_lim: none, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 2.011, cpu_p95: 6.161, cpu_max: 22.523, mem_avg_gib: 104.124, mem_max_gib: 177.269, rps_avg: 23.144, rps_p95: 49.967, rps_max: 113.754, p99_s: 1.503, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 108, usable_cores_70pct: 75.6, headroom_cores: 69.44, cores_per_rps: 0.198, est_extra_rps: 350.7, ceiling_rps: 227.5, start_rps: 50}
+      evaluation-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 12, cpu_req: 18, cpu_lim: none, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 8.17, cpu_p95: 28.863, cpu_max: 35.855, mem_avg_gib: 160.099, mem_max_gib: 213.24, rps_avg: 13.212, rps_p95: 32.108, rps_max: 39.454, p99_s: 3.885, r5xx_rps: 0, restarts_30d: 1}
+        budget: {capacity_cores: 216, usable_cores_70pct: 151.2, headroom_cores: 122.34, cores_per_rps: 0.9088, est_extra_rps: 134.6, ceiling_rps: 78.9, start_rps: 32}
+      lookup-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 4, cpu_req: 18, cpu_lim: 18, mem_req_gib: 112, mem_lim_gib: 112, cpu_avg: 2.221, cpu_p95: 6.081, cpu_max: 12.497, mem_avg_gib: 25.934, mem_max_gib: 29.563, throttle: 0, rps_avg: 434.872, rps_p95: 927.613, rps_max: 2044.562, p99_s: 0.055, r5xx_rps: 0.001, restarts_30d: 0}
+        budget: {capacity_cores: 72, usable_cores_70pct: 50.4, headroom_cores: 44.32, cores_per_rps: 0.0061, est_extra_rps: 7250.8, ceiling_rps: 4089.1, start_rps: 928}
+      lookup-service/pods1:
+        namespace_kind: POD
+        observed: {replicas: 3, cpu_req: 5, cpu_lim: 5, mem_req_gib: 6, mem_lim_gib: 6, cpu_avg: 0.017, cpu_p95: 0.018, cpu_max: 0.21, mem_avg_gib: 1.759, mem_max_gib: 2.089, throttle: 0, rps_avg: 0.133, rps_p95: 0.004, rps_max: 33.592, p99_s: 0.003, r5xx_rps: 0, restarts_30d: 0}
+        budget: {capacity_cores: 15, usable_cores_70pct: 10.5, headroom_cores: 10.48, cores_per_rps: 0.0063, est_extra_rps: 1676.7, ceiling_rps: 67.2, start_rps: 1}
+      pronto-ui-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 2, cpu_lim: 2, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.002, cpu_p95: 0.003, cpu_max: 0.009, mem_avg_gib: 0.706, mem_max_gib: 0.726, throttle: 0, restarts_30d: 0}
+        budget: {capacity_cores: 4, usable_cores_70pct: 2.8, headroom_cores: 2.8, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}
+      redis-cluster/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 2, cpu_lim: 2, mem_req_gib: 16, mem_lim_gib: 16, cpu_avg: 0.538, cpu_p95: 0.697, cpu_max: 0.942, mem_avg_gib: 2.478, mem_max_gib: 4.256, throttle: 0, restarts_30d: 0}
+      redis-exporter/podppss1:
+        namespace_kind: PODPPS
+        observed: {cpu_req: 0.1, cpu_lim: 0.1, mem_req_gib: 0.5, mem_lim_gib: 0.5, cpu_avg: 0.009, cpu_p95: 0.01, cpu_max: 0.01, mem_avg_gib: 0.059, mem_max_gib: 0.069, throttle: 0.515, restarts_30d: 0}
+      uom-management-service/podppss1:
+        namespace_kind: PODPPS
+        observed: {replicas: 2, cpu_req: 4, cpu_lim: 4, mem_req_gib: 4, mem_lim_gib: 4, cpu_avg: 0.036, cpu_p95: 0.04, cpu_max: 0.066, mem_avg_gib: 1.714, mem_max_gib: 1.98, throttle: 0, restarts_30d: 1}
+        budget: {capacity_cores: 8, usable_cores_70pct: 5.6, headroom_cores: 5.56, model: "traffic too low to measure cost per request: ramp from 1 rps and watch the gates", start_rps: 1}

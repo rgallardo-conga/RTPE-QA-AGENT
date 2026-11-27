@@ -1,0 +1,28 @@
+# Credentials: never commit
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+.env
+.env.*
+secrets/
+*.secret
+*.secrets.json
+
+# Run output
+runs/
+results*.json
+summary.json
+
+# Local tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+node_modules/
+.claude/settings.local.json

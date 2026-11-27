@@ -1,0 +1,15 @@
+# Which operations the agent's own Python components exercise, as concrete routes ("<service> <METHOD> <path>").
+# Health-check routes are read from the component itself (see rtpe_qa.coverage). External suites (k6,
+# Playwright) are measured with `rtpe-qa coverage --scan <folder>` (static, heuristic) or listed here.
+components:
+  lookup_probe:
+    - lookup GET /table
+    - lookup GET /table/name/LOOKUP1
+    - lookup GET /table/id/00000000-0000-0000-0000-000000000000
+    - evaluation GET /method/name/PM1
+  evaluation_smoke:
+    - evaluation POST /method/name/PM1/values/batch
+    - evaluation POST /method/name/PM1/values/batch/v2
+  generic_client:
+    note: "Any operation can be called through `rtpe-qa call`; that is reach, not test coverage, so it is not counted."
+external: {}

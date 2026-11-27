@@ -1,0 +1,375 @@
+"""CLI commands for the scenario toolkit: sweep, recipe, security, load, k6-suite, playwright, compare,
+preflight, example. Wired into rtpe_qa.cli. Dry run is the default for every command that sends requests."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+
+from . import catalog
+from .auth import TokenProvider
+from .generic import GenericClient, parse_kv
+from .http import Http
+from .protected import DataGuard, new_run_tag
+from .target import GuardError, resolve_target
+
+
+def _is_live(args: argparse.Namespace, env: Mapping[str, str]) -> bool:
+    return bool(getattr(args, "live", False)) or (env.get("DRY_RUN") or "").strip().lower() == "false"
+
+
+def _target_args(p: argparse.ArgumentParser, *, live: bool = True) -> None:
+    from .target import NAMESPACES
+
+    p.add_argument("--realm", required=True, help="qa1, qa2 or a realm name from catalog/realms.yaml")
+    p.add_argument("--namespace", default="PODPPS", type=str.upper, choices=NAMESPACES)
+    p.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
+    p.add_argument("--cloud", choices=("proscloud", "congacloud"))
+    p.add_argument("--testid", help="report folder under runs/ (default: a new run tag)")
+    if live:
+        p.add_argument("--live", action="store_true", help="really send the requests (default is a dry run)")
+
+
+def add_parsers(sub: Any) -> None:
+    sw = sub.add_parser("sweep", help="every GET of the specs parameterized from the datasets, with contract checks")
+    _target_args(sw)
+    sw.add_argument("--service", action="append", help="limit to a service (repeatable)")
+    sw.add_argument("--pause", type=float, default=0.0, help="seconds between requests")
+
+    rc = sub.add_parser("recipe", help="functional / e2e scenarios from recipes/*.yaml")
+    rsub = rc.add_subparsers(dest="recipe_cmd", required=True)
+    rsub.add_parser("list", help="list the recipes")
+    rr = rsub.add_parser("run", help="run a recipe (cleanups always run)")
+    rr.add_argument("name")
+    _target_args(rr)
+    rr.add_argument("--run-tag", help="reuse a run tag (default: a new one)")
+
+    sec = sub.add_parser("security", help="read-only security checks (auth, isolation, headers, hostile inputs)")
+    _target_args(sec)
+
+    ld = sub.add_parser("load", help="load / stepped / spike / soak / breakpoint runs with k6 (read requests only)")
+    _target_args(ld)
+    ld.add_argument("--profile", required=True, help="see catalog/load-profiles.yaml")
+    ld.add_argument("--workload", help="see catalog/load-profiles.yaml workloads")
+    ld.add_argument("--rate", type=float, help="target rps (load, spike, soak; top of stepped)")
+    ld.add_argument("--base", type=float, help="baseline rps of a spike")
+    ld.add_argument("--duration", help="hold time, e.g. 10m, 4h")
+    ld.add_argument("--p99-ms", type=float, help="client-side p99 gate")
+    ld.add_argument("--allow-above-budget", action="store_true", help="exceed the capacity ceiling (you take responsibility)")
+    ld.add_argument("--prom-rw", action="store_true", help="send k6 metrics to the realm's Prometheus remote write")
+
+    ks = sub.add_parser("k6-suite", help="run a scenario of the existing k6 RTPEPerformanceTestSuite with the agent's target")
+    ks.add_argument("scenario")
+    _target_args(ks)
+    ks.add_argument("--env", action="append", metavar="K=V", help="extra k6 variable (repeatable), e.g. RATE=10")
+
+    pw = sub.add_parser("playwright", help="run a group of the Playwright RTPE-API-Test-Suite (verify, gateway, load, delete)")
+    pw.add_argument("group")
+    _target_args(pw)
+    pw.add_argument("--code", help="CODE of the Playwright data (default: from the run tag)")
+    pw.add_argument("--env", action="append", metavar="K=V")
+
+    cmp_ = sub.add_parser("compare", help="degradation analysis: Prometheus baseline window vs current window")
+    cmp_.add_argument("--realm", required=True)
+    cmp_.add_argument("--namespace", default="PODPPS", type=str.upper)
+    cmp_.add_argument("--service", action="append", help="default: all RTPE services")
+    cmp_.add_argument("--baseline", required=True, help="'26h..24h', '2026-11-18T10:00/2026-11-18T12:00' or '24h'")
+    cmp_.add_argument("--current", default="2h")
+    cmp_.add_argument("--step", default="60s")
+    cmp_.add_argument("--urls", action="store_true", help="print one query URL per window to open in a browser (no token needed)")
+    cmp_.add_argument("--baseline-json", action="append", help="saved JSON of a baseline URL (from --urls; repeatable)")
+    cmp_.add_argument("--current-json", action="append", help="saved JSON of a current URL (from --urls; repeatable)")
+
+    pf = sub.add_parser("preflight", help="noise control: network probes + control workload (read-only)")
+    _target_args(pf)
+    pf.add_argument("--samples", type=int, default=5)
+    pf.add_argument("--control", type=int, default=20)
+    pf.add_argument("--cov-max", type=float, default=0.5)
+
+    ex = sub.add_parser("example", help="skeleton JSON body of an operation from the spec (starting point for a recipe)")
+    ex.add_argument("service")
+    ex.add_argument("operation_id")
+
+
+COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example")
+
+
+def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
+            tag: str | None = None) -> tuple[GenericClient, bool, str]:
+    target = resolve_target(args.realm, suite=suite, namespace=args.namespace, service_account=args.service_account,
+                            dataset=dataset, cloud=getattr(args, "cloud", None), env=env)
+    live = _is_live(args, env)
+    http = Http(dry_run=not live)
+    tokens = TokenProvider(target, http, dry_run=not live, env=env)
+    tag = tag or new_run_tag()
+    client = GenericClient(target, http, tokens, guard=DataGuard(tag))
+    testid = getattr(args, "testid", None) or tag
+    return client, live, testid
+
+
+def _report(kind: str, client: GenericClient, live: bool, testid: str, text: str, data: Any, ok: bool | None, next_step: str = "") -> None:
+    from . import report
+
+    if not live:
+        return
+    path = report.write(testid, kind, client.target, live=live, summary_text=text, data=data, ok=ok, next_step=next_step)
+    print(f"\nReport: {path}")
+
+
+def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    cmd = args.cmd
+    if cmd == "example":
+        from . import openapi, schema
+
+        op = openapi.find(args.service, args.operation_id)
+        body = schema.example(op.service, openapi.request_schema(op))
+        print(f"{op.method} {op.path}  ({op.key}, {openapi.classify(op)})")
+        print("path params : " + (", ".join(op.path_params) or "-"))
+        print("query params: " + (", ".join(f"{p.name}{'*' if p.required else ''}" for p in op.params if p.where == "query") or "-"))
+        print("headers     : " + (", ".join(p.name for p in op.params if p.where == "header") or "-"))
+        print("success     : " + ", ".join(map(str, openapi.success_statuses(op))))
+        print(json.dumps(body, indent=2) if body is not None else "(no body)")
+        return 0
+    if cmd == "recipe":
+        return _recipe(args, env)
+    if cmd == "sweep":
+        return _sweep(args, env)
+    if cmd == "security":
+        return _security(args, env)
+    if cmd == "load":
+        return _load(args, env)
+    if cmd in ("k6-suite", "playwright"):
+        return _suite(args, env)
+    if cmd == "compare":
+        return _compare(args, env)
+    if cmd == "preflight":
+        return _preflight(args, env)
+    raise GuardError(f"Unknown command {cmd}")
+
+
+def _sweep(args, env) -> int:
+    from . import sweep
+
+    client, live, testid = _client(args, env, suite="health")
+    print(client.target.describe())
+
+    def fetch(service: str, op_id: str, path: dict[str, str]) -> Any:
+        res = client.call(client.plan(service, op_id, path=path), max_chars=200)
+        if res.status != 200:
+            raise sweep.Unresolved(f"{service}.{op_id} -> HTTP {res.status}")
+        return res.data
+
+    resolver = sweep.Resolver(client.target, fetch if live else None)
+    if not live:
+        planned = sweep.plan(client, resolver, args.service)
+        sent = [p for p in planned if p[1] is not None]
+        print(f"\nDRY_RUN: nothing was sent. {len(sent)} GETs planned, {len(planned) - len(sent)} skipped.")
+        for op, p, reason in planned:
+            print(f"  {'GET ' + p.url if p else 'skip':<110} {op.key}" + (f"  ({reason})" if reason else ""))
+        print("\nRe-run with --live to send them (read-only).")
+        return 0
+    results = sweep.run(client, resolver, args.service, pause_s=args.pause)
+    client.http.close()
+    text = sweep.summarize(results)
+    print(text)
+    bad = [r for r in results if r.verdict in ("server", "error")]
+    _report("sweep", client, live, testid, text, results, not bad,
+            "triage the server errors first, then add drift/contract differences to catalog/verified-behavior.yaml")
+    return 1 if bad else 0
+
+
+def _recipe(args, env) -> int:
+    from . import recipe as rec
+    from .sweep import Resolver
+
+    if args.recipe_cmd == "list":
+        for r in rec.list_recipes():
+            print(f"{r['file']:<28} suite={r['suite']:<11} dataset={r['dataset'] or '-':<9} writes={bool(r['writes'])!s:<5} {(r['description'] or '').strip()[:90]}")
+        return 0
+    data = rec.load_recipe(args.name)
+    client, live, testid = _client(args, env, suite=data["suite"], dataset=data.get("dataset"), tag=args.run_tag)
+    print(client.target.describe())
+    print(f"run tag          : {client.guard.run_tag}\n")
+    run_ = rec.RecipeRun(data, client, Resolver(client.target), live)
+    try:
+        run_.run()
+    finally:
+        client.http.close()
+    text = rec.summarize(run_)
+    print(text)
+    if not live:
+        print("\nDRY_RUN: nothing was sent; every step passed the guards." if rec.passed(run_) else "\nDRY_RUN: a step was refused (see above).")
+        return 0 if rec.passed(run_) else 2
+    ok = rec.passed(run_)
+    _report(f"recipe-{data['name']}", client, live, testid, text, run_.results, ok,
+            "if a cleanup failed, re-run the recipe's cleanup steps with the same --run-tag")
+    return 0 if ok else 1
+
+
+def _security(args, env) -> int:
+    from . import security
+
+    client, live, testid = _client(args, env, suite="health")
+    print(client.target.describe())
+    if client.target.tier != "safe":
+        raise GuardError("Security checks run only in safe realms (qa1, qa2).")
+    if not live:
+        print("\nDRY_RUN: nothing was sent. Planned checks (all read-only):")
+        for line in security.build_plan(client.target):
+            print(f"  {line}")
+        print("\nRe-run with --live to send them.")
+        return 0
+    findings = security.run(client.target, client.http, client.tokens,
+                            other_tokens=security.other_account_provider(client.target, client.http, env))
+    client.http.close()
+    text = security.summarize(findings)
+    print(text)
+    fails = [f for f in findings if f.verdict == "fail"]
+    _report("security", client, live, testid, text, findings, not fails, "open a ticket for every FAIL; review the warnings")
+    return 1 if fails else 0
+
+
+def _load(args, env) -> int:
+    from . import load
+
+    prof = load.profile(args.profile)
+    suite = "soak" if args.profile == "soak" else ("spike" if args.profile == "spike" else "load")
+    realm = args.realm
+    client, live, testid = _client(args, env, suite=suite, dataset="dataset1" if "dataset1" in (args.workload or prof.get("workload") or "") else None)
+    print(client.target.describe())
+    plan = load.plan_load(client, args.profile, workload=args.workload, rate=args.rate, base=args.base,
+                          duration=args.duration, testid=testid, allow_above_budget=args.allow_above_budget, p99_ms=args.p99_ms)
+    print()
+    print(plan.describe())
+    prom_rw = None
+    if args.prom_rw:
+        domain = "proscloud.com" if client.target.cloud == "proscloud" else "congacloud.com"
+        prom_rw = f"https://prometheus.{client.target.realm}.{domain}/api/v1/write"
+    if not live:
+        print("\nDRY_RUN: nothing was sent. k6 would run (tokens via environment, not shown):")
+        for i, seg in enumerate(plan.segments, 1):
+            cmd = load.k6_command(plan, targets_file=Path(f"runs/{testid}/targets.json"), summary_file=Path(f"runs/{testid}/summary-{i}.json"),
+                                  segment=seg, realm=client.target.realm, prom_rw=prom_rw)
+            print("  " + " ".join(cmd))
+        print("\nRun the 'sanity' profile first (1 rps, 30 s). Then re-run with --live.")
+        return 0
+    from .report import runs_dir
+
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    summaries = load.run_load(plan, client, run_dir=runs_dir() / testid, env=env, prom_rw=prom_rw)
+    ok, problems = load.gate(plan, summaries)
+    text = load.format_summaries(summaries) + ("\n\nGates: PASS" if ok else "\n\nGates: FAIL\n  " + "\n  ".join(problems))
+    text += f"\n\nCompare with the server side: rtpe-qa compare --realm {realm} --namespace {client.target.namespace} --baseline 26h..24h --current {started}/{datetime.now(timezone.utc).isoformat(timespec='seconds')}"
+    print(text)
+    _report(f"load-{args.profile}", client, live, testid, text, {"plan": plan.describe(), "summaries": summaries}, ok,
+            "compare with the Prometheus baseline; if degraded, isolate by service and vary one factor")
+    return 0 if ok else 1
+
+
+def _suite(args, env) -> int:
+    from . import executors
+
+    if args.cmd == "k6-suite":
+        sc = catalog.load("executors")["k6_modern_runner"]["scenarios"].get(args.scenario) or {}
+        suite = sc.get("suite") or ("smoke" if args.scenario.startswith("smoke") else "health" if not sc.get("writes") else "functional")
+    else:
+        writes = catalog.load("executors")["playwright_runner"]["writes"].get(args.group)
+        suite = "e2e" if writes else "smoke"
+    pool = catalog.load("service-accounts")["ec_pool"]["members"]
+    accounts = catalog.load("service-accounts")["service_accounts"]
+    if args.service_account and any(args.service_account in (n, accounts[n]["id"]) for n in pool):
+        suite = "heavy"  # EC accounts are selected through the heavy suite (qa2 only)
+    target = None
+    tried = [suite] + ([s for s in ("customer_like", "e2e", "functional", "smoke") if s != suite] if args.service_account and suite != "heavy" else [])
+    last: Exception | None = None
+    for candidate in tried:  # an explicitly chosen account is accepted through the suite its purpose allows
+        try:
+            target = resolve_target(args.realm, suite=candidate, namespace=args.namespace, service_account=args.service_account,
+                                    cloud=args.cloud, env=env)
+            break
+        except GuardError as exc:
+            last = exc
+    if target is None:
+        raise last or GuardError("No valid target.")
+    live = _is_live(args, env)
+    print(target.describe())
+    if args.cmd == "k6-suite":
+        plan = executors.k6_suite_plan(target, args.scenario, live=live, extra=parse_kv(args.env))
+    else:
+        tag = new_run_tag()
+        plan = executors.playwright_plan(target, args.group, code=args.code or f"Q{tag[-4:]}", extra=parse_kv(args.env))
+    print()
+    print(plan.describe())
+    if not live:
+        note = " (k6 runs its own DRY_RUN rehearsal with DRY_RUN=true)" if args.cmd == "k6-suite" else ""
+        print(f"\nDRY_RUN: not started{note}. Re-run with --live.")
+        if args.cmd == "k6-suite":
+            return executors.run(plan, env) if env.get("PRIVATE_KEY_PATH") and _has(plan) else 0
+        return 0
+    return executors.run(plan, env)
+
+
+def _has(plan) -> bool:
+    import shutil
+
+    return shutil.which(plan.command[0]) is not None and Path(plan.cwd).exists()
+
+
+def _compare(args, env) -> int:
+    from . import observe
+    from .observability.prometheus import for_realm
+    from .target import canonical_realm
+
+    realm = canonical_realm(args.realm)[0]
+    services = args.service or ["conversion", "dimension", "evaluation", "lookup", "uom", "prontoui"]
+    b0, b1 = observe.parse_window(args.baseline)
+    c0, c1 = observe.parse_window(args.current)
+    fmt = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M")  # noqa: E731
+    if args.urls:
+        for label, (a, b) in (("baseline", (b0, b1)), ("current", (c0, c1))):
+            pieces = observe.combined_queries(realm, args.namespace, services, int(b - a))
+            for i, q in enumerate(pieces, 1):
+                print(f"{label} {i}/{len(pieces)} {fmt(a)}..{fmt(b)} UTC:\n{observe.query_url(realm, q, b)}\n")
+        print("Open each URL (Grafana/Prometheus session in your browser), save the JSON, then:\n"
+              f"  rtpe-qa compare --realm {args.realm} --namespace {args.namespace} --baseline {args.baseline} --current {args.current} "
+              "--baseline-json b1.json --baseline-json b2.json ... --current-json c1.json ...")
+        return 0
+    if args.baseline_json and args.current_json:
+        load_all = lambda files: [json.loads(Path(f).read_text(encoding="utf-8")) for f in files]  # noqa: E731
+        base = observe.parse_combined(load_all(args.baseline_json), services)
+        cur = observe.parse_combined(load_all(args.current_json), services)
+        rows = observe.compare(base, cur)
+        print(observe.format_comparison(rows, baseline=f"{fmt(b0)}..{fmt(b1)}", current=f"{fmt(c0)}..{fmt(c1)}"))
+        return 1 if any(r["problems"] for r in rows) else 0
+    http = Http(dry_run=False)
+    prom = for_realm(realm, http, env)
+    try:
+        base = observe.collect(prom, realm, args.namespace, services, b0, b1)
+        cur = observe.collect(prom, realm, args.namespace, services, c0, c1)
+    finally:
+        http.close()
+    rows = observe.compare(base, cur)
+    print(observe.format_comparison(rows, baseline=f"{fmt(b0)}..{fmt(b1)}", current=f"{fmt(c0)}..{fmt(c1)}"))
+    return 1 if any(r["problems"] for r in rows) else 0
+
+
+def _preflight(args, env) -> int:
+    from . import preflight
+
+    client, live, testid = _client(args, env, suite="health")
+    print(client.target.describe())
+    if not live:
+        print(f"\nDRY_RUN: nothing was sent. Planned: {args.samples} GETs to the login host and to each of 6 services, "
+              f"{args.control} control calls (evaluation /ping). Re-run with --live.")
+        return 0
+    verdict, stats = preflight.run(client, samples=args.samples, control_samples=args.control, cov_max=args.cov_max,
+                                   datasets=bool(client.target.service_account.datasets))
+    client.http.close()
+    text = preflight.summarize(verdict, stats, args.cov_max)
+    print(text)
+    _report("preflight", client, live, testid, text, stats, verdict == "OK")
+    return 0 if verdict == "OK" else 3

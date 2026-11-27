@@ -1,0 +1,156 @@
+import json
+
+import httpx
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from rtpe_qa import cli, coverage, openapi
+from rtpe_qa.auth import TokenProvider
+from rtpe_qa.generic import GenericClient
+from rtpe_qa.http import Http
+from rtpe_qa.protected import DataGuard, ProtectedDataError
+from rtpe_qa.target import GuardError, resolve_target
+
+TAG = "QA202611191200ABCD"
+
+
+@pytest.fixture()
+def key_path(tmp_path):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    path = tmp_path / "privatekey.pem"
+    path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    return str(path)
+
+
+def _client(suite="functional", realm="qa2", tag=TAG, handler=None, key_path=None, account=None):
+    target = resolve_target(realm, suite=suite, service_account=account, env={})
+    def default(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/login/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t" * 40, "expires_in": 7200})
+        return httpx.Response(200, json={"id": "11111111-1111-1111-1111-111111111111", "ok": True})
+    http = Http(dry_run=False, transport=httpx.MockTransport(handler or default))
+    return GenericClient(target, http, TokenProvider(target, http, dry_run=False, key_path=key_path), guard=DataGuard(tag) if tag else None)
+
+
+def test_spec_index_is_complete_and_normalized():
+    ops = openapi.load_operations()
+    assert len(ops) == 519
+    assert {o.service for o in ops} == {"conversion", "dimension", "evaluation", "lookup", "prontoui", "uom"}
+    assert not [o for o in ops if o.path.startswith("/api/")]  # prontoui/uom /api prefix normalized
+    assert openapi.match_concrete("prontoui", "GET", "/gateway/lookup").operation_id
+    assert openapi.match_concrete("evaluation", "POST", "/method/name/PM3/values/batch/v2").operation_id == "getValuesV2"
+
+
+def test_classification():
+    assert openapi.classify(openapi.find("evaluation", "getValues")) == "read"
+    assert openapi.classify(openapi.find("dimension", "searchAdvanced_2")) == "read"
+    assert openapi.classify(openapi.find("dimension", "createDimension")) == "write"
+    assert openapi.classify(openapi.find("lookup", "truncateTable")) == "delete"
+    assert openapi.is_forbidden(openapi.find("lookup", "truncateTable"))
+    assert openapi.is_disruptive(openapi.find("dimension", "upsertDimensionIndexV2_1"))
+    with pytest.raises(KeyError, match="Similar"):
+        openapi.find("dimension", "createDimensio")
+
+
+def test_read_call_sends_bearer_and_url(key_path):
+    seen = []
+    def handler(request):
+        if request.url.path == "/api/login/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t" * 40, "expires_in": 7200})
+        seen.append(request)
+        return httpx.Response(200, json={"items": []})
+    client = _client(suite="health", tag=None, handler=handler, key_path=key_path)
+    planned = client.plan("lookup", "getTableByName", path={"table-name": "LOOKUP1"}) if any(
+        o.operation_id == "getTableByName" for o in openapi.load_operations()
+    ) else client.plan("dimension", "listDimensions") if False else None
+    if planned is None:
+        op = next(o for o in openapi.load_operations() if o.service == "lookup" and o.path == "/table/name/{table-name}" and o.method == "GET")
+        planned = client.plan("lookup", op.operation_id, path={"table-name": "LOOKUP1"})
+    result = client.call(planned)
+    assert result.status == 200
+    assert seen[0].url.path == "/api/table/name/LOOKUP1" and seen[0].headers["authorization"].startswith("Bearer ")
+
+
+def test_unknown_and_missing_params_refused():
+    client = _client(tag=None)
+    with pytest.raises(GuardError, match="missing required"):
+        client.plan("dimension", "createVersion")
+    with pytest.raises(GuardError, match="unknown parameter"):
+        client.plan("dimension", "createVersion", path={"nope": "x"})
+
+
+def test_writes_need_tag_and_ownership():
+    no_tag = _client(tag=None)
+    with pytest.raises(GuardError, match="run tag is required"):
+        no_tag.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
+    client = _client()
+    client.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
+    with pytest.raises(ProtectedDataError, match="cataloged dataset"):
+        client.plan("dimension", "createDimension", body={"name": "DIM1"})
+    with pytest.raises(ProtectedDataError, match="cannot prove"):
+        client.plan("dimension", "createDimension", body={"description": "x"})
+    # children of an owned object are fine, children of a dataset are not
+    client.plan("dimension", "createDimensionNode_5", path={"dimName": f"{TAG}_D"}, body={"name": "1"})
+    with pytest.raises(ProtectedDataError, match="cataloged dataset"):
+        client.plan("dimension", "createDimensionNode_5", path={"dimName": "DIM1"}, body={"name": "1"})
+    with pytest.raises(ProtectedDataError, match="not created by this run"):
+        client.plan("dimension", "createDimensionNode_2", path={"dimID": "abc"}, body={"name": "1"})
+
+
+def test_created_ids_become_owned(key_path):
+    client = _client(key_path=key_path)
+    planned = client.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
+    client.call(planned)
+    assert "11111111-1111-1111-1111-111111111111" in client.owned_ids
+    client.plan("dimension", "createDimensionNode_2", path={"dimID": "11111111-1111-1111-1111-111111111111"}, body={"name": "1"})
+
+
+def test_bulk_disruptive_and_nonsafe_refused():
+    client = _client()
+    with pytest.raises(ProtectedDataError, match="bulk or tenant-wide"):
+        client.plan("lookup", "truncateTableByName", path={"table-name": f"{TAG}_L"})
+    with pytest.raises(GuardError, match="EC account"):
+        client.plan("dimension", "upsertDimensionIndexV2_1", path={"dimName": f"{TAG}_D"}, body={})
+    ec = _client(suite="heavy", account="rtpe-ec")
+    ec.plan("dimension", "upsertDimensionIndexV2_1", path={"dimName": f"{TAG}_D"}, body={})
+    health = _client(suite="health", tag=TAG)
+    with pytest.raises(GuardError, match="health"):
+        health.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
+
+
+def test_dry_run_http_backstop():
+    target = resolve_target("qa2", suite="functional", env={})
+    http = Http(dry_run=True)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(TAG))
+    planned = client.plan("dimension", "createDimension", body={"name": f"{TAG}_D"})
+    with pytest.raises(Exception, match="DRY_RUN"):
+        client.call(planned)
+
+
+def test_cli_ops_call_and_coverage(capsys):
+    assert cli.main(["ops", "--service", "evaluation", "--kind", "read"], env={}) == 0
+    assert "operations" in capsys.readouterr().out
+    assert cli.main(["call", "--realm", "qa2", "dimension", "createDimension", "--body", json.dumps({"name": f"{TAG}_D"}), "--run-tag", TAG], env={}) == 0
+    assert "Guards passed" in capsys.readouterr().out
+    assert cli.main(["call", "--realm", "qa2", "dimension", "createDimension", "--body", '{"name":"DIM1"}', "--run-tag", TAG, "--service-account", "control-developers"], env={}) == 2
+    assert "Refused" in capsys.readouterr().err
+    assert cli.main(["call", "--realm", "qa2", "lookup", "getTables" if False else "truncateTable", "--path", "table-id=x", "--path", "columnSpec=y", "--run-tag", TAG], env={}) == 2
+    capsys.readouterr()
+    assert cli.main(["coverage"], env={}) == 0
+    assert "TOTAL" in capsys.readouterr().out
+
+
+def test_coverage_counts_components_and_scan(tmp_path):
+    report = coverage.build_report()
+    assert report["per_service"]["evaluation"]["component"] >= 8
+    (tmp_path / "t.js").write_text("http.post(`${BASE}/dimensions/name/${dim}/nodes/batch`, body); http.get(`${BASE}/table`)")
+    scanned = coverage.build_report(scan=tmp_path)
+    assert scanned["per_service"]["dimension"]["scan"] >= 1
+
+
+def test_body_with_quotes_stripped_by_powershell_gets_a_hint():
+    from rtpe_qa.generic import parse_body
+
+    with pytest.raises(GuardError, match="PowerShell"):
+        parse_body("{batchItems:[]}", None)

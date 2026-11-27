@@ -1,0 +1,39 @@
+# B2BL3 tickets chosen to exercise the triage flow. Read-only: nothing was written to Jira
+# (searched and read with view-history updates off). Selected 2026-11-19.
+# Rule: reproduce only in qa1/qa2 test tenants, never in a customer tenant.
+
+candidates:
+  - key: B2BL3-10596
+    role: first, known outcome (Resolved)
+    summary: "LHCAG - Evaluation service time outs"
+    why_good:
+      - "Clear client symptom: activity timeout calling the evaluation service."
+      - "Server evidence: POST /api/method/name/<method>/values/batch -> HTTP 500; DriverTimeoutException 'Query timed out after PT2S' (Cassandra)."
+      - "Maps to our components: evaluate_price_items (batch) + Cassandra latency/timeouts."
+      - "Resolved, so the agent's diagnosis can be compared with what the team found."
+    repro_idea: "Evaluation batch at rising rate/batch size on a dataset, watch cassandra_client_request_{latency,timeouts} and evaluation p99 on qa2 Prometheus."
+    observability: "qa2 Prometheus has cassandra_* metrics; qa1 does not (gap)."
+
+  - key: B2BL3-10645
+    role: second, open and deterministic
+    summary: "RTPE Conversion Service returns HTTP 500 during product UOM synchronization"
+    why_good:
+      - "One failing call: PUT /api/configure/unit/product-dimension (present in openapi-conversion and openapi-uom)."
+      - "Has error id and request id, so the log lookup is concrete."
+      - "Downstream symptom: 'UOM Conversion not available between L and EA for product'."
+    repro_idea: "Call GET then PUT /configure/unit/product-dimension on qa test tenant with a PRODUCT dimension; try with and without the dimension present; compare qa1 vs qa2."
+    caution: "Ticket names a customer tenant id. Do not use it. Reproduce only in our test tenants."
+
+  - key: B2BL3-10529
+    role: later, intermittency (Resolved)
+    summary: "FIBI - Evaluation service intermittent results"
+    why_good:
+      - "Same values/batch request alternates between success and computation errors."
+      - "Cassandra ReadTimeout at LOCAL_SERIAL and CASWriteUnknown in dimension unique-name reservation."
+      - "Tests the agent's handling of flaky results: repeat N times, report rate, correlate with Cassandra."
+
+other_seen_not_chosen:
+  - "B2BL3-10665 Graybar test RTPE syncing failing (needs more info)"
+  - "B2BL3-10561 USPAC-DKRTEST1 DIM-010005 error (needs more info)"
+  - "B2BL3-10657 US Foods lookup filters carry over to other lookups (triaged)"
+  - "B2BL3-10540 BTB PROD lookup files fail to load (in progress)"

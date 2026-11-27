@@ -1,0 +1,46 @@
+# Parameter values for the read sweep (rtpe-qa sweep) and for recipes (${param.<name>}).
+# Static values come from the cataloged datasets (read-only). Discovered values are read from the tenant with a
+# GET first (ids, codes). The sweep only sends GETs, so no value here can change data.
+# Extractor syntax: a.b[0].c, list filter [name=LEVEL5], "first" = first element of the first list in the body.
+
+common:                       # dataset-independent; valid for every account
+  discover:
+    code:            {service: conversion, op: currencyCodeList, extract: "first.code"}
+    category:        {service: conversion, op: listCategories,   extract: "first.name"}
+    unit:            {service: conversion, op: listUom,          extract: "first.name"}
+    categoryId:      {service: uom,        op: GetUomCategory,   extract: "first.id"}
+    uomCode:         {service: uom,        op: GetUom,           extract: "first.code"}
+    function_name:   {service: evaluation, op: getFunctions,     extract: "first.name", for_param: name, for_ops: [getFunctionByName]}
+    operator_name:   {service: evaluation, op: getOperators,     extract: "first.name", for_param: name, for_ops: [getOperatorByName]}
+
+datasets:
+  dataset1:                   # DIM1..5 (LEVEL1..5), LOOKUP1..5, PM1..5, CUR currencies
+    static:
+      dimName: DIM1
+      dimensionName: DIM1
+      aspectName: LEVEL5
+      nodeName: "7"
+      table-name: LOOKUP1
+      method-name: PM1
+      methodName: PM1
+      method-reference-type: name
+      method-reference: PM1
+      values: values
+      id: CUR1                # /currency/id/{id}
+      columnSpec: "data;col1;col2;col3"
+      scope: "nameKey;DIM1=7;DIM2=7;DIM3=7;DIM4=7;DIM5=7"
+    discover:
+      dimID:       {service: dimension,  op: getDimensionMetadata_1, path: {dimName: DIM1}, extract: "id"}
+      dimensionId: {service: dimension,  op: getDimensionMetadata_1, path: {dimName: DIM1}, extract: "id"}
+      aspectID:    {service: dimension,  op: getDimensionMetadata_1, path: {dimName: DIM1}, extract: "aspects[name=LEVEL5].id"}
+      nodeID:      {service: dimension,  op: getNodeMetadata_9, path: {dimName: DIM1, aspectName: LEVEL5, nodeName: "7"}, extract: "id"}
+      nodeId:      {service: dimension,  op: getNodeMetadata_9, path: {dimName: DIM1, aspectName: LEVEL5, nodeName: "7"}, extract: "id"}
+      table-id:    {service: lookup,     op: getTableMetadataByName, path: {table-name: LOOKUP1}, extract: "id"}
+      method-id:   {service: evaluation, op: getByName, path: {method-name: PM1}, extract: "id"}
+      version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: PM1}, extract: "first.id"}
+
+# Operations the sweep never sends even though they are GETs (they leak nothing but are not meaningful, or the
+# path parameter format is unknown). Add the reason.
+skip:
+  - {service: prontoui, op: getRecordByNameKey,       reason: "columnSpec format of the BFF not documented"}
+  - {service: prontoui, op: getRecordByNameKeyWithId, reason: "columnSpec format of the BFF not documented"}

@@ -1,0 +1,81 @@
+# Observed behavior that differs from the OpenAPI specs. This file wins over the specs.
+# Source: tools/testing/RTPEPerformanceTestSuite/k6/README.md, verified live on staging 2026-09-23 (22/22 health checks).
+# The agent adds an entry whenever it finds a new difference (include date, realm, evidence).
+
+- id: version-endpoint-dimension-lookup
+  services: [dimension, lookup]
+  spec_says: "GET /version (Application tag) exists"
+  observed: "404 on the gateway for dimension and lookup. Use a real list endpoint for liveness."
+  verified: {date: 2026-09-23, realm: staging}
+
+- id: no-pps-host-uom-prontoui
+  services: [uom, prontoui]
+  observed: "No -pps host variant (DNS fails for uom-pps.<realm>.proscloud.com). Use the plain host regardless of NAMESPACE."
+  verified: {date: 2026-09-23, realm: staging}
+
+- id: prontoui-host-and-app-id
+  services: [prontoui]
+  observed: "Host segment and the auth app-id/scope key are 'rtpe', not 'prontoui' (rtpe.<realm>.proscloud.com)."
+  verified: {date: 2026-09-23, realm: staging}
+
+- id: uom-spec-lists-conversion-endpoints
+  services: [uom, conversion]
+  spec_says: "openapi-uom documents /unit, /unit/category, /currency, /currency/code, /unit/version"
+  observed: "404 (with a real UOM-<id> error) on the uom host. Those routes are served by the conversion service. Only /pop/uom/* is served by uom."
+  verified: {date: 2026-09-23, realm: staging}
+
+- id: dry-run-default
+  scope: k6 suite
+  observed: "DRY_RUN defaults to true. A pipeline that does not pass DRY_RUN=false goes green and does nothing."
+
+- id: lookup-list-500-control-developers
+  services: [lookup, prontoui]
+  observed: >
+    GET /api/table returns HTTP 500 (Dropwizard 'error processing your request ... logged (ID ...)') for tenant
+    Control Developers (16ec632f...) in staging POD and PODPPS and in qa1s1 PODPPS; prontoui /gateway/lookup fails the
+    same way. The smoke tenant (40aa0d96...) gets 200 on both. Tenant-data specific, not service-wide.
+  error_ids: {staging_podpps: 8d6bae96446775dd, staging_pod: 57febcdfeaa89bd0, qa1s1_podpps: 0d0666e374560c10,
+              bff_staging_podpps: dc1898ca60dabe22, bff_staging_pod: e89f564fe9a6b013, bff_qa1s1: 855ff19bb7ffbf2f}
+  verified: {date: 2026-11-19, realms: [staging, qa1s1], tool: "rtpe-qa health --live"}
+  probe_2026_11_19: >
+    rtpe-qa probe-lookup, same result in staging and qa1s1: GET /table fails under every consistency level
+    (HIGHEST, NORMAL, LOWEST) and with the metadata cache disabled, so it is deterministic and not a Cassandra
+    consistency or cache problem. GET /table/name works for 60 of the 65 expected dataset lookups; LOOKUP6..LOOKUP10
+    (dataset1) answer 404. Hypothesis: the listing hits table metadata that is broken or half deleted (possibly the
+    remains of LOOKUP6..10, or another table outside the catalog).
+  user_note_2026_11_19: "LOOKUP6..LOOKUP10 not existing is expected (dataset1 is used only up to LOOKUP5 / PM5)."
+  known_failures:   # health check reports these as KNOWN (not FAIL) while the issue is open
+    - {tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d, service: lookup, path: /table}
+    - {tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d, service: prontoui, path: /gateway/lookup}
+  graylog_2026_11_19: >
+    logservice-qa2 (staging): the 500 error ids and the GET /api/table request lines are NOT indexed, so no direct
+    stack trace. Around the probe runs (22:40 UTC podpps, 23:03 UTC pod) lookup-service logged that it could not
+    retrieve tenant 16ec632f environment info from the login portal ("Failed to retrieve access token ...
+    response=400 Authentication failure", classes CassandraEnvironmentOperator and TenantEnvInfoLwtDac) for 7 OTHER
+    environments of the same tenant: 32196706-8140-4046-a3ba-3518881a5201, 8f42d140-45e6-40c9-a57f-0f0e4ff49af9,
+    3c705fb0-c26d-4608-b043-94a2ee546816, 34840127-4254-4c88-ab1b-db0160e6d302, 96b27e4c-301e-40aa-a2ee-0b3d3b20355f,
+    3942d86b-0d88-40d7-a6c9-f732793e2c89, 80f1722b-28cc-40d0-9de2-9fe2f4a4fa83.
+  hypothesis: >
+    Listing tables touches metadata of other environments of the tenant (probably deleted in the login portal but
+    still present in Cassandra); resolving them fails and the list returns 500. Reading a table by name stays inside
+    environment d783b71e and works. The smoke tenant has no such environments and passes. NOT confirmed: needs the
+    lookup team (stack trace of an error id, and whether those environments still exist).
+  status: "open. Needs the lookup team; evidence above."
+
+- id: jetty-5xx-metric-misses-mapped-errors
+  services: [lookup]
+  observed: >
+    io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total stayed 0 for lookup-service in staging while
+    the service returned the 500s above. Do not use that metric alone for 5xx gates: count failures client-side too.
+  verified: {date: 2026-11-19, realm: staging}
+
+- id: spec-quirks-generic-client
+  services: [prontoui, uom, conversion]
+  spec_says: "Paths and operations exactly as in specs/openapi-*.yaml (519 operations)"
+  observed: >
+    prontoui and uom list some paths with a leading /api although servers.url is already /api (openapi.py strips it;
+    the health check uses /gateway/... and /pop/uom/...). conversion and uom operationId deleteVersion is
+    DELETE /configure/cache ("Clear all caches"): treated as forbidden (tenant-wide cache clear). uom repeats the
+    conversion routes, which 404 on the uom host. Counts: conversion 34, dimension 309, evaluation 45, lookup 47,
+    prontoui 24, uom 60.
+  verified: {date: 2026-11-19, realm: n/a (spec analysis)}

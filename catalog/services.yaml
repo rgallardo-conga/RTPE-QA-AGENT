@@ -1,0 +1,44 @@
+# Services and what they depend on. Source: Confluence 375223802 (Split Platform - SPOM - RTPE) and 448824898.
+# The agent uses this graph to decide what to check when a service degrades.
+
+namespaces: [POD, PODPPS]
+deployments: [evaluation, dimension, lookup, conversion, uom-management, cache-broker, prontoui]
+
+business_services:
+  evaluation:  {depends_on: [cassandra, login-portal, cache-broker], optional: [pricing-guidance, scoring-proxy]}
+  dimension:   {depends_on: [cassandra, opensearch, redis, azure-service-bus]}
+  lookup:      {depends_on: [cassandra, dimension, cache-broker]}
+  conversion:  {depends_on: [cassandra, dimension]}
+  uom:         {depends_on: [cassandra, redis, data-platform, dimension], deployment: uom-management}
+  prontoui:    {depends_on: [dimension, lookup, evaluation, postgresql], notes: "BFF gateway to dimension/lookup/evaluation. Host and app id are 'rtpe'."}
+
+supporting_services:
+  cassandra:
+    owner: SRE
+    kind: database
+    reach: "not callable from tests; observe through Prometheus and Graylog"
+  redis:
+    owner: RTPE
+    kind: cache and messaging (streams). Shared by cachespaces.
+    reach: "observe through Prometheus"
+    notes: "PRONTO-11016: shared Redis, per-cache hot-keys hash, streams trimmed by the pods1 cache-broker only."
+  cache-broker:
+    owner: RTPE
+    depends_on: [redis]
+    cachespaces: [pods1, podppss1, usfd]
+    reach: "no public API. Exercise it through lookup/dimension writes and evaluation reads (event-based cache eviction)."
+    related_pages: ["349354161 Test Plan - Event-Based Cache Eviction", "437004911 Test Plan - Cache-Event Version Tokens (Phase 2)", "427173707 Cache Broker - stale entry / eviction ordering race"]
+  opensearch: {owner: SRE, used_by: [dimension]}
+  azure-service-bus: {owner: RTPE, used_by: [dimension], notes: "ephemeral usage during index/refresh"}
+  login-portal: {owner: Login Portal team, used_by: [all], notes: "token source and tenant metadata"}
+  postgresql: {owner: RTPE, used_by: [prontoui], notes: "user preferences and sessions"}
+  pricing-guidance: {owner: Guidance team, used_by: [evaluation], notes: "only for GUIDANCE / GUIDANCE_EVALUATE functions"}
+  scoring-proxy: {owner: Science team, used_by: [evaluation, pricing-guidance], notes: "only for SCORING_EVALUATE"}
+  data-platform: {owner: Data Platform team, used_by: [uom]}
+
+triage_hint: >
+  When a service is slow or failing, check its dependencies first in this order: login-portal (auth errors),
+  cassandra (timeouts), cache-broker/redis (stale reads, eviction lag), opensearch/service-bus (dimension indexing),
+  then the service itself. Compare BFF (prontoui) against the direct service to isolate the BFF.
+
+metric_names: "TODO. Cassandra, Redis and cache-broker metric names and job labels are not documented in Confluence. Discover from Prometheus (label/series API) in qa2 and record here."

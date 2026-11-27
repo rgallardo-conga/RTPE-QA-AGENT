@@ -1,0 +1,38 @@
+name: negative-reads
+description: >
+  Read-only negative checks: objects that do not exist must give 4xx (never 5xx) and an error body without
+  stack traces. Names carry the run tag so they cannot collide with real objects. Changes no data.
+suite: functional
+writes: false
+vars:
+  MISSING: "${tag}_MISSING"
+steps:
+  - id: missing_dimension
+    call: dimension.getDimensionMetadata_1
+    path: {dimName: "${MISSING}"}
+    expect: {status: [404]}
+  - id: missing_lookup
+    call: lookup.getTableMetadataByName
+    path: {table-name: "${MISSING}"}
+    expect: {status: [404]}
+  - id: missing_method
+    call: evaluation.getByName
+    path: {method-name: "${MISSING}"}
+    expect: {status: [404]}
+  - id: evaluate_missing_method
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: "${MISSING}", values: values}
+    body: {batchItems: [{key: [{dimName: DIM1, nodeName: "1"}]}]}
+    expect: {status: [400, 404, 422]}
+  - id: missing_currency
+    call: conversion.currencyOne
+    path: {id: "${MISSING}"}
+    expect: {status: [404]}
+  - id: missing_uom_category
+    call: uom.GetUomCategoryById
+    path: {categoryId: "${MISSING}"}
+    expect: {status: [400, 404]}
+  - id: bff_missing_lookup
+    call: prontoui.getLookupByName
+    path: {table-name: "${MISSING}"}
+    expect: {status: [404]}

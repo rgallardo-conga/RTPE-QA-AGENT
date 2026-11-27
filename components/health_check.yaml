@@ -1,0 +1,14 @@
+name: health_check
+service: all   # conversion, dimension, evaluation, lookup, prontoui, uom
+description: Read-only GETs against metadata/list endpoints of the 6 services. Needs no fixture. Liveness is checked through each service's real list endpoint (not /version, see catalog/verified-behavior.yaml).
+inputs: [realm, cloud, namespace, service_account_id]
+outputs: [per_service_status, latency]
+requires: []
+produces: []
+destructive: false
+prod_safe: true
+cleanup: null
+executor:
+  k6: "RTPEPerformanceTestSuite/k6/scenarios/read-only/service-health-check.js"
+  command: "k6 run scenarios/read-only/service-health-check.js -e DRY_RUN=false -e PRIVATE_KEY_PATH=<path>"
+expected: "22/22 checks pass"

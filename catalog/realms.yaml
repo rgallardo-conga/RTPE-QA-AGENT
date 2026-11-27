@@ -1,0 +1,44 @@
+# Sources: Playwright env.ts (REALM_RULES), user confirmation 2026-11-18, Confluence 448824898.
+# Realm is interpolated into hostnames: only [a-z0-9.-] is allowed (e1.eu1 has a dot).
+# Pairs: each PROS-cloud realm has a Conga-cloud twin.
+
+enabled_now: [qa1, qa2]
+
+aliases:          # what people say -> real realm name
+  qa1: qa1s1      # congacloud
+  qa2: staging    # proscloud
+
+hosts:
+  login: "https://login.<realm>.<cloud>.com"
+  service: "https://<service>[-pps].<realm>.<cloud>.com"   # -pps when NAMESPACE=PODPPS
+  no_pps_suffix: [uom, prontoui]
+  host_name_overrides: {prontoui: rtpe}
+namespaces: [POD, PODPPS]
+
+realms:
+  # safe
+  staging:  {alias: qa2, tier: safe, cloud: proscloud,  twin: qa1s1}
+  qa1s1:    {alias: qa1, tier: safe, cloud: congacloud, twin: staging}
+  dev:      {tier: safe, cloud: unknown}
+  dv2:      {tier: safe, cloud: unknown}
+  # preview: always the realm's "RTPE Smoke Test" service account (see service-accounts.yaml). Needs ALLOW_PREVIEW=true.
+  us1-preview: {tier: preview, cloud: proscloud,  twin: us0s1}
+  us0s1:       {tier: preview, cloud: congacloud, twin: us1-preview}
+  eu1-preview: {tier: preview, cloud: proscloud,  twin: eu0s1}
+  eu0s1:       {tier: preview, cloud: congacloud, twin: eu1-preview}
+  # prod: always the realm's "RTPE Smoke Tests" service account. Needs ALLOW_PROD=true + explicit user confirmation.
+  us1:   {tier: prod, cloud: proscloud,  twin: us1s1}
+  us1s1: {tier: prod, cloud: congacloud, twin: us1}
+  eu1:   {tier: prod, cloud: proscloud,  twin: eu1s1}
+  eu1s1: {tier: prod, cloud: congacloud, twin: eu1}
+  au1:   {tier: prod, cloud: proscloud,  twin: au1s1}
+  au1s1: {tier: prod, cloud: congacloud, twin: au1}
+  # read-only realms: no test tenant known. Only health_check (22 GETs) is allowed.
+  e1.eu1: {tier: prod, cloud: proscloud,  twin: eu1s2, read_only_only: true}
+  eu1s2:  {tier: prod, cloud: congacloud, twin: e1.eu1, read_only_only: true}
+  l1.us1: {tier: prod, cloud: proscloud,  twin: us1s2,  read_only_only: true}
+  us1s2:  {tier: prod, cloud: congacloud, twin: l1.us1, read_only_only: true}   # twin per the k6 login-host table
+
+todo:
+  - "Playwright env.ts lists 'qa2' as its own realm. Now that qa2 = staging, treat it as an alias and remove the stale entry after review."
+  - "Confirm dev/dv2 clouds (they are not in the k6 login-host table)."

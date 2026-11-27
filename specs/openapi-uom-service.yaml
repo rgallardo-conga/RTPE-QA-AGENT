@@ -1,0 +1,4752 @@
+openapi: 3.0.1
+info:
+  title: UoM Management
+  description: |
+    UoM Management Application
+
+    # Global Headers
+    `pros-request-id`: ... `[ 16 .. 64 ] characters`
+
+    Defines the **correlation ID** that should be associated with this request,
+    and transitively associated with all other requests made on behalf of
+    this original request.
+
+    If a request includes this header and its value satisfies the minimum and
+    maximum length requirements, that value is used as the correlation ID.
+    Otherwise, a new random value is generated and used instead.
+  version: "0.1"
+  x-logo:
+    url: docs/img/proslogo.png
+servers:
+- url: /api
+tags:
+- name: Unit Category API
+  description: "Categories are an organizational tool to group similar units together,\
+    \ e.g. \"length\" or \"mass\". Conversions can be implicitly computed between\
+    \ any two units in a category, as long as conversion rates are known between each\
+    \ unit and the category's default unit."
+- name: Currency Code
+  description: A Currency Code contains a Currency's variable data that can be configured
+    such as the precision and rounding mode.
+- name: Currency Conversion API
+  description: Exchange Rate Conversions between Currency Codes.
+- name: Currency API
+  description: A Currency object is an authoritative definition of a Currency commonly
+    known in the scope of an Exchange Rate Source.
+- name: Unit of Measure Caches Configuration API
+  description: "Unit of Measure caches are used to temporary store configuration data\
+    \ for quick accesshowever, we needs to provide a way to refresh caches in between\
+    \ test executions to ensure correctness of data This API allows DELETE operations\
+    \ only for UoM caches for a specific environment ."
+- name: Unit of Measure Configuration API
+  description: General configuration for Unit of Measure conversion.
+- name: Unit Conversion API
+  description: Define and manage conversion rates between units of measure.
+- name: Unit of Measure API
+  description: Units of Measure (or just "units") are the foundational entities used
+    by unit conversion. Conversion rates may only be defined between valid units.
+- name: Unit of Measure Version API
+  description: Unit of Measure versions are used to logically separate units and their
+    conversions  from earlier or differing forms of themselves. This API allows CRUD
+    operations for UoM versions.
+- name: StandardUoM
+  description: StandardUoM API
+- name: StandardUoMCategory
+  description: StandardUoMCategory API
+- name: ProductUoM
+  description: Provides APIs for Product Uom
+- name: ' UoM Category'
+  description: Provides APIs for Uom Category
+- name: UoM
+  description: Provides APIs for Uom
+- name: Application
+  description: Resources that support the application UI.
+paths:
+  /api/user/data/{name}:
+    get:
+      tags:
+      - Application
+      summary: Retrieve a previously stored user data object from the server.
+      operationId: getUserData
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            '*/*': {}
+    put:
+      tags:
+      - Application
+      summary: Save the given user data object on the server.
+      operationId: saveUserData
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          pattern: "[-\\w]{1,100}"
+          type: string
+      - name: Content-Type
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        default:
+          description: default response
+          content:
+            '*/*': {}
+    delete:
+      tags:
+      - Application
+      summary: Delete a previously stored user data object from the server.
+      operationId: deleteUserData
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            '*/*': {}
+  /api/version:
+    get:
+      tags:
+      - Application
+      summary: Get the currently running application's version information.
+      operationId: getVersion
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/ApplicationVersion"
+  /api/user:
+    get:
+      tags:
+      - Application
+      summary: Get basic information about the current user.
+      operationId: getUser
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+  /unit/category/name/{category}:
+    get:
+      tags:
+      - Unit Category API
+      summary: Retrieves information about the specified category.
+      operationId: getCategory
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pros-conv-include
+        in: header
+        schema:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
+            enum:
+            - ALL_LOCALES
+      - name: version
+        in: query
+        description: "When specified, retrieves category for the given version."
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+              examples:
+                /unit/category/name/mass:
+                  description: /unit/category/name/mass
+                  value:
+                    name: mass
+                    defaultUnit:
+                      name: OZ
+                      category: mass
+                    label:
+                      locale: en-US
+                      value: mass
+                    labels:
+                    - locale: en-US
+                      value: mass
+      security:
+      - LOGIN_PORTAL:
+        - USER
+    delete:
+      tags:
+      - Unit Category API
+      summary: Deletes existing category identified by its name.
+      description: Deletes the category specified in the path.
+      operationId: deleteCategory
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: query
+        description: "When specified, deletes category for the given version."
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/category/name/{category}/units:
+    get:
+      tags:
+      - Unit Category API
+      summary: Retrieves all known units in the given category.
+      operationId: getUnitsByCategory
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pros-conv-include
+        in: header
+        schema:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
+            enum:
+            - ALL_LOCALES
+      - name: version
+        in: query
+        description: "When specified, retrieves units in the category for the given\
+          \ version."
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit Collection"
+              examples:
+                /unit/category/name/length/units:
+                  description: /unit/category/name/length/units
+                  value:
+                    units:
+                    - name: CM
+                      category: length
+                      label:
+                        locale: en-US
+                        value: cm
+                      labels:
+                      - locale: en-US
+                        value: cm
+                      symbols:
+                      - locale: en-US
+                        left: ""
+                        right: cm
+                    - name: M
+                      category: length
+                      label:
+                        locale: en-US
+                        value: m
+                      labels:
+                      - locale: en-US
+                        value: m
+                      symbols:
+                      - locale: en-US
+                        left: ""
+                        right: m
+                    - name: FT
+                      category: length
+                      label:
+                        locale: en-US
+                        value: ft
+                      labels:
+                      - locale: en-US
+                        value: ft
+                      symbols:
+                      - locale: en-US
+                        left: ""
+                        right: ft
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /unit/category:
+    get:
+      tags:
+      - Unit Category API
+      summary: Retrieves a list of all known categories for units of measure.
+      operationId: listCategories
+      parameters:
+      - name: pros-conv-include
+        in: header
+        schema:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
+            enum:
+            - ALL_LOCALES
+      - name: version
+        in: query
+        description: "When specified, retrieves categories for the given version."
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category Collection"
+              examples:
+                /unit/category:
+                  description: Retrieves a list of all known categories for units
+                    of measure.
+                  value:
+                    categories:
+                    - name: mass
+                      defaultUnit:
+                        name: OZ
+                        category: mass
+                      label:
+                        locale: en-US
+                        value: mass
+                      labels:
+                      - locale: en-US
+                        value: mass
+                    - name: volume
+                      defaultUnit:
+                        name: Liter
+                        category: volume
+                      label:
+                        locale: en-US
+                        value: volume
+                      labels:
+                      - locale: en-US
+                        value: volume
+                    - name: length
+                      defaultUnit: Meter
+                      label:
+                        locale: en-US
+                        value: length
+                      labels:
+                      - locale: en-US
+                        value: length
+                /unit/category?name=mass:
+                  description: /unit/category?name=mass
+                  value:
+                    categories:
+                    - name: mass
+                      defaultUnit: OZ
+                      label:
+                        locale: en-US
+                        value: mass
+                      labels:
+                      - locale: en-US
+                        value: mass
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /unit/category/upsert:
+    post:
+      tags:
+      - Unit Category API
+      summary: Creates or updates the given categories.
+      description: "The default unit of the category is required when creating a new\
+        \ category, and it must be a new, non-existent unit. The default unit cannot\
+        \ be changed once a category is created."
+      operationId: upsertCategory
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, creates or updates category for the given version."
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Category Collection"
+            examples:
+              Create or update category:
+                description: Creates or updates Categories in a single request
+                value:
+                  categories:
+                  - name: mass
+                    defaultUnit:
+                      name: OZ
+                      category: mass
+                    label:
+                      locale: en-US
+                      value: mass
+                    labels:
+                    - locale: en-US
+                      value: mass
+                  - name: volume
+                    defaultUnit:
+                      name: Liter
+                      category: volume
+                    label:
+                      locale: en-US
+                      value: volume
+                    labels:
+                    - locale: en-US
+                      value: volume
+              'ERROR: missing category name':
+                description: a category name is missing
+                value:
+                  categories:
+                  - name: ""
+                    defaultUnit:
+                      name: OZ
+                      category: mass
+                    label:
+                      locale: en-US
+                      value: mass
+                    labels:
+                    - locale: en-US
+                      value: mass
+                  - name: volume
+                    defaultUnit:
+                      name: Liter
+                      category: volume
+                    label:
+                      locale: en-US
+                      value: volume
+                    labels:
+                    - locale: en-US
+                      value: volume
+              'ERROR: missing category default unit':
+                description: a category default unit is missing
+                value:
+                  categories:
+                  - name: mass
+                    label:
+                      locale: en-US
+                      value: mass
+                    labels:
+                    - locale: en-US
+                      value: mass
+                  - name: volume
+                    defaultUnit:
+                      name: Liter
+                      category: volume
+                    label:
+                      locale: en-US
+                      value: volume
+                    labels:
+                    - locale: en-US
+                      value: volume
+      responses:
+        "200":
+          description: OK
+          headers:
+            pros-batch-errors:
+              description: "Indicates the number of elements with errors in the response\
+                \ body. This header is only returned when the status code is 200 and\
+                \ errors are present in the response, otherwise the header is omitted."
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category Collection"
+              examples:
+                Create or update category:
+                  description: Creates or updates Categories in a single request
+                  value:
+                    categories:
+                    - name: mass
+                      defaultUnit:
+                        name: OZ
+                        category: mass
+                      label:
+                        locale: en-US
+                        value: mass
+                      labels:
+                      - locale: en-US
+                        value: mass
+                    - name: volume
+                      defaultUnit:
+                        name: Liter
+                        category: volume
+                      label:
+                        locale: en-US
+                        value: volume
+                      labels:
+                      - locale: en-US
+                        value: volume
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              examples:
+                'ERROR: missing category name':
+                  description: a category name is missing
+                  value:
+                    categories:
+                    - error: "CATEGORY-040005: The category name is missing."
+                    - name: volume
+                      defaultUnit:
+                        name: Liter
+                        category: volume
+                      label:
+                        locale: en-US
+                        value: volume
+                      labels:
+                      - locale: en-US
+                        value: volume
+                'ERROR: missing category default unit':
+                  description: a category default unit is missing
+                  value:
+                    categories:
+                    - error: "CATEGORY-040006: The category default unit is missing."
+                    - name: volume
+                      defaultUnit:
+                        name: Liter
+                        category: volume
+                      label:
+                        locale: en-US
+                        value: volume
+                      labels:
+                      - locale: en-US
+                        value: volume
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /currency/code:
+    get:
+      tags:
+      - Currency Code
+      summary: Gets a list of currency code objects
+      operationId: currencyCodeList
+      parameters:
+      - name: q
+        in: query
+        description: List of specific currency codes to search for. If a particular
+          code is not found it will not be shown in the result list.
+        schema:
+          type: array
+          items:
+            type: string
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      - name: meta
+        in: query
+        description: "Indicates whether to include meta data which includes all available\
+          \ labels and source for the currency. If this query parameter is not provided,\
+          \ then the meta data is omitted."
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Code collection"
+              examples:
+                /currency/code:
+                  description: Retrieving all available Currency codes in the Exchange
+                    Rate Source
+                  value:
+                    codes:
+                    - code: USD3
+                      currency: USD
+                      label:
+                        locale: en-US
+                        value: US Dollar with 3 decimal precision
+                      labels:
+                      - locale: en-US
+                        value: US Dollar with 3 decimal precision
+                      - locale: fr-FR
+                        value: Dollar Américain avec 3 décimales de précision
+                      precision:
+                        numerator: 1
+                        denominator: 1000
+                      rounding:
+                        mode: UP
+                      source: default
+                    - code: EUR3
+                      currency: EUR
+                      label:
+                        locale: en-US
+                        value: Euro with 3 decimal precision
+                      labels:
+                      - locale: en-US
+                        value: Euro with 3 decimal precision
+                      - locale: fr-FR
+                        value: Euro avec 3 décimales de précision
+                      precision:
+                        numerator: 1
+                        denominator: 1000
+                      rounding:
+                        mode: UP
+                      source: default
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency/code/{code}:
+    get:
+      tags:
+      - Currency Code
+      summary: Gets single currency code
+      operationId: currencyCodeOne
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Code"
+              examples:
+                /currency/code/USD3:
+                  description: Retrieving 'USD3' Currency Code in the Exchange Rate
+                    Source
+                  value:
+                    code: USD3
+                    currency: USD
+                    label:
+                      locale: en-US
+                      value: US Dollar with 3 decimal precision
+                    labels:
+                    - locale: en-US
+                      value: US Dollar with 3 decimal precision
+                    - locale: fr-FR
+                      value: Dollar Américain avec 3 décimales de précision
+                    precision:
+                      numerator: 1
+                      denominator: 1000
+                    rounding:
+                      mode: UP
+                    source: default
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency/code/upsert:
+    post:
+      tags:
+      - Currency Code
+      summary: "Updates currency codes. If the currency code does not exist, it is\
+        \ created. The currency for each code must already exist."
+      operationId: upsertCurrencyCode
+      parameters:
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Currency Code collection"
+            examples:
+              Create new Currency Code:
+                description: Create new Currency Code
+                value:
+                  codes:
+                  - code: USD3
+                    currency: USD
+                    label:
+                      locale: en-US
+                      value: US Dollar with 3 decimal precision
+                    labels:
+                    - locale: en-US
+                      value: US Dollar with 3 decimal precision
+                    - locale: fr-FR
+                      value: Dollar Américain avec 3 décimales de précision
+                    precision:
+                      numerator: 1
+                      denominator: 1000
+                    rounding:
+                      mode: UP
+      responses:
+        "200":
+          description: OK
+          headers:
+            pros-batch-errors:
+              description: "Indicates the number of elements with errors in the response\
+                \ body. This header is only returned when the status code is 200 and\
+                \ errors are present in the response, otherwise the header is omitted."
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Code collection"
+              examples:
+                Create new Currency Code:
+                  description: Create new Currency Code
+                  value:
+                    codes:
+                    - code: USD3
+                      currency: USD
+                      label:
+                        locale: en-US
+                        value: US Dollar with 3 decimal precision
+                      labels:
+                      - locale: und
+                        value: USD
+                      - locale: en-US
+                        value: US Dollar with 3 decimal precision
+                      - locale: fr-FR
+                        value: Dollar Américain avec 3 décimales de précision
+                      precision:
+                        numerator: 1
+                        denominator: 1000
+                      rounding:
+                        mode: UP
+                      source: default
+  /currency/conversion/fetch:
+    post:
+      tags:
+      - Currency Conversion API
+      summary: Retrieves exchange rates between currency pairs.
+      operationId: conversionFetch
+      parameters:
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Currency Code Conversion collection"
+            examples:
+              Create new currency pairs in batch mode:
+                description: Creating new Currency pairs in batch mode in the Exchange
+                  Rate Source
+                value:
+                  conversions:
+                  - base: JPY2
+                    quote: USD3
+                    effectiveOn: 2019-01-01T12:00
+                    source: default
+                  - base: GBP3
+                    quote: USD3
+                    effectiveOn: 2019-01-01T12:00
+                    source: default
+                  - base: JPY3
+                    quote: EUR3
+                    effectiveOn: 2019-01-01T12:00
+                    source: default
+                  - base: GBP3
+                    quote: EUR3
+                    effectiveOn: 2019-01-01T12:00
+                    source: default
+              'ERROR: rate does not exist':
+                description: A currency conversion rate does not exist
+                value:
+                  conversions:
+                  - base: JPY1
+                    quote: EUR3
+                    effectiveOn: 1970-01-01T12:00
+                    source: default
+                  - base: GBP3
+                    quote: EUR3
+                    effectiveOn: 2019-01-02T12:00
+                    source: default
+              'ERROR: invalid base field':
+                description: "The 'base' field is missing, empty, or contains only\
+                  \ whitespaces for one or more items"
+                value:
+                  conversions:
+                  - base: ""
+                    quote: EUR3
+                    effectiveOn: 2019-01-01T12:00
+                    source: default
+                  - base: GBP3
+                    quote: EUR3
+                    effectiveOn: 2019-01-02T12:00
+                    source: default
+              'ERROR: invalid quote field':
+                description: "The 'quote' field is missing, empty, or contains only\
+                  \ whitespaces for one or more items"
+                value:
+                  conversions:
+                  - base: GBP3
+                    quote: ""
+                    effectiveOn: 2019-01-01T12:00
+                    source: default
+                  - base: GBP3
+                    quote: EUR3
+                    effectiveOn: 2019-01-02T12:00
+                    source: default
+              'ERROR: invalid effectiveOn field':
+                description: "The 'effectiveOn' field is missing, empty, or contains\
+                  \ only whitespaces for one or more items"
+                value:
+                  conversions:
+                  - base: GBP3
+                    quote: EUR3
+                    effectiveOn: ""
+                    source: default
+                  - base: GBP3
+                    quote: EUR3
+                    effectiveOn: 2019-01-02T12:00
+                    source: default
+              'ERROR: empty batch request':
+                description: The batch request is empty
+                value:
+                  conversions: []
+              'ERROR: request exceeds 100 items':
+                description: the batch request is contains more than 100 items
+                value:
+                  conversions:
+                  - '... >100 batch items in array'
+      responses:
+        "200":
+          description: OK
+          headers:
+            pros-batch-errors:
+              description: "Indicates the number of elements with errors in the response\
+                \ body. This header is only returned when the status code is 200 and\
+                \ errors are present in the response, otherwise the header is omitted."
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Code Conversion collection"
+              examples:
+                Create new currency pairs in batch mode:
+                  description: Creating new Currency pairs in batch mode in the Exchange
+                    Rate Source.
+                  value:
+                    conversions:
+                    - base: JPY2
+                      quote: USD3
+                      effectiveOn: 2019-01-01T12:00
+                      rate:
+                        numerator: 89
+                        denominator: 10000
+                      source: default
+                    - base: GBP3
+                      quote: USD3
+                      effectiveOn: 2019-01-01T12:00
+                      rate:
+                        numerator: 131
+                        denominator: 100
+                      source: default
+                    - base: JPY3
+                      quote: EUR3
+                      effectiveOn: 2019-01-01T12:00
+                      rate:
+                        numerator: 3
+                        denominator: 400
+                      source: default
+                    - base: GBP3
+                      quote: EUR3
+                      effectiveOn: 2019-01-01T12:00
+                      rate:
+                        numerator: 9
+                        denominator: 8
+                      source: default
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              examples:
+                'ERROR: rate does not exist':
+                  description: A currency conversion rate does not exist
+                  value:
+                    conversions:
+                    - error: "CONV-040005: The requested currency conversion rate\
+                        \ does not exist."
+                    - base: GBP3
+                      quote: EUR3
+                      effectiveOn: 2019-01-02T12:00
+                      rate:
+                        numerator: 9
+                        denominator: 8
+                      source: default
+                'ERROR: invalid base field':
+                  description: "The 'base' field is missing, empty, or contains only\
+                    \ whitespaces for one or more items"
+                  value:
+                    conversions:
+                    - error: "CONV-020002: The base field is missing, is empty, or\
+                        \ contains only whitespaces."
+                    - base: GBP3
+                      quote: EUR3
+                      effectiveOn: 2019-01-02T12:00
+                      rate:
+                        numerator: 9
+                        denominator: 8
+                      source: default
+                'ERROR: invalid quote field':
+                  description: "The 'quote' field is missing, empty, or contains only\
+                    \ whitespaces for one or more items"
+                  value:
+                    conversions:
+                    - error: "CONV-020003: The quote field is missing, is empty, or\
+                        \ contains only whitespaces."
+                    - base: GBP3
+                      quote: EUR3
+                      effectiveOn: 2019-01-02T12:00
+                      rate:
+                        numerator: 9
+                        denominator: 8
+                      source: default
+                'ERROR: invalid effectiveOn field':
+                  description: "The 'effectiveOn' field is missing, empty, or contains\
+                    \ only whitespaces for one or more items"
+                  value:
+                    conversions:
+                    - error: "CONV-020004: The effectiveOn field is missing, is empty,\
+                        \ or contains only whitespaces."
+                    - base: GBP3
+                      quote: EUR3
+                      effectiveOn: 2019-01-02T12:00
+                      rate:
+                        numerator: 9
+                        denominator: 8
+                      source: default
+                'ERROR: empty batch request':
+                  description: The batch request is empty
+                  value:
+                    errorID: CONV-050003
+                    errorMessage: A batch request must contain at least one batch
+                      item.
+                    requestID: CONV-b7900800200c9a77
+                'ERROR: request exceeds 100 items':
+                  description: the batch request is contains more than 100 items
+                  value:
+                    errorID: CONV-050004
+                    errorMessage: A batch request cannot contain more than 100 batch
+                      items.
+                    requestID: CONV-b7900800200c9a77
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency/conversion/pair/{base}/{quote}:
+    delete:
+      tags:
+      - Currency Conversion API
+      summary: Delete currency conversion
+      operationId: deleteConversion
+      parameters:
+      - name: base
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: quote
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      responses:
+        "204":
+          description: No Content
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency/conversion/batch:
+    post:
+      tags:
+      - Currency Conversion API
+      summary: Retrieves exchange rates between currency pairs.
+      operationId: deprecatedConversionBatch
+      parameters:
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/Currency Code Conversion collection"
+      responses:
+        default:
+          description: default response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Code Conversion collection"
+      deprecated: true
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency/conversion/pair:
+    post:
+      tags:
+      - Currency Conversion API
+      summary: Upsert currency conversion
+      operationId: deprecatedUpsertConversion
+      parameters:
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/Currency Pair Create Request DTO"
+      responses:
+        default:
+          description: default response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Pair collection"
+      deprecated: true
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency/conversion/upsert:
+    post:
+      tags:
+      - Currency Conversion API
+      summary: Upsert currency conversion
+      operationId: upsertConversion
+      parameters:
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Currency Pair Create Request DTO"
+            examples:
+              Create new currency pairs:
+                description: Creating new Currency pairs in batch mode in the Exchange
+                  Rate Source
+                value:
+                  base: USD
+                  quote: EUR
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  - 2019-02-02T12:00
+                  - 2019-02-03T12:00
+                  rates:
+                  - numerator: 373
+                    denominator: 400
+                  - numerator: 841
+                    denominator: 1000
+                  - numerator: 171
+                    denominator: 200
+              Update existing currency pairs:
+                description: Updating existing Currency pairs in batch mode in the
+                  Exchange Rate Source
+                value:
+                  base: USD
+                  quote: EUR
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  - 2019-02-02T12:00
+                  rates:
+                  - numerator: 17
+                    denominator: 20
+                  - numerator: 171
+                    denominator: 200
+              'ERROR: base currency does not exist':
+                description: The 'base' currency code does not exist
+                value:
+                  base: XYZ
+                  quote: EUR
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  rates:
+                  - numerator: 9
+                    denominator: 10
+              'ERROR: quote currency code does not exist':
+                description: the 'quote' currency code does not exist
+                value:
+                  base: USD
+                  quote: XYZ
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  rates:
+                  - numerator: 9
+                    denominator: 10
+              'ERROR: source does not exist':
+                description: the specified 'source' does not exist
+                value:
+                  base: USD
+                  quote: EUR
+                  source: source-xyz
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  rates:
+                  - numerator: 9
+                    denominator: 10
+              'ERROR: invalid base field':
+                description: "The 'base' field is missing, empty, or only contains\
+                  \ whitespaces"
+                value:
+                  base: ""
+                  quote: EUR
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  - 2019-02-02T12:00
+                  rates:
+                  - numerator: 9
+                    denominator: 10
+                  - numerator: 91
+                    denominator: 100
+              'ERROR: invalid effectiveOn field':
+                description: "the 'effectiveOn' field is missing, or is empty"
+                value:
+                  base: USD
+                  quote: EUR
+                  source: default
+                  effectiveOn: []
+                  rates:
+                  - numerator: 9
+                    denominator: 10
+                  - numerator: 91
+                    denominator: 100
+              'ERROR: invalid rates field':
+                description: "the 'rates' field is missing, empty, or contains incomplete\
+                  \ rates"
+                value:
+                  base: USD
+                  quote: EUR
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  - 2019-02-02T12:00
+                  rates: []
+              'ERROR: different number of entries':
+                description: The fields 'effectiveOn' and 'rates' contain different
+                  number of entries
+                value:
+                  base: USD
+                  quote: EUR
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  - 2019-02-02T12:00
+                  rates:
+                  - numerator: 9
+                    denominator: 10
+              'ERROR: zero denominator':
+                description: A conversion rate contains a zero in its denominator
+                value:
+                  base: USD
+                  quote: EUR
+                  source: default
+                  effectiveOn:
+                  - 2019-02-01T12:00
+                  - 2019-02-02T12:00
+                  rates:
+                  - numerator: 1
+                    denominator: 0
+                  - numerator: 11
+                    denominator: 12
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Pair collection"
+              examples:
+                Create new currency pairs:
+                  description: Creating new Currency pairs in batch mode in the Exchange
+                    Rate Source
+                  value:
+                    pairs:
+                    - base: USD
+                      quote: EUR
+                      effectiveOn: 2019-02-01T12:00
+                      rate:
+                        numerator: 373
+                        denominator: 400
+                      source: default
+                    - base: USD
+                      quote: EUR
+                      effectiveOn: 2019-02-02T12:00
+                      rate:
+                        numerator: 841
+                        denominator: 1000
+                      source: default
+                    - base: USD
+                      quote: EUR
+                      effectiveOn: 2019-02-03T12:00
+                      rate:
+                        numerator: 171
+                        denominator: 200
+                      source: default
+                Update existing currency pairs:
+                  description: Updating existing Currency pairs in batch mode in the
+                    default Exchange Rate Source
+                  value:
+                    pairs:
+                    - base: USD
+                      quote: EUR
+                      effectiveOn: 2019-02-01T12:00
+                      rate:
+                        numerator: 17
+                        denominator: 20
+                      source: default
+                    - base: USD
+                      quote: EUR
+                      effectiveOn: 2019-02-02T12:00
+                      rate:
+                        numerator: 171
+                        denominator: 200
+                      source: default
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              examples:
+                'ERROR: base currency does not exist':
+                  description: The 'base' currency code does not exist
+                  value:
+                    errorID: CONV-040001
+                    errorMessage: The currency code 'XYZ' does not exist.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: code
+                'ERROR: quote currency code does not exist':
+                  description: the 'quote' currency code does not exist
+                  value:
+                    errorID: CONV-040001
+                    errorMessage: The currency code 'XYZ' does not exist.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: code
+                'ERROR: source does not exist':
+                  description: the specified 'source' does not exist
+                  value:
+                    errorID: CONV-040003
+                    errorMessage: The provided exchange rate source does not exist.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: source
+                'ERROR: invalid base field':
+                  description: "The 'base' field is missing, empty, or only contains\
+                    \ whitespaces"
+                  value:
+                    errorID: CONV-020002
+                    errorMessage: The base field must be provided when inserting or
+                      updating currency conversion rates.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: base
+                'ERROR: invalid effectiveOn field':
+                  description: "the 'effectiveOn' field is missing, or is empty"
+                  value:
+                    errorID: CONV-020004
+                    errorMessage: The effectiveOn field was empty or contained invalid
+                      dates.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: effectiveOn
+                'ERROR: invalid rates field':
+                  description: "the 'rates' field is missing, empty, or contains incomplete\
+                    \ rates"
+                  value:
+                    errorID: CONV-020005
+                    errorMessage: The rates field must contain at least one complete
+                      entry when inserting or updating currency conversion rates.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: rates
+                'ERROR: different number of entries':
+                  description: The fields 'effectiveOn' and 'rates' contain different
+                    number of entries
+                  value:
+                    errorID: CONV-050001
+                    errorMessage: The fields 'effectiveOn' and 'rates' must contain
+                      the same number of entries.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: effectiveOn
+                    - fieldID: rates
+                'ERROR: zero denominator':
+                  description: A conversion rate contains a zero in its denominator
+                  value:
+                    errorID: CONV-050002
+                    errorMessage: A zero was provided as a denominator for one or
+                      more rates.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: rates
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency:
+    get:
+      tags:
+      - Currency API
+      summary: Returns a list of all accessible Currencies.
+      operationId: currencyList
+      parameters:
+      - name: meta
+        in: query
+        description: "Indicates whether to include meta data which includes all available\
+          \ labels, symbols, and source for the currency. If this query parameter\
+          \ is not provided, then the meta data is omitted."
+        schema:
+          type: boolean
+          default: false
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Collection"
+              examples:
+                /currency:
+                  description: Retrieving all available Currencies in the Exchange
+                    Rate Source
+                  value:
+                    currencies:
+                    - id: USD
+                      precision:
+                        numerator: 1
+                        denominator: 100
+                      rounding:
+                        mode: UP
+                      label:
+                        locale: en-US
+                        value: US Dollar
+                      labels:
+                      - locale: en-US
+                        value: US Dollar
+                      - locale: fr-FR
+                        value: Dollars Americain
+                      symbol:
+                        locale: en-US
+                        left: $
+                        right: ""
+                      symbols:
+                      - locale: en-US
+                        left: $
+                        right: ""
+                      - locale: fr-FR
+                        left: $
+                        right: ""
+                      source: default
+                    - id: EUR
+                      precision:
+                        numerator: 1
+                        denominator: 100
+                      rounding:
+                        mode: UP
+                      label:
+                        locale: en-US
+                        value: Euro
+                      labels:
+                      - locale: en-US
+                        value: Euro
+                      - locale: fr-FR
+                        value: Euro
+                      symbol:
+                        locale: en-US
+                        left: €
+                        right: ""
+                      symbols:
+                      - locale: en-US
+                        left: €
+                        right: ""
+                      - locale: fr-FR
+                        left: €
+                        right: ""
+                      source: default
+      security:
+      - LOGIN_PORTAL:
+        - USER
+    post:
+      tags:
+      - Currency API
+      summary: Upsert single currency
+      operationId: upsertCurrencyOne
+      parameters:
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Currency"
+            examples:
+              Add new currency:
+                description: 'Adding a new Currency in the Exchange Rate Source '
+                value:
+                  id: JPY
+                  precision:
+                    numerator: 1
+                    denominator: 1
+                  rounding:
+                    mode: UP
+                  label:
+                    locale: en-US
+                    value: Japanese Yen
+                  labels:
+                  - locale: en-US
+                    value: Japanese Yen
+                  - locale: ja-JP
+                    value: 日本円
+                  symbol:
+                    locale: en-US
+                    left: ¥
+                    right: ""
+                  symbols:
+                  - locale: en-US
+                    left: ¥
+                    right: ""
+                  - locale: ja-JP
+                    left: ""
+                    right: 円
+                  source: default
+              'ERROR: invalid label':
+                description: The 'label' field is empty or contains invalid information
+                value:
+                  id: JPY
+                  label:
+                    locale: ""
+                    value: ""
+              'ERROR: invalid symbol':
+                description: The 'symbol' field is empty or contains invalid information
+                value:
+                  id: JPY
+                  symbols:
+                  - locale: ""
+                    left: ""
+                    right: ""
+              'ERROR: invalid rounding':
+                description: The 'rounding' field is empty or contains invalid information
+                value:
+                  id: JPY
+                  rounding:
+                    mode: ""
+              'ERROR: invalid precision':
+                description: 'The ''precision'' field contains a zero in the denominator '
+                value:
+                  id: JPY
+                  precision:
+                    numerator: 1
+                    denominator: 0
+              'ERROR: specified source does not exist':
+                description: The source specified in field 'source' does not exist
+                value:
+                  id: JPY
+                  precision:
+                    numerator: 1
+                    denominator: 1
+                  rounding:
+                    mode: UP
+                  label:
+                    locale: en-US
+                    value: Japanese Yen
+                  labels:
+                  - locale: en-US
+                    value: Japanese Yen
+                  - locale: ja-JP
+                    value: 日本円
+                  symbols:
+                  - locale: en-US
+                    left: ¥
+                    right: ""
+                  - locale: ja-JP
+                    left: ""
+                    right: 円
+                  source: source-xyz
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency"
+              examples:
+                Add new currency:
+                  description: Adding a new Currency in Exchange Rate Source 'IMF'
+                  value:
+                    id: JPY
+                    precision:
+                      numerator: 1
+                      denominator: 1
+                    rounding:
+                      mode: UP
+                    label:
+                      locale: en-US
+                      value: Japanese Yen
+                    labels:
+                    - locale: en-US
+                      value: Japanese Yen
+                    - locale: ja-JP
+                      value: 日本円
+                    symbol:
+                      locale: en-US
+                      left: ¥
+                      right: ""
+                    symbols:
+                    - locale: en-US
+                      left: ¥
+                      right: ""
+                    - locale: ja-JP
+                      left: ""
+                      right: 円
+                    source: default
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency"
+              examples:
+                'ERROR: invalid label':
+                  description: The 'label' field is empty or contains invalid information
+                  value:
+                    errorID: CONV-020008
+                    errorMessage: A label field is empty or contains incomplete information.
+                    resourceType: currency
+                    requestID: CONV-f822821ae1c28e9b
+                'ERROR: invalid symbol':
+                  description: The 'symbol' field is empty or contains invalid information
+                  value:
+                    errorID: CONV-020009
+                    errorMessage: A symbol field is empty or contains incomplete information.
+                    resourceType: currency
+                    requestID: CONV-ec3d03020b9ae3db
+                'ERROR: invalid rounding':
+                  description: The 'rounding' field is empty or contains invalid information
+                  value:
+                    errorID: CONV-020007
+                    errorMessage: The rounding field is empty or contains incomplete
+                      information.
+                    resourceType: currency
+                    requestID: CONV-252566a149619089
+                'ERROR: invalid precision':
+                  description: 'The ''precision'' field contains a zero in the denominator '
+                  value:
+                    errorID: CONV-050002
+                    errorMessage: The request could not be completed due to a zero
+                      in the denominator.
+                    resourceType: currency
+                    requestID: CONV-728ab043dca49d9
+                'ERROR: specified source does not exist':
+                  description: The source specified in field 'source' does not exist
+                  value:
+                    errorID: CONV-040003
+                    errorMessage: The source specified in field source does not exist.
+                    requestID: CONV-b7900800200c9a77
+                    details:
+                    - fieldID: source
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /currency/id/{id}:
+    get:
+      tags:
+      - Currency API
+      summary: Returns a single object describing a specific Currency by its id.
+      operationId: currencyOne
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      - name: meta
+        in: query
+        description: "Indicates whether to include meta data which includes all available\
+          \ labels, symbols, and source for the currency. If this query parameter\
+          \ is not provided, then the meta data is omitted."
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency"
+              examples:
+                /currency/id/USD:
+                  description: Retrieving 'USD' Currency from the Exchange Rate Source
+                    without the meta data
+                  value:
+                    id: USD
+                    precision:
+                      numerator: 1
+                      denominator: 100
+                    rounding:
+                      mode: UP
+                    label:
+                      locale: en-US
+                      value: US Dollar
+                    symbol:
+                      locale: en-US
+                      left: $
+                      right: ""
+                /currency/id/USD?meta=true:
+                  description: Retrieving 'USD' Currency from the Exchange Rate Source
+                    with all of its meta data
+                  value:
+                    id: USD
+                    precision:
+                      numerator: 1
+                      denominator: 100
+                    rounding:
+                      mode: UP
+                    label:
+                      locale: en-US
+                      value: US Dollar
+                    labels:
+                    - locale: en-US
+                      value: US Dollar
+                    - locale: fr-FR
+                      value: Dollars Americain
+                    symbol:
+                      locale: en-US
+                      left: $
+                      right: ""
+                    symbols:
+                    - locale: en-US
+                      left: $
+                      right: ""
+                    - locale: fr-FR
+                      left: $
+                      right: ""
+                    source: default
+        "404":
+          description: Not Found
+          content:
+            application/json:
+              examples:
+                /currency/id/XYZ:
+                  description: /currency/id/XYZ
+                  value:
+                    errorID: CONV-020010
+                    errorMessage: The requested currency 'XYZ' cannot be found.
+                    resourceType: currency
+                    requestID: CONV-246c4b495ab65955
+      security:
+      - LOGIN_PORTAL:
+        - USER
+    delete:
+      tags:
+      - Currency API
+      summary: Delete all references to the specified currency ID.
+      operationId: deleteCurrency
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      responses:
+        "204":
+          description: No Content
+  /currency/upsert:
+    post:
+      tags:
+      - Currency API
+      summary: Batch upsert currency
+      operationId: upsertCurrency
+      parameters:
+      - name: pros-conv-consistency
+        in: header
+        schema:
+          type: string
+          default: NORMAL
+          enum:
+          - LOWEST
+          - LOW
+          - NORMAL
+          - HIGH
+          - HIGHEST
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Currency Collection"
+            examples:
+              Add new currencies:
+                description: Adding a batch of new Currencies; some valid and some
+                  invalid
+                value:
+                  currencies:
+                  - id: JPY
+                    precision:
+                      numerator: 1
+                      denominator: 1
+                    rounding:
+                      mode: UP
+                    label:
+                      locale: en-US
+                      value: Japanese Yen
+                    labels:
+                    - locale: en-US
+                      value: Japanese Yen
+                    - locale: ja-JP
+                      value: 日本円
+                    symbol:
+                      locale: en-US
+                      left: ¥
+                      right: ""
+                    symbols:
+                    - locale: en-US
+                      left: ¥
+                      right: ""
+                    - locale: ja-JP
+                      left: ""
+                      right: 円
+                  - id: COP
+                    label:
+                      locale: ""
+                      value: ""
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Currency Collection"
+              examples:
+                Add new currencies:
+                  description: Adding a batch of new Currencies; some valid and some
+                    invalid
+                  value:
+                    currencies:
+                    - id: JPY
+                      label:
+                        locale: en-US
+                        value: Japanese Yen
+                      labels:
+                      - locale: und
+                        value: JPY
+                      - locale: ja-JP
+                        value: æ—¥æœ¬å††
+                      - locale: en-US
+                        value: Japanese Yen
+                      symbol:
+                        locale: en-US
+                        left: Â¥
+                        right: ""
+                      symbols:
+                      - locale: und
+                        left: JPY
+                        right: ""
+                      - locale: ja-JP
+                        left: ""
+                        right: å††
+                      - locale: en-US
+                        left: Â¥
+                        right: ""
+                      precision:
+                        numerator: 1
+                        denominator: 1
+                      rounding:
+                        mode: UP
+                        increment: 0.0
+                      source: default
+                    - errorId: CONV-020008
+                      errorMessage: A label field is empty or contains incomplete
+                        information.
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /configure/cache:
+    delete:
+      tags:
+      - Unit of Measure Caches Configuration API
+      summary: Clear all caches for a given environment
+      description: Clear all caches for a given environment.
+      operationId: deleteVersion
+      responses:
+        "204":
+          description: No Content
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /configure/unit/product-dimension:
+    get:
+      tags:
+      - Unit of Measure Configuration API
+      summary: Retrieves the configured product dimension
+      description: Retrieves the value of the dimension used for product-specific
+        UoM.
+      operationId: getProductDim
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, retrieves product dimension for the given version."
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Ok
+          content:
+            text/plain:
+              example: PRODUCTS
+        "404":
+          description: Not Found
+          content:
+            application/json:
+              examples:
+                'ERROR: no product dimension configured':
+                  description: There is no product dimension configured
+                  value:
+                    errorID: CONV-001400
+                    errorMessage: There is no product dimension configured.
+                    resourceType: unit
+                    requestID: CONV-689ccd423da6cd6c
+      security:
+      - LOGIN_PORTAL:
+        - USER
+    put:
+      tags:
+      - Unit of Measure Configuration API
+      summary: Configures the product dimension
+      description: Sets the value as the dimension to be used for product-specific
+        UoM.
+      operationId: putProductDim
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, configures product dimension for the given version."
+        schema:
+          type: string
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              type: String
+            examples:
+              Set product dimension:
+                description: Set product dimension
+                value: PRODUCTS
+              Invalid Dimension:
+                description: Attempt to set or change product dimension to an invalid
+                  dimension
+                value: NOT_A_REAL_DIMENSION
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              example:
+                errorID: CONV-001401
+                errorMessage: The product dimension 'NOT_A_REAL_DIMENSION' is not
+                  a valid dimension.
+                resourceType: unit
+                requestID: CONV-154e0ba41e6037
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+    delete:
+      tags:
+      - Unit of Measure Configuration API
+      summary: Unsets the product dimension
+      description: Removes the configuration setting for the dimension used in product-specific
+        UoM.
+      operationId: deleteProductDim
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, unsets product dimension for the given version."
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/conversion/delete:
+    post:
+      tags:
+      - Unit Conversion API
+      summary: Deletes the specified UoM Conversion rate.
+      description: "For each conversion rate, both the origin and target units **MUST**\
+        \ already exist.\n\nFor a specified Origin, Target, and effective date, the\
+        \ direct conversion rate from \norigin to target will be deleted. Only direct\
+        \ conversion rates will be deleted. The \nrequested rate is returned if the\
+        \ it is deleted or does not exist."
+      operationId: delete
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, deletes conversion for the given version."
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Unit Conversion Collection"
+            examples:
+              Delete conversion:
+                description: Delete a list of conversions
+                value:
+                  conversions:
+                  - key:
+                      origin: M
+                      target: CM
+                    effective: 2018-01-01T12:00
+                  - key:
+                      product: CONTAINER-1
+                      origin: EA
+                      target: KG
+                    effective: 2018-01-01T12:00
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit Conversion Collection"
+              examples:
+                Delete conversion:
+                  description: Delete a list of conversions
+                  value:
+                    conversions:
+                    - key:
+                        origin: M
+                        target: CM
+                      effective: 2018-01-01T12:00
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 1
+                          denominator: 100
+                    - key:
+                        product: CONTAINER-1
+                        origin: EA
+                        target: KG
+                      effective: 2018-01-01T12:00
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 239
+                          denominator: 100
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/conversion/fetch:
+    post:
+      tags:
+      - Unit Conversion API
+      summary: Computes and retrieves conversion rates between units of measure.
+      description: |-
+        Returns conversion rates in the exact same order as the keys listed in the request
+        body. For each rate key, the following methods are attempted, in order,
+        until either a valid rate is found or all methods are exhausted:
+
+        1. The direct (exact) rate from origin to target
+        2. Inverse of the direct (exact) rate from target to origin
+        3. An indirect (computed) rate from origin to target via the default unit
+           (if both are in the same category)
+        4. An indirect (computed) rate from origin to target via the default units of
+           each (if they are in different categories); product required.
+
+        If all search methods are exhausted, an error is returned for that rate.
+      operationId: fetch
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, retrieves conversion rate for the given version."
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Unit Conversion Collection"
+            examples:
+              Multiple conversions:
+                description: Retrieving multiple conversions
+                value:
+                  conversions:
+                  - key:
+                      origin: M
+                      target: CM
+                  - key:
+                      product: CONTAINER-1
+                      origin: EA
+                      target: KG
+              Product specific:
+                description: " Specifies the product, and the product-specific conversion\
+                  \ exists"
+                value:
+                  conversions:
+                  - key:
+                      product: CONTAINER-1
+                      origin: EA
+                      target: KG
+                    operations: []
+              Generic conversion:
+                description: " The product is specified, but only generic conversion\
+                  \ found"
+                value:
+                  conversions:
+                  - key:
+                      product: CONTAINER-1
+                      origin: M
+                      target: CM
+              Non-product-specific:
+                description: " no product is specified, only return non-product-specific\
+                  \ conversion"
+                value:
+                  conversions:
+                  - key:
+                      origin: M
+                      target: CM
+      responses:
+        "200":
+          description: OK
+          headers:
+            pros-batch-errors:
+              description: "Indicates the number of elements with errors in the response\
+                \ body. This header is only returned when the status code is 200 and\
+                \ errors are present in the response, otherwise the header is omitted."
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit Conversion Collection"
+              examples:
+                Multiple conversions:
+                  description: Retrieving multiple conversions
+                  value:
+                    conversions:
+                    - key:
+                        origin: M
+                        target: CM
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 1
+                          denominator: 100
+                    - key:
+                        product: CONTAINER-1
+                        origin: EA
+                        target: KG
+                      effective: 2018-01-01T12:00
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 239
+                          denominator: 100
+                Product specific:
+                  description: " Specifies the product, and the product-specific conversion\
+                    \ exists"
+                  value:
+                    conversions:
+                    - key:
+                        product: CONTAINER-1
+                        origin: EA
+                        target: KG
+                      effective: 2018-01-01T12:00
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 239
+                          denominator: 100
+                Generic conversion:
+                  description: " The product is specified, but only generic conversion\
+                    \ found"
+                  value:
+                    conversions:
+                    - key:
+                        origin: M
+                        target: CM
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 1
+                          denominator: 100
+                Non-product-specific:
+                  description: " no product is specified, only return non-product-specific\
+                    \ conversion"
+                  value:
+                    conversions:
+                    - key:
+                        origin: M
+                        target: CM
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 1
+                          denominator: 100
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /unit/conversion/upsert:
+    post:
+      tags:
+      - Unit Conversion API
+      summary: Creates or updates the specified unit conversion rates.
+      description: |-
+        For each conversion rate, both the origin and target units **MUST** already exist.
+
+        Conversion rates **SHOULD** be defined between each unit and the default unit of
+        the category in order to allow the service to compute indirect conversion rates
+        to or from each unit.
+
+        Cross-category conversion rates **MUST** include a product, and **SHOULD** be
+        defined between the default units of each category to allow the service to
+        compute indirect product-specific conversion rates between any units in the two
+        categories.
+      operationId: upsert
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, creates or updates conversion for the given\
+          \ version."
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Unit Conversion Collection"
+            examples:
+              Create or update conversion:
+                description: Creates or updates a list of conversions
+                value:
+                  conversions:
+                  - key:
+                      origin: M
+                      target: CM
+                    effective: 2018-01-01T12:00
+                    operations:
+                    - operation: MULTIPLY
+                      fraction:
+                        numerator: 1
+                        denominator: 100
+                  - key:
+                      product: CONTAINER-1
+                      origin: EA
+                      target: KG
+                    effective: 2018-01-01T12:00
+                    operations:
+                    - operation: MULTIPLY
+                      fraction:
+                        numerator: 239
+                        denominator: 100
+              'ERROR: missing conversion origin':
+                description: ' a conversion origin is missing'
+                value:
+                  conversions:
+                  - key:
+                      origin: ""
+                      target: CM
+                    effective: 2018-01-01T12:00
+                    operations:
+                    - operation: MULTIPLY
+                      fraction:
+                        numerator: 239
+                        denominator: 100
+                  - key:
+                      product: CONTAINER-1
+                      origin: EA
+                      target: KG
+                    effective: 2018-01-01T12:00
+                    operations:
+                    - operation: MULTIPLY
+                      fraction:
+                        numerator: 239
+                        denominator: 100
+              'ERROR: invalid conversion product':
+                description: ' a conversion product is invalid'
+                value:
+                  conversions:
+                  - key:
+                      product: something invalid
+                      origin: EA
+                      target: KG
+                    effective: 2018-01-01T12:00
+                    operations:
+                    - operation: MULTIPLY
+                      fraction:
+                        numerator: 239
+                        denominator: 100
+              'ERROR: invalid conversion effective':
+                description: ' a conversion effective value is invalid'
+                value:
+                  conversions:
+                  - key:
+                      origin: M
+                      target: CM
+                    effective: something invalid
+                    operations:
+                    - operation: MULTIPLY
+                      fraction:
+                        numerator: 239
+                        denominator: 100
+      responses:
+        "200":
+          description: OK
+          headers:
+            pros-batch-errors:
+              description: "Indicates the number of elements with errors in the response\
+                \ body. This header is only returned when the status code is 200 and\
+                \ errors are present in the response, otherwise the header is omitted."
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit Conversion Collection"
+              examples:
+                Create or update conversion:
+                  description: Creates or updates a list of conversions
+                  value:
+                    conversions:
+                    - key:
+                        origin: M
+                        target: CM
+                      effective: 2018-01-01T12:00
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 1
+                          denominator: 100
+                    - key:
+                        product: CONTAINER-1
+                        origin: EA
+                        target: KG
+                      effective: 2018-01-01T12:00
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 239
+                          denominator: 100
+                'ERROR: missing conversion origin':
+                  description: ' a conversion origin is missing'
+                  value:
+                    conversions:
+                    - error: "CONV-001101: The unit conversion key's origin field\
+                        \ is required but is missing or blank."
+                    - key:
+                        product: CONTAINER-1
+                        origin: EA
+                        target: KG
+                      effective: 2018-01-01T12:00
+                      operations:
+                      - operation: MULTIPLY
+                        fraction:
+                          numerator: 239
+                          denominator: 100
+                'ERROR: invalid conversion product':
+                  description: ' a conversions product is invalid'
+                  value:
+                    conversions:
+                    - error: "CONVERSION-040001: The conversion product is invalid."
+                'ERROR: invalid conversion effectiveForm':
+                  description: ' a conversion effective value is invalid'
+                  value:
+                    conversions:
+                    - error: "CONV-001127: The unit conversion's effective field is\
+                        \ required but is missing or blank."
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/name/{unit}:
+    get:
+      tags:
+      - Unit of Measure API
+      summary: Retrieves information about the specified unit of measure.
+      operationId: getUom
+      parameters:
+      - name: pros-conv-include
+        in: header
+        schema:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
+            enum:
+            - ALL_LOCALES
+      - name: unit
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: query
+        description: "When specified, retrieves unit for the given version."
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+              examples:
+                /unit/name/ML:
+                  description: /unit/name/ML
+                  value:
+                    name: ML
+                    label:
+                      locale: en-US
+                      value: milliliter
+                    symbol:
+                      locale: en-US
+                      left: ""
+                      right: mL
+                    category: volume
+      security:
+      - LOGIN_PORTAL:
+        - USER
+    delete:
+      tags:
+      - Unit of Measure API
+      summary: Deletes existing units of measures.
+      description: Deletes the unit of measure specified in the path.
+      operationId: deleteUom
+      parameters:
+      - name: unit
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: query
+        description: "When specified, deletes unit for the given version."
+        schema:
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            application/json: {}
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/uom/{unit}:
+    get:
+      tags:
+      - Unit of Measure API
+      summary: Retrieves information about the specified unit of measure.
+      operationId: getUomLegacy
+      parameters:
+      - name: pros-conv-include
+        in: header
+        schema:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
+            enum:
+            - ALL_LOCALES
+      - name: unit
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: query
+        description: "When specified, retrieves unit for the given version."
+        schema:
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+      deprecated: true
+  /unit:
+    get:
+      tags:
+      - Unit of Measure API
+      summary: Retrieves a list of all known units of measure.
+      description: "The list of units to be returned can be filtered using any of\
+        \ the supported query parameters. If multiple query parameters are used, the\
+        \ *union* of their respective matches is returned."
+      operationId: listUom
+      parameters:
+      - name: pros-conv-include
+        in: header
+        schema:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
+            enum:
+            - ALL_LOCALES
+      - name: q
+        in: query
+        description: "When specified, returns the units with matching names."
+        schema:
+          type: array
+          items:
+            type: string
+      - name: category
+        in: query
+        description: "When specified, returns all units in the given category."
+        schema:
+          type: string
+      - name: version
+        in: query
+        description: "When specified, returns all units for the given version."
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit Collection"
+              examples:
+                /unit:
+                  description: Retrieves a list of all known units. Request can be
+                    filtered by units names and can be flagged to include additional
+                    data.
+                  value:
+                    units:
+                    - name: OZ
+                      category: volume
+                    - name: ML
+                      category: volume
+                    - name: GAL
+                      category: volume
+                    - name: M
+                      category: length
+                /unit?q=QT/ML:
+                  description: /unit?q=QT/ML
+                  value:
+                    units:
+                    - name: QT
+                      label:
+                        locale: fr-CA
+                        value: pinte
+                      labels:
+                      - locale: fr-CA
+                        value: pinte
+                      symbol:
+                        locale: fr-CA
+                        left: ""
+                        right: qt
+                      symbols:
+                      - locale: fr-CA
+                        left: ""
+                        right: qt
+                      category: volume
+                    - name: ML
+                      label:
+                        locale: fr-CA
+                        value: millilitre
+                      labels:
+                      - locale: fr-CA
+                        value: millilitre
+                      symbol:
+                        locale: fr-CA
+                        left: ""
+                        right: mL
+                      symbols:
+                      - locale: fr-CA
+                        left: ""
+                        right: mL
+                      category: volume
+      security:
+      - LOGIN_PORTAL:
+        - USER
+  /unit/upsert:
+    post:
+      tags:
+      - Unit of Measure API
+      summary: Creates or updates the given units of measure.
+      description: All categories referenced by the units in the request body must
+        already exist.
+      operationId: upsertUom
+      parameters:
+      - name: version
+        in: query
+        description: "When specified, creates or updates unit for the given version."
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Unit Collection"
+            examples:
+              Create or update units:
+                description: Creates or updates a list of Units in batch
+                value:
+                  units:
+                  - name: OZ
+                    label:
+                      locale: en-US
+                      value: ounce
+                    labels:
+                    - locale: en-US
+                      value: ounce
+                    symbols:
+                    - locale: en-US
+                      left: ""
+                      right: oz
+                    category: mass
+                  - name: Meter
+                    label:
+                      locale: en-US
+                      value: meter
+                    labels:
+                    - locale: en-US
+                      value: meter
+                    symbols:
+                    - locale: en-US
+                      left: ""
+                      right: meter
+                    category: length
+              'ERROR: missing unit name':
+                description: ' unit is missing unit name'
+                value:
+                  units:
+                  - name: ""
+                    label:
+                      locale: en-US
+                      value: ounce
+                    labels:
+                    - locale: en-US
+                      value: ounce
+                    symbols:
+                    - locale: en-US
+                      left: ""
+                      right: oz
+                    category: mass
+                  - name: Meter
+                    label:
+                      locale: en-US
+                      value: meter
+                    labels:
+                    - locale: en-US
+                      value: meter
+                    symbols:
+                    - locale: en-US
+                      left: ""
+                      right: meter
+                    category: length
+      responses:
+        "200":
+          description: OK
+          headers:
+            pros-batch-errors:
+              description: "Indicates the number of elements with errors in the response\
+                \ body. This header is only returned when the status code is 200 and\
+                \ errors are present in the response, otherwise the header is omitted."
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit Collection"
+              examples:
+                Create or update units:
+                  description: Creates or updates a list of Units in batch
+                  value:
+                    units:
+                    - name: OZ
+                      label:
+                        locale: en-US
+                        value: ounce
+                      labels:
+                      - locale: en-US
+                        value: ounce
+                      symbols:
+                      - locale: en-US
+                        left: ""
+                        right: oz
+                      category: mass
+                    - name: Meter
+                      label:
+                        locale: en-US
+                        value: meter
+                      labels:
+                      - locale: en-US
+                        value: meter
+                      symbols:
+                      - locale: en-US
+                        left: ""
+                        right: meter
+                      category: length
+        "400":
+          description: Bad Request
+          content:
+            application.:
+              examples:
+                'ERROR: missing unit name':
+                  description: ' unit is missing unit name'
+                  value: |-
+                    {
+                      "units": [
+                        {
+                          "error": "UNIT-040005: The unit name is missing"
+                        },
+                        {
+                          "name": "Meter",
+                          "label": {
+                            "locale": "en-US"
+                            "value"  : "meter"
+                          }
+                          "labels": [{
+                           "locale": "en-US",
+                           "value": "meter"
+                          }],
+                          "symbols": [{
+                            "locale": "en-US",
+                            "left": "",
+                            "right": "meter"
+                          }],
+                          "category": "length"
+                        }
+                      ]
+                    }
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/version/id/{id}/activate:
+    post:
+      tags:
+      - Unit of Measure Version API
+      summary: Activates a version.
+      description: Allows for the activation of a valid version.
+      operationId: activateVersion
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/version:
+    get:
+      tags:
+      - Unit of Measure Version API
+      summary: Retrieves a list of all valid units of measure versions and the currently
+        active version.
+      description: The list of valid versions and the currently active version.
+      operationId: listVersions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UomVersionCollectionDTO"
+              examples:
+                /unit/version:
+                  description: Retrieves a list of all known versions including the
+                    currently active version.
+                  value:
+                    active: 00000000-0000-0000-0000-000000000000
+                    versions:
+                    - 00000000-0000-0000-0000-000000000000
+                    - 3c2f3396-641e-413b-83a8-a7a8b328f1cc
+      security:
+      - LOGIN_PORTAL:
+        - USER
+    post:
+      tags:
+      - Unit of Measure Version API
+      summary: Creates a new unique version and returns its ID.
+      description: Allows for the creation of a new version. The version will be identified
+        by an auto-generated unique ID.
+      operationId: createVersion
+      parameters:
+      - name: includeSI
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              examples:
+                /unit/version:
+                  description: Creates a new unique version and returns its ID.
+                  value: 3c2f3396-641e-413b-83a8-a7a8b328f1cc
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /unit/version/id/{id}:
+    delete:
+      tags:
+      - Unit of Measure Version API
+      summary: Deletes a version.
+      description: Allows for the removal of a valid version.
+      operationId: deleteVersion_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - LOGIN_PORTAL:
+        - ADMIN
+  /api/pop/uom/standard/unit:
+    get:
+      tags:
+      - Standard UoM
+      - StandardUoM
+      summary: Get all Standard UoMs.
+      operationId: getStandardUom_1
+      responses:
+        "200":
+          description: Successful response with UoMs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardUomList"
+    post:
+      tags:
+      - Standard UoM
+      - StandardUoM
+      summary: Import Standard UoMs
+      operationId: importStandardUom_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StandardUomImportRequest"
+      responses:
+        "201":
+          description: Successful response with imported UoM codes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardUomImportResponse"
+        "409":
+          description: UoM already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProsErrorDataResponse"
+        "422":
+          description: At least one of the UoM codes cannot be imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProsErrorDataResponse"
+  /api/pop/uom/standard/category:
+    get:
+      tags:
+      - Standard UoM Category
+      - StandardUoMCategory
+      summary: Get Standard UoM Categories.
+      operationId: getStandardUomCategory_1
+      responses:
+        "200":
+          description: Successful response with Standard UoM Categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardUomCategoryList"
+  /api/pop/uom/product/unit:
+    post:
+      tags:
+      - ProductUoM
+      summary: Create a new ProductUoM
+      operationId: CreateProductUom
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/ProductUomRequest"
+      responses:
+        "200":
+          description: Successful response with ProductUom
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/ProductUomResponse"
+        "409":
+          description: ProductUom already exists
+        "400":
+          description: If Product Id or Source Uom Code or Target Uom Code is invalid
+    patch:
+      tags:
+      - ProductUoM
+      summary: Update an existing ProductUom.
+      operationId: UpdateProductUom
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/ProductUomRequest"
+      responses:
+        "200":
+          description: Successful response with ProductUom
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/ProductUomResponse"
+        "400":
+          description: If conversion factor denominator or precision denominator is
+            zero
+        "404":
+          description: If the given ProductUom does not exist
+  /api/pop/uom/product/unit/delete:
+    post:
+      tags:
+      - ProductUoM
+      summary: Delete a batch of ProductUoms
+      operationId: BatchDeleteProductUom
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProductUomDeleteRequest"
+      responses:
+        "204":
+          description: Successful response
+        "409":
+          description: At least one ProductUom cannot be deleted
+  /api/pop/uom/product/unit/resolve:
+    post:
+      tags:
+      - ProductUoM
+      summary: Resolve Product UoMs with productNames provided.
+      description: Resolve Product UoMs with productNames provided.
+      operationId: ResolveProductUom
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/ProductUomResolveRequest"
+      responses:
+        "200":
+          description: Successfully retrieved product Uoms
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/ProductUomResolveRequest"
+  /api/pop/uom/product/unit/search:
+    get:
+      tags:
+      - ProductUoM
+      summary: Search products
+      description: Search products within Dimension Service
+      operationId: SearchProduct
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/node-list"
+  /api/pop/uom/category:
+    get:
+      tags:
+      - ' UoM Category'
+      summary: Get all previously saved UoM Categories.
+      description: Get all previously saved UoM Categories.
+      operationId: GetUomCategory
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomCategoryListResponseDto"
+    post:
+      tags:
+      - ' UoM Category'
+      summary: Create a new UoM Category.
+      operationId: CreateUomCategory
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/UomCategoryRequestDto"
+      responses:
+        "201":
+          description: Successful response with UoM Category
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomCategoryRequestDto"
+        "409":
+          description: UoM Category already exists
+  /api/pop/uom/category/id/{categoryId}:
+    get:
+      tags:
+      - ' UoM Category'
+      summary: Get a previously saved UoM Category by its ID.
+      description: Get a previously saved UoM Category by its ID.
+      operationId: GetUomCategoryById
+      parameters:
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomCategoryGetResponseDto"
+    delete:
+      tags:
+      - ' UoM Category'
+      summary: Deletes existing category.
+      operationId: DeleteCategory
+      parameters:
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Successful response
+        "404":
+          description: The category does not exist.
+    patch:
+      tags:
+      - ' UoM Category'
+      summary: Update an existing UoM Category.
+      operationId: UpdateUomCategory
+      parameters:
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/UomPatchRequest"
+      responses:
+        "200":
+          description: Successful response with UoM Category
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomPatchRequest"
+  /api/pop/uom/unit:
+    get:
+      tags:
+      - UoM
+      summary: Get all previously saved UoMs.
+      description: Get all previously saved UoMs.
+      operationId: GetUom
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomListResponse"
+    post:
+      tags:
+      - UoM
+      summary: Create a new UoM
+      operationId: CreateUom
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/UomRequest"
+      responses:
+        "201":
+          description: Successful response with UoM
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomRequest"
+        "409":
+          description: UoM already exists
+  /api/pop/uom/unit/delete:
+    post:
+      tags:
+      - UoM
+      summary: Delete a batch of UoMs
+      operationId: BatchDeleteUom
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              type: object
+              properties:
+                uom:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "204":
+          description: Successful response
+        "409":
+          description: At least one UoM cannot be deleted
+  /api/pop/uom/unit/id/{uomCode}:
+    get:
+      tags:
+      - UoM
+      summary: Get a previously saved UoM by its ID.
+      description: Get a previously saved UoM by its ID.
+      operationId: GetUomById
+      parameters:
+      - name: uomCode
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomResponse"
+    patch:
+      tags:
+      - UoM
+      summary: Update an existing UoM
+      operationId: UpdateUom
+      parameters:
+      - name: uomCode
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              $ref: "#/components/schemas/UomPatchRequest"
+      responses:
+        "200":
+          description: Successful response with UoM
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UomPatchRequest"
+  /api/user-details:
+    get:
+      tags:
+      - Application
+      summary: Returns localized resource strings required by the application.
+      operationId: getLoginInformation
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/UserDetails"
+  /api/menus:
+    get:
+      tags:
+      - Application
+      summary: Returns the top-level menus that the current user has access to.
+      operationId: getMenus
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/NavigationMenus"
+  /api/resources:
+    get:
+      tags:
+      - Application
+      summary: Returns localized resource strings required by the application.
+      operationId: getResources
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/Resources"
+components:
+  schemas:
+    ApplicationVersion:
+      required:
+      - application
+      type: object
+      properties:
+        application:
+          type: string
+        version:
+          type: string
+        gitCommit:
+          type: string
+      description: Version data for an application.
+    CurrentUser:
+      required:
+      - applicationRoles
+      - displayName
+      - support
+      - tenantRoles
+      - userId
+      type: object
+      properties:
+        userId:
+          type: string
+          description: App Portal user Id
+        displayName:
+          type: string
+          description: Display name based on available App Portal user profile information
+        applicationRoles:
+          type: array
+          description: Set of application-defined roles granted to this user.
+          items:
+            type: string
+            description: Set of application-defined roles granted to this user.
+        tenantRoles:
+          type: array
+          description: Set of tenant-specific roles granted to this user.
+          items:
+            type: string
+            description: Set of tenant-specific roles granted to this user.
+        support:
+          type: boolean
+          description: "Indicates if user is PROS Support, elevated to run in customer\
+            \ environment."
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        environmentId:
+          type: string
+          format: uuid
+        environmentName:
+          type: string
+        environmentType:
+          type: string
+          enum:
+          - PROD
+          - TEST
+          - INTERNAL
+          - PERFSB
+          - SB
+          - TRIAL
+      description: Current User information
+    Category:
+      maxLength: 100
+      minLength: 1
+      required:
+      - defaultUnit
+      - name
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name that uniquely identifies this category.
+        label:
+          $ref: "#/components/schemas/Localized Label"
+        labels:
+          type: array
+          description: List of all known localized labels for this category.
+          items:
+            $ref: "#/components/schemas/Localized Label"
+        defaultUnit:
+          $ref: "#/components/schemas/Unit"
+        error:
+          type: string
+          description: The error message when an error was encountered processing
+            the category.
+      description: A type of physical property that can be measured.
+    Localized Label:
+      required:
+      - locale
+      - value
+      type: object
+      properties:
+        locale:
+          type: string
+          description: "The [IETF BCP-47 language tag](http://tools.ietf.org/html/bcp47)\
+            \ that best describes the language and optional (e.g. region) variant(s)\
+            \ for the text contained in the `value` field."
+        value:
+          type: string
+          description: Localized and descriptive text shown to users.
+      description: "Human-readable text shown to users, which may vary based on the\
+        \ requesting user's language and locale preferences subject to available content."
+    Localized Symbol:
+      required:
+      - left
+      - locale
+      - right
+      type: object
+      properties:
+        locale:
+          type: string
+          description: "The [IETF BCP-47 language tag](http://tools.ietf.org/html/bcp47)\
+            \ that best describes the language and optional (e.g. region) variant(s)\
+            \ for the text contained in the `left` and `right` fields."
+        left:
+          type: string
+          description: "Text that should be shown to the *left* of a localized, decorated\
+            \ value (prefix)."
+        right:
+          type: string
+          description: "Text that should be shown to the *right* of a localized, decorated\
+            \ value (suffix)."
+      description: "Localized text used to decorate numerical values of a special\
+        \ type, such as a unit or currency."
+    Unit:
+      maxLength: 100
+      minLength: 1
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name that uniquely identifies this unit.
+        category:
+          type: string
+          description: The name of the category to which this unit belongs.
+        label:
+          $ref: "#/components/schemas/Localized Label"
+        labels:
+          type: array
+          description: List of all known localized labels for this unit.
+          items:
+            $ref: "#/components/schemas/Localized Label"
+        symbol:
+          $ref: "#/components/schemas/Localized Symbol"
+        symbols:
+          type: array
+          description: List of all known localized symbols for this unit.
+          items:
+            $ref: "#/components/schemas/Localized Symbol"
+        error:
+          type: string
+          description: The error message when an error was encountered processing
+            the unit.
+        unit:
+          type: string
+          description: Replaced by the `name` field.
+          deprecated: true
+        display:
+          $ref: "#/components/schemas/Unit Display"
+        source:
+          $ref: "#/components/schemas/Unit Source"
+      description: This object contains the data of a specific unit of measure.
+    Unit Display:
+      type: object
+      properties:
+        label:
+          type: string
+          description: The locale specific name attached to the unit.
+        locale:
+          type: object
+          properties:
+            language:
+              type: string
+            displayName:
+              type: string
+            country:
+              type: string
+            variant:
+              type: string
+            script:
+              type: string
+            unicodeLocaleAttributes:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            unicodeLocaleKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            displayLanguage:
+              type: string
+            displayScript:
+              type: string
+            displayCountry:
+              type: string
+            displayVariant:
+              type: string
+            extensionKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            iso3Language:
+              type: string
+            iso3Country:
+              type: string
+          description: "Identifies the language, region, and possible variations in\
+            \ display data."
+        symbol:
+          type: string
+          description: Abbreviated name or short hand representation for a unit of
+            measure.
+      description: Replaced by fields in the root object.
+      deprecated: true
+    Unit Source:
+      type: object
+      properties:
+        unitId:
+          type: string
+          description: A unique identifier which represents a particular well known
+            unit.
+        category:
+          type: string
+          description: "The name of a type of physical property that can be measured\
+            \ such as length, time, mass, or temperature."
+      description: Replaced by fields in the root object.
+      deprecated: true
+    Unit Collection:
+      required:
+      - units
+      type: object
+      properties:
+        units:
+          maxLength: 100
+          minLength: 1
+          type: array
+          description: Collection of units.
+          items:
+            $ref: "#/components/schemas/Unit"
+      description: This object contains a collection of units.
+    Category Collection:
+      required:
+      - categories
+      type: object
+      properties:
+        categories:
+          maxLength: 100
+          minLength: 1
+          type: array
+          description: Collection of categories.
+          items:
+            $ref: "#/components/schemas/Category"
+      description: This object contains a collection of categories.
+    Currency Code:
+      type: object
+      properties:
+        code:
+          type: string
+          description: "The code used to uniquely identify a currency, which must\
+            \ be unique within the scope of a same Exchange Rate Source. The code\
+            \ of a Currency may or may not be the same as the ISO 4217 Currency Code,\
+            \ although using codes from ISO 4217 is encouraged."
+        currency:
+          type: string
+          description: The id of the Currency that backs this Currency Code object.
+        label:
+          $ref: "#/components/schemas/Localized Label"
+        labels:
+          type: array
+          description: List of <em>all</em> the human-readable text strings that describe
+            this Currency. This list should contain one entry for each supported  locale.
+          items:
+            $ref: "#/components/schemas/Localized Label"
+        precision:
+          $ref: "#/components/schemas/Scalar Conversion"
+        rounding:
+          $ref: "#/components/schemas/Rounding"
+        source:
+          type: string
+          description: "The Exchange Rate Source name containing the Currency code.\
+            \ This parameter can only contain a single value, never an array. When\
+            \ omitted, defaults to \"default\"."
+        errorId:
+          type: string
+          description: The error id if an error is present.
+        errorMessage:
+          type: string
+          description: The error message if an error is present.
+      description: "Currency Code objects are place holders for maintaining specific\
+        \ Currencyamount precision and rounding information. A Currency Code is typically\
+        \ created to support business domain specific currency conversion use cases.\
+        \ For example, in a business domain where precision up to 3 decimal digits\
+        \ for \"US Dollar\" amounts are required, a USD CurrencyCode object can be\
+        \ created as a code to the \"US Dollar\" Currency object, holding the precision\
+        \ and rounding information."
+    Currency Code collection:
+      type: object
+      properties:
+        codes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency Code"
+    Rounding:
+      type: object
+      properties:
+        mode:
+          type: string
+        increment:
+          type: number
+          format: double
+      description: Information guiding the rounding operations performed with a Currency.
+    Scalar Conversion:
+      required:
+      - denominator
+      - numerator
+      type: object
+      properties:
+        numerator:
+          type: integer
+          format: int64
+        denominator:
+          type: integer
+          format: int64
+      description: |-
+        Represents a scalar rational number used during conversion calculations.
+
+        For currency conversion, indicates the minimum amount of subunit values that can be added/subtracted from a currency. For example, for the American Dollar given the denominator value of 100, the numerator is 1 as currency values can be incremented/decremented by 1 cent. The numerator/denominator ratio provides the currency's precision.
+    Currency Code Conversion collection:
+      type: object
+      properties:
+        conversions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency Pair"
+    Currency Pair:
+      type: object
+      properties:
+        base:
+          type: string
+          description: The id/code for the base Currency/Code.
+        quote:
+          type: string
+          description: The id/code for the quote Currency/Code.
+        rate:
+          $ref: "#/components/schemas/Scalar Conversion"
+        effectiveOn:
+          type: string
+          description: "Effective Start in the LocalDateTime String format: YYYY-MM-DDThh:mm:ss"
+        source:
+          type: string
+          description: The Exchange Rate Source name for this Conversion.
+        error:
+          type: string
+          description: This field is populated when an error was encountered processing
+            the conversion.
+      description: |
+        Currency Pair objects define exchange rates between two Currencies. A Currency Pair object is characterized by an ordered pair of Currencies. The first one is called a base Currency and the second one is called a quote Currency.For example, "EUR/USD 1.23" means that one euro is exchanged for 1.23 US dollars. In this case,EUR is called the base Currency and USD is called the quote Currency.
+    Currency Pair collection:
+      type: object
+      properties:
+        pairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency Pair"
+      description: Contains list of currency conversion pairs
+    Currency Pair Create Request DTO:
+      type: object
+      properties:
+        base:
+          type: string
+        quote:
+          type: string
+        effectiveOn:
+          type: array
+          items:
+            type: string
+        rates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scalar Conversion"
+        source:
+          type: string
+    Currency:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "The unique identifier for the Currency. This <em>id</em> is\
+            \ used to uniquely identify a Currency, which must be unique within the\
+            \ scope of a same Exchange Rate Source. The <a href=\"https://www.iso.org/iso-4217-currency-codes.html\"\
+            >ISO Code</a> of a currency is commonly used as its <em>id</em> but can\
+            \ be any combination of characters as long as it meets the field's constraints.\
+            \ If a new custom <em>Currency</em> object is created, the <em>id</em>\
+            \ cannot conflict with any existing <em>id</em>s within the Exchange Rate\
+            \ Source."
+        label:
+          $ref: "#/components/schemas/Localized Label"
+        labels:
+          type: array
+          description: List of all</em> the human-readable text strings that describe
+            this Currency. This list should contain one entry for each supported locale.
+          items:
+            $ref: "#/components/schemas/Localized Label"
+        symbol:
+          $ref: "#/components/schemas/Localized Symbol"
+        symbols:
+          type: array
+          description: Contains all known localized symbols for the Currency.
+          items:
+            $ref: "#/components/schemas/Localized Symbol"
+        errorId:
+          type: string
+          description: The error id when an error was encountered processing the currency.
+        errorMessage:
+          type: string
+          description: The error message when an error was encountered processing
+            the currency.
+        precision:
+          $ref: "#/components/schemas/Scalar Conversion"
+        rounding:
+          $ref: "#/components/schemas/Rounding"
+        source:
+          type: string
+          description: "The Exchange Rate Source name containing the Currency code.\
+            \ This parameter can only contain a single value, never an array (i.e.\
+            \ GET /api/currency/code&#63;source=default&amp;source=IMF is not supported).\
+            \ When omitted, defaults to \"default\"."
+      description: "Currency objects are an authoritative definition of a Currency.\
+        \ A Currency object defines the basic properties of an official Currency,\
+        \ such as its standard name, localized labels, precision, and rounding information.\
+        \ A Currency can be configured to have multiple precision and rounding information\
+        \ through Currency Codes."
+    Currency Collection:
+      type: object
+      properties:
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency"
+      description: List of currencies
+    Adjustment:
+      minLength: 1
+      required:
+      - fraction
+      - operation
+      type: object
+      properties:
+        operation:
+          type: string
+          description: The type of computation to perform for this adjustment
+          enum:
+          - ADD
+          - MULTIPLY
+        fraction:
+          $ref: "#/components/schemas/Scalar Conversion"
+      description: A single computational step that should be performed during a value
+        conversion.
+    Unit Conversion Collection:
+      required:
+      - conversions
+      type: object
+      properties:
+        conversions:
+          maxLength: 100
+          minLength: 1
+          type: array
+          description: Collection of unit conversion rates.
+          items:
+            $ref: "#/components/schemas/Unit Conversion Rate"
+      description: This object contains a collection of unit conversion rates.
+    Unit Conversion Key:
+      required:
+      - origin
+      - target
+      type: object
+      properties:
+        product:
+          type: string
+          description: The product ID for this unit conversion rate.
+        origin:
+          type: string
+          description: Name of the Unit representing the source value.
+        target:
+          type: string
+          description: Name of the Unit representing the desired value.
+      description: A conversion key between two units.
+    Unit Conversion Rate:
+      maxLength: 100
+      minLength: 1
+      required:
+      - effective
+      - key
+      - operations
+      type: object
+      properties:
+        key:
+          $ref: "#/components/schemas/Unit Conversion Key"
+        effective:
+          type: string
+          description: "The date or date-time at which this rate took effect, in [ISO-8601](https://www.iso.org/iso-8601-date-and-time-format.html)\
+            \ format."
+        operations:
+          minLength: 1
+          type: array
+          description: List of all adjustments that should be performed to convert
+            a value from the key's`origin` to `target`.
+          items:
+            $ref: "#/components/schemas/Adjustment"
+        error:
+          type: string
+          description: The error message populated when an error is encountered processing
+            this conversion rate.
+      description: Defines a conversion rate between two specific units of measure.
+    UomVersionCollectionDTO:
+      required:
+      - active
+      - versions
+      type: object
+      properties:
+        active:
+          type: string
+          description: The ID of the current active version.
+        versions:
+          type: array
+          description: Collection of unit of measure version ID(s).
+          items:
+            type: string
+            description: Collection of unit of measure version ID(s).
+    StandardUom:
+      required:
+      - categoryId
+      - conversionFactor
+      - uomCode
+      - uomDescription
+      type: object
+      properties:
+        uomCode:
+          type: string
+          description: Unique identifier of the UoM
+          example: metre
+        categoryId:
+          type: string
+          description: Unique identifier of the UoM Category of the Uom
+          example: LENGTH
+        uomDescription:
+          type: string
+          description: Description of the UoM
+          example: Length
+        conversionFactor:
+          type: string
+          description: "Conversion factor to use to convert this UoM to the base UoM\
+            \ of the UoM Category, expressed as a fraction, decimal or integer greater\
+            \ than 0"
+          example: 5/9
+      description: Standard UoM
+    StandardUomList:
+      required:
+      - uoms
+      type: object
+      properties:
+        uoms:
+          type: array
+          items:
+            $ref: "#/components/schemas/StandardUom"
+    StandardUomImportResponse:
+      required:
+      - uomCodes
+      type: object
+      properties:
+        uomCodes:
+          type: array
+          description: List of unique uom codes imported
+          example:
+          - EA
+          - KG
+          - LB
+          items:
+            type: string
+            description: List of unique uom codes imported
+            example: "[\"EA\",\"KG\",\"LB\"]"
+    ProsErrorDataResponse:
+      required:
+      - errorID
+      - errorMessage
+      - requestID
+      type: object
+      properties:
+        errorID:
+          type: string
+          description: The unique identifier for this particular type of error
+          example: UOMMGMT_000001
+        errorMessage:
+          type: string
+          description: The localized error message
+          example: Cannot create UoM Category LENGTH because a UoM Category with the
+            same categoryId already exists
+        resourceType:
+          type: string
+          description: Identifies the type of resource that reported the problem
+          example: UoM Category
+        resourceID:
+          type: string
+          description: Identifies the specific instance of resource that reported
+            the problem
+          example: LENGTH
+        requestID:
+          type: string
+          description: Identifies the specific request which generated this error
+          example: abc823498-b693-878e-911d-ac8fcdac4123
+    StandardUomImportRequest:
+      required:
+      - uomCodes
+      type: object
+      properties:
+        uomCodes:
+          type: array
+          description: List of unique uom codes to import
+          example:
+          - EA
+          - KG
+          - LB
+          items:
+            type: string
+            description: List of unique uom codes to import
+            example: "[\"EA\",\"KG\",\"LB\"]"
+    StandardUomCategory:
+      required:
+      - baseUomCode
+      - categoryDescription
+      - categoryId
+      - precision
+      - roundingMode
+      type: object
+      properties:
+        categoryId:
+          type: string
+          description: Unique identifier of the UoM Category
+          example: LENGTH
+        categoryDescription:
+          type: string
+          description: Description of the UoM Category
+          example: Length
+        baseUomCode:
+          type: string
+          description: Base UoM code for the UoM Category
+          example: m
+        roundingMode:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          - CEILING
+          - FLOOR
+          - HALF_UP
+          - HALF_DOWN
+          - HALF_EVEN
+        precision:
+          type: string
+          description: "Precision expressed as a fraction, decimal or integer greater\
+            \ than 0"
+          example: 3/1000
+      description: List of Standard UoM Categories
+    StandardUomCategoryList:
+      required:
+      - uomCategories
+      type: object
+      properties:
+        uomCategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/StandardUomCategory"
+    AuditTrailResponse:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          description: Timestamp when even occurred
+          format: date-time
+        userId:
+          type: string
+          description: App Portal user Id
+        userName:
+          type: string
+          description: App Portal user name (if available)
+      description: Audit Trail information
+    ProductUomResponse:
+      type: object
+      properties:
+        created:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        lastModified:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        productId:
+          type: string
+        sourceUom:
+          type: string
+        targetUom:
+          type: string
+        conversionFactor:
+          type: string
+        roundingMode:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          - CEILING
+          - FLOOR
+          - HALF_UP
+          - HALF_DOWN
+          - HALF_EVEN
+        precision:
+          type: string
+      description: Product Uom response.
+    ProductUomRequest:
+      type: object
+      properties:
+        productId:
+          type: string
+        sourceUomCode:
+          type: string
+        targetUomCode:
+          type: string
+        conversionFactor:
+          type: string
+        roundingMode:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          - CEILING
+          - FLOOR
+          - HALF_UP
+          - HALF_DOWN
+          - HALF_EVEN
+        precision:
+          type: string
+      description: Product Uom request.
+    ProductUomDeleteRequest:
+      type: object
+      properties:
+        productId:
+          type: string
+        sourceUomCode:
+          type: string
+        targetUomCode:
+          type: string
+      description: Product Uom Delete request.
+    ProductUomResolveRequest:
+      required:
+      - productNames
+      type: object
+      properties:
+        productNames:
+          type: array
+          items:
+            type: string
+      description: Product Uom Resolve Request
+    ProductUomListResponse:
+      required:
+      - productUoms
+      type: object
+      properties:
+        productUoms:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductUomResponse"
+      description: Product Uom List Response
+    DimensionAttributeValueDTO:
+      type: object
+      properties:
+        attrID:
+          type: string
+          description: |
+            The internal ID (in UUID canonical string format) of the previously-defined Attribute to which this value corresponds.
+            If both the attrID and attrName fields are present, then the id field should take precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+        attrName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name of the previously-defined Attribute to which this value corresponds; this name is used to identify the Attribute to external systems.
+            If both the attrID and attrName fields are present, then the id field should take precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+            **min length: 1**
+            **max length: 255**
+        type:
+          type: string
+          description: |
+            Indicates the specific type of data held by this value object.
+            valid values:
+            - base64
+            - decimal
+            - integer
+            - percent
+            - text
+            - datetime
+            - date
+      description: |-
+        Represents a single value, of a specific data type, for an Attribute.
+        Values are assigned to and stored relative to a parent object (e.g. a Dimension Node);however, the set of possible Attributes, their data types, and validation constraints are defined separately(see: AttributeDefinition) and not as a part of this object.
+      discriminator:
+        propertyName: type
+    aspectRef:
+      type: object
+      properties:
+        aspectID:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing Aspect within the referenced (or implied) Dimension.
+            If both the *aspectID* and *aspectName* fields are present, then the *aspectID* field should take
+            precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        aspectName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Aspect within the referenced (or implied) Dimension.
+            If both the *aspectID* and *aspectName* fields are present, then the *aspectID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+        dimID:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing Dimension that contains the referenced Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        dimName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Dimension that contains the referenced Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+      description: |
+        Used to refer to a DimensionAspect by ID or name. In some cases the Dimension of the referenced Aspect
+        may be implied by the context of its use. Otherwise, it may be required to
+        explicitly identify the Aspect's Dimension using the *dimID* and/or *dimName* fields.
+      xml:
+        name: aspectRef
+    base64:
+      type: object
+      xml:
+        name: base64
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          base64:
+            type: string
+            description: "Encoded data must use only the ASCII symbols matching [A-Za-z0-9+/]\
+              \ and the ASCII character '=' used for trailing padding, as necessary.Binary\
+              \ content of zero(0) byte length is represented as the empty string\
+              \ (\"\")."
+          content:
+            type: string
+            description: "Specifies the type of data encoded in the base64 field.\
+              \ The value of this field should be astandard-compliant media (MIME)\
+              \ type; for example: application/octet-stream, image/jpeg, etc."
+    date:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for representing\
+        \ a single, localized date value as a simple Instant object instance."
+      xml:
+        name: date
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          date:
+            type: string
+            description: |
+              Required when *type* is: `date`
+              Supports date values up to and including those values that can be represented as a valid date.
+              Encoded data must meet ISO-8601 format [yyyy-MM-dd].
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic Instant value `2007-12-03` is formatted as *"12/3/07"*
+                when using a locale for the United States; however, the proper format for
+                France is "03/12/2007".
+    datetime:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for representing\
+        \ a single, localized dateTime value as a simple Instant object instance."
+      xml:
+        name: datetime
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          dateTime:
+            type: string
+            description: |
+              Required when *type* is: `datetime`
+              Supports datetime values up to and including those values that can be represented as a valid datetime.
+              Encoded data must meet *ISO-8601* format [*yyyy-MM-ddTHH:mm:ssZ*].
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic Instant value `2007-12-03T10:15:30Z` is formatted as *"12/3/07, 10:15:30 AM"*
+                when using a locale for the United States; however, the proper format for
+                France is "03/12/2007 10:15:30".
+    decimal:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for single-valued,\
+        \ signed decimal data."
+      xml:
+        name: decimal
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          decimal:
+            type: string
+            description: |2
+                The authoritative, exact decimal value represented by this object in String form. Encoding the
+                value as a String avoids rounding issues for numbers that cannot be represented
+                *exactly* in 64-bit floating-point. Java can use BigDecimal, but clients that
+                read the marshaled (JSON) form of this object may not have similar functionality. Client
+                systems that interface with the marshaled (JSON) output of this object may choose to send
+                replies with this field using a *"native"* decimal numeric type instead of a String;
+                however, this is not guaranteed to work for values that cannot be represented (exactly) by the
+                Java `double` data type.
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic decimal value `1234567.89` is formatted as *"1,234,567.89"*
+                when using a locale for the United States; however, the proper format for
+                France is "1 234 567,89".
+    integer:
+      type: object
+      description: Specific DimensionAttributeValueDTO subclass for single-valued
+        integer data types.
+      xml:
+        name: integer
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          integer:
+            type: string
+            description: |
+              Supports signed integer values up to and including those values that can be represented as a 64-bit
+              wide Two's Compliment binary number. With the exception of an optional leading sign (+ or -),
+              all other symbols must be ASCII characters '0' through '9'.
+              The service will accept raw, native JSON integer values as well as quoted string versions
+              of the same. However, the service will generally send values in string (enclosed in double-quote " characters);
+              this is to avoid representation overflow issues on the recipient's side
+              (e.g. receiving a 64-bit value for a 32-bit wide field) and to enable possible future support for values wider than 64 bits.
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic integer value `123456789` is formatted as *"123,456,789"*
+                when using a locale for the United States; however, the proper format for
+                France is "123 456 789".
+    label:
+      required:
+      - locale
+      - value
+      type: object
+      properties:
+        locale:
+          type: object
+          properties:
+            language:
+              type: string
+            displayName:
+              type: string
+            country:
+              type: string
+            variant:
+              type: string
+            script:
+              type: string
+            unicodeLocaleAttributes:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            unicodeLocaleKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            displayLanguage:
+              type: string
+            displayScript:
+              type: string
+            displayCountry:
+              type: string
+            displayVariant:
+              type: string
+            extensionKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            iso3Language:
+              type: string
+            iso3Country:
+              type: string
+          description: The IETF BCP-47 language tag that best describes the language
+            and optional (e.g. region) variant(s) for the text contained in the value
+            field.
+        value:
+          type: string
+          description: "Human-readable text in the language (and, optionally, variants)\
+            \ specified by the locale field."
+          xml:
+            attribute: true
+      description: "A data transfer object representing label (descriptive) text for\
+        \ a single, specific Locale"
+      xml:
+        name: label
+    node:
+      type: object
+      properties:
+        ancestors:
+          type: array
+          description: |
+            List of zero or more references to other nodes within the same dimension that do (or could)
+            act as ancestors within one or more hierarchical views of the dimension. The special *root node* is
+            implied and SHOULD NOT be included. Each reference MUST point to a node in a *different Aspect than
+            this node* and all references MUST point to *different Aspects*, that is any two elements
+            MUST NOT refer to nodes in a common Aspect. The order of items in the list is undefined and subject to change.
+            As an optional field, consult the documentation for each individual operation to determine if this field must
+            be defined with a value; most general requests SHOULD NOT require this field. Services MAY set this field in response to a query.
+          items:
+            $ref: "#/components/schemas/nodeRef"
+        aspect:
+          $ref: "#/components/schemas/aspectRef"
+        attributes:
+          type: array
+          description: |
+            List of zero or more Attribute values assigned to or inherited by this Node. If an Attribute has no
+            such value, but its Definition specifies a default value, that value will be used instead.
+            Certain operations may allow the client to select which attributes, if any, are retrieved as a part of that operation.
+            Consult each operation's documentation to determine if Attribute values are required and/or whether the
+            set of Attribute values will be partial or complete.
+          items:
+            $ref: "#/components/schemas/DimensionAttributeValueDTO"
+        id:
+          type: string
+          description: |
+            The system-defined internal object ID (in UUID canonical *string* format).
+            If both the *id* and *name* fields are present, then the *id* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        label:
+          $ref: "#/components/schemas/label"
+        labels:
+          type: array
+          description: this field stores the collection of labels for each of the
+            supported Locales
+          items:
+            $ref: "#/components/schemas/label"
+        name:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify this Node to external systems, which must be unique within this Node's owning Dimension.
+            If both the *id* and *name* fields are present, then the *id* field should take precedent to
+            avoid ambiguity in cases where the ID and name could be mismatched.
+            **min length: 1**
+            **max length: 255**
+          xml:
+            attribute: true
+      description: |
+        A dimension node represents a single item within its assigned aspect; a node cannot be moved between aspects.
+        Logically, a node may represent a collection of items in other aspects if such relationships are defined;
+        however, a node is generally managed independently from its relations.
+      xml:
+        name: node
+    node-list:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          type: array
+          description: List/array of the individual elements contained within this
+            page. This field is required and may contain zero or more elements
+          items:
+            $ref: "#/components/schemas/node"
+        meta:
+          $ref: "#/components/schemas/page-meta"
+      description: Represents a single 'page' of dimension nodes
+      xml:
+        name: node-list
+    nodeRef:
+      type: object
+      properties:
+        aspectID:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing Aspect to which the referenced Node belongs.
+            If both the *aspectI*D and *aspectName* fields are present, then the *aspectID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        aspectName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Aspect to which the referenced Node belongs.
+            If both the *aspectID* and *aspectName* fields are present, then the *aspectID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+        dimID:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing
+            Dimension that contains both the referenced Node and Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        dimName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Dimension that contains both the referenced Node and Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+        nodeID:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing
+            Node within the referenced (or implied) Aspect and Dimension.
+            If both the *nodeID* and *nodeName* fields are present, then the *nodeID* field should take
+            precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        nodeName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Node within the referenced (or implied) Aspect and Dimension.
+            If both the *nodeID* and *nodeName* fields are present, then the *nodeID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+      description: |
+        Used to refer to a DimensionNode by ID or name within a specific Dimension.
+        In some cases the Aspect and/or Dimension of the referenced Node may be implied by the context of its use.
+        Otherwise, it may be required to explicitly identify the Node's DimensionAspect using the aspectID
+        and/or aspectName fields, and if required, the Node's Dimension using the dimID and/or dimName fields.
+      xml:
+        name: nodeRef
+    page-meta:
+      type: object
+      properties:
+        next:
+          type: object
+          additionalProperties:
+            type: string
+            description: |
+              If present, contains a set of key-value pairs that represent the parameters needed to fetch the next page of results.
+              All fields of this object must be included in their entirety to fetch the next page.
+              Including only some fields, or changing the values for any of the fields, when requesting the next page has undefined behavior.
+              For GET requests, the fields of this object should be reproduced as query parameters when requesting the next page.
+              For POST requests, the fields of this object should be reproduced as formdata parameters when requesting the next page.
+              If this property is missing, that is an indication that a "next page" of results for the current request is not available
+              (e.g., if this is the last page of results). Note that the PagedData.data array might be empty, or it might contain elements on this last page.
+          description: |
+            If present, contains a set of key-value pairs that represent the parameters needed to fetch the next page of results.
+            All fields of this object must be included in their entirety to fetch the next page.
+            Including only some fields, or changing the values for any of the fields, when requesting the next page has undefined behavior.
+            For GET requests, the fields of this object should be reproduced as query parameters when requesting the next page.
+            For POST requests, the fields of this object should be reproduced as formdata parameters when requesting the next page.
+            If this property is missing, that is an indication that a "next page" of results for the current request is not available
+            (e.g., if this is the last page of results). Note that the PagedData.data array might be empty, or it might contain elements on this last page.
+        prev:
+          type: object
+          additionalProperties:
+            type: string
+            description: |
+              Optional information concerning or for navigating to the *previous* page of data.
+              Presented as key-value String pairs. The interpretation of this information is dependent on the
+              context of the enclosing (page) object.
+          description: |
+            Optional information concerning or for navigating to the *previous* page of data.
+            Presented as key-value String pairs. The interpretation of this information is dependent on the
+            context of the enclosing (page) object.
+        total:
+          $ref: "#/components/schemas/page-meta-total"
+      description: Represents meta data regarding the contents of a single unit of
+        paged data.
+      xml:
+        name: page-meta
+    page-meta-total:
+      type: object
+      properties:
+        size:
+          type: integer
+          format: int32
+          xml:
+            attribute: true
+        truncated:
+          type: boolean
+          xml:
+            attribute: true
+      description: |
+        Optional information that contains the total number of hits in a search result (size) and whether that value
+        has been truncated (which reflects that more hits exist but have not been included in this search result).
+      xml:
+        name: page-meta-total
+    percent:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for a single-valued,\
+        \ signed decimal representing a percentage."
+      xml:
+        name: percent
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          decimal:
+            type: string
+            description: |2
+                The authoritative, exact decimal value represented by this object in String form. Encoding the
+                value as a String avoids rounding issues for numbers that cannot be represented
+                *exactly* in 64-bit floating-point. Java can use BigDecimal, but clients that
+                read the marshaled (JSON) form of this object may not have similar functionality. Client
+                systems that interface with the marshaled (JSON) output of this object may choose to send
+                replies with this field using a *"native"* decimal numeric type instead of a String;
+                however, this is not guaranteed to work for values that cannot be represented (exactly) by the
+                Java `double` data type.
+          percent:
+            type: string
+            description: |
+              If this field and *decimal* are both defined, preference should be given to the value of the *decimal* field;
+              however, it is important to note the *difference in scale* between these two fields. This field has the decimal place *shifted right* by two(2) places.
+              Supports signed percentage values of an exact, but arbitrary, precision. With the optional exceptions of a
+              single leading sign (+ or -) and single decimal separator (.), all other symbols must be ASCII characters '0' through '9'.
+              This value is always in a standard machine-readable format and encodes percentage values **pre-scaled** as often expected by Humans.
+              For example, the percentage value 12.3% is represented in this field as *12.3*. See the decimal field for the unscaled representation (0.123).
+              The service will **accept** raw, native JSON decimal values as well as quoted string versions of the same.
+              However, the service will generally **send** values in *string* (enclosed in double-quote " characters);
+              this is to avoid representation and floating-point precision issues on the recipient's side.
+              For instance, Javascript-based clients may translate a native JSON value into a 32- or 64-bit IEEE
+              floating-point value which is incapable of *exactly* representing the value 0.01.
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic decimal value `1234567.89` is formatted as *"1,234,567.89"*
+                when using a locale for the United States; however, the proper format for
+                France is "1 234 567,89".
+    text:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for representing\
+        \ a single, non-localized text value as a simple String."
+      xml:
+        name: text
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+    BaseUomRequestDto:
+      type: object
+      properties:
+        uomCode:
+          type: string
+        uomDescription:
+          type: string
+      description: Base UoM summary
+    UomCategoryRequestDto:
+      required:
+      - categoryDescription
+      - precision
+      - roundingMode
+      type: object
+      properties:
+        categoryDescription:
+          type: string
+        roundingMode:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          - CEILING
+          - FLOOR
+          - HALF_UP
+          - HALF_DOWN
+          - HALF_EVEN
+        precision:
+          type: string
+        categoryId:
+          type: string
+        baseUom:
+          $ref: "#/components/schemas/BaseUomRequestDto"
+      description: UomCategory request
+    UomCategoryGetResponseDto:
+      type: object
+      properties:
+        created:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        lastModified:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        categoryId:
+          type: string
+        categoryDescription:
+          type: string
+        baseUomCode:
+          type: string
+        roundingMode:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          - CEILING
+          - FLOOR
+          - HALF_UP
+          - HALF_DOWN
+          - HALF_EVEN
+        precision:
+          type: string
+      description: UomCategory response for Get Operation
+    UomCategoryListResponseDto:
+      required:
+      - uomCategories
+      type: object
+      properties:
+        uomCategories:
+          maxItems: 2147483647
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/UomCategoryGetResponseDto"
+      description: UomCategory List Response
+    UomPatchRequest:
+      type: object
+      properties:
+        categoryId:
+          type: string
+        uomDescription:
+          type: string
+        conversionFactor:
+          type: string
+      description: UoM Category Patch Request
+    BaseUomResponseDto:
+      type: object
+      properties:
+        uomCode:
+          type: string
+        uomDescription:
+          type: string
+      description: Base UoM summary
+    UomCategoryResponseDto:
+      type: object
+      properties:
+        created:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        lastModified:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        categoryId:
+          type: string
+        categoryDescription:
+          type: string
+        baseUom:
+          $ref: "#/components/schemas/BaseUomResponseDto"
+        roundingMode:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          - CEILING
+          - FLOOR
+          - HALF_UP
+          - HALF_DOWN
+          - HALF_EVEN
+        precision:
+          type: string
+      description: UomCategory response
+    UomRequest:
+      required:
+      - uomCode
+      type: object
+      properties:
+        categoryId:
+          type: string
+        uomDescription:
+          type: string
+        conversionFactor:
+          type: string
+        uomCode:
+          type: string
+      description: Uom request
+    UomListResponse:
+      required:
+      - uoms
+      type: object
+      properties:
+        uoms:
+          type: array
+          items:
+            $ref: "#/components/schemas/UomResponse"
+      description: Uom List Response
+    UomResponse:
+      type: object
+      properties:
+        created:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        lastModified:
+          $ref: "#/components/schemas/AuditTrailResponse"
+        uomCode:
+          type: string
+        uomDescription:
+          type: string
+        categoryId:
+          type: string
+        conversionFactor:
+          type: string
+      description: Uom response
+    UserDetails:
+      type: object
+      properties:
+        userId:
+          type: string
+        tenantId:
+          type: string
+        tenantName:
+          type: string
+        environmentId:
+          type: string
+        environmentName:
+          type: string
+        supportUser:
+          type: boolean
+      description: User login information
+    MenuItem:
+      required:
+      - id
+      type: object
+      properties:
+        id:
+          type: string
+      description: Individual menu item to be displayed by UI navigation
+    NavigationMenus:
+      required:
+      - items
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuItem"
+      description: Top-level menus to be rendered by the UI.
+    Resources:
+      required:
+      - resources
+      type: object
+      properties:
+        resources:
+          type: object
+          additionalProperties:
+            type: string
+      description: Localized resource strings to be used by the UI.
+  securitySchemes:
+    LOGIN_PORTAL:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://login.staging.proscloud.com/api/login/oauth2/authorize
+          scopes:
+            ADMIN: Required for most tenant-level administrative actions.
+            USER: Any user that is authorized to use this application.
+    Bearer:
+      type: http
+      scheme: bearer

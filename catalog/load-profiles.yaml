@@ -1,0 +1,64 @@
+# Load shapes for rtpe-qa load (k6/rtpe-load.js, ramping-arrival-rate). Rates in requests/s.
+# The peak rate of every run is checked against catalog/capacity.yaml (budget ceiling) before anything is sent.
+# Gates default to catalog/observability.yaml default_gates; p99_ms / error_rate here are client-side gates.
+profiles:
+  sanity:     {description: "1 rps for 30 s: checks k6, tokens and URLs before any real load",
+               stages: [{target: 1, duration: 30s}], start_rate: 1, error_rate: 0.01}
+  load:       {description: "ramp to RATE in 2 min, hold DURATION (default 10 min)",
+               stages: [{target: RATE, duration: 2m}, {target: RATE, duration: DURATION}], start_rate: 1, error_rate: 0.01}
+  stepped:    {description: "steps x1.5 from the capacity start rate up to RATE (or the budget ceiling), STEP each",
+               stepped: true, step: 5m, ramp_between: 30s, error_rate: 0.01}
+  spike:      {description: "baseline BASE for 2 min, jump to RATE in 10 s, hold 1 min, back to BASE, recover 3 min",
+               stages: [{target: BASE, duration: 2m}, {target: RATE, duration: 10s}, {target: RATE, duration: 1m},
+                        {target: BASE, duration: 10s}, {target: BASE, duration: 3m}], start_rate: 1, error_rate: 0.02}
+  soak:       {description: "hold RATE for DURATION (default 4 h); split in segments of at most 80 min (token lifetime)",
+               stages: [{target: RATE, duration: 2m}, {target: RATE, duration: DURATION}], start_rate: 1,
+               default_duration: 240m, segment_max: 80m, error_rate: 0.005}
+  breakpoint: {description: "stepped without a fixed top: x1.5 per step until a gate breaks (abort thresholds on)",
+               stepped: true, step: 3m, ramp_between: 20s, until_gate: true, error_rate: 0.02}
+  b2bl3-10596:
+    description: "Reproduction of B2BL3-10596: evaluation PODPPS qa2, 29 -> 44 -> 65 -> 98 -> 106 rps, 5 min each"
+    realm: qa2
+    namespace: PODPPS
+    workload: evaluation-dataset1
+    steps: [29, 44, 65, 98, 106]
+    step: 5m
+    ramp_between: 30s
+    error_rate: 0.01
+
+# Workloads: the read requests a load run rotates through. Built with the generic client (guards apply).
+workloads:
+  evaluation-dataset1:
+    service: evaluation
+    dataset: dataset1
+    requests:
+      - {call: evaluation.getValues, path: {method-reference-type: name, method-reference: "PM${pm}", values: values},
+         body: batch_dataset1, for_each: {pm: [1, 2, 3, 4, 5]}}
+    batch_size: 10
+  evaluation-dataset1-v2:
+    service: evaluation
+    dataset: dataset1
+    requests:
+      - {call: evaluation.getValuesV2, path: {method-reference-type: name, method-reference: "PM${pm}", values: values},
+         body: batch_dataset1, for_each: {pm: [1, 2, 3, 4, 5]}}
+    batch_size: 10
+  lookup-dataset1:
+    service: lookup
+    dataset: dataset1
+    requests:
+      - {call: lookup.retrieveRecord_2, path: {table-name: "LOOKUP${n}", columnSpec: "data;col1;col2;col3",
+         scope: "nameKey;DIM1=${node};DIM2=${node};DIM3=${node};DIM4=${node};DIM5=${node}"}, for_each: {n: [1, 2, 3, 4, 5]}, nodes: 20}
+  dimension-dataset1:
+    service: dimension
+    dataset: dataset1
+    requests:
+      - {call: dimension.getNodeMetadata_9, path: {dimName: "DIM${n}", aspectName: LEVEL5, nodeName: "${node}"},
+         for_each: {n: [1, 2, 3, 4, 5]}, nodes: 20}
+  metadata-reads:
+    service: mixed
+    requests:
+      - {call: dimension.getDimensionMetadata_1, path: {dimName: DIM1}}
+      - {call: lookup.getTableMetadataByName, path: {table-name: LOOKUP1}}
+      - {call: evaluation.getByName, path: {method-name: PM1}}
+      - {call: conversion.currencyList}
+    dataset: dataset1

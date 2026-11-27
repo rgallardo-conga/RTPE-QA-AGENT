@@ -1,0 +1,28 @@
+# Policy of the generic OpenAPI client (rtpe_qa.generic). Specs live in specs/ (source of truth for routes).
+# Classification of an operation: read (GET/HEAD, or an allowlisted POST), write (POST/PUT/PATCH),
+# delete (DELETE). disruptive operations change tenant-wide behavior and need an EC account (qa2 only).
+services: [conversion, dimension, evaluation, lookup, prontoui, uom]
+
+# POSTs that only read or compute (nothing is stored). Matched with fullmatch on operationId, per service.
+read_posts:
+  conversion: [conversionFetch, deprecatedConversionBatch, fetch]
+  uom: [conversionFetch, deprecatedConversionBatch, fetch, ResolveProductUom]
+  dimension: ['batchRetrieveNodesById(_\d+)?', 'batchRetrieveNodesByName(_\d+)?', 'searchAdvanced(_\d+)?', batchResolve]
+  evaluation: [getDetailedFunctions, debugMethod, getGuidanceSupportInfo, getValues, getValuesV2, request, requestBatch]
+  lookup: []
+  prontoui: [methodEvaluateByIdDebug, methodEvaluateByNameDebug]
+
+# Writes that change behavior for the whole tenant or other users: never on cataloged tenants without an EC
+# account. Matched with re.search on the route template (any service).
+disruptive_paths: ['/configure/', '/index($|/)', '/cache', 'activate$', '/versions?($|/)']
+
+# Operations never allowed through the generic client, whatever the flags (bulk / tenant-wide).
+# Patterns are matched (re.search) on "<operationId> <route>"; the summary is NOT used (deleteCurrency says
+# "delete all references to the currency", which is a single, owned object).
+forbidden_operation_patterns: ['(?i)truncate', '(?i)purge', '(?i)delete[-_]?all', '(?i)clear[-_]?all', '/cache($|/)', 'deleteScopedBatchRecords']
+
+# Body keys that name the object being written, besides name/code/*Name/*Code (currencies use id, pairs base/quote).
+body_name_keys: [name, code, id, base, quote, category, unit]
+
+# Path parameters that do not name an object (they select a representation or a variant).
+non_object_path_params: [columnSpec, method-reference-type, values, version]

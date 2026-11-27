@@ -1,0 +1,118 @@
+# Where metrics and logs live. Supersedes the observability block that was in executors.yaml.
+# Verified 2026-11-19 from the Claude desktop built-in browser on the user's computer (no token used).
+# Sources: qa pipelines (PROMETHEUS_RW_URL), Confluence 448824898 and 375223802, live checks.
+
+prometheus_direct:         # user 2026-11-19: direct Prometheus UIs for more metrics
+  staging: "https://prometheus.staging.proscloud.com/"
+  qa1s1: "https://prometheus.qa1s1.congacloud.com/query"
+
+prometheus_endpoints:      # machine-readable, read by rtpe_qa.observability.prometheus
+  staging: {kind: grafana_proxy, base: "https://grafana.proscloud.com", datasource_uid: P03344630AB061211}
+  qa1s1:   {kind: direct, base: "https://prometheus.qa1s1.congacloud.com"}
+
+grafana_endpoints:         # read by rtpe-qa doctor
+  staging: "https://grafana.proscloud.com"
+  qa1s1:   "https://grafana.congacloud.com"   # browser pane rejected its certificate; Python with the OS trust store may work
+
+access_today:
+  method: "Claude desktop built-in browser, read-only GETs from page context (fetch)."
+  note: "No token needed so far. Reads work anonymously from this computer/network. A service-account token is still wanted for unattended runs (ADO, CI)."
+
+qa2:   # realm staging, proscloud
+  grafana:
+    url: "https://grafana.proscloud.com"
+    session: "not signed in (401 on /api/user), but dashboards and /api/datasources are readable anonymously"
+    dashboard_rtpe_performance: "https://grafana.proscloud.com/d/rgs95zc/rtpe-performance"
+  prometheus:
+    via_grafana_proxy: "GET /api/datasources/proxy/uid/P03344630AB061211/api/v1/<query|query_range|label/__name__/values|series>"
+    datasource: {name: PrometheusAKSQA2, uid: P03344630AB061211, verified: true}
+    datasource_other: {name: PrometheusAKSQA2USE2, uid: P78A1706484FE611E, verified: false}
+    sample: "count(up) = 810 targets; 10102 metric names"
+
+qa1:   # realm qa1s1, congacloud
+  prometheus:
+    url: "https://prometheus.qa1s1.congacloud.com"
+    direct: "GET /api/v1/query, /api/v1/label/__name__/values ... (no auth needed from this computer)"
+    verified: true
+    sample: "count(up) = 676 targets; 9989 metric names"
+    gap: "No cassandra_* metrics on this Prometheus (Cassandra may not be scraped here, or lives elsewhere). Ask SRE."
+  grafana:
+    url: "https://grafana.congacloud.com"
+    status: "Does not load in the built-in browser: ERR_CERT_AUTHORITY_INVALID (company CA not trusted on this computer). Needs the CA installed by IT. Do not bypass."
+  browser_note: "congacloud sites are 'high-risk': access is approved one page load at a time."
+
+other_grafana_datasources_seen_on_proscloud:   # for later realms; names only
+  preview_prod_prometheus:
+    - "POD Prometheus - US1 Preview (P358DDBB8D5CCF033)"
+    - "POD Prometheus - EU1 Preview (PCF437FC5C05E582A)"
+    - "POD Prometheus - US1 Production (PB921ECF027D98C09)"
+    - "POD Prometheus - EU1 Production (PF9107896C777C802)"
+    - "POD Prometheus - AU1 Production (PF871E8B217C48698)"
+  aks: "PrometheusAKSUS1, PrometheusAKSUS1PV, PrometheusAKSEU1, PrometheusAKSEU1PV, PrometheusAKSAU1, PrometheusAKSAU1PV, PrometheusAKSDV2 ..."
+  loki: "NONE. No Loki datasource exists in grafana.proscloud.com."
+  tracing: "InfraEuwTempo, InfraUscTempo (Tempo); Instana-usc"
+
+metrics_found:      # same names on qa2 and qa1 unless noted
+  k6: "k6_http_req_duration_{avg,min,max,p75,p90,p95,p99}, k6_http_req_failed_rate, k6_checks_rate, k6_dropped_iterations_total, k6_data_sent_total ... (tags: service, load_level, pipeline, testid, realm, version)"
+  cache_broker: "rtpe_cachebroker_{entry_received,entry_tombstone_checked,eviction_received,eviction_streamed,eviction_dropped_not_hot,eviction_tombstone_armed,undecidable}_total, rtpe_cachebroker_resource_response_time_seconds*, rtpe_cachebroker_guard_info, com_pros_cachebroker_redis_RedisReader_startup_*"
+  redis: "health_redis_{healthy,unhealthy}_total, quotex_redis_pool_* (client pool). No server-side redis_* (INFO) metrics seen: Redis server metrics may be missing or named differently."
+  cassandra: "qa2: cassandra_client_request_{latency_seconds,timeouts_total,failures_total,unavailable_exceptions_total}, cassandra_cache_*, cassandra_buffer_pool_*, cassandra_backup_status. qa1: none."
+  dimension: "com_pros_dimension_service_resources_*  (Node/Hierarchy/Resolve resources, batch sizes), search consumers/producers (indexing)"
+  lookup: "com_pros_hvs_client_impl_LookupServiceImpl_*  (many per-table names: ~700 series names)"
+  todo: "Discover evaluation/conversion/uom metric names and the label names (namespace, pod, service, tenant) per realm."
+
+logs:   # user 2026-11-19: Graylog is retired, logs are in Grafana Loki
+  loki:
+    grafana: "https://grafana.congacloud.com (user 2026-11-19). Built-in browser rejects its certificate (company CA)."
+    qa1s1: "https://grafana.qa1s1.congacloud.com/explore  (sign-in: CongaCloud Azure AD; 401 without session)"
+    query_hint: '{namespace=~"pod.*"} |= "<error id>"   (Dropwizard logs the error id of every 500)'
+  graylog:
+    staging: "https://logservice-qa2.staging.proscloud.com/  (user 2026-11-19; needs Graylog sign-in)"
+    query_hint: 'filebeat_kubernetes_labels_app:lookup\-service AND "<error id>"'
+    note: "Other logservice-*.proscloud.com servers in Confluence 185795523 may be retired."
+
+default_gates:      # from the rightsizing test plan (448824898); reuse as default pass/fail criteria
+  p99: "<= 1.2 x baseline"
+  http_5xx: "<= 0.1 %"
+  cpu_throttling: "<= 5 %"
+  oom_or_restarts: 0
+  replicas: "none at 0; redis-cluster at full size"
+
+how_the_agent_gets_access:
+  now: "Browser-assisted reads (this session) to build and verify the queries."
+  unattended: "Read-only service-account token for Grafana (Viewer) or a Prometheus reachable from the ADO agent pool. Store as ADO secret/env var, never in the repo."
+  env_vars: [GRAFANA_URL, GRAFANA_TOKEN, PROM_URL, PROM_TOKEN, GRAYLOG_TOKEN]
+
+# PromQL templates used by rtpe-qa compare / gates ($svc = deployment prefix, $ns = namespace, $w = rate window).
+# Metric names as seen in the realms' Prometheus on 2026-11-19 (Dropwizard Jetty, cAdvisor, kube-state-metrics).
+# The Jetty 5xx counter misses mapped 500s (verified-behavior jetty-5xx-metric-misses-mapped-errors):
+# always read client-side errors (k6 or the agent) next to it.
+namespaces:            # namespace per realm and RTPE namespace kind
+  staging: {POD: pod, PODPPS: podpps}
+  qa1s1:   {POD: pods1, PODPPS: podppss1}
+deployments: {conversion: conversion-service, dimension: dimension-service, evaluation: evaluation-service,
+              lookup: lookup-service, uom: uom-management-service, prontoui: pronto-ui-service, cache-broker: cache-broker-service}
+# Verified 2026-11-19 in qa1 (prometheus.qa1s1.congacloud.com) and qa2 (Grafana proxy P03344630AB061211):
+# every query below returns data for conversion, dimension, evaluation, lookup and cache-broker in POD and PODPPS,
+# and for uom-management-service in PODPPS (uom has no POD deployment). pronto-ui-service exposes no application
+# metrics (only container_* and up): its latency is measured client-side only. prometheus.staging.proscloud.com is
+# not reachable from the browser: use the Grafana proxy for qa2.
+metric_notes:
+  prontoui: "no Jetty metrics; use client-side latency (k6 / agent)"
+  uom: "PODPPS only (uom-management-service)"
+queries:
+  rps:        'sum(rate(io_dropwizard_jetty_MutableServletContextHandler_requests_count{namespace="$ns",pod=~"$svc-.*"}[$w]))'
+  p99_s:      'max(io_dropwizard_jetty_MutableServletContextHandler_requests{namespace="$ns",pod=~"$svc-.*",quantile="0.99"})'
+  p95_s:      'max(io_dropwizard_jetty_MutableServletContextHandler_requests{namespace="$ns",pod=~"$svc-.*",quantile="0.95"})'
+  r5xx:       'sum(rate(io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total{namespace="$ns",pod=~"$svc-.*"}[$w]))'
+  cpu_cores:  'sum(rate(container_cpu_usage_seconds_total{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"}[$w]))'
+  throttle:   'sum(rate(container_cpu_cfs_throttled_periods_total{namespace="$ns",pod=~"$svc-.*"}[$w])) / sum(rate(container_cpu_cfs_periods_total{namespace="$ns",pod=~"$svc-.*"}[$w]))'
+  mem_gib:    'sum(container_memory_working_set_bytes{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"}) / 1073741824'
+  restarts:   'sum(kube_pod_container_status_restarts_total{namespace="$ns",pod=~"$svc-.*"})'
+  replicas:   'count(count by (pod) (container_memory_working_set_bytes{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"}))'
+gates:                 # machine-readable form of default_gates (used by rtpe-qa compare)
+  p99_ratio_max: 1.2
+  r5xx_ratio_max: 0.001
+  throttle_max: 0.05
+  restarts_max: 0
+  min_rps_for_latency: 0.05   # below this the Dropwizard quantiles are stale (they keep the last value): latency not compared

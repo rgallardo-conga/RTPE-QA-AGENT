@@ -1,0 +1,111 @@
+# Unified Azure DevOps pipeline for the RTPE QA agent.
+# One pipeline for every test type: the agent resolves realm/cloud/tenant/service account and applies its guards.
+# Stages: preflight (doctor + noise control) -> run -> compare with the Prometheus baseline -> publish the report.
+# LIVE defaults to false: a queued run without LIVE=true is a rehearsal that sends nothing to the services.
+# Secrets: the PEM comes from the secure file privatekeyqa.pem; PROM_TOKEN / GRAFANA_TOKEN from a variable group.
+
+trigger: none
+
+parameters:
+  - name: TEST
+    displayName: Test
+    type: string
+    default: health
+    values: [health, sweep, security, recipe, load, k6-suite, playwright, compare]
+  - name: REALM
+    type: string
+    default: qa2
+    values: [qa1, qa2]
+  - name: NAMESPACE
+    type: string
+    default: PODPPS
+    values: [POD, PODPPS]
+  - name: SERVICE_ACCOUNT
+    displayName: Service account (catalog name; default = catalog default for the test)
+    type: string
+    default: default
+    values: [default, control-developers, global-platform-qe, company-p, smoke-test, rtpe-ec, rtpe-ec2, rtpe-ec3]
+  - name: RECIPE
+    displayName: Recipe (TEST=recipe)
+    type: string
+    default: dataset1-functional
+  - name: PROFILE
+    displayName: Load profile (TEST=load)
+    type: string
+    default: sanity
+    values: [sanity, load, stepped, spike, soak, breakpoint, b2bl3-10596]
+  - name: WORKLOAD
+    type: string
+    default: evaluation-dataset1
+  - name: RATE
+    type: string
+    default: "1"
+  - name: DURATION
+    type: string
+    default: 10m
+  - name: SCENARIO
+    displayName: k6 scenario (TEST=k6-suite) or Playwright group (TEST=playwright)
+    type: string
+    default: health
+  - name: LIVE
+    displayName: Send requests (false = rehearsal)
+    type: boolean
+    default: false
+
+variables:
+  - group: rtpe-qa-agent-observability   # PROM_TOKEN, GRAFANA_TOKEN (read-only); optional
+  - name: SA_ARG
+    ${{ if eq(parameters.SERVICE_ACCOUNT, 'default') }}:
+      value: ''
+    ${{ else }}:
+      value: --service-account ${{ parameters.SERVICE_ACCOUNT }}
+  - name: LIVE_ARG
+    ${{ if eq(parameters.LIVE, true) }}:
+      value: --live
+    ${{ else }}:
+      value: ''
+  - name: TESTID
+    value: ado-$(Build.BuildId)
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: preflight
+    jobs:
+      - job: preflight
+        steps:
+          - template: steps-setup.yml
+          - script: uv run rtpe-qa doctor --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG)
+            displayName: doctor
+            env: {PRIVATE_KEY_PATH: $(KEY.secureFilePath), PROM_TOKEN: $(PROM_TOKEN), GRAFANA_TOKEN: $(GRAFANA_TOKEN)}
+          - script: uv run rtpe-qa preflight --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) --testid $(TESTID)
+            displayName: noise control (inconclusive -> warning)
+            continueOnError: true
+            env: {PRIVATE_KEY_PATH: $(KEY.secureFilePath)}
+
+  - stage: run
+    dependsOn: preflight
+    jobs:
+      - job: run
+        timeoutInMinutes: 360
+        steps:
+          - template: steps-setup.yml
+          - script: |
+              set -e
+              COMMON="--realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) --testid $(TESTID)"
+              case "${{ parameters.TEST }}" in
+                health)     uv run rtpe-qa health --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) ;;
+                sweep)      uv run rtpe-qa sweep $COMMON ;;
+                security)   uv run rtpe-qa security $COMMON ;;
+                recipe)     uv run rtpe-qa recipe run ${{ parameters.RECIPE }} $COMMON ;;
+                load)       uv run rtpe-qa load --profile ${{ parameters.PROFILE }} --workload ${{ parameters.WORKLOAD }} --rate ${{ parameters.RATE }} --duration ${{ parameters.DURATION }} $COMMON ;;
+                k6-suite)   uv run rtpe-qa k6-suite ${{ parameters.SCENARIO }} $COMMON ;;
+                playwright) uv run rtpe-qa playwright ${{ parameters.SCENARIO }} $COMMON ;;
+                compare)    uv run rtpe-qa compare --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} --baseline 26h..24h --current 2h ;;
+              esac
+            displayName: ${{ parameters.TEST }}
+            env: {PRIVATE_KEY_PATH: $(KEY.secureFilePath), PROM_TOKEN: $(PROM_TOKEN), GRAFANA_TOKEN: $(GRAFANA_TOKEN)}
+          - publish: runs
+            artifact: rtpe-qa-report
+            condition: always()

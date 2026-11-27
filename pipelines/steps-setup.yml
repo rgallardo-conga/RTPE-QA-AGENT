@@ -1,0 +1,16 @@
+# Shared setup: Python + uv, agent dependencies, PEM from the secure file (never echoed).
+steps:
+  - checkout: self
+  - task: UsePythonVersion@0
+    inputs: {versionSpec: '3.12'}
+  - script: pip install uv && uv sync
+    displayName: install agent
+  - task: DownloadSecureFile@1
+    name: KEY
+    inputs: {secureFile: privatekeyqa.pem}
+  - script: |
+      if ! command -v k6 >/dev/null; then
+        curl -sL https://github.com/grafana/k6/releases/download/v1.2.0/k6-v1.2.0-linux-amd64.tar.gz | tar xz
+        sudo mv k6-v1.2.0-linux-amd64/k6 /usr/local/bin/
+      fi
+    displayName: k6 1.2.0 (same version as the existing pipelines)

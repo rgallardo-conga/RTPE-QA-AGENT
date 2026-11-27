@@ -1,0 +1,196 @@
+"""Read-only security checks of the RTPE services (OWASP API Top 10 style, no writes, safe realms only).
+
+S1 no token / S2 malformed token / S3 unsigned (alg=none) JWT / S4 token of another service  -> 401/403
+S5 cross-tenant isolation: another tenant's token must not see the dataset tenant's objects   -> 403/404
+S6 response headers (X-Powered-By, server version, HSTS)                                      -> warnings
+S7 error hygiene: error bodies without stack traces
+S8 hostile path values in GETs: never 5xx, never reflected raw
+S9 plain HTTP: must redirect or refuse, never serve data
+S10 CORS: a foreign Origin must not be echoed together with credentials
+S11 TRACE: must not be served (405/403/501)
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+from dataclasses import dataclass
+from typing import Any, Callable
+
+import httpx
+
+from . import catalog
+from .auth import TokenProvider
+from .generic import GenericClient
+from .http import Http
+from .target import GuardError, Target, resolve_target
+
+
+@dataclass
+class Finding:
+    check: str
+    service: str
+    verdict: str  # pass | fail | warn | skip
+    detail: str
+
+
+def _unsigned_jwt(target: Target) -> str:
+    def b64(obj: dict[str, Any]) -> str:
+        return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=").decode()
+
+    claims = {"iss": f"urn:pros:portal:acct:{target.service_account.id}", "sub": "rtpe-qa-agent", "exp": 4102444800}
+    return f"{b64({'alg': 'none', 'typ': 'JWT'})}.{b64(claims)}."
+
+
+def build_plan(target: Target) -> list[str]:
+    cfg = catalog.load("security")
+    lines = []
+    for service, probe in cfg["probes"].items():
+        lines.append(f"{service}: S1-S4 auth, S6 headers, S7 error body, S8 {len(cfg['hostile_inputs'])} hostile inputs, S9 http, S10 CORS, S11 TRACE via {probe['op']}")
+    lines.append(f"cross-tenant: {len(cfg['cross_tenant']['objects'])} objects read with {cfg['cross_tenant']['other_account']} (expect 403/404)")
+    return lines
+
+
+def run(target: Target, http: Http, tokens: TokenProvider, *, env: dict[str, str] | None = None,
+        other_tokens: Callable[[], tuple[Target, TokenProvider]] | None = None) -> list[Finding]:
+    if target.tier != "safe":
+        raise GuardError("Security checks run only in safe realms (qa1, qa2).")
+    cfg = catalog.load("security")
+    client = GenericClient(target, http, tokens)
+    findings: list[Finding] = []
+    auth_fail = tuple(cfg["expected_auth_failure"])
+    markers = [re.compile(m) for m in cfg["stack_trace_markers"]]
+    services = list(cfg["probes"])
+
+    def add(check: str, service: str, verdict: str, detail: str) -> None:
+        findings.append(Finding(check, service, verdict, detail))
+
+    for service, probe in cfg["probes"].items():
+        planned = client.plan(service, probe["op"], path=probe.get("path") or {})
+        # S1-S3
+        for check, auth in (("S1 no token", None), ("S2 malformed token", "not-a-jwt"), ("S3 unsigned JWT", _unsigned_jwt(target))):
+            res = _safe_call(client, planned, auth)
+            if res is None:
+                add(check, service, "warn", "transport error")
+            else:
+                add(check, service, "pass" if res.status in auth_fail else "fail", f"HTTP {res.status}")
+        # S4 token issued for another service
+        other = next(s for s in services if s != service and target.host_service(s) != target.host_service(service))
+        res = _safe_call(client, planned, tokens.token(other))
+        if res is not None:
+            add("S4 token of another service", service, "pass" if res.status in auth_fail else "fail", f"{other} token -> HTTP {res.status}")
+        # S6 headers on the authenticated response
+        res = _safe_call(client, planned, "default")
+        if res is not None:
+            low = {k.lower(): v for k, v in res.headers.items()}
+            for h in cfg["headers"]["must_not"]:
+                if h.lower() in low:
+                    add("S6 headers", service, "warn", f"{h}: {low[h.lower()][:40]}")
+            server = low.get("server", "")
+            if server and re.search(cfg["headers"]["server_version_leak"], server):
+                add("S6 headers", service, "warn", f"Server header shows a version: {server[:40]}")
+            for h in cfg["headers"]["should"]:
+                if h.lower() not in low:
+                    add("S6 headers", service, "warn", f"missing {h}")
+            if not any(f.check == "S6 headers" and f.service == service for f in findings):
+                add("S6 headers", service, "pass", "ok")
+        # S7 + S8 on the name parameter
+        param = probe.get("missing_param")
+        if param:
+            inputs = ["QA_SECURITY_MISSING_OBJECT"] + [("X" * 4000) if v == "X_LONG" else v for v in cfg["hostile_inputs"]]
+            worst = "pass"
+            notes = []
+            for value in inputs:
+                try:
+                    p = client.plan(service, probe["op"], path={**(probe.get("path") or {}), param: value})
+                except GuardError as exc:
+                    notes.append(f"refused locally: {exc}")
+                    continue
+                res = _safe_call(client, p, "default")
+                if res is None:
+                    continue
+                shown = value if len(value) < 40 else value[:20] + "..."
+                if res.status >= 500:
+                    worst = "fail"
+                    notes.append(f"{shown!r} -> HTTP {res.status}")
+                if any(m.search(res.body) for m in markers):
+                    worst = "fail"
+                    notes.append(f"{shown!r} -> stack trace in the error body")
+                if "<script>" in value and "<script>" in res.body:
+                    worst = "fail" if worst == "fail" else "warn"
+                    notes.append("input reflected raw in the body (check the Content-Type)")
+            add("S7/S8 errors and hostile inputs", service, worst, "; ".join(notes[:4]) or f"{len(inputs)} inputs, no 5xx, no stack trace")
+        # S9 plain http
+        http_url = planned.url.replace("https://", "http://", 1)
+        try:
+            r = http.request("GET", http_url)
+            verdict = "fail" if r.status_code == 200 else "pass"
+            add("S9 plain HTTP", service, verdict, f"HTTP {r.status_code}")
+        except httpx.HTTPError as exc:
+            add("S9 plain HTTP", service, "pass", f"refused ({type(exc).__name__})")
+        # S10 CORS
+        try:
+            r = http.request("GET", planned.url, headers={"Origin": cfg["cors_probe_origin"], "Authorization": f"Bearer {tokens.token(service)}"})
+            acao = r.headers.get("access-control-allow-origin", "")
+            acac = r.headers.get("access-control-allow-credentials", "").lower() == "true"
+            if acao == cfg["cors_probe_origin"] and acac:
+                add("S10 CORS", service, "fail", "foreign Origin echoed with credentials=true")
+            elif acao == "*" and acac:
+                add("S10 CORS", service, "fail", "wildcard origin with credentials=true")
+            elif acao == cfg["cors_probe_origin"]:
+                add("S10 CORS", service, "warn", "foreign Origin echoed (no credentials)")
+            else:
+                add("S10 CORS", service, "pass", f"allow-origin={acao or '-'}")
+        except httpx.HTTPError as exc:
+            add("S10 CORS", service, "warn", type(exc).__name__)
+        # S11 TRACE
+        try:
+            r = http.request("TRACE", planned.url)
+            add("S11 TRACE", service, "pass" if r.status_code in (400, 401, 403, 404, 405, 501) else "fail", f"HTTP {r.status_code}")
+        except httpx.HTTPError as exc:
+            add("S11 TRACE", service, "pass", f"refused ({type(exc).__name__})")
+
+    # S5 cross tenant
+    if other_tokens is not None:
+        other_target, other_provider = other_tokens()
+        other_client = GenericClient(other_target, http, other_provider)
+        for obj in cfg["cross_tenant"]["objects"]:
+            p = other_client.plan(obj["service"], obj["op"], path=obj["path"])
+            res = _safe_call(other_client, p, "default")
+            if res is None:
+                add("S5 cross-tenant", obj["service"], "warn", "transport error")
+            else:
+                add("S5 cross-tenant", obj["service"], "fail" if res.status == 200 else "pass",
+                    f"{other_target.service_account.name} reads {list(obj['path'].values())[0]} -> HTTP {res.status}")
+    else:
+        add("S5 cross-tenant", "-", "skip", "no second account available")
+    return findings
+
+
+def _safe_call(client: GenericClient, planned, auth):
+    try:
+        return client.call(planned, max_chars=4000, auth=auth)
+    except httpx.HTTPError:
+        return None
+
+
+def summarize(findings: list[Finding]) -> str:
+    lines = []
+    for f in findings:
+        mark = {"pass": "ok  ", "fail": "FAIL", "warn": "warn", "skip": "skip"}[f.verdict]
+        lines.append(f"  {mark} {f.check:<32} {f.service:<10} {f.detail[:160]}")
+    fails = sum(f.verdict == "fail" for f in findings)
+    warns = sum(f.verdict == "warn" for f in findings)
+    lines.append(f"\n{len(findings)} checks: {fails} fail, {warns} warn. Read-only: no data was written.")
+    return "\n".join(lines)
+
+
+def other_account_provider(target: Target, http: Http, env) -> Callable[[], tuple[Target, TokenProvider]] | None:
+    name = catalog.load("security")["cross_tenant"]["other_account"]
+    if name == target.service_account.name:
+        return None
+    def make() -> tuple[Target, TokenProvider]:
+        other = resolve_target(target.realm, suite="health", namespace=target.namespace, service_account=name, env=env)
+        return other, TokenProvider(other, http, dry_run=False, env=env)
+    return make

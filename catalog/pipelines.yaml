@@ -1,0 +1,265 @@
+# Azure DevOps pipelines in pronto-azure-devops/azure-devops/pipelines/load-testing/qa2usc and their DEFAULT
+# service account (it can be overridden when queuing). Generated from the YAML files on 2026-11-19.
+# The proscloud file and its -conga twin do not always default to the same account.
+# 'unknown:<id>' = account not in catalog/service-accounts.yaml.
+pipelines:
+  RTPE/qa-rtpe-data-operations-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: This test creates and deletes dimensions and lookups
+  RTPE/qa-rtpe-data-operations.yaml:
+    default_service_account: control-developers
+    default_realm: staging
+    scripts: ['tools/k6/RTPE/create-conversion-data.js', 'tools/k6/RTPE/create-dimension-data.js', 'tools/k6/RTPE/create-evaluation-data.js', 'tools/k6/RTPE/create-hierarchy-data.js', 'tools/k6/RTPE/create-lookup-data.js', 'tools/k6/RTPE/delete-conversion-data.js']
+    test_data_description: This test creates and deletes dimensions and lookups
+  RTPE/qa-rtpe-e2e-api-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Dimensions: 3, Levels: 5, Nodes in Last Level: 10K, Lookups: 3, Lookup Items: 10K, Currencies: 10, Currency Conversions: 100, Dimension searchs, Currency Conversions, Lookup Retrieves and Price Items Evaluations: Num operations: ~3K, Rate: ~50 reqs/sec'
+  RTPE/qa-rtpe-e2e-api-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/RTPE-E2E/create-currency-data.js', 'tools/k6/RTPE-E2E/create-dimension-data.js', 'tools/k6/RTPE-E2E/create-lookup-data.js', 'tools/k6/RTPE-E2E/currency-conversions.js', 'tools/k6/RTPE-E2E/delete-rtpe-data.js', 'tools/k6/RTPE-E2E/dimension-nodes-search.js']
+    test_data_description: 'Dimensions: 3, Levels: 5, Nodes in Last Level: 10K, Lookups: 3, Lookup Items: 10K, Currencies: 10, Currency Conversions: 100, Dimension searchs, Currency Conversions, Lookup Retrieves and Price Items Evaluations: Num operations: ~3K, Rate: ~50 reqs/sec'
+  RTPE/qa-rtpe-load-test-conga.yaml:
+    default_service_account: company-p
+    default_realm: qa1s1
+    test_data_description: 'Dimensions: 3, Levels: 5, Nodes in Last Level: 10K, Lookups: 3, Lookup Items: 10K, Currencies: 100, Currency Conversions: 10K'
+  RTPE/qa-rtpe-load-test.yaml:
+    default_service_account: control-developers
+    default_realm: staging
+    scripts: ['tools/k6/RTPE/create-rtpe-data.js', 'tools/k6/RTPE/delete-rtpe-data.js', 'tools/k6/RTPE/evaluate-price-items.js']
+    test_data_description: 'Dimensions: 3, Levels: 5, Nodes in Last Level: 10K, Lookups: 3, Lookup Items: 10K, Currencies: 100, Currency Conversions: 10K'
+  RTPE/qa-rtpe-perf-default-traffic-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Dimensions: 5, Levels: 5, Nodes in Last Level: 1M, Lookups: 5, Lookup Items: 1M, Currencies: 100, Currency Conversions: 1K'
+  RTPE/qa-rtpe-perf-default-traffic.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/conversion/currencies-conversions.js', 'tools/k6/dimension/dimension-nodes-search.js', 'tools/k6/evaluation/evaluate-price-items.js', 'tools/k6/lookup/retrieve-lookups.js']
+    test_data_description: 'Dimensions: 5, Levels: 5, Nodes in Last Level: 1M, Lookups: 5, Lookup Items: 1M, Currencies: 100, Currency Conversions: 1K'
+  RTPE/qa-rtpe-perf-high-traffic-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Dimensions: 5, Levels: 5, Nodes in Last Level: 1M, Lookups: 5, Lookup Items: 1M, Currencies: 100, Currency Conversions: 1K'
+  RTPE/qa-rtpe-perf-high-traffic.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/conversion/currencies-conversions.js', 'tools/k6/dimension/dimension-nodes-search.js', 'tools/k6/evaluation/evaluate-price-items.js', 'tools/k6/lookup/retrieve-lookups.js']
+    test_data_description: 'Dimensions: 5, Levels: 5, Nodes in Last Level: 1M, Lookups: 5, Lookup Items: 1M, Currencies: 100, Currency Conversions: 1K'
+  RTPE/qa-rtpe-perf-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Dimensions: 5, Levels: 5, Nodes in Last Level: 1M, Lookups: 5, Lookup Items: 1M, Currencies: 100, Currency Conversions: 1K'
+  RTPE/qa-rtpe-perf-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/conversion/currencies-conversions.js', 'tools/k6/dimension/dimension-nodes-search.js', 'tools/k6/evaluation/evaluate-price-items.js', 'tools/k6/lookup/retrieve-lookups.js']
+    test_data_description: 'Dimensions: 5, Levels: 5, Nodes in Last Level: 1M, Lookups: 5, Lookup Items: 1M, Currencies: 100, Currency Conversions: 1K'
+  RTPE/qa-warm-up-rtpe-services.yaml:
+    default_service_account: global-platform-qe
+    default_realm: None
+    test_data_description: 'Dimensions: 5, Levels: 5, Nodes in Last Level: 1M, Lookups: 5, Lookup Items: 1M, Currencies: 100, Currency Conversions: 1K'
+  bridge-currency-conversion/evaluate-items-bridge-conversions.yaml:
+    default_service_account: None
+    default_realm: None
+    scripts: ['tools/k6/conversion/bridge-currency-conversions/evaluate-items-bridge-conversions.js']
+  bridge-currency-conversion/evaluate-items-direct-conversions.yaml:
+    default_service_account: None
+    default_realm: None
+    scripts: ['tools/k6/conversion/bridge-currency-conversions/evaluate-items-direct-conversions.js']
+  bridge-currency-conversion/get-currency-conversions.yaml:
+    default_service_account: None
+    default_realm: None
+  conversion/qa-conversions-perf-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Conversion scenario with configurable number of currencies, batch size, duration, rate, and VUS in selected cloud/namespace using service account auth. Currencies: 100 (CUR1, CUR2,...CUR100) Currency Conversions: 1K'
+  conversion/qa-conversions-perf-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/conversion/currencies-conversions.js']
+    test_data_description: 'Conversion scenario with configurable number of currencies, batch size, duration, rate, and VUS in selected cloud/namespace using service account auth. Currencies: 100 (CURR1, CURR2,...CURR100) Currency Conversions: 1K'
+  dimension/qa-dimension-perf-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Dimension hierarchy search scenario using configured hierarchy, level, and index offset in selected cloud/namespace with service account auth. Dimensions: 5 (DIM1, DIM2, DIM3, DIM4, DIM5),  Levels: 5 (LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5),  Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000)'
+  dimension/qa-dimension-perf-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/dimension/dimension-nodes-search.js']
+    test_data_description: 'Dimension hierarchy search scenario using configured hierarchy, level, and index offset in selected cloud/namespace with service account auth. Dimensions: 5 (DIM1, DIM2, DIM3, DIM4, DIM5),  Levels: 5 (LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5),  Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000)'
+  evaluation/qa-evaluation-default-traffic-perf-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Synthetic evaluation scenario using configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CUR1,...CUR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM5)'
+  evaluation/qa-evaluation-default-traffic-perf-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/evaluate-price-items.js']
+    test_data_description: 'Synthetic evaluation scenario using configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CURR1,...CURR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM10)'
+  evaluation/qa-evaluation-high-traffic-perf-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Synthetic evaluation scenario using configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CUR1,...CUR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM5)'
+  evaluation/qa-evaluation-high-traffic-perf-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/evaluate-price-items.js']
+    test_data_description: 'Synthetic evaluation scenario using configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CURR1,...CURR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM10)'
+  evaluation/qa-evaluation-perf-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Synthetic evaluation scenario using configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CUR1,...CUR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM5)'
+  evaluation/qa-evaluation-perf-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/evaluate-price-items.js']
+    test_data_description: 'Synthetic evaluation scenario using configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CURR1,...CURR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM10)'
+  evaluation/qa-large-batch-size-api-test.yaml:
+    default_service_account: control-developers
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/large-batch-size-QA.js']
+  evaluation/qa-perf-eval-api-test-alert.yaml:
+    default_service_account: control-developers
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/large-batch-size-QA.js']
+    test_data_description: 'Dimensions: 5, Nodes: 1M     Lookups: 5, Nodes: 1M'
+  evaluation/qa-rtpe-300-perf-api-test.yaml:
+    default_service_account: None
+    default_realm: None
+    scripts: ['tools/k6/evaluation/rtpe-300-QA.js']
+  evaluation/rtpe-guidance-integration-test-conga.yaml:
+    default_service_account: company-p
+    default_realm: qa1s1
+    test_data_description: 'Integration load profile with configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CURR1,...CURR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM10)'
+  evaluation/rtpe-guidance-integration-test.yaml:
+    default_service_account: company-p
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/rtpe-guidance-integration.js']
+    test_data_description: 'Integration load profile with configurable inputs. Dimensions: 5 (DIM1,..., DIM5), Levels: 5, Nodes in Last Level: 1M (1,2,3,4,5,6,7,8,9,10,...1000000) Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Currencies: 100 (CURR1,...CURR100), Currency Conversions: 1K Pricing Methods: 10 (PM1,...PM10)'
+  evaluation/rtpe-scoring-integration-test-conga.yaml:
+    default_service_account: company-p
+    default_realm: qa1s1
+    test_data_description: Integration load profile with configurable inputs.
+  evaluation/rtpe-scoring-integration-test.yaml:
+    default_service_account: company-p
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/rtpe-scoring-integration.js']
+    test_data_description: Integration load profile with configurable inputs.
+  event-based-cache-eviction/rename-lookup.yaml:
+    default_service_account: control-developers
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/event-based-cache-eviction/rename-lookup.js']
+  event-based-cache-eviction/update-lookup-items.yaml:
+    default_service_account: control-developers
+    default_realm: staging
+    scripts: ['tools/k6/evaluation/event-based-cache-eviction/update-lookup-items.js']
+  lookups/qa-lookup-perf-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Lookup retrieval scenario against selected cloud/namespace, validates latency and error-rate thresholds. Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Lookup Items: 1M'
+  lookups/qa-lookup-perf-test.yaml:
+    default_service_account: global-platform-qe
+    default_realm: staging
+    scripts: ['tools/k6/lookup/retrieve-lookups.js']
+    test_data_description: 'Lookup retrieval scenario against selected cloud/namespace, validates latency and error-rate thresholds. Lookups: 15 (LOOKUP1,...LOOKUP15), Lookup Items: 1M Lookup Items: 1M'
+  performance/heavy/create-rtpe-data-heavy-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/heavy/create-rtpe-data.js']
+  performance/heavy/create-rtpe-data-heavy.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/heavy/create-rtpe-data.js']
+  performance/heavy/delete-rtpe-data-heavy-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/heavy/delete-rtpe-data.js']
+  performance/heavy/delete-rtpe-data-heavy.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/heavy/delete-rtpe-data.js']
+  performance/heavy/evaluate-price-items-heavy-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/heavy/evaluate-price-items.js']
+  performance/heavy/evaluate-price-items-heavy.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/heavy/evaluate-price-items.js']
+  performance/high/create-rtpe-data-high-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/high/create-rtpe-data.js']
+  performance/high/create-rtpe-data-high.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/high/create-rtpe-data.js']
+  performance/high/delete-rtpe-data-high-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/high/delete-rtpe-data.js']
+  performance/high/delete-rtpe-data-high.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/high/delete-rtpe-data.js']
+  performance/high/evaluate-price-items-high-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/high/evaluate-price-items.js']
+  performance/high/evaluate-price-items-high.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/high/evaluate-price-items.js']
+  performance/read-only/get-rtpe-data-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/read-only/service-health-check.js']
+  performance/read-only/get-rtpe-data.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/read-only/service-health-check.js']
+  performance/smoke/delete-smoke-test-data-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/smoke/delete-smoke-data.js']
+  performance/smoke/delete-smoke-test-data.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/smoke/delete-smoke-data.js']
+  performance/smoke/run-smoke-test-conga.yaml:
+    default_service_account: control-developers
+    default_realm: qa1s1
+    scripts: ['scenarios/smoke/smoke-test.js']
+  performance/smoke/run-smoke-test.yaml:
+    default_service_account: rtpe-ec
+    default_realm: None
+    scripts: ['scenarios/smoke/smoke-test.js']
+  pronto-api/qa-pronto-e2e-api-test-conga.yaml:
+    default_service_account: company-p
+    default_realm: qa1s1
+  pronto-api/qa-pronto-e2e-api-test.yaml:
+    default_service_account: rtpe-ec
+    default_realm: staging
+  qa-perf-eval-service.yaml:
+    default_service_account: None
+    default_realm: None
+  uom-service/qa-uom-e2e-api-test-conga.yaml:
+    default_service_account: global-platform-qe
+    default_realm: qa1s1
+    test_data_description: 'Dimension: 1, Dimension Nodes: 100, Categories:3, UOMs: 10, Products: 100, Product UOMs: 100'
+  uom-service/qa-uom-e2e-api-test.yaml:
+    default_service_account: control-developers
+    default_realm: staging
+    scripts: ['tools/k6/UOM-E2E/create-uom-data.js']
+    test_data_description: 'Dimension: 1, Dimension Nodes: 100, Categories:3, UOMs: 10, Products: 100, Product UOMs: 100'
+  uom-service/qa-uom-ui-test-conga.yaml:
+    default_service_account: unknown:f91db8f3-7fa1-4fc3-92a6-26edc2aa46d0
+    default_realm: qa1s1
+    test_data_description: 'Dimension 1: Dimension Nodes: 100, UOMs: 100, Product UOMs: 1K, Categories: 3. Tests cover UOM import, creation, and Product UOM setup in the POD namespace.'
+  uom-service/qa-uom-ui-test.yaml:
+    default_service_account: unknown:f91db8f3-7fa1-4fc3-92a6-26edc2aa46d0
+    default_realm: staging
+    test_data_description: 'Dimension 1: Dimension Nodes: 100, UOMs: 100, Product UOMs: 1K, Categories: 3. Tests cover UOM import, creation, and Product UOM setup in the POD namespace.'

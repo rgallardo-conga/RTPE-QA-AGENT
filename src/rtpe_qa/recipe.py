@@ -1,0 +1,279 @@
+"""Recipes: functional / e2e / regression scenarios written as YAML and executed through the GenericClient,
+so every step passes the same guards (dry run, realm/tier/account, run-tag ownership, no bulk operations).
+
+Format (see recipes/*.yaml):
+  name, description, suite (smoke|functional|e2e|...), dataset (optional), writes (bool)
+  vars:   {NAME: "${tag}_X", ...}           templating: ${tag} ${today} ${var} ${capture} ${param.<name>}
+  steps:
+    - id: create_dim
+      call: dimension.createDimension       # service.operationId
+      path / query / headers / body
+      expect: {status: [201], max_ms: 3000, json: [{path: "a.b[0].c", equals: "7"} | {exists: ...} | {contains: ...}]}
+      capture: {dim_id: "id"}                # extractor syntax of rtpe_qa.sweep.extract
+      retry: {attempts: 10, delay_s: 3}      # until expect passes (eventual consistency)
+      cleanup: {call: ..., path: ..., expect: {status: [204, 404]}}   # registered when the step succeeds
+      for_each: {node: [1, 2, 3]}            # repeat the step for each value
+    - wait: 2
+Cleanups always run (reverse order), also when a step fails or the run is interrupted.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+import time
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import httpx
+import yaml
+
+from . import catalog
+from .generic import GenericClient, PlannedCall
+from .sweep import Resolver, Unresolved, extract
+from .target import GuardError
+
+_VAR = re.compile(r"\$\{([^}]+)\}")
+
+
+class RecipeError(Exception):
+    pass
+
+
+def recipes_dir() -> Path:
+    return catalog.root() / "recipes"
+
+
+def list_recipes() -> list[dict[str, Any]]:
+    out = []
+    for path in sorted(recipes_dir().glob("*.yaml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        out.append({"file": path.name, **{k: data.get(k) for k in ("name", "suite", "dataset", "writes", "description")}})
+    return out
+
+
+def load_recipe(name_or_path: str) -> dict[str, Any]:
+    path = Path(name_or_path)
+    if not path.exists():
+        path = recipes_dir() / (name_or_path if name_or_path.endswith(".yaml") else f"{name_or_path}.yaml")
+    if not path.exists():
+        raise RecipeError(f"Recipe {name_or_path!r} not found in {recipes_dir()}.")
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for key in ("name", "suite", "steps"):
+        if key not in data:
+            raise RecipeError(f"Recipe {path.name}: missing {key!r}.")
+    return data
+
+
+@dataclass
+class StepResult:
+    step: str
+    call: str
+    url: str
+    status: int | None
+    elapsed_ms: float
+    ok: bool
+    detail: str = ""
+    cleanup: bool = False
+
+
+@dataclass
+class RecipeRun:
+    recipe: dict[str, Any]
+    client: GenericClient
+    resolver: Resolver
+    live: bool
+    context: dict[str, Any] = field(default_factory=dict)
+    results: list[StepResult] = field(default_factory=list)
+    cleanups: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+
+    # ------------------------------------------------------------------ templating
+
+    def render(self, value: Any) -> Any:
+        if isinstance(value, str):
+            whole = _VAR.fullmatch(value)
+            if whole:
+                return self._lookup(whole.group(1))
+            return _VAR.sub(lambda m: str(self._lookup(m.group(1))), value)
+        if isinstance(value, list):
+            return [self.render(v) for v in value]
+        if isinstance(value, dict):
+            return {self.render(k): self.render(v) for k, v in value.items()}
+        return value
+
+    def _lookup(self, name: str) -> Any:
+        if name.startswith("param."):
+            static, _ = self.resolver._rules()
+            key = name[len("param."):]
+            if key not in static:
+                raise RecipeError(f"${{{name}}}: the account {self.client.target.service_account.name} has no dataset value {key!r}.")
+            return static[key]
+        if name not in self.context:
+            raise RecipeError(f"${{{name}}} is not defined (vars, captures, tag, today).")
+        return self.context[name]
+
+    # ------------------------------------------------------------------ execution
+
+    def start(self) -> None:
+        tag = self.client.guard.run_tag if self.client.guard else None
+        if self.recipe.get("writes") and not tag:
+            raise GuardError(f"Recipe {self.recipe['name']} writes data: it needs a run tag.")
+        self.context.update({"tag": tag or "NO_TAG", "today": date.today().isoformat()})
+        for key, value in (self.recipe.get("vars") or {}).items():
+            self.context[key] = self.render(value)
+
+    def run(self) -> list[StepResult]:
+        self.start()
+        try:
+            for step in self.recipe["steps"]:
+                if not self._run_step(step):
+                    break
+        finally:
+            self._run_cleanups()
+        return self.results
+
+    def _run_step(self, step: dict[str, Any]) -> bool:
+        if "wait" in step:
+            if self.live:
+                time.sleep(float(step["wait"]))
+            return True
+        loops = step.get("for_each") or {}
+        if loops:
+            (var, values), = loops.items()
+            for value in self.render(values):
+                self.context[var] = value
+                if not self._run_one(step):
+                    return False
+            return True
+        return self._run_one(step)
+
+    def _plan(self, spec: dict[str, Any]) -> PlannedCall:
+        service, _, op_id = spec["call"].partition(".")
+        return self.client.plan(
+            service,
+            op_id,
+            path=self.render(spec.get("path") or {}),
+            query=self.render(spec.get("query") or {}),
+            headers=self.render(spec.get("headers") or {}),
+            body=self.render(copy.deepcopy(spec["body"])) if "body" in spec else None,
+        )
+
+    def _run_one(self, step: dict[str, Any], *, is_cleanup: bool = False) -> bool:
+        name = step.get("id") or step["call"]
+        try:
+            planned = self._plan(step)
+        except (GuardError, RecipeError, KeyError, Exception) as exc:  # noqa: BLE001 - report every refusal
+            self.results.append(StepResult(name, step.get("call", ""), "", None, 0.0, False, f"refused: {exc}", is_cleanup))
+            return False
+        expect = step.get("expect") or {}
+        if not self.live:
+            self.results.append(StepResult(name, step["call"], planned.describe(), None, 0.0, True, "planned", is_cleanup))
+            self._dry_captures(step, planned)
+            if step.get("cleanup") and not is_cleanup:
+                self.cleanups.append((f"cleanup {name}", step["cleanup"]))
+            return True
+        retry = step.get("retry") or {}
+        attempts = int(retry.get("attempts", 1))
+        detail, status, elapsed, ok = "", None, 0.0, False
+        for attempt in range(1, attempts + 1):
+            try:
+                res = self.client.call(planned, max_chars=400)
+            except httpx.HTTPError as exc:
+                detail, status, elapsed = type(exc).__name__, None, 0.0
+            else:
+                status, elapsed = res.status, res.elapsed_ms
+                problems = check_expect(expect, res, default_status=_default_status(planned))
+                if not problems:
+                    ok = True
+                    self._captures(step, res.data)
+                    detail = f"attempt {attempt}" if attempt > 1 else ""
+                    break
+                detail = "; ".join(problems) + f" | {res.body[:200]}"
+            if attempt < attempts:
+                time.sleep(float(retry.get("delay_s", 2)))
+        self.results.append(StepResult(name, step["call"], planned.url, status, elapsed, ok, detail, is_cleanup))
+        if ok and step.get("cleanup") and not is_cleanup:
+            self.cleanups.append((f"cleanup {name}", step["cleanup"]))
+        return ok
+
+    def _captures(self, step: dict[str, Any], data: Any) -> None:
+        for var, expr in (step.get("capture") or {}).items():
+            try:
+                self.context[var] = extract(data, expr)
+            except Unresolved as exc:
+                raise RecipeError(f"capture {var} ({expr}): {exc}") from exc
+
+    def _dry_captures(self, step: dict[str, Any], planned: PlannedCall) -> None:
+        for var in (step.get("capture") or {}):
+            placeholder = f"DRYRUN-{step.get('id', 'step')}-{var}"
+            self.context[var] = placeholder
+            if planned.kind != "read":
+                self.client.owned_ids.add(placeholder)  # an id returned by our own create
+
+    def _run_cleanups(self) -> None:
+        while self.cleanups:
+            name, spec = self.cleanups.pop()
+            self._run_one({**spec, "id": name}, is_cleanup=True)
+
+
+def _default_status(planned: PlannedCall) -> tuple[int, ...]:
+    from .openapi import success_statuses
+
+    return success_statuses(planned.operation)
+
+
+def check_expect(expect: dict[str, Any], res: Any, *, default_status: tuple[int, ...]) -> list[str]:
+    problems = []
+    statuses = tuple(expect.get("status") or default_status)
+    if res.status not in statuses:
+        problems.append(f"status {res.status}, expected {list(statuses)}")
+        return problems
+    if "max_ms" in expect and res.elapsed_ms > float(expect["max_ms"]):
+        problems.append(f"{res.elapsed_ms:.0f} ms > {expect['max_ms']} ms")
+    for rule in expect.get("json") or []:
+        path = rule["path"]
+        try:
+            value = extract(res.data, path)
+        except Unresolved as exc:
+            if rule.get("absent"):
+                continue
+            problems.append(f"{path}: {exc}")
+            continue
+        if "equals" in rule and str(value) != str(rule["equals"]):
+            try:
+                if float(value) != float(rule["equals"]):
+                    problems.append(f"{path} = {value!r}, expected {rule['equals']!r}")
+            except (TypeError, ValueError):
+                problems.append(f"{path} = {value!r}, expected {rule['equals']!r}")
+        if "contains" in rule and str(rule["contains"]) not in str(value):
+            problems.append(f"{path} = {value!r} does not contain {rule['contains']!r}")
+        if rule.get("absent"):
+            problems.append(f"{path} present, expected absent")
+    return problems
+
+
+def summarize(run: RecipeRun) -> str:
+    lines = [f"Recipe {run.recipe['name']} ({run.recipe['suite']}) - {'LIVE' if run.live else 'DRY RUN'}"]
+    for r in run.results:
+        mark = "ok  " if r.ok else "FAIL"
+        if not run.live:
+            mark = "plan" if r.ok else "FAIL"
+        prefix = "  ~ " if r.cleanup else "  "
+        status = r.status if r.status is not None else "-"
+        lines.append(f"{prefix}{mark} {r.step:<28} {status!s:>4} {r.elapsed_ms:>7.0f} ms  {r.url if not run.live else r.call}")
+        if r.detail and r.detail != "planned":
+            lines.append(f"        {r.detail[:300]}")
+    main = [r for r in run.results if not r.cleanup]
+    clean = [r for r in run.results if r.cleanup]
+    lines.append(
+        f"\n{sum(r.ok for r in main)}/{len(main)} steps ok, {sum(r.ok for r in clean)}/{len(clean)} cleanups ok."
+    )
+    if run.live and any(not r.ok for r in clean):
+        lines.append("A cleanup failed: objects of this run may remain. Their names carry the run tag; re-run the cleanup.")
+    return "\n".join(lines)
+
+
+def passed(run: RecipeRun) -> bool:
+    return all(r.ok for r in run.results)

@@ -1,0 +1,2326 @@
+openapi: 3.0.1
+info:
+  title: Pronto UI BFF Application
+  description: |
+    Pronto UI BFF (Back-end for Front-End).
+
+    # Global Headers
+    `pros-request-id`: ... `[ 16 .. 64 ] characters`
+
+    Defines the **correlation ID** that should be associated with this request,
+    and transitively associated with all other requests made on behalf of this
+    original request.
+
+    If a request includes this header and its value satisfies the minimum and
+    maximum length requirements, that value is used as the correlation ID.
+    Otherwise, a new random value is generated and used instead.
+  version: "0.1"
+  x-logo:
+    url: docs/img/proslogo.png
+servers:
+- url: /api
+tags:
+- name: Application
+  description: Resources used to support UI functionality.
+- name: Dimension Service Gateway
+  description: Provides read-only proxy APIs for the RTPE Dimension Service
+- name: Evaluation Service Gateway
+  description: Provides read-only proxy APIs for the RTPE Evaluation Service
+- name: Lookup Service Gateway
+  description: Provides proxy APIs for the RTPE Lookup Service
+paths:
+  /api/user/data/{name}:
+    get:
+      tags:
+      - Application
+      summary: Retrieve a previously stored user data object from the server.
+      operationId: getUserData
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          minLength: 1
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            '*/*': {}
+    put:
+      tags:
+      - Application
+      summary: Save the given user data object on the server.
+      operationId: saveUserData
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          pattern: "[-\\w]{1,100}"
+          type: string
+      - name: Content-Type
+        in: header
+        required: true
+        schema:
+          minLength: 1
+          type: string
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        default:
+          description: default response
+          content:
+            '*/*': {}
+    delete:
+      tags:
+      - Application
+      summary: Delete a previously stored user data object from the server.
+      operationId: deleteUserData
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          minLength: 1
+          type: string
+      responses:
+        default:
+          description: default response
+          content:
+            '*/*': {}
+  /api/version:
+    get:
+      tags:
+      - Application
+      summary: Get the currently running application's version information.
+      operationId: getVersion
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/ApplicationVersion"
+  /api/user:
+    get:
+      tags:
+      - Application
+      summary: Get basic information about the current user.
+      operationId: getUser
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+  /api/webanalytics/config:
+    get:
+      tags:
+      - Application
+      summary: Returns current application configuration for Google Analytics tracking.
+      operationId: getAnalyticsConfiguration
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/GoogleAnalyticsConfiguration"
+  /api/menus:
+    get:
+      tags:
+      - Application
+      summary: Returns the top-level menus that the current user has access to.
+      operationId: getMenus
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/NavigationMenus"
+  /api/resources:
+    get:
+      tags:
+      - Application
+      summary: Returns localized resource strings required by the application.
+      operationId: getResources
+      responses:
+        default:
+          description: default response
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/Resources"
+  /api/gateway/dimensions/id/{dimensionId}:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Retrieve a dimension by id
+      operationId: retrieveDimensionById
+      parameters:
+      - name: dimensionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Dimension found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/DimensionDTO"
+        "404":
+          description: Dimension not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/dimensions/id/{dimensionId}/nodes/id/{nodeId}:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Retrieve a dimension node by id
+      operationId: retrieveDimensionByIdAndNodeById
+      parameters:
+      - name: dimensionId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: nodeId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Dimension node found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/DimensionNodeDTO"
+        "404":
+          description: Dimension or node not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/dimensions/id/{dimensionId}/nodes/name/{nodeName}:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Retrieve a dimension node by name
+      operationId: retrieveDimensionByIdAndNodeByName
+      parameters:
+      - name: dimensionId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: nodeName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Dimension node found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/DimensionNodeDTO"
+        "404":
+          description: Dimension or node not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/dimensions/name/{dimensionName}:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Retrieve a dimension by name
+      operationId: retrieveDimensionByName
+      parameters:
+      - name: dimensionName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Dimension found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/DimensionDTO"
+        "404":
+          description: Dimension not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/dimensions/name/{dimensionName}/nodes/id/{nodeId}:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Retrieve a dimension node by id
+      operationId: retrieveDimensionByNameAndNodeById
+      parameters:
+      - name: dimensionName
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: nodeId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Dimension node found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/DimensionNodeDTO"
+        "404":
+          description: Dimension or node not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/dimensions/name/{dimensionName}/nodes/name/{nodeName}:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Retrieve a dimension node by name
+      operationId: retrieveDimensionByNameAndNodeByName
+      parameters:
+      - name: dimensionName
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: nodeName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Dimension node found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/DimensionNodeDTO"
+        "404":
+          description: Dimension or node not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/dimensions:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Retrieve a list of the available dimensions
+      operationId: retrieveDimensions
+      responses:
+        "200":
+          description: List of dimensions returned successfully
+          content:
+            application/json;charset=utf-8:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DimensionDTO"
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/dimensions/name/{dimensionName}/search:
+    get:
+      tags:
+      - Dimension Service Gateway
+      description: Search using dimension service simple query
+      operationId: searchSimpleQueryString
+      parameters:
+      - name: dimensionName
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Search results returned successfully
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/DimensionNodeListPageDTO"
+        "400":
+          description: Bad request - invalid query parameters
+        "404":
+          description: Dimension not found
+        "500":
+          description: Internal server error
+  /api/gateway/method:
+    get:
+      tags:
+      - Evaluation Service Gateway
+      description: Retrieves all methods for tenant in evaluation service
+      operationId: getAllMethods
+      parameters:
+      - name: pageSize
+        in: query
+        schema:
+          type: string
+      - name: include
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: token
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: List of methods returned successfully
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/MethodListPageDTO"
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/method/id/{method-id}/values/debug:
+    post:
+      tags:
+      - Evaluation Service Gateway
+      description: Provides debug information for a price method by ID.
+      operationId: methodEvaluateByIdDebug
+      parameters:
+      - name: method-id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json;charset=utf-8:
+            schema:
+              $ref: "#/components/schemas/BatchRequestDTO"
+      responses:
+        "200":
+          description: Debug information returned successfully
+          content:
+            application/json;charset=utf-8:
+              schema:
+                type: object
+                description: Arbitrary JSON debug information
+        "400":
+          description: Bad request - invalid parameters
+        "404":
+          description: Method not found
+        "500":
+          description: Internal server error
+  /api/gateway/method/name/{method-name}/values/debug:
+    post:
+      tags:
+      - Evaluation Service Gateway
+      description: Provides debug information for a price method by name.
+      operationId: methodEvaluateByNameDebug
+      parameters:
+      - name: method-name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json;charset=utf-8:
+            schema:
+              $ref: "#/components/schemas/BatchRequestDTO"
+      responses:
+        "200":
+          description: Debug information returned successfully
+          content:
+            application/json;charset=utf-8:
+              schema:
+                type: object
+                description: Arbitrary JSON debug information
+        "400":
+          description: Bad request - invalid parameters
+        "404":
+          description: Method not found
+        "500":
+          description: Internal server error
+  /api/gateway/lookup/id/{table-id}:
+    get:
+      tags:
+      - Lookup Service Gateway
+      description: Retrieves a single lookup definition by id.
+      operationId: getLookupById
+      parameters:
+      - name: table-id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Lookup found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/TableMetadataDTO"
+        "404":
+          description: Lookup not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/lookup/name/{table-name}:
+    get:
+      tags:
+      - Lookup Service Gateway
+      description: Retrieves a single lookup definition by name.
+      operationId: getLookupByName
+      parameters:
+      - name: table-name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Lookup found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/TableMetadataDTO"
+        "404":
+          description: Lookup not found
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/lookup:
+    get:
+      tags:
+      - Lookup Service Gateway
+      description: Retrieves the list of lookups available for the tenant.
+      operationId: getLookups
+      parameters:
+      - name: showDetails
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: List of lookups returned successfully
+          content:
+            application/json;charset=utf-8:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TableMetadataDTO"
+        "400":
+          description: Bad request - invalid parameters
+        "500":
+          description: Internal server error
+  /api/gateway/lookup/name/{table-name}/data/{columnSpec}:
+    get:
+      tags:
+      - Lookup Service Gateway
+      description: "Using the lookup's name, this method finds the most specific record\
+        \ defined for the given search key, date, and time."
+      operationId: getRecordByNameKey
+      parameters:
+      - name: table-name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: "on"
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Record found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/RecordDTO"
+        "204":
+          description: No record found for the given criteria
+        "400":
+          description: Bad request - invalid parameters
+        "404":
+          description: Lookup table not found
+        "500":
+          description: Internal server error
+  /api/gateway/lookup/id/{table-id}/data/{columnSpec}:
+    get:
+      tags:
+      - Lookup Service Gateway
+      description: "Using the lookup's id, this method finds the most specific record\
+        \ defined for the given search key, date, and time."
+      operationId: getRecordByNameKeyWithId
+      parameters:
+      - name: table-id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: "on"
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Record found and returned
+          content:
+            application/json;charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/RecordDTO"
+        "204":
+          description: No record found for the given criteria
+        "400":
+          description: Bad request - invalid parameters
+        "404":
+          description: Lookup table not found
+        "500":
+          description: Internal server error
+components:
+  schemas:
+    ApplicationVersion:
+      required:
+      - application
+      type: object
+      properties:
+        application:
+          type: string
+        version:
+          type: string
+        gitCommit:
+          type: string
+      description: Version data for an application.
+    CurrentUser:
+      required:
+      - applicationRoles
+      - displayName
+      - support
+      - tenantRoles
+      - userId
+      type: object
+      properties:
+        userId:
+          type: string
+          description: App Portal user Id
+        displayName:
+          type: string
+          description: Display name based on available App Portal user profile information
+        applicationRoles:
+          type: array
+          description: Set of application-defined roles granted to this user.
+          items:
+            type: string
+            description: Set of application-defined roles granted to this user.
+        tenantRoles:
+          type: array
+          description: Set of tenant-specific roles granted to this user.
+          items:
+            type: string
+            description: Set of tenant-specific roles granted to this user.
+        support:
+          type: boolean
+          description: "Indicates if user is PROS Support, elevated to run in customer\
+            \ environment."
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        environmentId:
+          type: string
+          format: uuid
+        environmentName:
+          type: string
+        environmentType:
+          type: string
+          enum:
+          - PROD
+          - TEST
+          - INTERNAL
+          - PERFSB
+          - SB
+          - TRIAL
+      description: Current User information
+    GoogleAnalyticsConfiguration:
+      required:
+      - tracking
+      - trackingIds
+      type: object
+      properties:
+        tracking:
+          type: boolean
+        trackingIds:
+          type: object
+          additionalProperties:
+            type: string
+    MenuItem:
+      required:
+      - id
+      type: object
+      properties:
+        id:
+          type: string
+      description: Individual menu item to be displayed by UI navigation
+    NavigationMenus:
+      required:
+      - items
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuItem"
+      description: Top-level menus to be rendered by the UI.
+    Resources:
+      required:
+      - resources
+      type: object
+      properties:
+        resources:
+          type: object
+          additionalProperties:
+            type: string
+      description: Localized resource strings to be used by the UI.
+    BinaryBase64AttributeValue:
+      type: object
+      xml:
+        name: base64
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          base64:
+            type: string
+            description: "Encoded data must use only the ASCII symbols matching [A-Za-z0-9+/]\
+              \ and the ASCII character '=' used for trailing padding, as necessary.Binary\
+              \ content of zero(0) byte length is represented as the empty string\
+              \ (\"\")."
+          content:
+            type: string
+            description: "Specifies the type of data encoded in the base64 field.\
+              \ The value of this field should be astandard-compliant media (MIME)\
+              \ type; for example: application/octet-stream, image/jpeg, etc."
+    BinaryConstraintsDTO:
+      type: object
+      description: "Represents a set of validation and type constraints for a field\
+        \ or object that stores a single, binary data value."
+      xml:
+        name: binary-constraints
+      allOf:
+      - $ref: "#/components/schemas/DataConstraintsDTO"
+      - type: object
+        properties:
+          maxBytes:
+            type: integer
+            description: |
+              Specifies the maximum (inclusive) size of the binary data, in octets exclusive of
+              any encodings, and is supported when *type* is: `binary-constraints`
+              A binary value encoded in Hex generally requires twice the number of bytes
+              as used in the unencoded binary data. The same value encoded in Base-64 requires
+              4\/3 of the original, unencoded byte length (or just 33% overhead).
+              This constraint does not apply to the encoded format (though other restrictions may
+              effectively limit the transmissible length of the encoded format) and only
+              considers the length of the unencoded bytes *after* decoding.
+            format: int32
+    DataConstraintsDTO:
+      type: object
+      properties:
+        type:
+          type: string
+          xml:
+            attribute: true
+      description: "Describes the set of constraints that apply to this Attribute.\
+        \ Primarily, this defines the type of data allowed,as implied by the constraint's\
+        \ type field. Many data types support additional type-specific constraint\
+        \ parameters."
+      discriminator:
+        propertyName: type
+    DateAttributeValue:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for representing\
+        \ a single, localized date value as a simple Instant object instance."
+      xml:
+        name: date
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic Instant value `2007-12-03` is formatted as *"12/3/07"*
+                when using a locale for the United States; however, the proper format for
+                France is "03/12/2007".
+          date:
+            type: string
+            description: |
+              Required when *type* is: `date`
+              Supports date values up to and including those values that can be represented as a valid date.
+              Encoded data must meet ISO-8601 format [yyyy-MM-dd].
+    DateConstraintsDTO:
+      type: object
+      description: Represents a set of validation and type constraints for a field
+        or object that stores a single date value.
+      xml:
+        name: date-constraints
+      allOf:
+      - $ref: "#/components/schemas/DataConstraintsDTO"
+      - type: object
+        properties:
+          min:
+            type: string
+            description: |
+              Specifies the minimum (inclusive) allowable numeric value.
+              The value must be a String representing a valid *ISO-8601* date that is no larger than *-1000000000-01-01T00:00Z* and *-999999999-01-01* respectively.
+              If also defining a *max* constraint, this value must be less than or equal to the defined maximum value.
+          max:
+            type: string
+            description: |
+              Specifies the maximum (inclusive) allowable numeric value.
+              The value must be a String representing a valid *ISO-8601* date that is no larger than *1000000000-12-31T23:59:59.999999999Z* and *+999999999-12-31* respectively.
+              If also defining a *min* constraint, this value must be greater than or equal to the defined minimum value.
+    DateTimeAttributeValue:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for representing\
+        \ a single, localized dateTime value as a simple Instant object instance."
+      xml:
+        name: datetime
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic Instant value `2007-12-03T10:15:30Z` is formatted as *"12/3/07, 10:15:30 AM"*
+                when using a locale for the United States; however, the proper format for
+                France is "03/12/2007 10:15:30".
+          dateTime:
+            type: string
+            description: |
+              Required when *type* is: `datetime`
+              Supports datetime values up to and including those values that can be represented as a valid datetime.
+              Encoded data must meet *ISO-8601* format [*yyyy-MM-ddTHH:mm:ssZ*].
+    DateTimeConstraintsDTO:
+      type: object
+      description: Represents a set of validation and type constraints for a field
+        or object that stores a datetime value.
+      xml:
+        name: datetime-constraints
+      allOf:
+      - $ref: "#/components/schemas/DataConstraintsDTO"
+      - type: object
+        properties:
+          min:
+            type: string
+            description: |
+              Specifies the minimum (inclusive) allowable numeric value.
+              The value must be a String representing a valid *ISO-8601* date that is no larger than *-1000000000-01-01T00:00Z* and *-999999999-01-01* respectively.
+              If also defining a *max* constraint, this value must be less than or equal to the defined maximum value.
+          max:
+            type: string
+            description: |
+              Specifies the maximum (inclusive) allowable numeric value.
+              The value must be a String representing a valid *ISO-8601* date that is no larger than *1000000000-12-31T23:59:59.999999999Z* and *+999999999-12-31* respectively.
+              If also defining a *min* constraint, this value must be greater than or equal to the defined minimum value.
+    DecimalAttributeValue:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for single-valued,\
+        \ signed decimal data."
+      xml:
+        name: decimal
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic decimal value `1234567.89` is formatted as *"1,234,567.89"*
+                when using a locale for the United States; however, the proper format for
+                France is "1 234 567,89".
+          decimal:
+            type: string
+            description: |2
+                The authoritative, exact decimal value represented by this object in String form. Encoding the
+                value as a String avoids rounding issues for numbers that cannot be represented
+                *exactly* in 64-bit floating-point. Java can use BigDecimal, but clients that
+                read the marshaled (JSON) form of this object may not have similar functionality. Client
+                systems that interface with the marshaled (JSON) output of this object may choose to send
+                replies with this field using a *"native"* decimal numeric type instead of a String;
+                however, this is not guaranteed to work for values that cannot be represented (exactly) by the
+                Java `double` data type.
+    DecimalConstraintsDTO:
+      type: object
+      description: "Represents a set of validation and type constraints for a field\
+        \ or object that stores a single, signed decimal data value."
+      xml:
+        name: decimal-constraints
+      allOf:
+      - $ref: "#/components/schemas/DataConstraintsDTO"
+      - type: object
+        properties:
+          min:
+            type: number
+            description: |
+              Specifies the minimum (inclusive) allowable numeric value.
+              The value may be any signed decimal.
+              If also defining a *max* constraint, this value must be less than or equal to the defined maximum value.
+          max:
+            type: number
+            description: |
+              Specifies the maximum (inclusive) allowable numeric value.
+              The value may be any signed decimal.
+              If also defining a *min* constraint, this value must be greater than or equal to the defined minimum value.
+    DimensionAspectDTO:
+      type: object
+      properties:
+        label:
+          $ref: "#/components/schemas/LabelDTO"
+        labels:
+          type: array
+          description: this field stores the collection of labels for each of the
+            supported Locales
+          items:
+            $ref: "#/components/schemas/LabelDTO"
+        id:
+          type: string
+          description: |
+            The system-defined internal object ID (in UUID canonical *string* format).
+            If both the *id* and *name* fields are present, then the *id* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        name:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify this Aspect to external systems, which must be unique within the Dimension that contains this Aspect.
+            If both the *id* and *name* fields are present, then the *id* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+            **min length: 1**
+            **max length: 255**
+          xml:
+            attribute: true
+      description: |
+        An aspect represents a collection of zero or more nodes with a uniform type, purpose, or
+        "granularity" of detail. Some examples of aspects within common dimensions are:
+        Location dimension
+        - continent, country, region, state, city
+        Time dimension
+        - year, quarter, month, week, day
+        Product dimension
+        - category, group, sub-group, sku
+      xml:
+        name: aspect
+    DimensionAspectReferenceDTO:
+      type: object
+      properties:
+        aspectId:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing Aspect within the referenced (or implied) Dimension.
+            If both the *aspectID* and *aspectName* fields are present, then the *aspectID* field should take
+            precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            name: aspectID
+            attribute: true
+        aspectName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Aspect within the referenced (or implied) Dimension.
+            If both the *aspectID* and *aspectName* fields are present, then the *aspectID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+        dimId:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing Dimension that contains the referenced Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            name: dimID
+            attribute: true
+        dimName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Dimension that contains the referenced Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+        aspectID:
+          type: string
+          format: uuid
+          writeOnly: true
+      description: |
+        Used to refer to a DimensionAspect by ID or name. In some cases the Dimension of the referenced Aspect
+        may be implied by the context of its use. Otherwise, it may be required to
+        explicitly identify the Aspect's Dimension using the *dimID* and/or *dimName* fields.
+      xml:
+        name: aspectRef
+    DimensionAttributeDefDTO:
+      required:
+      - constraints
+      type: object
+      properties:
+        label:
+          $ref: "#/components/schemas/LabelDTO"
+        labels:
+          type: array
+          description: this field stores the collection of labels for each of the
+            supported Locales
+          items:
+            $ref: "#/components/schemas/LabelDTO"
+        id:
+          type: string
+          description: |
+            Holds the *system-defined* internal ID for this Attribute. This ID will never
+            change during the lifetime of the data represented by this object and is guaranteed to be
+            unique at least within the Attribute definitions in a single Dimension.
+          format: uuid
+          xml:
+            attribute: true
+        name:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            Holds the *tenant-defined* name for this Attribute. The `name` is similar
+            in purpose and has the same uniqueness requirement as the ID, however it has the following differences:
+            - *unlike* an ID, a `name` is *mutable* (can change over time)
+            - names are understood by a tenant's external systems
+            - names have variable length, though there are generally upper and lower bounds
+            Since the `name` is *mutable*, requests made by name may, over time, receive
+            responses with different `id` values; this could make it appear as though the ID is
+            changing and not truly immutable, when in actuality the original name was assigned to a
+            different set of data with a different ID.
+          xml:
+            attribute: true
+        constraints:
+          $ref: "#/components/schemas/DataConstraintsDTO"
+        defaultValue:
+          $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      description: |
+        Defines a single, specific Attribute Definition and its associated metadata. Attributes are
+        defined within the scope of a particular Dimension, so any request or response for a defined
+        attribute must also reference a dimension; the dimension reference is not currently contained
+        within this data structure.
+      xml:
+        name: attrDef
+    DimensionAttributeValueDTO:
+      type: object
+      properties:
+        attrName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name of the previously-defined Attribute to which this value corresponds; this name is used to identify the Attribute to external systems.
+            If both the attrID and attrName fields are present, then the id field should take precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+            **min length: 1**
+            **max length: 255**
+        attrID:
+          type: string
+          description: |
+            The internal ID (in UUID canonical string format) of the previously-defined Attribute to which this value corresponds.
+            If both the attrID and attrName fields are present, then the id field should take precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+        type:
+          type: string
+          description: |
+            Indicates the specific type of data held by this value object.
+            valid values:
+            - base64
+            - decimal
+            - integer
+            - percent
+            - text
+            - datetime
+            - date
+      description: |-
+        Represents a single value, of a specific data type, for an Attribute.
+        Values are assigned to and stored relative to a parent object (e.g. a Dimension Node);however, the set of possible Attributes, their data types, and validation constraints are defined separately(see: AttributeDefinition) and not as a part of this object.
+      discriminator:
+        propertyName: type
+    DimensionDTO:
+      type: object
+      properties:
+        label:
+          $ref: "#/components/schemas/LabelDTO"
+        labels:
+          type: array
+          description: this field stores the collection of labels for each of the
+            supported Locales
+          items:
+            $ref: "#/components/schemas/LabelDTO"
+        id:
+          type: string
+          description: |
+            The system-defined internal object ID (in UUID canonical *string* format).
+            If both the *id* and *name* fields are present, then the id field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        version:
+          type: string
+          description: The system generated unique identifier for the version of the
+            dimension.
+          format: uuid
+          xml:
+            attribute: true
+        versionStatus:
+          type: string
+          description: The status for a given dimension version
+          xml:
+            attribute: true
+        activeVersion:
+          type: string
+          description: The system generated unique identifier for the version of the
+            dimension.
+          format: uuid
+          xml:
+            attribute: true
+        name:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify the dimension to external systems, which must be
+            unique within the set of dimensions belonging to the same owner.
+            If both the *id* and *name* fields are present, then the id field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+            **min length: 1**
+            **max length: 255**
+          xml:
+            attribute: true
+        locales:
+          uniqueItems: true
+          type: array
+          description: |
+            List of locales (language + optional region + optional variants) that are configured for this dimension.
+            Generally, localized content (e.g. *label*) should be available for each distinct value in this list.
+            Locale strings must conform to *IETF BCP-47: Tags for Identifying Languages*.
+          items:
+            type: object
+            properties:
+              language:
+                type: string
+              displayName:
+                type: string
+              country:
+                type: string
+              variant:
+                type: string
+              script:
+                type: string
+              unicodeLocaleAttributes:
+                uniqueItems: true
+                type: array
+                items:
+                  type: string
+              unicodeLocaleKeys:
+                uniqueItems: true
+                type: array
+                items:
+                  type: string
+              displayLanguage:
+                type: string
+              displayScript:
+                type: string
+              displayCountry:
+                type: string
+              displayVariant:
+                type: string
+              extensionKeys:
+                uniqueItems: true
+                type: array
+                items:
+                  type: string
+              iso3Language:
+                type: string
+              iso3Country:
+                type: string
+            description: |
+              List of locales (language + optional region + optional variants) that are configured for this dimension.
+              Generally, localized content (e.g. *label*) should be available for each distinct value in this list.
+              Locale strings must conform to *IETF BCP-47: Tags for Identifying Languages*.
+        defaultLocale:
+          type: object
+          properties:
+            language:
+              type: string
+            displayName:
+              type: string
+            country:
+              type: string
+            variant:
+              type: string
+            script:
+              type: string
+            unicodeLocaleAttributes:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            unicodeLocaleKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            displayLanguage:
+              type: string
+            displayScript:
+              type: string
+            displayCountry:
+              type: string
+            displayVariant:
+              type: string
+            extensionKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            iso3Language:
+              type: string
+            iso3Country:
+              type: string
+          description: |
+            The default locale that will be used by this Dimension when there is no other suitable locale available.
+            The value of this field *must* appear in the list of locales specified by the *locales* field.
+        rootNode:
+          $ref: "#/components/schemas/DimensionNodeDTO"
+        rootAspect:
+          $ref: "#/components/schemas/DimensionAspectDTO"
+        aspects:
+          type: array
+          description: |
+            List of all the *explicitly configured* Aspects in this Dimension.
+            The special *Root Aspect* is intrinsic to the dimension and *implicitly* defined;
+            as such, it has its own *rootAspect* field and does not appear in this list.
+          items:
+            $ref: "#/components/schemas/DimensionAspectDTO"
+        nodes:
+          type: array
+          description: |
+            This optional field holds a list/array of metadata about *some* of the Dimension's
+            *non-root* Nodes. The order of items in the list/array is undefined and subject to change.
+          items:
+            $ref: "#/components/schemas/DimensionNodeDTO"
+        nodeAttributes:
+          type: array
+          description: |
+            List of all Node-level Attribute Definitions in this Dimension.
+            Each definition describes the type of data (and any type-specific constraints for that type)
+            that can be stored for that attribute. These definitions are metadata;
+            the actual attribute *values* must be associated with and stored on individual Nodes in the dimension.
+          items:
+            $ref: "#/components/schemas/DimensionAttributeDefDTO"
+        hierarchies:
+          type: array
+          items:
+            $ref: "#/components/schemas/DimensionHierarchyDTO"
+      description: "Represents a single, specific Dimension and its associated metadata."
+      xml:
+        name: dimension
+    DimensionHierarchyDTO:
+      type: object
+      properties:
+        label:
+          $ref: "#/components/schemas/LabelDTO"
+        labels:
+          type: array
+          description: this field stores the collection of labels for each of the
+            supported Locales
+          items:
+            $ref: "#/components/schemas/LabelDTO"
+        id:
+          type: string
+          description: |
+            Holds the *system-defined* internal ID for this hierarchy. This ID will never
+            change during the lifetime of the data represented by this object and is guaranteed to be
+            unique at least within the hierarchies of a single dimension.
+          format: uuid
+          xml:
+            attribute: true
+        name:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            Holds the *tenant-defined* name for this hierarchy. The `name` is similar
+            in purpose and has the same uniqueness requirement as the ID, however it has the following differences:
+            - *unlike* an ID, a `name` is *mutable* (can change over time)
+            - names are understood by a tenant's external systems
+            - names have variable length, though there are generally upper and lower bounds
+            Since the `name` is *mutable*, requests made by name may, over time, receive
+            responses with different `id` values; this could make it appear as though the ID is
+            changing and not truly immutable, when in actuality the original name was assigned to a
+            different set of data with a different ID.
+          xml:
+            attribute: true
+        levels:
+          type: array
+          description: |
+            This field is required and holds an ordered list/array of references to all of the dimension
+            Aspects included in this hierarchy. The special *root aspect* is implied and SHOULD NOT
+            be included; it is a part of and the top of every hierarchy. Additional aspect references in
+            the list/array are in least- to most-specific order; that is, the first element is always
+            considered *nearest* to the special root aspect while the last element represents the
+            aspect *farthest* (greatest depth) from the root aspect (within the context of this hierarchy).
+          items:
+            $ref: "#/components/schemas/DimensionAspectDTO"
+        versionId:
+          type: string
+          description: The system generated unique identifier for the version of the
+            dimension.
+          format: uuid
+          xml:
+            attribute: true
+        version:
+          type: string
+          format: uuid
+          writeOnly: true
+      description: |-
+        Represents a single, specific Dimension Hierarchy and its associated metadata. Hierarchies are
+        scoped within a particular Dimension, so any request or response for a hierarchy must also
+        reference a dimension; the dimension reference is not currently contained within this data structure.
+      xml:
+        name: hierarchy
+    DimensionNodeDTO:
+      type: object
+      properties:
+        label:
+          $ref: "#/components/schemas/LabelDTO"
+        labels:
+          type: array
+          description: this field stores the collection of labels for each of the
+            supported Locales
+          items:
+            $ref: "#/components/schemas/LabelDTO"
+        id:
+          type: string
+          description: |
+            The system-defined internal object ID (in UUID canonical *string* format).
+            If both the *id* and *name* fields are present, then the *id* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            attribute: true
+        name:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify this Node to external systems, which must be unique within this Node's owning Dimension.
+            If both the *id* and *name* fields are present, then the *id* field should take precedent to
+            avoid ambiguity in cases where the ID and name could be mismatched.
+            **min length: 1**
+            **max length: 255**
+          xml:
+            attribute: true
+        aspect:
+          $ref: "#/components/schemas/DimensionAspectReferenceDTO"
+        ancestors:
+          type: array
+          description: |
+            List of zero or more references to other nodes within the same dimension that do (or could)
+            act as ancestors within one or more hierarchical views of the dimension. The special *root node* is
+            implied and SHOULD NOT be included. Each reference MUST point to a node in a *different Aspect than
+            this node* and all references MUST point to *different Aspects*, that is any two elements
+            MUST NOT refer to nodes in a common Aspect. The order of items in the list is undefined and subject to change.
+            As an optional field, consult the documentation for each individual operation to determine if this field must
+            be defined with a value; most general requests SHOULD NOT require this field. Services MAY set this field in response to a query.
+          items:
+            $ref: "#/components/schemas/DimensionNodeReferenceDTO"
+        attributes:
+          type: array
+          description: |
+            List of zero or more Attribute values assigned to or inherited by this Node. If an Attribute has no
+            such value, but its Definition specifies a default value, that value will be used instead.
+            Certain operations may allow the client to select which attributes, if any, are retrieved as a part of that operation.
+            Consult each operation's documentation to determine if Attribute values are required and/or whether the
+            set of Attribute values will be partial or complete.
+          items:
+            $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      description: |
+        A dimension node represents a single item within its assigned aspect; a node cannot be moved between aspects.
+        Logically, a node may represent a collection of items in other aspects if such relationships are defined;
+        however, a node is generally managed independently from its relations.
+      xml:
+        name: node
+    DimensionNodeReferenceDTO:
+      type: object
+      properties:
+        nodeId:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing
+            Node within the referenced (or implied) Aspect and Dimension.
+            If both the *nodeID* and *nodeName* fields are present, then the *nodeID* field should take
+            precedent to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            name: nodeID
+            attribute: true
+        nodeName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Node within the referenced (or implied) Aspect and Dimension.
+            If both the *nodeID* and *nodeName* fields are present, then the *nodeID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+        aspectId:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing Aspect to which the referenced Node belongs.
+            If both the *aspectI*D and *aspectName* fields are present, then the *aspectID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            name: aspectID
+            attribute: true
+        aspectName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Aspect to which the referenced Node belongs.
+            If both the *aspectID* and *aspectName* fields are present, then the *aspectID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+        dimId:
+          type: string
+          description: |
+            The system-defined internal ID (in UUID canonical *string* format) of an existing
+            Dimension that contains both the referenced Node and Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          format: uuid
+          xml:
+            name: dimID
+            attribute: true
+        dimName:
+          maxLength: 255
+          minLength: 1
+          type: string
+          description: |
+            The name used to identify (to external systems) an existing Dimension that contains both the referenced Node and Aspect.
+            If both the *dimID* and *dimName* fields are present, then the *dimID* field should take precedent
+            to avoid ambiguity in cases where the ID and name could be mismatched.
+          xml:
+            attribute: true
+      description: |
+        Used to refer to a DimensionNode by ID or name within a specific Dimension.
+        In some cases the Aspect and/or Dimension of the referenced Node may be implied by the context of its use.
+        Otherwise, it may be required to explicitly identify the Node's DimensionAspect using the aspectID
+        and/or aspectName fields, and if required, the Node's Dimension using the dimID and/or dimName fields.
+      xml:
+        name: nodeRef
+    IntegerAttributeValue:
+      type: object
+      description: Specific DimensionAttributeValueDTO subclass for single-valued
+        integer data types.
+      xml:
+        name: integer
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic integer value `123456789` is formatted as *"123,456,789"*
+                when using a locale for the United States; however, the proper format for
+                France is "123 456 789".
+          integer:
+            type: string
+            description: |
+              Supports signed integer values up to and including those values that can be represented as a 64-bit
+              wide Two's Compliment binary number. With the exception of an optional leading sign (+ or -),
+              all other symbols must be ASCII characters '0' through '9'.
+              The service will accept raw, native JSON integer values as well as quoted string versions
+              of the same. However, the service will generally send values in string (enclosed in double-quote " characters);
+              this is to avoid representation overflow issues on the recipient's side
+              (e.g. receiving a 64-bit value for a 32-bit wide field) and to enable possible future support for values wider than 64 bits.
+    IntegerConstraintsDTO:
+      type: object
+      description: "Represents a set of validation and type constraints for a field\
+        \ or object that stores a single, signed integer data value."
+      xml:
+        name: integer-constraints
+      allOf:
+      - $ref: "#/components/schemas/DataConstraintsDTO"
+      - type: object
+        properties:
+          min:
+            type: integer
+            description: |
+              Specifies the minimum (inclusive) allowable numeric value.
+              The value must be a signed integer (no fractional value).
+              If also defining a *max* constraint, this value must be less than or equal to the defined maximum value.
+          max:
+            type: integer
+            description: |
+              Specifies the maximum (inclusive) allowable numeric value.
+              The value must be a signed integer (no fractional value).
+              If also defining a *min* constraint, this value must be greater than or equal to the defined minimum value.
+    LabelDTO:
+      required:
+      - locale
+      - value
+      type: object
+      properties:
+        locale:
+          type: object
+          properties:
+            language:
+              type: string
+            displayName:
+              type: string
+            country:
+              type: string
+            variant:
+              type: string
+            script:
+              type: string
+            unicodeLocaleAttributes:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            unicodeLocaleKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            displayLanguage:
+              type: string
+            displayScript:
+              type: string
+            displayCountry:
+              type: string
+            displayVariant:
+              type: string
+            extensionKeys:
+              uniqueItems: true
+              type: array
+              items:
+                type: string
+            iso3Language:
+              type: string
+            iso3Country:
+              type: string
+          description: The IETF BCP-47 language tag that best describes the language
+            and optional (e.g. region) variant(s) for the text contained in the value
+            field.
+        value:
+          type: string
+          description: "Human-readable text in the language (and, optionally, variants)\
+            \ specified by the locale field."
+          xml:
+            attribute: true
+      description: "A data transfer object representing label (descriptive) text for\
+        \ a single, specific Locale"
+      xml:
+        name: label
+    PercentAttributeValue:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for a single-valued,\
+        \ signed decimal representing a percentage."
+      xml:
+        name: percent
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+                As an example, the basic decimal value `1234567.89` is formatted as *"1,234,567.89"*
+                when using a locale for the United States; however, the proper format for
+                France is "1 234 567,89".
+          decimal:
+            type: string
+            description: |2
+                The authoritative, exact decimal value represented by this object in String form. Encoding the
+                value as a String avoids rounding issues for numbers that cannot be represented
+                *exactly* in 64-bit floating-point. Java can use BigDecimal, but clients that
+                read the marshaled (JSON) form of this object may not have similar functionality. Client
+                systems that interface with the marshaled (JSON) output of this object may choose to send
+                replies with this field using a *"native"* decimal numeric type instead of a String;
+                however, this is not guaranteed to work for values that cannot be represented (exactly) by the
+                Java `double` data type.
+          percent:
+            type: string
+            description: |
+              If this field and *decimal* are both defined, preference should be given to the value of the *decimal* field;
+              however, it is important to note the *difference in scale* between these two fields. This field has the decimal place *shifted right* by two(2) places.
+              Supports signed percentage values of an exact, but arbitrary, precision. With the optional exceptions of a
+              single leading sign (+ or -) and single decimal separator (.), all other symbols must be ASCII characters '0' through '9'.
+              This value is always in a standard machine-readable format and encodes percentage values **pre-scaled** as often expected by Humans.
+              For example, the percentage value 12.3% is represented in this field as *12.3*. See the decimal field for the unscaled representation (0.123).
+              The service will **accept** raw, native JSON decimal values as well as quoted string versions of the same.
+              However, the service will generally **send** values in *string* (enclosed in double-quote " characters);
+              this is to avoid representation and floating-point precision issues on the recipient's side.
+              For instance, Javascript-based clients may translate a native JSON value into a 32- or 64-bit IEEE
+              floating-point value which is incapable of *exactly* representing the value 0.01.
+    PercentConstraintsDTO:
+      type: object
+      description: "Represents a set of validation and type constraints for a field\
+        \ or object that stores a single, signed percentage (decimal) data value."
+      xml:
+        name: percent-constraints
+      allOf:
+      - $ref: "#/components/schemas/DataConstraintsDTO"
+      - type: object
+        properties:
+          min:
+            type: number
+            description: |
+              Specifies the minimum (inclusive) allowable numeric value.
+              The value may be any signed decimal.
+              If also defining a *max* constraint, this value must be less than or equal to the defined maximum value.
+          max:
+            type: number
+            description: |
+              Specifies the maximum (inclusive) allowable numeric value.
+              The value may be any signed decimal.
+              If also defining a *min* constraint, this value must be greater than or equal to the defined minimum value.
+    TextAttributeValue:
+      type: object
+      description: "Specific DimensionAttributeValueDTO subclass for representing\
+        \ a single, non-localized text value as a simple String."
+      xml:
+        name: text
+      allOf:
+      - $ref: "#/components/schemas/DimensionAttributeValueDTO"
+      - type: object
+        properties:
+          text:
+            type: string
+            description: |2
+                Human-readable representation of the value, formatted for a particular (but unspecified)
+                Locale. This field is provided for the convenience of the recipient, in case it must be
+                displayed directly to the end-user, but is not intended to be parsed nor used in any calculations.
+    TextConstraintsDTO:
+      type: object
+      description: Represents a set of validation and type constraints for a field
+        or object that stores a text value.
+      xml:
+        name: text-constraints
+      allOf:
+      - $ref: "#/components/schemas/DataConstraintsDTO"
+      - type: object
+        properties:
+          maxLength:
+            type: integer
+            description: |-
+              Specifies the minimum length (inclusive), in characters
+              The length of a given text value is defined as the number of quad-octet groups required to represent thetext value in UTF-16 encoding. This may differ from the number of visible characters displayed.
+              If also defining a *maxLength* constraint, this value must be less than or equal to the defined maximum length.In all cases, this value must be >= 0.
+            format: int32
+    DimensionNodeListPageDTO:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          type: array
+          description: List/array of the individual elements contained within this
+            page. This field is required and may contain zero or more elements
+          items:
+            $ref: "#/components/schemas/DimensionNodeDTO"
+        meta:
+          $ref: "#/components/schemas/PageMetadataDTO"
+      description: Represents a single 'page' of dimension nodes
+      xml:
+        name: node-list
+    PageMetadataDTO:
+      type: object
+      properties:
+        next:
+          $ref: "#/components/schemas/PageNavigationMetadataDTO"
+    TotalsMapDTO:
+      type: object
+      properties:
+        size:
+          type: integer
+          format: int32
+          xml:
+            attribute: true
+        truncated:
+          type: boolean
+          xml:
+            attribute: true
+      description: |
+        Optional information that contains the total number of hits in a search result (size) and whether that value
+        has been truncated (which reflects that more hits exist but have not been included in this search result).
+      xml:
+        name: page-meta-total
+    IdMethodDetailsDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "The system-defined internal object ID (in UUID canonical string\
+            \ format). [example: 0a4fa51c-c040-46a0-a3d0-63ca0e9ae699]"
+          format: uuid
+        name:
+          type: string
+          description: The name used to identify the method to external systems. Between
+            1 and 64 characters.
+        effectiveStartDate:
+          type: string
+          description: |-
+            The date and time when this method first becomes available for evaluation. Before this time, and unless a different version of the method is available with an effective time range covering the time specified in that request, no evaluation results will be computed.
+            The value must be a valid ISO 8601 string consisting of a fully specified date and an optional time component. If the time component is given, it must include values for hours, minutes, and seconds. A missing time component will be interpreted as midnight (00:00:00) on the given date. Time zones, sub-second precision, and durations in the ISO standard fields are not supported.
+
+            When omitted, the value defaults to the local date and time on the server receiving the request at the time the request is processed.
+        effectiveEndDate:
+          type: string
+          description: |-
+            The last date and time at which this method is available for evaluation. After this time, and unless a different version of the method is available with an effective time range covering the time specified in that request, no evaluation results will be computed.
+            The value must be a valid ISO 8601 string consisting of a fully specified date and an optional time component. If the time component is given, it must include values for hours, minutes, and seconds. A missing time component will be interpreted as midnight (00:00:00) on the given date. Time zones, sub-second precision, and durations in the ISO standard fields are not supported.
+
+            When omitted, the method remains effective indefinitely until it is superseded by a new version that becomes effective at a later time.
+      description: Contains information used to identify a method.
+    MethodListPageDTO:
+      required:
+      - data
+      type: object
+      properties:
+        meta:
+          $ref: "#/components/schemas/PageMetadataDTO"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/IdMethodDetailsDTO"
+      description: Represents a single 'page' containing a list of method's id and
+        name pair.
+    PageNavigationMetadataDTO:
+      type: object
+      properties:
+        token:
+          type: string
+          description: The token for this page.
+        pageSize:
+          type: integer
+          description: The maximum number of records for a single requests.
+          format: int32
+      description: Represents meta data for navigating to next or previous page.
+    BatchItemDTO:
+      type: object
+      properties:
+        key:
+          type: array
+          description: Identifies the item by its dimensionality. The set of item
+            keys must not include more than one entry that references any single dimension.
+          items:
+            $ref: "#/components/schemas/ItemKeyDTO"
+        "on":
+          type: string
+          description: |-
+            Overrides the evaluation date for this specific item in the batch. If not specified, the item's evaluation date is derived from the on query parameter of the batch request (when specified) or its default.
+            Date-time values must be a valid ISO 8601 string consisting of a fully specified date and time component with second precision. Time zones, sub-second precision, and durations in the ISO standard fields are not supported.
+        serviceOn:
+          type: string
+          description: |-
+            Overrides the service date for this specific item in the batch. If not specified, the item's service date is derived from the serviceOn query parameter of the POST method/name/{name}/values/batch request (when specified) or its default.
+            Date-time values must be a valid ISO 8601 string consisting of a fully specified date and time component with second precision. Time zones, sub-second precision, and durations in the ISO standard fields are not supported.
+        elements:
+          type: array
+          description: |-
+            Element specifications included in this list will be included, if not already present, in the result for this item in addition to the default set of elements or those specified by the elementName matrix parameters of the batch request. Currency and/or unit conversions requested at this level override, for this item only, the element's normal currency/unit and any previous conversion specification provided in the request.
+            When conversion fails:
+
+            - If the configured post-conversion behavior has "onError" equal to "warn", the original unmodified element value is returned. Additionally, the corresponding errorId and errorMessage will be present in the element result.
+
+            - If the configured post-conversion behavior has "onError" equal to "fail", no element value is returned. Only the corresponding errorId and errorMessage will be present in the element result.
+
+            The `ElementSpec.value` field is not applicable in this context and should not be used.
+          items:
+            $ref: "#/components/schemas/ElementSpecDTO"
+        overrides:
+          type: array
+          description: "Element specifications included in this list will override\
+            \ and replace, for this item only, the normally computed value for those\
+            \ elements. These overrides supercede any override values specified by\
+            \ a corresponding $elementName query parameter in the batch request, if\
+            \ any."
+          items:
+            $ref: "#/components/schemas/ElementSpecDTO"
+        scales:
+          type: array
+          description: "Scale specifications included in this list will override and\
+            \ replace, for this item only, the normally computed value for those scales."
+          items:
+            $ref: "#/components/schemas/ScaleOverrideDTO"
+        itemContext:
+          $ref: "#/components/schemas/ItemContextDTO"
+      description: "A data structure that describes the parameters supplied for evaluating\
+        \ a price method. These parameters include dimensions, element overrides,\
+        \ element specifications, dates, and the item context."
+    BatchRequestDTO:
+      type: object
+      properties:
+        shared:
+          $ref: "#/components/schemas/BatchItemDTO"
+        batchItems:
+          type: array
+          description: "List of 1-100 individual items to be evaluated in this batch\
+            \ request. Each item in this list is evaluated independently of the other\
+            \ items in the list. The shared field in the batch request can be used\
+            \ to specify common dimensions, overrides, and elements that are shared\
+            \ between the items in the batch."
+          items:
+            $ref: "#/components/schemas/BatchItemDTO"
+    ElementSpecDTO:
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name used to identify this element within its method. The
+            name must be unique within the method. Leading and trailing white spaces
+            are trimmed automatically.
+        value:
+          type: string
+          description: The element value. Ignored if this is not an override
+        currency:
+          type: string
+          description: "If an override value is defined, this field specifies the\
+            \ currency code associated with that value; leave blank or undefined to\
+            \ indicate no currency. Otherwise, this field requests that the named\
+            \ element's computed value be converted in the response to the currency\
+            \ code specified by this field. In this second case, a blank or undefined\
+            \ value indicates no conversion will be performed and the computed currency,\
+            \ if any, will be returned as is."
+        unit:
+          type: string
+          description: "If an override value is defined, this field specifies the\
+            \ unit code associated with that value; leave blank or undefined to indicate\
+            \ no unit. Otherwise, this field requests that the named element's computed\
+            \ value be converted in the response to the unit code specified by this\
+            \ field. In this second case, a blank or undefined value indicates no\
+            \ conversion will be performed and the computed unit, if any, will be\
+            \ returned as is."
+        perQuantity:
+          type: number
+          description: "If an override value is defined, this field specifies the\
+            \ unit scale factor associated with that value; leave blank or undefined\
+            \ to use default unit scale factor ( 0 if no unit defined, 1 otherwise).\
+            \ Otherwise, this field requests that the named element's computed value\
+            \ be scaled in the response to the unit scale factor specified by this\
+            \ field. In this second case, a blank or undefined value indicates no\
+            \ unit scale factor will be performed."
+      description: "Element specifications included in this list will override and\
+        \ replace, for this item only, the normally computed value for those elements.\
+        \ These overrides supercede any override values specified by a corresponding\
+        \ $elementName query parameter in the batch request, if any."
+    ItemContextDTO:
+      type: object
+      properties:
+        currency:
+          type: string
+          description: "Currency code associated with the value, if applicable. [examples:\
+            \ USD, EUR]"
+        unit:
+          type: string
+          description: "Unit code associated with the value, if applicable. [examples:\
+            \ LB, kg]"
+        perQuantity:
+          type: number
+          description: |-
+            Per quantity value associated with the value, if applicable. [examples: 0, 1, 0.1, 10]
+            This value must be compatible with the unit and currency supplied in the context.
+            If the unit scale factor provided is null, then the factor is assumed to be the default value based on the unit value provided.
+      description: A container which holds the item-level metadata for a batch item.
+        Fields within the item context do not alter the evaluation but are made available
+        to the evaluation and specific functions may consume them.
+    ItemKeyDTO:
+      type: object
+      properties:
+        dimName:
+          type: string
+        nodeName:
+          type: string
+      description: Identifies the item by its dimensionality. The set of item keys
+        must not include more than one entry that references any single dimension.
+    ScaleBreakDTO:
+      type: object
+      properties:
+        threshold:
+          type: number
+          description: |
+            The threshold value for this scale break. The value is stored as a scalar value, and any units or currency
+            associated with it is stored in the scale structure itself in ScaleStructure.currency or ScaleStructure.units.
+            The type of threshold value is determined by the ScaleStructure.type of the scale structure.
+            **default value: 0**
+        offset:
+          type: number
+          description: |
+            The offset value for this scale break. The value is stored as a scalar value, and any
+            currency associated with it is stored in the scale structure itself in ScaleStructure.offsetCurrency.
+            The type of offset is determined by the ScaleStructure.offsetType of the scale structure.
+            **default value: 0**
+      description: A scale break consisting of a threshold value and a matching offset
+        to apply when scaling a value according to a scale structure.
+    ScaleOverrideDTO:
+      type: object
+      properties:
+        elementName:
+          type: string
+          description: Name of the element to override.
+        baseValue:
+          type: number
+          description: The base value used to calculate any projections in the ProjectedScaleBreak
+            instances in this scale. The currency of the baseValue is stored in the
+            ProjectedScaleStructure.currency field of this structure.
+        currency:
+          type: string
+          description: "The currency used for any values in this structure, depending\
+            \ on the metadata of the scale and the presence of the base value."
+        unit:
+          type: string
+          description: "The units used for any values in this structure, depending\
+            \ on the metadata of the scale and the presence of the threshold value."
+        perQuantity:
+          type: number
+          description: |-
+            Per quantity value associated with the base value, if applicable. [examples: 0, 1, 0.1, 10]
+            This value must be compatible with the unit and currency supplied in the context.
+            If the unit scale factor provided is null, then the factor is assumed to be the default value based on the unit value provided.
+        structure:
+          $ref: "#/components/schemas/ScaleStructureDTO"
+        enableEmptyScales:
+          type: boolean
+          description: The flag used to determine if empty scale breaks are preserved.
+      description: "Scale specifications included in this list will override and replace,\
+        \ for this item only, the normally computed value for those scales."
+    ScaleStructureDTO:
+      type: object
+      properties:
+        type:
+          type: string
+          description: |
+            The type of scale threshold contained in the scale breaks in this structure.
+            There are three valid scale threshold types available, QUANTITY (default), VOLUME, and REVENUE.
+            The QUANTITY scale threshold type specifies that the threshold value in the associated scale
+            breaks is a scalar value that will be compared against the supplied threshold value to determine
+            the offsets to apply to the base value in order to obtain the scaled value. The threshold value to
+            be compared should also be a scalar value, and the ScaleStructure.currency field and
+            ScaleStructure.units field should not be set in the structure.
+            The VOLUME scale threshold type specifies that the threshold value in the associated scale breaks
+            is a value with units that will be compared against the supplied threshold value to determine the
+            offsets to apply to the base value in order to obtain the scaled value. If the threshold value to
+            be compared has units, then the ScaleStructure.units should be set to a valid unit as well.
+            The ScaleStructure.currency field should not be set.
+            The REVENUE scale threshold type specifies that the threshold value in the associated scale
+            breaks is a value with a currency that will be compared against the supplied threshold value to
+            determine the offsets to apply to the base value in order to obtain the scaled value.
+            If the threshold value to be compared has a currency, then the ScaleStructure.currency should be
+            set to a valid currency as well. The ScaleStructure.units field should not be set.
+            **Valid values:**
+            - QUANTITY
+            - VOLUME
+            - REVENUE
+            **default value: QUANTITY**
+          default: QUANTITY
+          enum:
+          - QUANTITY
+          - VOLUME
+          - REVENUE
+          - UNKNOWN
+        offsetType:
+          type: string
+          description: |
+            The type of scale offset contained in the scale breaks in this structure.
+            There are two valid scale offset types available, NUMERIC (default) and PERCENT.
+            The NUMERIC offset type specifies that the offset in the associated scale breaks is
+            a numeric value that will be added directly to the base value in order to obtain the scaled value.
+            If the base value to be transformed has a currency, then the ScaleStructure.offsetCurrency should be set to a valid currency as well.
+            The PERCENT offset type specifies that the offset in the associated scale breaks is a numeric percentage
+            that will be multiplied by the base value in order to obtain the scaled value. The offset will be treated as a scalar value.
+            **Valid values:**
+            - NUMERIC
+            - PERCENT
+            **default value: NUMERIC**
+          default: NUMERIC
+          enum:
+          - NUMERIC
+          - PERCENT
+          - UNKNOWN
+        calcType:
+          type: string
+          description: |
+            The type of calculation used to compute scaled values with this structure.
+            There are two valid calculation types available, CUMULATIVE (default) and GRADUATED.
+            The CUMULATIVE calculation type specifies that the scale break that has a threshold value less
+            than or equal to the specified threshold value is the only one used in the calculation of the scaled value.
+            The GRADUATED calculation type specifies that all scale breaks that have a threshold value less
+            than or equal to the specified threshold value are used to compute the scaled value.
+            **Valid values:**
+            - CUMULATIVE
+            - GRADUATED
+            **default value: CUMULATIVE**
+          default: CUMULATIVE
+          enum:
+          - CUMULATIVE
+          - GRADUATED
+          - UNKNOWN
+        units:
+          type: string
+          description: |
+            The units used for the scale break thresholds in this structure,
+            if applicable. This is only used if the ScaleStructure.type is VOLUME.
+        currency:
+          type: string
+          description: |
+            The currency used for the scale break thresholds in this structure,
+            if applicable. This is only used if the ScaleStructure.type is REVENUE.
+        offsetCurrency:
+          type: string
+          description: |
+            The currency used for the scale break offsets in this structure,
+            if applicable. This is only used if the ScaleStructure.offsetType is NUMERIC.
+        scale:
+          type: array
+          description: |
+            The scale breaks contained in this scale structure as a list of ScaleBreak structures.
+            If this list is empty or null, then the values are unscaled.
+            **min length: 0**
+          items:
+            $ref: "#/components/schemas/ScaleBreakDTO"
+      description: Scale structure DTO for representing the scale type and breaks
+        for scaled pricing
+    AccessLevelDTO:
+      type: object
+      description: |
+        Defines the dimensions and aspects that are allowed for the data in a table.
+        The list of dimension nodes that are associated with a record must match the
+        dimensions and aspects of one of the access levels for the table.
+    ColumnMetadataDTO:
+      required:
+      - dataType
+      - name
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name of the column
+        dataType:
+          type: string
+          description: The data type of the column
+        constraints:
+          uniqueItems: true
+          type: array
+          description: A list of constraints for the column
+          items:
+            $ref: "#/components/schemas/ConstraintDTO"
+        required:
+          type: boolean
+      description: Data transfer object containing the metadata for a column.
+    ConstraintDTO:
+      required:
+      - name
+      - type
+      - value
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name of the constraint
+        type:
+          type: string
+          description: The type of the constraint
+        value:
+          type: string
+          description: The value of the constraint
+      description: Data transfer object containing the constraints of a column
+    ScaleMetadataDTO:
+      type: object
+      properties:
+        type:
+          type: string
+          description: |
+            The type of scale threshold contained in the scale breaks in this structure.
+            There are three valid scale threshold types available, QUANTITY (default), VOLUME, and REVENUE.
+            The QUANTITY scale threshold type specifies that the threshold value in the associated scale
+            breaks is a scalar value that will be compared against the supplied threshold value to determine
+            the offsets to apply to the base value in order to obtain the scaled value. The threshold value to
+            be compared should also be a scalar value, and the ScaleStructure.currency field and
+            ScaleStructure.units field should not be set in the structure.
+            The VOLUME scale threshold type specifies that the threshold value in the associated scale breaks
+            is a value with units that will be compared against the supplied threshold value to determine the
+            offsets to apply to the base value in order to obtain the scaled value. If the threshold value to
+            be compared has units, then the ScaleStructure.units should be set to a valid unit as well.
+            The ScaleStructure.currency field should not be set.
+            The REVENUE scale threshold type specifies that the threshold value in the associated scale
+            breaks is a value with a currency that will be compared against the supplied threshold value to
+            determine the offsets to apply to the base value in order to obtain the scaled value.
+            If the threshold value to be compared has a currency, then the ScaleStructure.currency should be
+            set to a valid currency as well. The ScaleStructure.units field should not be set.
+            **Valid values:**
+            - QUANTITY
+            - VOLUME
+            - REVENUE
+            **default value: QUANTITY**
+          default: QUANTITY
+          enum:
+          - QUANTITY
+          - VOLUME
+          - REVENUE
+          - UNKNOWN
+        offsetType:
+          type: string
+          description: |
+            The type of scale offset contained in the scale breaks in this structure.
+            There are two valid scale offset types available, NUMERIC (default) and PERCENT.
+            The NUMERIC offset type specifies that the offset in the associated scale breaks is
+            a numeric value that will be added directly to the base value in order to obtain the scaled value.
+            If the base value to be transformed has a currency, then the ScaleStructure.offsetCurrency should be set to a valid currency as well.
+            The PERCENT offset type specifies that the offset in the associated scale breaks is a numeric percentage
+            that will be multiplied by the base value in order to obtain the scaled value. The offset will be treated as a scalar value.
+            **Valid values:**
+            - NUMERIC
+            - PERCENT
+            **default value: NUMERIC**
+          default: NUMERIC
+          enum:
+          - NUMERIC
+          - PERCENT
+          - UNKNOWN
+        calcType:
+          type: string
+          description: |
+            The type of calculation used to compute scaled values with this structure.
+            There are two valid calculation types available, CUMULATIVE (default) and GRADUATED.
+            The CUMULATIVE calculation type specifies that the scale break that has a threshold value less
+            than or equal to the specified threshold value is the only one used in the calculation of the scaled value.
+            The GRADUATED calculation type specifies that all scale breaks that have a threshold value less
+            than or equal to the specified threshold value are used to compute the scaled value.
+            **Valid values:**
+            - CUMULATIVE
+            - GRADUATED
+            **default value: CUMULATIVE**
+          default: CUMULATIVE
+          enum:
+          - CUMULATIVE
+          - GRADUATED
+          - UNKNOWN
+      description: Data transfer object defining scale metadata
+    TableMetadataDTO:
+      required:
+      - accessSequence
+      - columns
+      - createdBy
+      - id
+      - name
+      type: object
+      properties:
+        id:
+          type: string
+          description: |
+            The system-defined internal object ID (in UUID canonical string format).
+            **Example value:**
+            0a4fa51c-c040-46a0-a3d0-63ca0e9ae699
+          format: uuid
+        name:
+          type: string
+          description: |
+            The name used to identify the table to external systems. It must be unique.
+            The length constraints are applied to the Unicode Character Representations of the name string.
+            **min length: 1**
+            **max length: 128**
+        createdBy:
+          type: string
+          description: |
+            The system-defined internal object ID (in UUID canonical string format) to identify the user who created this object.
+            **Example value**
+            0a4fa51c-c040-46a0-a3d0-63ca0e9ae699
+          format: uuid
+        columns:
+          type: array
+          description: |
+            A list of metadata of the columns in this table. At least one element is required. Order of the elements are not significant.
+            **min length: 1**
+          items:
+            $ref: "#/components/schemas/ColumnMetadataDTO"
+        accessSequence:
+          type: array
+          description: |
+            A list of access levels in this table. At least one element is required. When searching for
+            an applicable record, the order of the access levels in the list is used as searching order.
+            **min length: 1**
+          items:
+            $ref: "#/components/schemas/AccessLevelDTO"
+        scaleMetadata:
+          $ref: "#/components/schemas/ScaleMetadataDTO"
+        singleRecordUpdate:
+          type: boolean
+          description: Indicates if the table supports single record updates
+        dynamic:
+          type: boolean
+      description: |
+        This object contains the metadata of a table. The table can be configured to contain either dynamic data or static data.
+        - Dynamic data does not have a set of fixed columns. A table containing dynamic data must not contain any predefined columns.
+        - Static data has a set of fixed columns. A table containing static data is required to have column definitions.
+    ColumnDTO:
+      required:
+      - name
+      - value
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name of the column.
+        value:
+          type: string
+          description: The value of the column in string form.
+        type:
+          type: string
+          description: "The type of the column, either 'DECIMAL' or 'STRING'."
+          enum:
+          - DECIMAL
+          - STRING
+        unit:
+          type: string
+          description: The unit of the column value.
+          nullable: true
+        currency:
+          type: string
+          description: The currency of the column value.
+          nullable: true
+        perQuantity:
+          type: number
+          description: The per quantity value for the column value. This value must
+            be valid in relation to the unit and currency values.
+          nullable: true
+      description: Data transfer object containing data for one column of a record.
+    RecordDTO:
+      required:
+      - end
+      - key
+      - start
+      - tableID
+      - values
+      type: object
+      properties:
+        tableID:
+          type: string
+          description: |
+            The system-defined internal object ID of the table that this record is associated with. (in UUID canonical string format)
+            **Example value:**
+            0a4fa51c-c040-46a0-a3d0-63ca0e9ae699
+          format: uuid
+        start:
+          type: string
+          description: |
+            The start date and time that this record becomes effective.
+            The value must be a valid ISO 8601 string consisting of a fully specified date and an optional time component.
+            If the time component is given, it must include values for hours, minutes, and seconds. A missing time component will
+            be interpreted as midnight (00:00:00) on the given date. Time zones, sub-second precision, and durations in the ISO standard fields are not supported.
+            When omitted, the value defaults to the local date and time on the server receiving the request at the time the request is processed.
+            **Example value:**
+            2014-01-01T10:05:43
+        end:
+          type: string
+          description: |
+            The end date and time of this record. After this date and time, this value becomes invalid.
+            The value must be a valid ISO 8601 string consisting of a fully specified date and an optional time component.
+            If the time component is given, it must include values for hours, minutes, and seconds. A missing time component will
+            be interpreted as midnight (00:00:00) on the given date. Time zones, sub-second precision, and durations in the ISO standard fields are not supported.
+            When omitted, the value defaults to null, meaning the method lasts infinitely.
+            **Example value:**
+            2014-05-31T12:00:00
+        key:
+          type: array
+          description: |
+            A list of dimension reference and dimension node reference pairs. Each dimension reference can only appear once.
+            Order of the pairs in the list are not significant. The dimension nodes have to be at the
+            dimension aspects specified by an access level in the access sequence.
+            **min length: 1**
+          items:
+            $ref: "#/components/schemas/DimensionNodeReferenceDTO"
+        createdBy:
+          type: string
+          description: The unique identifier of the user that created this record
+          format: uuid
+        values:
+          type: array
+          description: |
+            A list of typed data for defined columns in this table. The list is required when data is loaded into the table.
+            If all columns are optional, an empty list must be provided; otherwise, the response will have http status 400
+            and an error message indicating that the values tag is missing. The order of the elements in the
+            list is not significant. All required columns must exist in the list.
+            **min length: 0**
+          items:
+            $ref: "#/components/schemas/ColumnDTO"
+        scale:
+          $ref: "#/components/schemas/ScaleStructureDTO"
+      description: |
+        This object contains one or more column values for a single entry within a table.
+        The entry is uniquely associated with a set of distinct dimension nodes and a time span.
