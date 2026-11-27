@@ -17,7 +17,9 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    Default in qa1 and qa2: Control Developers / Rafael Gallardo (control-developers). If the default does not
    fit and more than one account is valid, show the candidates, recommend one and let the user choose.
    Heavy, destructive or disruptive suites (mass create/delete, dimension indexing, cache eviction, rate
-   throttling) use an EC account (qa2 only), one per concurrent run.
+   throttling) use an EC account (qa2 only), one per concurrent run. Recorded user exceptions
+   (`rule7_exception` in `catalog/executors.yaml`, e.g. k6 high-create/high-delete on the default account) stand:
+   do not raise them again.
 3. Never write credentials (PEM, secrets, tokens) to the repo, chat, logs or reports. Redact before logging.
    Credentials come from an ADO secret/secure file or a git-ignored local PEM.
 4. Cataloged datasets (`catalog/datasets.yaml`) are READ-ONLY. Read them and evaluate against them
@@ -27,6 +29,8 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    `QA<yyyymmddHHMM><4 chars>`), only in `safe` realms, and always cleans them up. No bulk or tenant-wide
    deletes (truncate, delete-all, rename). Enforced in code by `rtpe_qa.protected.DataGuard`; external suites get the
    run tag as their name prefix (k6 suite RESOURCE_PREFIX, legacy k6 and Playwright CODE) and their cleanups always run.
+   Operations excluded by rule (`rtpe_qa.policy`: forbidden, tenant-wide, not served) are never sent, not even as
+   security probes; security probes on writes and deletes carry no valid token and only run-tagged names.
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new
    difference, add it there.
 6. Prefer an existing executor (see `catalog/executors.yaml`, `catalog/legacy-k6.yaml`) over writing a new test.
@@ -37,8 +41,10 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
   dataset, executor, exact command) -> check dataset exists (read-only) -> run with --live -> collect ->
   compare with Prometheus baseline -> report (what ran, where, result, evidence, next step).
 - Nothing covers it: the planner says so; use `rtpe-qa call` or a new recipe step (`rtpe-qa example`). UI has no suite yet.
-- After changing catalogs, recipes, components or the external suites: `rtpe-qa inventory --refresh` (suites) and
-  `rtpe-qa matrix --write`; `rtpe-qa components --validate`.
+  New per-endpoint e2e/functional coverage goes into `catalog/lifecycles.yaml` (then `rtpe-qa recipe generate`), never
+  into the generated `recipes/lifecycle-*.yaml`.
+- After changing catalogs, recipes, components or the external suites: `rtpe-qa inventory --refresh` (suites),
+  `rtpe-qa recipe generate` (lifecycles) and `rtpe-qa matrix --write`; `rtpe-qa components --validate`.
 - Degradation: isolate by component, vary one factor at a time (data size, concurrency, cache cold/warm).
 - Ticket: reproduce, minimize payload, isolate dependency, compare with a known-good tenant, post findings,
   save as regression tagged with the ticket key.

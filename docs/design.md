@@ -101,3 +101,24 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
 - La suite k6 y Playwright siguen las mismas reglas: RESOURCE_PREFIX / CODE = run tag, secuencias con limpieza.
 - Componentes L1 (`components/*.yaml`, 45): una acción de negocio cada uno, con operaciones y ejecutores existentes;
   `rtpe-qa components --validate` comprueba cada referencia.
+
+## Cierre de huecos por endpoint (2026-11-27)
+
+- Exclusiones por regla (`rtpe_qa.policy`): borrados bulk o de todo el tenant (forbidden), escrituras de configuración
+  del tenant (`tenant_wide_paths`) o que no se pueden atar a objetos con el run tag (tenant-wide) y rutas que el
+  servicio no sirve (`not_served` en `catalog/verified-behavior.yaml`, que manda sobre los specs). El agente nunca las
+  envía, ni como sonda de seguridad; la matriz las lista aparte y cuenta la cobertura sobre las operaciones elegibles.
+- Recetas de ciclo de vida generadas: `catalog/lifecycles.yaml` (fixtures: dimensión, tabla lookup, divisa propias;
+  familias: crear, leer, actualizar, leer, borrar, una variante por cada forma de direccionamiento del spec) ->
+  `rtpe-qa recipe generate` -> `recipes/lifecycle-*.yaml` (no se editan a mano; un test verifica que coinciden). Siguen
+  tras un paso fallido (los del fixture son críticos), validan las respuestas 2xx contra el spec (avisos de contrato) y
+  limpian siempre en orden inverso. Indexado, versiones y `/configure` solo en las de suite heavy (cuenta EC).
+- Cliente genérico: cuerpos con el media type del spec (JSON, JSON de fabricante, text/plain, formulario); renombrar o
+  actualizar un objeto exige el run tag en el nombre nuevo; un id sin JSON (versiones) se captura como texto.
+- Seguridad por operación: `rtpe-qa security --operations` envía S1-S4 (sin token, token malformado, JWT sin firma,
+  token de otro servicio) a cada operación elegible, escrituras incluidas, con todos los nombres, ids y textos del
+  cuerpo con el run tag: un fallo de autenticación solo podría tocar datos de la ejecución.
+- Regla 7: el usuario decidió (2026-11-27) mantener k6 high-create/high-delete en la cuenta por defecto
+  (`rule7_exception` en `catalog/executors.yaml`); el planificador no lo penaliza ni se vuelve a plantear.
+- Los payloads salen de los ejemplos del spec y de las suites existentes; aún no se verificaron en vivo. Las diferencias
+  de la primera ejecución real van a `catalog/verified-behavior.yaml`.

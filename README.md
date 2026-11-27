@@ -58,7 +58,11 @@ uv run rtpe-qa recipe list
 uv run rtpe-qa recipe run dataset1-functional --realm qa2 --live   # read-only functional checks (PMn = 7 x n)
 uv run rtpe-qa recipe run negative-reads --realm qa2 --live        # 404s, no 5xx
 uv run rtpe-qa recipe run e2e-mini --realm qa2 --live              # own run-tagged data in 4 services, always cleaned up
+uv run rtpe-qa recipe generate                         # recipes/lifecycle-*.yaml from catalog/lifecycles.yaml (--check: only verify)
+uv run rtpe-qa recipe run lifecycle-dimension-nodes --realm qa2   # generated CRUD lifecycle: every addressing variant, run-tagged
+uv run rtpe-qa recipe run lifecycle-dimension-index --realm qa2 --service-account rtpe-ec   # tenant-wide behavior: EC account
 uv run rtpe-qa security --realm qa2 --live               # S1-S11 read-only security checks
+uv run rtpe-qa security --realm qa2 --operations --service lookup   # S1-S4 auth probes on every eligible endpoint (run-tagged)
 uv run rtpe-qa preflight --realm qa2 --live              # noise control (exit 3 = inconclusive)
 uv run rtpe-qa load --realm qa2 --profile sanity --workload evaluation-dataset1 --live
 uv run rtpe-qa load --realm qa2 --profile b2bl3-10596 --live       # 29 -> 106 rps evaluation PODPPS
@@ -83,8 +87,22 @@ On Windows PowerShell 5.1 pass JSON with `--body-file` (it strips double quotes 
 
 Generic client rules: reads (GET/HEAD and the allowlisted read-only POSTs in `catalog/generic-client.yaml`) work in any
 resolved target. Writes and deletes need `--run-tag`, a safe realm, and objects whose names carry the tag (ids returned by
-create calls are tracked as owned); anything on a cataloged dataset, bulk/tenant-wide (truncate, delete-all, cache clear) is
-refused; tenant-wide changes (indexing, versions, configuration) need an EC account (qa2). Specs live in `specs/`.
+create calls are tracked as owned; a rename or an update of an object must keep the tag in its new name); anything on a
+cataloged dataset, bulk/tenant-wide (truncate, delete-all, cache clear) is refused; tenant-wide changes (indexing,
+versions, configuration) need an EC account (qa2). Bodies go out with the media type of the spec (JSON, vendor JSON,
+text/plain, form). Specs live in `specs/`.
+
+Excluded by rule (`rtpe_qa.policy`): forbidden bulk/tenant-wide deletes, tenant-wide configuration writes
+(`tenant_wide_paths`), writes that cannot be tied to run-tagged objects, and routes the service does not serve
+(`not_served` in `catalog/verified-behavior.yaml`). The agent never sends them, not even as security probes; the matrix
+lists them apart, never as gaps.
+
+Lifecycle recipes: `catalog/lifecycles.yaml` describes fixtures (own dimension, lookup table, currency) and families of
+operations (create, read back, update, read back, delete, one variant per addressing form of the spec); `rtpe-qa recipe
+generate` writes `recipes/lifecycle-*.yaml` (never edit them). They keep going after a failed step (fixture steps are
+critical), check 2xx responses against the spec (contract warnings), and run every cleanup in reverse order. Payloads
+follow the spec examples and the existing suites and are not verified live yet: differences go to
+`catalog/verified-behavior.yaml`.
 
 Dry run is the default. Exit codes: 0 ok, 1 checks failed, 2 a guard refused or a choice is needed (also: nothing covers
 the requested combination; the planner prints the closest option).
@@ -94,17 +112,19 @@ External suites (k6 suite, legacy k6, Playwright) follow the same rules: credent
 Playwright CODE), the cleanup of every creator always runs at the end, deletes only with the run tag of the data
 (`--run-tag` / `--code`), bulk scripts never. Legacy scripts that cannot meet these rules are listed as blocked in
 `catalog/legacy-k6.yaml` (still counted in the matrix as existing coverage). The matrix is generated from code:
-`docs/test-matrix.md` (summary per service x test type, main gaps, per-operation detail).
+`docs/test-matrix.md` (summary per service x test type over the eligible operations, main gaps, exclusions,
+per-operation detail).
 
 ## Layout
 
 ```
-recipes/            functional / e2e scenarios (YAML)
+recipes/            functional / e2e scenarios (YAML); lifecycle-*.yaml are GENERATED (rtpe-qa recipe generate)
 k6/                 load template driven by the agent
 pipelines/          unified ADO pipeline
 specs/              OpenAPI specs of the 6 services (source of truth for routes)
 catalog/            realms, service accounts, datasets, services, observability, credentials, executors,
-                    test-types (matrix columns), legacy-k6 (legacy scripts: guards, flows), suite-routes (GENERATED)
+                    test-types (matrix columns), legacy-k6 (legacy scripts: guards, flows), suite-routes (GENERATED),
+                    lifecycles (model of the generated lifecycle recipes)
 components/         component manifests (YAML), one business action each
 docs/               design.md (Spanish), test-matrix.md/.json (GENERATED by rtpe-qa matrix --write)
 src/rtpe_qa/
@@ -123,7 +143,9 @@ src/rtpe_qa/
   schema.py         response validation and body skeletons from the specs
   sweep.py          read sweep with contract checks
   recipe.py         YAML recipes (functional/e2e) with guaranteed cleanup
-  security.py       read-only security checks
+  lifecycle.py      generator of the lifecycle recipes (catalog/lifecycles.yaml -> recipes/lifecycle-*.yaml)
+  policy.py         operations excluded by rule (forbidden, tenant-wide, not served)
+  security.py       security checks: service level (read-only) and per-operation auth probes
   load.py           k6 load profiles (k6/rtpe-load.js)
   executors.py      existing k6 suite and Playwright runners (sequences, run tag, cleanups)
   observe.py        degradation compare from Prometheus
