@@ -509,7 +509,7 @@ def test_whoami_reads_tenant_and_environment_without_printing_the_token(key_path
     assert verdict == "match" and all("matches the catalog" in line for line in lines)
     verdict, lines = identity.compare(client.target, {**found, "environmentId": "00000000-0000-0000-0000-000000000000"})
     assert verdict == "mismatch" and any("MISMATCH" in line for line in lines)
-    ec = _dry_client("heavy", "rtpe-ec").target  # EC accounts: tenant and environment not cataloged
+    ec = _dry_client("heavy", "rtpe-ec2").target  # tenant and environment not cataloged (rtpe-ec's were read on 2026-11-28)
     assert identity.compare(ec, found)[0] == "not cataloged"
     assert [c.url for c in client.http.calls][-1].endswith("/api/user-details") and TOKEN not in str(found)
     assert cli.main(["whoami", "--realm", "qa2", "--service-account", "rtpe-ec"], env={}) == 0  # dry run
