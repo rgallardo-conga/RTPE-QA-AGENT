@@ -1,13 +1,15 @@
 """Pronto UI browser suite: Python Playwright on the installed Microsoft Edge (channel msedge: no browser download).
 
 User decision 2026-11-28 (D4): one interactive sign-in in a headed browser the agent opens (`rtpe-qa ui login`); the
-storage state stays in .tmp/ui-auth/<realm>.json (git-ignored). It is a credential: never printed, logged, copied or
-attached; only its presence and age are reported. Everything the browser writes stays inside the agent's folder
-(rule 8): profile and temp files under .tmp/ui-profile and .tmp/ui-temp, screenshots and reports under runs/<tag>/ui.
+storage state and the app's sessionStorage stay in .tmp/ui-auth/<realm>.json and <realm>.session.json (git-ignored).
+They are credentials: never printed, logged, copied or attached; only their presence and age are reported. The sign-in
+is detected from the app's own API calls (a 200 that needs a signed-in user), whatever carries the session (a cookie or
+a token in browser storage). Everything the browser writes stays inside the agent's folder (rule 8): profile and temp
+files under .tmp/ui-profile and .tmp/ui-temp, screenshots and reports under runs/<tag>/ui.
 
 `rtpe-qa ui run` (headless) opens the Lookup page with the saved sign-in and checks: the page stays on the app (not sent
-back to the login), the BFF answers from the page (/api/version, /api/menus with 'lookups'), the gateway table list the
-page loads (/api/gateway/lookup; a known 5xx of the tenant is reported as known), optional table names on the page,
+back to the login), the app's own API calls answer 200 (signed in), /api/menus has 'lookups', the gateway table list
+the page loads (/api/gateway/lookup; a known 5xx of the tenant is reported as known), optional table names on the page,
 console errors and failed requests. Metrics: navigation timings (DOMContentLoaded, load), request counts, the slowest
 API calls.
 """
@@ -76,28 +78,65 @@ def _playwright():
     return sync_playwright
 
 
+SIGNED_IN_CALLS = ("/api/user", "/api/menus", "/api/resources")  # app calls that answer 200 only for a signed-in user
+
+
+def signed_in(paths_ok: list[str]) -> bool:
+    """The app itself got a 200 from an API call that needs a signed-in user (whatever carries its session: a cookie or a
+    token the app keeps in browser storage)."""
+    return any(p in SIGNED_IN_CALLS or p.startswith("/api/gateway/") for p in paths_ok)
+
+
+def session_path(realm: str) -> Path:
+    return auth_path(realm).with_suffix(".session.json")
+
+
+def restore_script(origin: str, data: dict[str, str]) -> str:
+    """An init script that puts the saved sessionStorage back for the app's origin only (Playwright's storage state keeps
+    cookies and localStorage, not sessionStorage)."""
+    return (f"if (location.origin === {json.dumps(origin)}) {{ const s = {json.dumps(data)}; "
+            "for (const [k, v] of Object.entries(s)) { try { sessionStorage.setItem(k, v); } catch (e) {} } }")
+
+
+def _save(page: Any, context: Any, realm: str, origin: str) -> None:
+    context.storage_state(path=str(auth_path(realm)))
+    try:
+        data = page.evaluate("JSON.stringify(Object.fromEntries(Object.entries(sessionStorage)))")
+    except Exception:
+        data = "{}"
+    session_path(realm).write_text(json.dumps({"origin": origin, "sessionStorage": json.loads(data or "{}")}),
+                                   encoding="utf-8")
+
+
 def login(realm: str, *, timeout_s: float = 300.0, env: dict[str, str] | None = None) -> dict[str, Any]:
-    """Open a headed Edge on the Lookup page and wait until the user has signed in (the page's own /api/user answers
-    200), then save the storage state. Nothing is typed by the agent: the user signs in."""
+    """Open a headed Edge on the Lookup page and wait until the user has signed in: the app's own API calls answer 200
+    (or the page's /api/user does), then save the storage state and the app's sessionStorage. Nothing is typed by the
+    agent: the user signs in."""
     target = resolve_target(realm, suite="health", env=env or {})
     _keep_writes_local(target.realm)
     sync_playwright = _playwright()
     url = base_url(target)
     started = time.monotonic()
+    ok_paths: list[str] = []
+    print(f"Edge opens on {url}{PAGE}: sign in there (waiting up to {timeout_s:.0f} s).", flush=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=False)
         try:
             context = browser.new_context()
             page = context.new_page()
+            page.on("response", lambda r: ok_paths.append(_path_only(r.url))
+                    if r.url.startswith(url) and r.status == 200 and _path_only(r.url).startswith("/api/") else None)
             page.goto(url + PAGE, wait_until="domcontentloaded", timeout=60_000)
             while time.monotonic() - started < timeout_s:
-                if page.url.startswith(url) and _probe(page) == 200:
-                    context.storage_state(path=str(auth_path(target.realm)))
+                if page.url.startswith(url) and (signed_in(ok_paths) or _probe(page) == 200):
+                    page.wait_for_timeout(3000)  # let the app finish storing its session
+                    _save(page, context, target.realm, url)
                     return {"realm": target.realm, "signed_in": True, "waited_s": round(time.monotonic() - started),
                             "path": str(auth_path(target.realm).relative_to(root()))}
                 page.wait_for_timeout(2000)
             return {"realm": target.realm, "signed_in": False, "waited_s": round(time.monotonic() - started),
-                    "note": f"nobody signed in within {timeout_s:.0f} s; run `rtpe-qa ui login --realm {realm}` again"}
+                    "api_200_seen": sorted(set(ok_paths))[:10],
+                    "note": f"no signed-in API call within {timeout_s:.0f} s; run `rtpe-qa ui login --realm {realm}` again"}
         finally:
             browser.close()
 
@@ -156,10 +195,15 @@ def run(realm: str, *, out_dir: Path, expect_tables: list[str] | None = None, he
     result = UiResult(target.realm, url + PAGE)
     out_dir.mkdir(parents=True, exist_ok=True)
     api: list[dict[str, Any]] = []
+    responses: list[Any] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=not headed)
         try:
             context = browser.new_context(storage_state=str(path))
+            saved = session_path(target.realm)
+            if saved.is_file():  # the app's sessionStorage, back for its origin only (never printed)
+                data = json.loads(saved.read_text(encoding="utf-8"))
+                context.add_init_script(script=restore_script(data.get("origin") or url, data.get("sessionStorage") or {}))
             page = context.new_page()
             page.on("console", lambda m: result.console_errors.append(m.text[:300]) if m.type == "error" else None)
 
@@ -169,6 +213,7 @@ def run(realm: str, *, out_dir: Path, expect_tables: list[str] | None = None, he
                     timing = resp.request.timing or {}
                     api.append({"path": rpath, "status": resp.status,
                                 "ms": round(timing.get("responseEnd", -1)) if timing.get("responseEnd", -1) >= 0 else None})
+                    responses.append(resp)
                 if resp.status >= 400:
                     result.failed_requests.append({"path": rpath, "status": resp.status, "host": urlsplit(resp.url).hostname})
 
@@ -192,16 +237,20 @@ def run(realm: str, *, out_dir: Path, expect_tables: list[str] | None = None, he
                 result.metrics["dom_content_loaded_ms"] = round(nav.get("domContentLoadedEventEnd", 0))
                 result.metrics["load_ms"] = round(nav.get("loadEventEnd", 0))
                 result.metrics["title"] = page.title()
-                for probe in ("/api/version", "/api/menus"):
-                    got = page.evaluate(f"fetch('{probe}', {{credentials: 'include'}}).then(async r => ({{status: r.status, "
-                                        f"body: await r.text()}})).catch(e => ({{status: null, body: String(e)}}))")
-                    ok = got.get("status") == 200
-                    detail = f"{got.get('status')}"
-                    if ok and probe == "/api/menus":
-                        ids = [i.get("id") for i in (json.loads(got["body"]).get("items") or [])]
-                        ok = "lookups" in ids
-                        detail += f", menu ids {ids}"
-                    result.check(f"bff:{probe}", ok, detail)
+                ok_paths = [a["path"] for a in api if a["status"] == 200]
+                result.check("page:api_signed_in", signed_in(ok_paths),
+                             f"{len(ok_paths)} app API call(s) answered 200" if ok_paths else
+                             "no app API call answered 200: the saved sign-in may have expired (rtpe-qa ui login)")
+                menus = [r for r in responses if _path_only(r.url) == "/api/menus"]
+                if menus:
+                    try:
+                        ids = [i.get("id") for i in (menus[-1].json().get("items") or [])]
+                    except Exception:
+                        ids = []
+                    result.check("bff:/api/menus", menus[-1].status == 200 and "lookups" in ids,
+                                 f"{menus[-1].status}, menu ids {ids}")
+                else:
+                    result.notes.append("the page did not call /api/menus")
                 lists = [a for a in api if a["path"].endswith("/gateway/lookup")]
                 if lists:
                     last = lists[-1]

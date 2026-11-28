@@ -19529,9 +19529,6 @@
     ],
     "security": [
      "security-operations"
-    ],
-    "ui": [
-     "ui:lookup-page"
     ]
    },
    "live": {
@@ -19736,6 +19733,9 @@
     ],
     "security": [
      "security-operations"
+    ],
+    "ui": [
+     "ui:lookup-page"
     ]
    },
    "live": {
