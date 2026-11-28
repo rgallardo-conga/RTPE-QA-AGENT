@@ -20,3 +20,6 @@ by_name:  # no usable list: GET each name that a recipe (or the security probes,
   - {call: lookup.getUserData, param: name, from: {lookup.saveUserData: path.name}}
   - {call: prontoui.getUserData, param: name, from: {prontoui.saveUserData: path.name}}
   - {call: uom.getUserData, param: name, from: {uom.saveUserData: path.name}}
+  # the unit list may not show every unit (qa2 2026-11-28): read the run's unit and category codes directly
+  - {call: uom.GetUomById, param: uomCode, from: {uom.CreateUom: body.uomCode, uom.CreateUomCategory: body.baseUom.uomCode}}
+  - {call: uom.GetUomCategoryById, param: categoryId, from: {uom.CreateUomCategory: body.categoryId}}

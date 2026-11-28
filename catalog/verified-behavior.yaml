@@ -260,3 +260,65 @@
   hypothesis: "Not confirmed: the delete path may read the labels at a lower consistency and fail on a stale read instead of answering 404."
   verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-dimension-structure / lifecycle-dimension-nodes --live"}
   status: "open product finding (reproducible 5xx). Needs the dimension team (error ids above). Not worked around: the recipes keep expecting 204."
+
+- id: lookup-single-record-updates-disabled
+  services: [lookup]
+  spec_says: "Single-record create, batch create and delete (createRecord, createRecord_1, createRecordBatch, createRecordBatch_1, deleteRecord_1, deleteRecord_2) are for existing tenants only"
+  observed: >
+    In Control Developers they answer 400 HVS-004047 "Single record updates are not enabled for this table. Please use
+    the scope based APIs instead." (the error the spec documents). The lifecycle recipes check them as refused, with
+    nothing written and nothing deleted; records are written with the scope-based APIs.
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-lookup-records --live (QA202611280310KJJU)"}
+
+- id: lookup-exact-segment-key-type
+  services: [lookup]
+  spec_says: "retrieveExactRecord: exact;<dimID>=<aspectID> (example with an idKey scope)"
+  observed: >
+    With a nameKey scope, an id-based exact segment answers 400 HVS-004017 "The dimension <dimID> was not found" (the
+    id is read as a dimension name; the same id works in idKey). The exact segment uses the scope's key type: names
+    with nameKey (exact;<dimName>=<aspectName>).
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-lookup-records --live (QA202611280310KJJU)"}
+
+- id: lookup-batch-result-no-error
+  services: [lookup]
+  spec_says: "Every item of a multiple-scope batch upsert result has a required `error`"
+  observed: "Successful items have no `error` property."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-lookup-tables / lifecycle-lookup-records --live"}
+  contract:
+    - {service: lookup, ops: [upsertMultipleScopeBatchRecords, upsertMultipleScopeBatchRecords_1], error: "^\\$\\.batch\\[\\d+\\]: required property 'error' missing$"}
+
+- id: lookup-create-link-returns-link
+  services: [lookup]
+  spec_says: "POST /link (create) answers 201 with a table (accessSequence, columns, createdBy required)"
+  observed: "201 with the created link, not a table."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-lookup-links --live (QA2026112803205IAL)"}
+  contract:
+    - {service: lookup, ops: [create], error: "^\\$: required property '[A-Za-z]+' missing$"}
+
+- id: uom-resolve-product-no-names
+  services: [uom]
+  spec_says: "ResolveProductUom answers with a required productNames"
+  observed: "For an unknown product the answer has no productNames (200)."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-uom-units --live (QA202611280322VAHH)"}
+  contract:
+    - {service: uom, ops: [ResolveProductUom], error: "^\\$: required property 'productNames' missing$"}
+
+- id: uom-batch-delete-500
+  services: [uom]
+  observed: >
+    POST /api/pop/uom/unit/delete (BatchDeleteUom) with {"uom": ["<own unit code>"]}, the body the spec documents,
+    answered 500 {"errorID":"INTERNAL_SERVER_ERROR","errorMessage":"Internal server error. Please contact PROS Support."}
+    while the unit existed (requestID UOM-ab0d5463e437df58; GET by code then 200) and again in the cleanup
+    (UOM-1f87a5a64dbf1baf). Deleting the unit's category (DELETE /pop/uom/category/id/{id}, 204) removed the category
+    and its units (GET 404 for the category, the unit and the base unit), so the run left nothing.
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-uom-units --live (QA202611280322VAHH)"}
+  status: "open product finding (5xx on a documented request). Needs the uom team (request ids above). Not worked around."
+
+- id: uom-search-product-500
+  services: [uom]
+  observed: >
+    GET /api/pop/uom/product/unit/search?q=<run tag> (a term no product matches) answered 500 INTERNAL_SERVER_ERROR
+    after 1.1 s (requestID UOM-c60ee2b9ece0d1bc). Without q it answers 200 with products (sweep QA202611272233V0GA).
+  hypothesis: "Not confirmed: the term search may read the product dimension's search index, which this tenant may not have."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-uom-units --live (QA202611280322VAHH)"}
+  status: "open product finding. Needs the uom team (request id above)."

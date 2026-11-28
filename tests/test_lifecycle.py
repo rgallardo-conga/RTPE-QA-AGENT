@@ -296,6 +296,7 @@ def test_leftover_checks_only_read_and_report_tagged_objects(key_path):
     names = leftovers.candidate_names(TAG)
     assert {f"{TAG}_L", f"{TAG}_L2", f"{TAG}_SEC"} <= names["lookup.getTableMetadataByName"]
     assert f"{TAG}_UD" in names["prontoui.getUserData"] and f"{TAG}_K" in names["lookup.getLinkByName"]
+    assert {f"{TAG}_U2", f"{TAG}_BASE"} <= names["uom.GetUomById"] and f"{TAG}_CAT" in names["uom.GetUomCategoryById"]
     seen = []
 
     def handler(request):

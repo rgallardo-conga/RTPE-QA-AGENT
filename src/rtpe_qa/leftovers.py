@@ -73,11 +73,16 @@ def _steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _pick(step: dict[str, Any], where: str) -> Any:
+    """`body`, or a dotted path into the step: path.name, body.name, body.baseUom.uomCode."""
     if where == "body":
         return step.get("body")
-    root, _, key = where.partition(".")
-    holder = step.get(root) or {}
-    return holder.get(key) if isinstance(holder, dict) else None
+    root, *keys = where.split(".")
+    holder: Any = step.get(root)
+    for key in keys:
+        if not isinstance(holder, dict):
+            return None
+        holder = holder.get(key)
+    return holder
 
 
 def _render(value: str, tag: str, variables: dict[str, str], depth: int = 0) -> str | None:
