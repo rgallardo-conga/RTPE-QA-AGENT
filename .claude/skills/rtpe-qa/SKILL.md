@@ -34,6 +34,9 @@ How to call the tools:
   the code refuses the rest). Preview and prod are out of scope: refuse.
 - **API contract:** `API-Documentation/` and `specs/` are the guide; `catalog/verified-behavior.yaml` wins when they
   disagree. Record every new difference there (date, realm, tenant, evidence).
+- **History:** `docs/work-log-2026-11-28.md` (how these tools came to be: the user's request, decisions, live runs,
+  findings, coverage, leftovers) and `docs/design.md` "Pendientes" (open items). Check them before re-testing a known
+  finding.
 - **Existing flows** (read-only: learn dependencies, payloads and order from them; never edit, install or write there):
   `C:\Projects\Projects\tools\k6`, `...\tools\playwright\RTPE-API-Test-Suite`, `...\tools\testing\RTPEPerformanceTestSuite`
   (production pipelines), `C:\RAFA\SCRIPTS\K6` (local only; never open or print `auth.json`, `token*.txt`,
@@ -79,7 +82,8 @@ tenant, environment and service account (`session_open` returns them). Ids and p
    always with a snapshot first and the restore at the end.
 4. **Always clean up:** `session_close` deletes in reverse creation order, verifies each object is gone and runs the
    read-only leftover check (must be 0). Every delete is sent once; a failed one is reported and follows the
-   approved-cleanup flow (`rtpe-qa approved-cleanup`), never a blind retry.
+   approved-cleanup flow (`rtpe-qa approved-cleanup`), never a blind retry. A create that got no answer (timeout) is
+   not in the ledger: if the object appears anyway, only the user's explicit approval of that object lets you delete it.
 5. **Credentials** never in chat, repo, logs or reports. Never ask the user for keys or tokens; the key PATH comes from
    `PRIVATE_KEY_PATH` or the git-ignored `rtpe-qa.local.yaml`.
 6. **Write only inside the repo folder.** Every external folder is read-only.

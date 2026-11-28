@@ -51,9 +51,28 @@ Si la variación de la carga de control es alta, la corrida se marca inconclusa 
 5. Plantilla ADO unificada con preflight.
 
 ## Pendientes
-- Accesos a Prometheus, Loki y Grafana por realm (URL y token).
-- Service account para qa1 y qa2: propia del agente o la de "RTPE Performance Tests".
-- Realm `qa1` no está en la lista de Playwright (existe `qa1s1`); agregar con revisión.
+Estado al 2026-11-28 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
+`docs/work-log-2026-11-28.md`, el registro del trabajo de herramientas y cobertura):
+- Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
+  el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
+- Prometheus, Loki y Grafana: desde la red del agente Prometheus y Grafana responden 403 (Cloudflare en qa1s1, BIG-IP en
+  grafana.proscloud.com) y Loki pide inicio de sesión. Hace falta la red corporativa o un token de solo lectura
+  (`PROM_TOKEN`, `GRAFANA_TOKEN`). Sin eso no se puede comprobar si qa1 y qa2 comparten cómputo
+  (`realm-twins-share-data`, `not_verified`) ni comparar con la línea base.
+- Instalación personal de la skill: la ejecuta el usuario (`uv run rtpe-qa skill install --personal --yes`).
+- Hallazgos abiertos para los equipos de producto (ids de error en `catalog/verified-behavior.yaml`, todas las entradas
+  con `status: open`): `conversion-delete-currency-500`, `conversion-currency-code-undeletable`, `uom-batch-delete-500`,
+  `uom-create-category-500-companyp`, `lookup-list-500-control-developers`, `dimension-delete-label-500`,
+  `dimension-hierarchy-outlives-dimension`, `evaluation-deleted-method-reappears` (necesita una segunda reproducción) y,
+  menor, `prontoui-resources-empty-key`.
+- Objetos que quedan para siempre (sin ruta de borrado o con su única limpieza usada): divisas QA202611272317CRRZ_C y
+  QA202611281624WB5D_C1 (Control Developers) y el código de divisa QA202611281620SMV8_K (RTPE-EC).
+- Sin construir: herramientas para las unidades del servicio conversion (`/unit/...`: categorías y conversiones de
+  unidades; solo company-p tiene el permiso: necesita aprobación; las unidades del servicio uom ya tienen herramientas),
+  renombrar dimensión o tabla como herramienta (las recetas lo cubren) y envoltorios MCP de sweep, security, load y
+  compare (los comandos CLI existen).
+- Suites externas: la lista de realms de Playwright (env.ts) no tiene `qa1` (tiene `qa1s1`) y trata `qa2` como realm
+  propio (`todo` en `catalog/realms.yaml`); se cambia allí, con revisión (el agente no escribe fuera del repo).
 
 ## Toolkit de escenarios (2026-11-19)
 

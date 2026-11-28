@@ -4,7 +4,8 @@ name: lifecycle-conversion-currencies
 description: 'Own currencies (run tag): conversion pair upsert (current and deprecated endpoint), fetch (current and deprecated batch), delete;
   currency reads. Currency codes are in conversion-currency-codes (they cannot be deleted).'
 blocked: 'creates currencies, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500: qa2 2026-11-27;
-  qa1 2026-11-28, run QA202611281624WB5D left QA202611281624WB5D_C1). User decision 2026-11-27: create no more currencies.'
+  qa1 2026-11-28, run QA202611281624WB5D left QA202611281624WB5D_C1). User decision 2026-11-27: create no more currencies. Lifted only for the
+  accounts of unblocked_for (2026-11-28).'
 unblocked_for:
 - {account: rtpe-ec, realm: staging}
 suite: functional

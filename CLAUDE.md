@@ -5,7 +5,9 @@ Goal: run any test (smoke, functional, e2e, load, soak, spike, security, UI) for
 components and executors, and the small executable tools (`rtpe_qa.tools`, skill `.claude/skills/rtpe-qa`).
 Also: analyze degradations and find root cause of failures and B2BL3 tickets.
 
-Read first: `docs/design.md`, then `catalog/*.yaml`.
+Read first: `docs/design.md` (history; open items under "Pendientes"), `docs/work-log-2026-11-28.md` (the tools and
+coverage work: the user's request verbatim, decisions and who made them, runs, findings, coverage), then
+`catalog/*.yaml`. The spec the tools and the skill were built from: `docs/agent-prompt.md`.
 
 ## Rules (non-negotiable)
 1. Rehearse first: DRY_RUN=true is the default. Show the resolved realm, cloud, tenant, environment and
@@ -68,6 +70,10 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    and tenant; the DELETE is that registered cleanup, or the own route `catalog/approved-cleanups.yaml` declares for a
    child addressed through its parent (a hierarchy through its dimension); one attempt per object
    (QA202611272317CRRZ_C already had it).
+   User decision 2026-11-28: the evidence can also be a live tool session's ledger (`runs/<tag>/ledger.jsonl`: a 2xx
+   create of exactly that object with its registered DELETE). A create that got no HTTP answer (a timeout) is never
+   covered by the standing approval; only the user's explicit approval of that object covers it (first case:
+   QA202611281739VPD5_CAT0 in RTPE-EC-2, approved and deleted 2026-11-28).
    Operations excluded by rule (`rtpe_qa.policy`: forbidden, tenant-wide, not served) are never sent, not even as
    security probes; security probes on writes and deletes carry no valid token and only run-tagged names.
    User decisions 2026-11-28: (D3) in a test session (`rtpe-qa session`, the MCP tools) deletes and updates across tool
@@ -120,6 +126,12 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
   `rtpe-qa verified --record` and `rtpe-qa matrix --write` (planned vs verified live). Service-vs-spec differences go to
   `catalog/verified-behavior.yaml` with date, realm and evidence (machine-readable `not_served`, `contract`, `media`,
   `public`, `known_failures` where the code should honor them).
+- Where the knowledge lives: run reports, session ledgers and metrics are in `runs/<tag>/` (git-ignored: on this
+  machine only). What must outlast them goes to git: findings and their run tags in `catalog/verified-behavior.yaml`,
+  per-operation live results in `catalog/verified-live.yaml`, cleanups in `catalog/approved-cleanups.yaml`, user
+  decisions here and in `docs/design.md` (history, and the open items under "Pendientes"). Each body of work keeps a
+  log in `docs/work-log-<date>.md`: the request verbatim, decisions with who made them, commits, live runs, findings,
+  coverage before and after, leftovers and open items (keep "Pendientes" in step with it).
 - Degradation: isolate by component, vary one factor at a time (data size, concurrency, cache cold/warm).
 - Read load (load, performance, soak/spike/stress of every eligible read endpoint): `rtpe-qa load-plan --realm <realm>`
   (dry run: endpoints, rates vs `catalog/capacity.yaml`, durations, requests, window) -> `rtpe-qa preflight --live` ->

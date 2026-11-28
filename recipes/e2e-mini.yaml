@@ -7,9 +7,10 @@ blocked: >-
   creates a currency, and DELETE /currency/id/{id} answers 500 and the currency stays (finding
   conversion-delete-currency-500, qa2 2026-11-27: this recipe's run QA202611272317CRRZ left QA202611272317CRRZ_C;
   qa1 2026-11-28 left QA202611281624WB5D_C1: qa1 and qa2 share Control Developers' data). User decision 2026-11-27: create no more
-  currencies; do not re-run e2e-mini.
-# where every currency delete worked (reproduction 2026-11-28; approval currency-delete-500-repro). Not Control
-# Developers: 2 of its 5 run currencies stay after a persistent 500, seen through qa1 and qa2 (one data set).
+  currencies; do not re-run e2e-mini. Lifted only for the accounts of unblocked_for (2026-11-28).
+# unblocked_for: only RTPE-EC (rtpe-ec, qa2), where every currency delete worked (reproduction 2026-11-28, build brief
+# B7 under approval currency-delete-500-repro: docs/work-log-2026-11-28.md). Not Control Developers: 2 of its 5 run
+# currencies stay after a persistent 500, seen through qa1 and qa2 (one data set).
 unblocked_for: [{account: rtpe-ec, realm: staging}]
 suite: e2e
 writes: true
