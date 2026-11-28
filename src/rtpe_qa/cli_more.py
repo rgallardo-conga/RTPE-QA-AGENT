@@ -112,6 +112,8 @@ def add_parsers(sub: Any) -> None:
     inv = sub.add_parser("inventory", help="static-analysis snapshot of the external suites (catalog/suite-routes.yaml)")
     inv.add_argument("--refresh", action="store_true", help="rescan the suite folders and rewrite the snapshot")
     inv.add_argument("--check", action="store_true", help="report what changed in the sources since the snapshot")
+    inv.add_argument("--local-k6", nargs="?", const=r"C:\RAFA\SCRIPTS\K6", metavar="PATH",
+                     help="inventory of the user's local k6 scripts (read only) -> catalog/local-k6.yaml")
 
     mx = sub.add_parser("matrix", help="endpoint x test-type matrix: which existing executors cover each operation")
     mx.add_argument("--service")
@@ -433,8 +435,17 @@ def _k6_legacy(args, env) -> int:
 
 
 def _inventory(args) -> int:
+    from pathlib import Path
+
     from . import inventory
 
+    if args.local_k6:
+        data = inventory.write_local(Path(args.local_k6))
+        for folder, s in data["summary"].items():
+            print(f"{folder:<45} {s['scripts']:>3} scripts {s['operations']:>3} operations, {s['covered_by_tools']:>3} also sent by tools")
+        print(f"\n{len(data['entries'])} entry scripts; {len(data['skipped_sensitive'])} sensitive-looking files never read. "
+              "Written to catalog/local-k6.yaml.")
+        return 0
     if args.refresh:
         print(inventory.format_summary(inventory.refresh()))
         print("Snapshot written to catalog/suite-routes.yaml. Regenerate the matrix: rtpe-qa matrix --write")
