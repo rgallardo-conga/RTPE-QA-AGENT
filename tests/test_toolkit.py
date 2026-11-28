@@ -210,6 +210,29 @@ def test_failed_cleanup_is_reported_not_retried_by_a_later_run(key_path):
     assert "3/4 cleanups ok" in text and f"leftovers --run-tag {TAG}" in text and "re-run the cleanup" not in text
 
 
+def test_cleanup_without_an_http_answer_is_sent_once_more_on_a_new_connection(key_path):
+    """qa2 2026-11-28 (QA202611280338RVQX): a cleanup DELETE got httpx ReadError and the run's own table stayed."""
+    ok, seen = _ok_server()
+    dropped = []
+
+    def handler(request):
+        if request.method == "DELETE" and request.url.path == f"/api/table/name/{TAG}_L" and not dropped:
+            dropped.append(request.url.path)
+            raise httpx.ReadError("connection closed while reading", request=request)
+        if request.method == "POST" and request.url.path.endswith("/method") and not dropped:
+            raise httpx.ReadError("no answer", request=request)  # a step (not a cleanup) is never sent twice
+        return ok(request)
+
+    client = make(handler, key_path, suite="e2e")
+    run = recipe.RecipeRun(_unblocked("e2e-mini"), client, sweep.Resolver(client.target), live=True)
+    run.run()
+    cleanup = {r.step: r for r in run.results if r.cleanup}
+    assert cleanup["cleanup create_lookup"].ok and "sent again on a new connection" in cleanup["cleanup create_lookup"].detail
+    assert [p for m, p in seen if m == "DELETE"].count(f"/api/table/name/{TAG}_L") == 1 and dropped
+    assert not [r for r in run.results if r.step == "create_method"][0].ok
+    assert [p for m, p in seen if m == "POST" and p.endswith("/method")] == []
+
+
 def test_recipes_dry_run_and_dataset_rules(capsys):
     for name in ("e2e-mini", "dataset1-functional", "negative-reads"):
         assert cli.main(["recipe", "run", name, "--realm", "qa2"], env={}) == 0, capsys.readouterr()

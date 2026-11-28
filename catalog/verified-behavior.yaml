@@ -322,3 +322,12 @@
   hypothesis: "Not confirmed: the term search may read the product dimension's search index, which this tenant may not have."
   verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-uom-units --live (QA202611280322VAHH)"}
   status: "open product finding. Needs the uom team (request id above)."
+
+- id: evaluation-method-update-response
+  services: [evaluation]
+  spec_says: "updateByName answers a method with a required methodId and elements[].type objects"
+  observed: "The answer has no methodId and elements[].type is a string (e.g. DECIMAL). requestBatch answers 200 with a per-item error (EVAL-018002 for an unknown scale component), not 4xx."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-evaluation-methods --live (QA202611280332DUQZ)"}
+  contract:
+    - {service: evaluation, ops: [updateByName], error: "^\\$: required property 'methodId' missing$"}
+    - {service: evaluation, ops: [updateByName], error: "^\\$\\.elements\\[\\d+\\]\\.type: expected object, got str$"}

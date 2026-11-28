@@ -726,10 +726,13 @@ lifecycles:
         bind: {component: "${tag}_NO_SCALE"}
         body: {key: [{dimName: "${D}", nodeName: "1"}], currency: "${C}", on: "2026-01-01T00:00:00"}
         expect: {status: [400, 404]}
-      - match: '^requestBatch$'
+      - match: '^requestBatch$'   # batch: 200 with a per-item error (qa2 2026-11-28)
         bind: {component: "${tag}_NO_SCALE"}
         body: {scales: [{key: [{dimName: "${D}", nodeName: "1"}], baseValue: 1, currency: "${C}", on: "2026-01-01T00:00:00"}]}
-        expect: {status: [400, 404]}
+        expect: {status: [200], json: [{path: "scales[0].error.errorID", equals: EVAL-018002}]}
+      - match: '^get_1$'   # iteration limits: 404 EVAL-016011 when the tenant has none configured (catalog/sweep.yaml expect)
+        retry: {attempts: 3, delay_s: 2}
+        expect: {status: [200, 404]}
       - match: '^getScaleMetadata$'
         bind: {component: "${tag}_NO_SCALE"}
         expect: {status: [400, 404]}

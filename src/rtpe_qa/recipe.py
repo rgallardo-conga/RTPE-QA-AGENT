@@ -188,16 +188,15 @@ class RecipeRun:
         attempts = int(retry.get("attempts", 1))
         detail, status, elapsed, ok, passed_expect = "", None, 0.0, False, False
         for attempt in range(1, attempts + 1):
-            try:
-                res = self.client.call(planned, max_chars=400)
-            except httpx.HTTPError as exc:
-                detail, status, elapsed = type(exc).__name__, None, 0.0
+            res, note = self._send(planned, is_cleanup)
+            if res is None:
+                detail, status, elapsed = note, None, 0.0
             else:
                 status, elapsed = res.status, res.elapsed_ms
                 problems = check_expect(expect, res, default_status=_default_status(planned))
                 if not problems:
                     passed_expect = ok = True
-                    detail = f"attempt {attempt}" if attempt > 1 else ""
+                    detail = "; ".join(d for d in (f"attempt {attempt}" if attempt > 1 else "", note) if d)
                     try:
                         self._captures(step, res.data)
                     except RecipeError as exc:  # the object exists (its cleanup is registered) but the step failed
@@ -216,6 +215,24 @@ class RecipeRun:
         if passed_expect and step.get("cleanup") and not is_cleanup:
             self.cleanups.append((f"cleanup {name}", step["cleanup"]))
         return ok
+
+    def _send(self, planned: PlannedCall, is_cleanup: bool) -> tuple[Any, str]:
+        """One request -> (result or None, note). A cleanup that gets no HTTP answer (a transport error such as a stale
+        keep-alive connection, qa2 2026-11-28) is sent once more on a new connection, in the same run: the object is
+        still this run's own. If the first request did reach the service, the second answers 404 (accepted)."""
+        try:
+            return self.client.call(planned, max_chars=400), ""
+        except httpx.TransportError as exc:
+            if not is_cleanup:
+                return None, type(exc).__name__
+            first = type(exc).__name__
+            self.client.http.close()
+            try:
+                return self.client.call(planned, max_chars=400), f"{first}, sent again on a new connection"
+            except httpx.HTTPError as again:
+                return None, f"{first}, then {type(again).__name__} on a new connection"
+        except httpx.HTTPError as exc:
+            return None, type(exc).__name__
 
     def _captures(self, step: dict[str, Any], data: Any) -> None:
         for var, expr in (step.get("capture") or {}).items():

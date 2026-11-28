@@ -264,7 +264,14 @@ steps:
       currency: ${C}
       true: '2026-01-01T00:00:00'
   expect:
-    status: [400, 404]
+    status: [200]
+    json:
+    - {path: 'scales[0].error.errorID', equals: EVAL-018002}
+- id: get_1
+  call: evaluation.get_1
+  expect:
+    status: [200, 404]
+  retry: {attempts: 3, delay_s: 2}
 - id: getScaleMetadata
   call: evaluation.getScaleMetadata
   path: {component: '${tag}_NO_SCALE'}
@@ -272,9 +279,6 @@ steps:
     status: [400, 404]
 - id: getAll
   call: evaluation.getAll
-  retry: {attempts: 5, delay_s: 2}
-- id: get_1
-  call: evaluation.get_1
   retry: {attempts: 5, delay_s: 2}
 - id: get_2
   call: evaluation.get_2
@@ -302,7 +306,7 @@ steps:
   path: {method-id: '${pm_id}'}
   body:
     elements:
-    - {name: Element1, type: DECIMAL, internal: false, formula: '1500'}
+    - {name: Element1, type: DECIMAL, internal: false, formula: '1600'}
   expect:
     status: [200]
 - id: getById
@@ -311,14 +315,14 @@ steps:
   expect:
     status: [200]
     json:
-    - {path: 'elements[0].formula', equals: '1500'}
+    - {path: 'elements[0].formula', equals: '1600'}
   retry: {attempts: 5, delay_s: 2}
 - id: updateByName
   call: evaluation.updateByName
   path: {method-name: '${PM}'}
   body:
     elements:
-    - {name: Element1, type: DECIMAL, internal: false, formula: '1600'}
+    - {name: Element1, type: DECIMAL, internal: false, formula: '1700'}
   expect:
     status: [200]
 - id: getByName
@@ -327,7 +331,7 @@ steps:
   expect:
     status: [200]
     json:
-    - {path: 'elements[0].formula', equals: '1600'}
+    - {path: 'elements[0].formula', equals: '1700'}
   retry: {attempts: 5, delay_s: 2}
 - id: renameById
   call: evaluation.renameById
