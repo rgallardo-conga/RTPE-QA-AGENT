@@ -72,6 +72,20 @@ def test_customer_like_uses_companyp():
     assert t.service_account.name == "company-p"
 
 
+def test_companyp_is_explicit_or_by_its_dataset_and_its_environment_is_per_realm():
+    for realm in ("qa1", "qa2"):
+        for suite in ("health", "smoke", "functional", "e2e"):
+            assert resolve_target(realm, suite=suite, env=NO_ENV).service_account.name == "control-developers"
+    qa2 = resolve_target("qa2", suite="functional", service_account="company-p", env=NO_ENV).service_account
+    assert qa2.tenant_id == qa2.environment_id == "bdd00000-0000-0000-0000-bdd000000000"  # read live (by_realm.staging)
+    qa1 = resolve_target("qa1", suite="e2e", service_account="company-p", env=NO_ENV).service_account
+    assert qa1.tenant_id == "bdd00000-0000-0000-0000-bdd000000000" and qa1.environment_id is None  # TODO until read in qa1
+    assert resolve_target("qa2", suite="smoke", dataset="companyp-default", env=NO_ENV).service_account.name == "company-p"
+    for suite in ("heavy", "load"):  # never the EC pool, never load on its own
+        with pytest.raises(GuardError):
+            resolve_target("qa2", suite=suite, service_account="company-p", env=NO_ENV)
+
+
 def test_heavy_uses_ec_pool_on_qa2_only():
     with pytest.raises(NeedsChoice) as info:
         resolve_target("qa2", suite="heavy", env=NO_ENV)

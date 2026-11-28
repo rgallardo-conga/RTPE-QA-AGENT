@@ -8,11 +8,15 @@ protection:   # read by rtpe_qa.protected.DataGuard
   writable_only: "objects created by the current run: their names contain the run tag QA<yyyymmddHHMM><4 chars>"
   bulk_operations: "never (truncate, delete all, tenant-wide cache clear, rename)"
   protected_name_patterns:   # case-insensitive full match; used to explain refusals (the run-tag allowlist enforces)
-    dimension: ['DIM[1-5]', 'DIM_[0-4]', 'Products', 'Customers', 'Plants', 'Sales Person', 'Stores', 'DIM-[A-Z0-9]+-\d+']
+    # companyp-default: the Confluence names (Products, Customers, ...) and the names the CompanyP tenant really has
+    # (Product, Customer, Plant, Sales_Person, Store; read in qa2 2026-11-28).
+    dimension: ['DIM[1-5]', 'DIM_[0-4]', 'Products', 'Customers', 'Plants', 'Sales Person', 'Stores',
+                'Product', 'Customer', 'Plant', 'Sales_Person', 'Store', 'DIM-[A-Z0-9]+-\d+']
     hierarchy: ['DIM[1-5].*', 'DIM_[0-4].*', 'DIM-[A-Z0-9]+-\d+-H\d+']
     lookup: ['LOOKUP([1-9]|1[0-5])', 'LOOKUP_([0-9]|[1-4][0-9])', 'Lookup-([1-9]\d{0,1}|[1-3]\d{2}|400)', 'LOOK-[A-Z0-9]+-\d+']
     pricing_method: ['PM([1-9]|10)', 'PM_([1-9]|10)', 'EvaluationService-(High|Default|Low)Traffic', 'PM-[A-Z0-9]+']
-    currency: ['CURR([1-9]\d?|100)', 'CUR([1-9]\d{0,2}|1000)', 'CURR_X_([1-9]\d{0,2}|1000)', 'CUR-[A-Z0-9]+-\d+']
+    # USD: the CompanyP currency the lookup fixture prices its own records in (read-only, only a value in a body)
+    currency: ['CURR([1-9]\d?|100)', 'CUR([1-9]\d{0,2}|1000)', 'CURR_X_([1-9]\d{0,2}|1000)', 'CUR-[A-Z0-9]+-\d+', 'USD']
 
 tenants:
   control-developers:
@@ -26,8 +30,15 @@ tenants:
     # No secret or key here. Credentials come from ADO secret/secure file or a git-ignored PEM.
   companyp:
     name: CompanyP
+    environment_name: CompanyP
     tenant_id: bdd00000-0000-0000-0000-bdd000000000
-    notes: Daily performance tests (High, Med, Low). Environment id is incomplete in Confluence; confirm.
+    environment_id:   # per realm (catalog/service-accounts.yaml company-p.by_realm)
+      staging: bdd00000-0000-0000-0000-bdd000000000   # qa2: read live 2026-11-28 (uom GET /api/user-details), same as the tenant id
+      qa1s1: null                                     # TODO: no live calls in qa1 yet (user 2026-11-27)
+    service_account:
+      name: RTPE-Performance-Testing
+      id: cd4afbd6-979d-48cc-98b3-6acb88293394
+    notes: Daily performance tests (High, Med, Low). Confluence lists the environment id incompletely; qa2 confirmed live.
 
 datasets:
   dataset1:
@@ -77,7 +88,7 @@ datasets:
     todo: "Record the CODE values actually present in the tenant (read-only list of dimensions/lookups) so the agent can pick one."
   companyp-default:
     tenant: companyp
-    dimension:
+    dimension:   # Confluence names and sizes; the tenant's names are in names_in_tenant
       Products: 1000000
       Customers: 300000
       Plants: 200000
@@ -91,6 +102,12 @@ datasets:
         EvaluationService-HighTraffic: "~100 lookup calls"
         EvaluationService-DefaultTraffic: "~200 lookup calls"
         EvaluationService-LowTraffic: "~400 lookup calls"
+    names_in_tenant:   # read-only reads with company-p in qa2 (staging), 2026-11-28
+      dimensions: [Product, Customer, Plant, Sales_Person, Store]
+      nodes: {Product: PID10000 (level SKU), Customer: CID10000, Plant: PLID_8000 (level Plant_ID), Sales_Person: Person1, Store: SID1}
+      lookup_access_sequence: "Customer/All, Product/SKU, Plant/Plant_ID, Sales_Person/All (Lookup-1; columns col-1, col-11..13)"
+      pricing_methods: "150, 300 and 400 elements reading 50, 200 and 300 lookups (High, Default, Low)"
+      currency: "USD (default currency of the tenant; read-only)"
 
 # test -> services -> dataset (ADO definition ids are in the Confluence page and in executors.yaml)
 tests:

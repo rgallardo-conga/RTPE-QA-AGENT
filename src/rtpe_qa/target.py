@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from . import catalog
@@ -70,6 +70,14 @@ class ServiceAccount:
     realms: tuple[str, ...]
     datasets: tuple[str, ...]
     purpose: tuple[str, ...]
+    by_realm: tuple[tuple[str, str | None, str | None], ...] = ()  # (realm, tenant_id, environment_id) where they differ
+
+    def in_realm(self, realm: str) -> "ServiceAccount":
+        """The account with the tenant and environment ids cataloged for that realm (by_realm), when there are any."""
+        for name, tenant_id, environment_id in self.by_realm:
+            if name == realm:
+                return replace(self, tenant_id=tenant_id or self.tenant_id, environment_id=environment_id or self.environment_id)
+        return self
 
 
 @dataclass(frozen=True)
@@ -139,6 +147,8 @@ def load_service_accounts() -> dict[str, ServiceAccount]:
             realms=tuple(raw.get("realms", ())),
             datasets=tuple(datasets) if isinstance(datasets, list) else (),
             purpose=tuple(raw.get("purpose", ())),
+            by_realm=tuple((r, (v or {}).get("tenant_id"), (v or {}).get("environment_id"))
+                           for r, v in (raw.get("by_realm") or {}).items()),
         )
     known_ids = {a.id for a in accounts.values()}
     for key, raw in (data.get("smoke_by_realm") or {}).items():
@@ -284,7 +294,7 @@ def resolve_target(
     if realm_cloud not in ("proscloud", "congacloud"):
         raise GuardError(f"Invalid cloud {realm_cloud!r}.")
 
-    account = choose(candidates(canonical, tier, suite, dataset), service_account, default_account(tier))
+    account = choose(candidates(canonical, tier, suite, dataset), service_account, default_account(tier)).in_realm(canonical)
     return Target(
         realm=canonical,
         alias=alias,
