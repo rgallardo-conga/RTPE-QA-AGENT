@@ -151,6 +151,11 @@ TIMEOUT = Param("timeout_s", "number", "max seconds to wait until the change is 
 SINGLE_DISABLED = "HVS-004047"  # verified-behavior lookup-single-record-updates-disabled
 
 
+def _single_disabled(answer: Any) -> bool:
+    """400 HVS-004047: single-record updates are not enabled for the table (an ApiResult or an Outcome)."""
+    return answer.status == 400 and SINGLE_DISABLED in (answer.body or "")
+
+
 def _loaded_keys(ctx: ToolContext, table: str) -> set[str]:
     ledger = ctx.session.ledger()
     return {n for r in ledger.creates() if r.get("kind") == "records" and (r.get("parent") or {}).get("name") == table
@@ -197,10 +202,11 @@ def _delete_lookup_records(ctx: ToolContext) -> None:
         raise ToolError(f"delete_lookup_records: {', '.join(missing)} were not loaded into {table} by this session.")
     for node in nodes:
         path = {"table-name": table, "columnSpec": f"data;{p['column']}", "scope": f"nameKey;{p['dimension']}={node}"}
-        out = ctx.call("lookup.deleteRecord_2", path=path, expect=(204,), once=True, label=f"delete:{node}")
+        out = ctx.call("lookup.deleteRecord_2", path=path, expect=(204,), once=True, label=f"delete:{node}",
+                       known="lookup-single-record-updates-disabled", known_if=_single_disabled)
         if out.dry:
             continue
-        disabled = out.status == 400 and SINGLE_DISABLED in (out.body or "")
+        disabled = _single_disabled(out)
         ctx.check(f"delete:{node}", out.ok or disabled, f"{out.status}" + (" single-record deletes are not enabled for this "
                   "tenant (lookup-single-record-updates-disabled): the record stays until the table is deleted" if disabled else ""))
         if out.ok:

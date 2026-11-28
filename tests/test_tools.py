@@ -326,6 +326,36 @@ def test_a_currency_delete_is_sent_once_and_a_failure_stays_a_reported_leftover(
     assert rep["leftovers"]["objects_not_gone"] == [{"kind": "currency", "name": f"{s.tag}_C1"}]
 
 
+class SingleRecordDeletes(FakeRtpe):
+    """lookup refuses single-record deletes with 400 and this error id (HVS-004047 in Control Developers, 2026-11-28)."""
+
+    def __init__(self, error_id):
+        super().__init__()
+        self.error_id = error_id
+
+    def __call__(self, request):
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        if request.method == "DELETE" and "/nameKey;" in path:
+            self.sent.append(("DELETE", "lookup", path))
+            return httpx.Response(400, json={"errorID": self.error_id, "errorMessage": "Single record updates are not enabled"})
+        return super().__call__(request)
+
+
+@pytest.mark.parametrize("error_id, status, verdict", [("HVS-004047", "ok", "known"), ("HVS-000400", "fail", "fail")])
+def test_a_documented_refusal_the_tool_accepts_is_recorded_as_known(env, error_id, status, verdict):
+    fake = SingleRecordDeletes(error_id)
+    s = sessions.Session.open("qa2", live=True, env={})
+    for name, params in [("create_dimension", {"levels": ["L1"]}),
+                         ("add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["1"]}),
+                         ("create_lookup_table", {"dimension": "${tag}_D", "level": "L1"}),
+                         ("load_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"], "values": [10]})]:
+        assert live(fake, s, name, params, env).status == "ok", name
+    result = live(fake, s, "delete_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"]}, env)
+    assert result.status == status
+    verdicts = {(d["op"], d["tool"]): d["verdict"] for d in runner.build_report(s)["data"]}
+    assert verdicts[("lookup.deleteRecord_2", "delete_lookup_records")] == verdict
+
+
 class FlappingDimension(FakeRtpe):
     """After a delete the dimension answers 404, then 200 twice, then 404 (qa2 2026-11-28, QA202611281559GJFQ)."""
 

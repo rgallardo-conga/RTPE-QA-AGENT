@@ -305,7 +305,8 @@ class ToolContext:
         self._sleep = sleep
         self.clock = clock
         self.waited_ms = 0.0  # backoff and retry waits (not service time, not local work)
-        self._known: str | None = None  # verified-behavior id of a known 5xx for the call in flight (ToolContext.call)
+        self._known: str | None = None  # verified-behavior id of a known answer for the call in flight (ToolContext.call)
+        self._known_if: Callable[[ApiResult], bool] | None = None  # which answers that id covers (default: any 5xx)
         self.params = {k: self.render(v) for k, v in params.items()}
         self.result = ToolResult(spec.name, session.tag, live, params=self.params, where=session.where())
         self.ttc: dict[str, float] = {}
@@ -380,12 +381,14 @@ class ToolContext:
     def call(self, key: str, *, path: dict | None = None, query: dict | None = None, body: Any = None,
              headers: dict | None = None, expect: tuple[int, ...] | list[int] | None = None, retry_on: tuple[int, ...] = (),
              attempts: int = 1, delay_s: float = 2.0, once: bool = False, label: str | None = None,
-             max_chars: int = 600, known: str | None = None) -> Outcome:
+             max_chars: int = 600, known: str | None = None,
+             known_if: Callable[[ApiResult], bool] | None = None) -> Outcome:
         """Send one operation (live) or plan it (dry run). retry_on: statuses that mean 'not yet' (propagation, a level
         created a moment ago); the call is repeated up to `attempts` times with `delay_s`. once=True (deletes): sent
         exactly once, never retried on an answer; only a request that got no HTTP answer is sent again once on a new
-        connection (the object is still this session's own). known: the verified-behavior id of a known 5xx of this
-        tenant for this route; such an answer is recorded as known, not as a failure."""
+        connection (the object is still this session's own). known: the verified-behavior id of a known answer of this
+        tenant for this route; such an answer is recorded as known, not as a failure. known_if: which unexpected answers
+        that id covers (default: any 5xx; a documented 4xx the tool accepts needs its own predicate)."""
         planned = self.plan(key, path=path, query=query, body=body, headers=headers)
         label = label or planned.operation.operation_id
         statuses = tuple(expect or openapi.success_statuses(planned.operation))
@@ -399,7 +402,7 @@ class ToolContext:
             return Outcome(planned.operation.key, None, True, dry=True, planned=planned)
         attempts = 1 if once else max(1, attempts)
         outcome = Outcome(planned.operation.key, None, False, planned=planned)
-        self._known = known
+        self._known, self._known_if = known, known_if
         try:
             for attempt in range(1, attempts + 1):
                 res, note = self._send(planned, label, attempt, once, max_chars, statuses)
@@ -416,7 +419,7 @@ class ToolContext:
                     break
                 self.sleep(delay_s)
         finally:
-            self._known = None
+            self._known, self._known_if = None, None
         return outcome
 
     def _send(self, planned: PlannedCall, label: str, attempt: int, once: bool, max_chars: int,
@@ -459,8 +462,8 @@ class ToolContext:
             "request_id": rid, "error_id": eid, "note": note,
             "ok": None if statuses is None else (res is not None and res.status in statuses),
         }
-        known = self._known
-        if known and statuses is not None and not metric["ok"] and res is not None and res.status >= 500:
+        known, covers = self._known, self._known_if or (lambda r: r.status >= 500)
+        if known and statuses is not None and not metric["ok"] and res is not None and covers(res):
             metric["known"], metric["note"] = True, f"KNOWN {known}"
         self.result.calls.append(metric)
         unexpected = res is None or res.status >= 500 or (statuses is not None and res.status not in statuses)
