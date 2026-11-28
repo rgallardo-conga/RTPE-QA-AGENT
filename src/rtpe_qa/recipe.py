@@ -56,7 +56,7 @@ def list_recipes() -> list[dict[str, Any]]:
     out = []
     for path in sorted(recipes_dir().glob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        out.append({"file": path.name, **{k: data.get(k) for k in ("name", "suite", "dataset", "writes", "description")}})
+        out.append({"file": path.name, **{k: data.get(k) for k in ("name", "suite", "dataset", "writes", "description", "blocked")}})
     return out
 
 
@@ -125,6 +125,8 @@ class RecipeRun:
 
     def start(self) -> None:
         tag = self.client.guard.run_tag if self.client.guard else None
+        if self.live and self.recipe.get("blocked"):
+            raise GuardError(f"Recipe {self.recipe['name']} is blocked: {self.recipe['blocked']}")
         if self.recipe.get("writes") and not tag:
             raise GuardError(f"Recipe {self.recipe['name']} writes data: it needs a run tag.")
         self.context.update({"tag": tag or "NO_TAG", "today": date.today().isoformat()})

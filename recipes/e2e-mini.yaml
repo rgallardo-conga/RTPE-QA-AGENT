@@ -3,6 +3,10 @@ description: >
   Own mini dataset across the 4 RTPE services: currency, dimension (1 level, 3 nodes), lookup table with 3
   records, pricing method reading the lookup; evaluate and check the values; read back; delete everything.
   All names carry the run tag. Mirrors the payloads of RTPEPerformanceTestSuite/k6/services/*.js.
+blocked: >-
+  creates a currency, and DELETE /currency/id/{id} answers 500 and the currency stays (finding
+  conversion-delete-currency-500, qa2 2026-11-27: this recipe's run QA202611272317CRRZ left QA202611272317CRRZ_C).
+  User decision 2026-11-27: create no more currencies; do not re-run e2e-mini.
 suite: e2e
 writes: true
 vars:

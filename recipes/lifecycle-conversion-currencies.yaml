@@ -3,6 +3,8 @@
 name: lifecycle-conversion-currencies
 description: 'Own currencies (run tag): currency code create and read back; conversion pair upsert (current and deprecated endpoint), fetch (current
   and deprecated batch), delete; currency reads.'
+blocked: 'creates currencies, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500, qa2 2026-11-27).
+  User decision 2026-11-27: create no more currencies.'
 suite: functional
 types: [e2e, functional, contract]
 writes: true

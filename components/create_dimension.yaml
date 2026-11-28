@@ -11,7 +11,7 @@ destructive: false
 prod_safe: false
 cleanup: delete_dimension
 executor:
-  recipe: [e2e-mini#create_dimension, e2e-mini#create_level]
+  recipe: [lifecycle-dimension-structure#create_dimension, lifecycle-dimension-structure#create_level_L1]
   k6_modern: smoke
   k6_legacy: RTPE-E2E/create-dimension-data.js
   playwright: tests/api/e2e/load-dimension-nodes.spec.ts

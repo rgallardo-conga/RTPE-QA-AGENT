@@ -11,6 +11,5 @@ destructive: false
 prod_safe: false
 cleanup: delete_currency
 executor:
-  recipe: lifecycle-conversion-currencies
   k6_modern: smoke
   playwright: tests/api/e2e/load-currency-conversions.spec.ts

@@ -11,6 +11,6 @@ destructive: false
 prod_safe: false
 cleanup: delete_dimension
 executor:
-  recipe: e2e-mini#create_nodes
+  recipe: lifecycle-dimension-structure#create_parents
   k6_modern: smoke
   playwright: tests/api/e2e/load-dimension-nodes.spec.ts

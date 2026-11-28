@@ -27,6 +27,7 @@ datasets:
       method-reference: PM1
       values: values
       id: CUR1                # /currency/id/{id}
+      currency: CURR1         # dataset1 currency: only a value in the lookup fixture's records (read-only)
       columnSpec: "data;col1;col2;col3"
       scope: "nameKey;DIM1=7;DIM2=7;DIM3=7;DIM4=7;DIM5=7"
     discover:

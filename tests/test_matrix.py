@@ -90,7 +90,7 @@ def test_component_manifests_are_valid():
     services = {c.service for c in comps.values()}
     assert {"conversion", "dimension", "evaluation", "lookup", "prontoui", "uom", "all"} <= services
     assert comps["create_dimension"].cleanup == "delete_dimension" and comps["delete_dimension"].destructive
-    assert "recipe:e2e-mini" in manifests.executor_assets(comps["create_dimension"])
+    assert "recipe:lifecycle-dimension-structure" in manifests.executor_assets(comps["create_dimension"])
 
 
 def test_broken_manifests_are_reported(tmp_path, monkeypatch):
@@ -113,4 +113,5 @@ def test_broken_manifests_are_reported(tmp_path, monkeypatch):
     assert "needs a cleanup component" in problems
     assert "RTPE/nope.js does not resolve" in problems and "none.spec.ts does not resolve" in problems
     assert "e2e-mini#create_currency sends none of the component's operations" in problems
+    assert "e2e-mini#create_currency cannot run (creates a currency" in problems  # blocked by a finding
     assert "unknown_op.yaml: operations must be non-empty keys of specs/" in problems

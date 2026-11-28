@@ -11,5 +11,4 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
-  recipe: e2e-mini#create_currency.cleanup
   playwright: tests/api/e2e/delete-currencies.spec.ts

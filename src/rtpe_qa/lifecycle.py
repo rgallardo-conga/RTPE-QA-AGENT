@@ -269,10 +269,13 @@ def build(name: str) -> Generated:
         steps[at:at] = reads
     _unique_ids(steps)
     steps = [_ordered(s) for s in steps]
+    dataset = spec.get("dataset") or ((model().get("fixtures") or {}).get(spec.get("fixture") or "") or {}).get("dataset")
     result.recipe = {
         "name": f"{PREFIX}{name}",
         "description": " ".join(str(spec["description"]).split()),
+        **({"blocked": " ".join(str(spec["blocked"]).split())} if spec.get("blocked") else {}),
         "suite": spec["suite"],
+        **({"dataset": dataset} if dataset else {}),
         "types": list(spec.get("types") or ["e2e", "functional"]),
         "writes": True,
         "keep_going": True,

@@ -5,29 +5,13 @@ description: 'Own pricing method (run tag) reading the run''s lookup: single-ite
   one version (by id and name); update by id and name read back; rename (and back); delete by id of a throwaway method; function and operator
   details. Scale endpoints only get a negative check (no API creates a scale component).'
 suite: functional
+dataset: dataset1
 types: [e2e, functional, contract]
 writes: true
 keep_going: true
 contract: true
-vars: {C: '${tag}_C', D: '${tag}_D', L1: L1, L: '${tag}_L', START: '2025-01-01T00:00:00', END: '2035-01-01T00:00:00', PM: '${tag}_PM'}
+vars: {C: '${param.currency}', D: '${tag}_D', L1: L1, L: '${tag}_L', START: '2025-01-01T00:00:00', END: '2035-01-01T00:00:00', PM: '${tag}_PM'}
 steps:
-- id: create_currency
-  call: conversion.upsertCurrencyOne
-  body:
-    id: ${C}
-    precision: {numerator: 1, denominator: 1}
-    rounding: {mode: HALF_UP}
-    label: {locale: en-US, value: '${C}'}
-    symbol: {locale: en-US, left: $, right: ''}
-    source: default
-  expect:
-    status: [200, 201]
-  cleanup:
-    call: conversion.deleteCurrency
-    path: {id: '${C}'}
-    expect:
-      status: [200, 204, 404]
-  critical: true
 - id: create_dimension
   call: dimension.createDimension
   body:

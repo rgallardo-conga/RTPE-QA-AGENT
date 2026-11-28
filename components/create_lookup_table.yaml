@@ -11,6 +11,6 @@ destructive: false
 prod_safe: false
 cleanup: delete_lookup_table
 executor:
-  recipe: e2e-mini#create_lookup
+  recipe: lifecycle-lookup-tables#create_table
   k6_modern: smoke
   playwright: tests/api/e2e/load-lookup-items.spec.ts

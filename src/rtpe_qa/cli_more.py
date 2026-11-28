@@ -457,7 +457,8 @@ def _recipe(args, env) -> int:
 
     if args.recipe_cmd == "list":
         for r in rec.list_recipes():
-            print(f"{r['file']:<28} suite={r['suite']:<11} dataset={r['dataset'] or '-':<9} writes={bool(r['writes'])!s:<5} {(r['description'] or '').strip()[:90]}")
+            print(f"{r['file']:<28} suite={r['suite']:<11} dataset={r['dataset'] or '-':<9} writes={bool(r['writes'])!s:<5} "
+                  + (f"BLOCKED: {r['blocked'][:80]}" if r.get("blocked") else (r['description'] or '').strip()[:90]))
         return 0
     if args.recipe_cmd == "generate":
         from . import lifecycle
@@ -471,12 +472,16 @@ def _recipe(args, env) -> int:
         print("Next: `rtpe-qa matrix --write` (the matrix counts the generated recipes).")
         return 0
     data = rec.load_recipe(args.name)
+    if data.get("blocked") and _is_live(args, env):
+        raise GuardError(f"Recipe {data['name']} is blocked: {data['blocked']}")
     if data.get("writes") and args.run_tag:
         raise GuardError(f"Recipe {data['name']} writes data: it always runs with the run tag it creates. --run-tag (an "
                          "earlier run's tag) is only for read-only recipes: objects of earlier runs are existing data.")
     client, live, testid = _client(args, env, suite=data["suite"], dataset=data.get("dataset"), tag=args.run_tag)
     print(client.target.describe())
     print(f"run tag          : {client.guard.run_tag}\n")
+    if data.get("blocked"):
+        print(f"BLOCKED (never sent live): {data['blocked']}\n")
     run_ = rec.RecipeRun(data, client, Resolver(client.target), live)
     try:
         run_.run()

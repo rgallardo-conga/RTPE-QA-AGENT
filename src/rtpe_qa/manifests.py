@@ -233,9 +233,13 @@ def validate() -> list[str]:
 
 def executor_blocked(kind: str, ref: str) -> str | None:
     """Why an executor reference can never run (None when it can): `call` only reads; blocked legacy scripts and k6
-    scenarios; Playwright specs excluded from every group (user decision 2026-11-27)."""
+    scenarios; Playwright specs excluded from every group (user decision 2026-11-27); recipes blocked by a finding."""
     from . import executors, legacy
 
+    if kind == "recipe":
+        from .recipe import load_recipe
+
+        return load_recipe(ref.partition("#")[0]).get("blocked")
     if kind == "call":
         service, _, op_id = ref.partition(".")
         return None if openapi.classify(openapi.find(service, op_id)) == "read" else "`rtpe-qa call` only reads"

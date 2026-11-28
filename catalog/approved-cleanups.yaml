@@ -18,3 +18,6 @@ approvals:
     object: QA202611272317CRRZ_C
     read: {call: conversion.currencyOne, path: {id: QA202611272317CRRZ_C}}
     delete: {call: conversion.deleteCurrency, path: {id: QA202611272317CRRZ_C}}
+    executed: {testid: QA202611280235QARX, when_utc: "2026-11-28T02:35:38+00:00", read_before: 200,
+               delete: "500 after 5316 ms (error id 8fa1560893460a0a)", read_after: 200,
+               result: "not deleted: the object stays until the user decides"}

@@ -11,6 +11,6 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
-  recipe: e2e-mini#create_dimension.cleanup
+  recipe: lifecycle-dimension-structure#create_dimension.cleanup
   k6_legacy: RTPE-E2E/delete-rtpe-data.js
   playwright: tests/api/e2e/delete-dimension-nodes.spec.ts

@@ -11,5 +11,5 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
-  recipe: e2e-mini#create_method.cleanup
+  recipe: lifecycle-evaluation-methods#create_method.cleanup
   playwright: tests/api/e2e/delete-evaluation-data.spec.ts

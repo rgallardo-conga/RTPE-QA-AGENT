@@ -4,29 +4,13 @@ name: lifecycle-prontoui-gateway
 description: 'End to end through the Pronto UI gateway on the run''s own data: dimension and nodes (by name and id), lookup table and records,
   pricing method evaluation (debug) by name and by id. The method reads the run''s lookup.'
 suite: functional
+dataset: dataset1
 types: [e2e, functional, contract]
 writes: true
 keep_going: true
 contract: true
-vars: {C: '${tag}_C', D: '${tag}_D', L1: L1, L: '${tag}_L', START: '2025-01-01T00:00:00', END: '2035-01-01T00:00:00', PM: '${tag}_PM'}
+vars: {C: '${param.currency}', D: '${tag}_D', L1: L1, L: '${tag}_L', START: '2025-01-01T00:00:00', END: '2035-01-01T00:00:00', PM: '${tag}_PM'}
 steps:
-- id: create_currency
-  call: conversion.upsertCurrencyOne
-  body:
-    id: ${C}
-    precision: {numerator: 1, denominator: 1}
-    rounding: {mode: HALF_UP}
-    label: {locale: en-US, value: '${C}'}
-    symbol: {locale: en-US, left: $, right: ''}
-    source: default
-  expect:
-    status: [200, 201]
-  cleanup:
-    call: conversion.deleteCurrency
-    path: {id: '${C}'}
-    expect:
-      status: [200, 204, 404]
-  critical: true
 - id: create_dimension
   call: dimension.createDimension
   body:

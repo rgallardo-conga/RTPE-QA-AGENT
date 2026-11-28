@@ -4,29 +4,13 @@ name: lifecycle-lookup-tables
 description: 'Own lookup table (run tag): table definition and access sequence updates (by id and by name) read back, rename (and back), delete
   by id of a throwaway table; every remaining table read (cache and read-consistency settings).'
 suite: functional
+dataset: dataset1
 types: [e2e, functional, contract]
 writes: true
 keep_going: true
 contract: true
-vars: {C: '${tag}_C', D: '${tag}_D', L1: L1, L: '${tag}_L', START: '2025-01-01T00:00:00', END: '2035-01-01T00:00:00'}
+vars: {C: '${param.currency}', D: '${tag}_D', L1: L1, L: '${tag}_L', START: '2025-01-01T00:00:00', END: '2035-01-01T00:00:00'}
 steps:
-- id: create_currency
-  call: conversion.upsertCurrencyOne
-  body:
-    id: ${C}
-    precision: {numerator: 1, denominator: 1}
-    rounding: {mode: HALF_UP}
-    label: {locale: en-US, value: '${C}'}
-    symbol: {locale: en-US, left: $, right: ''}
-    source: default
-  expect:
-    status: [200, 201]
-  cleanup:
-    call: conversion.deleteCurrency
-    path: {id: '${C}'}
-    expect:
-      status: [200, 204, 404]
-  critical: true
 - id: create_dimension
   call: dimension.createDimension
   body:

@@ -6,8 +6,9 @@
 # lifecycles.<name>
 #   service             one service or a list (families then match operations of every listed service)
 #   suite               functional | e2e | heavy (heavy = EC account, qa2 only: tenant-wide behavior such as indexing)
+#   blocked             optional reason (a finding): the recipe is generated and counted, but never sent live
 #   types               test types the recipe serves in the matrix
-#   fixture / setup     fixture name / extra literal steps (critical)
+#   fixture / setup     fixture name / extra literal steps (critical); a fixture's `dataset` goes into the recipe
 #   vars                recipe variables (${tag} = run tag)
 #   bind                path/query parameter -> value, for every generated step
 #   families            match: operationId regex (path: optional route regex); one variant per matching operation, `{n}`
@@ -81,16 +82,14 @@ fixtures:
 
   lookup:
     description: >
-      own currency ${tag}_C, dimension ${tag}_D (level L1, nodes 1, 2, 3) and lookup table ${tag}_L (col1 DECIMAL, access
-      level D/L1) with records for nodes 1 (10) and 2 (20); the payloads of recipes/e2e-mini.yaml
-    vars: {C: "${tag}_C", D: "${tag}_D", L1: L1, L: "${tag}_L", START: "2025-01-01T00:00:00", END: "2035-01-01T00:00:00"}
+      dimension ${tag}_D (level L1, nodes 1, 2, 3) and lookup table ${tag}_L (col1 DECIMAL, access level D/L1) with
+      records for nodes 1 (10) and 2 (20), priced in dataset1's currency (read-only, only a value in the records; the
+      guard refuses any write or delete on it); the payloads of recipes/e2e-mini.yaml. No own currency: DELETE
+      /currency/id answers 500 and the currency stays (finding conversion-delete-currency-500; user decision
+      2026-11-27: create no more currencies).
+    dataset: dataset1
+    vars: {C: "${param.currency}", D: "${tag}_D", L1: L1, L: "${tag}_L", START: "2025-01-01T00:00:00", END: "2035-01-01T00:00:00"}
     steps:
-      - id: create_currency
-        call: conversion.upsertCurrencyOne
-        body: {id: "${C}", precision: {numerator: 1, denominator: 1}, rounding: {mode: HALF_UP},
-               label: {locale: en-US, value: "${C}"}, symbol: {locale: en-US, left: "$", right: ""}, source: default}
-        expect: {status: [200, 201]}
-        cleanup: {call: conversion.deleteCurrency, path: {id: "${C}"}, expect: {status: [200, 204, 404]}}
       - id: create_dimension
         call: dimension.createDimension
         body: {name: "${D}", defaultLocale: en, labels: [{locale: en, value: "${D}"}]}
@@ -855,6 +854,9 @@ lifecycles:
     service: conversion
     suite: functional
     types: [e2e, functional, contract]
+    blocked: >
+      creates currencies, and DELETE /currency/id/{id} answers 500 and the currency stays (finding
+      conversion-delete-currency-500, qa2 2026-11-27). User decision 2026-11-27: create no more currencies.
     description: >
       Own currencies (run tag): currency code create and read back; conversion pair upsert (current and deprecated
       endpoint), fetch (current and deprecated batch), delete; currency reads.

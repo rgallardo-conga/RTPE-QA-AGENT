@@ -286,7 +286,8 @@ def assets() -> tuple[Asset, ...]:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         types = tuple(data.get("types") or agent["recipe_suite"].get(data["suite"], ()))
         out.append(Asset(f"recipe:{data['name']}", "recipe", types, frozenset(_calls_in(data)), suite=data["suite"],
-                         dataset=data.get("dataset"), writes=bool(data.get("writes")), source=f"recipes/{path.name}"))
+                         dataset=data.get("dataset"), writes=bool(data.get("writes")), blocked=data.get("blocked"),
+                         source=f"recipes/{path.name}"))
     for name, wl in (catalog.load("load-profiles").get("workloads") or {}).items():
         out.append(Asset(f"load:{name}", "load", tuple(agent["load"]["types"]), frozenset(_calls_in(wl)), suite="load",
                          dataset=wl.get("dataset"), source="catalog/load-profiles.yaml + k6/rtpe-load.js"))

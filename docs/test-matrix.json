@@ -103,34 +103,6 @@
    "role": null,
    "source": "recipes/dataset1-functional.yaml"
   },
-  "recipe:e2e-mini": {
-   "kind": "recipe",
-   "types": [
-    "e2e"
-   ],
-   "operations": 15,
-   "writes": true,
-   "suite": "e2e",
-   "dataset": null,
-   "blocked": null,
-   "role": null,
-   "source": "recipes/e2e-mini.yaml"
-  },
-  "recipe:lifecycle-conversion-currencies": {
-   "kind": "recipe",
-   "types": [
-    "e2e",
-    "functional",
-    "contract"
-   ],
-   "operations": 13,
-   "writes": true,
-   "suite": "functional",
-   "dataset": null,
-   "blocked": null,
-   "role": null,
-   "source": "recipes/lifecycle-conversion-currencies.yaml"
-  },
   "recipe:lifecycle-conversion-units": {
    "kind": "recipe",
    "types": [
@@ -243,10 +215,10 @@
     "functional",
     "contract"
    ],
-   "operations": 44,
+   "operations": 42,
    "writes": true,
    "suite": "functional",
-   "dataset": null,
+   "dataset": "dataset1",
    "blocked": null,
    "role": null,
    "source": "recipes/lifecycle-evaluation-methods.yaml"
@@ -258,10 +230,10 @@
     "functional",
     "contract"
    ],
-   "operations": 18,
+   "operations": 16,
    "writes": true,
    "suite": "functional",
-   "dataset": null,
+   "dataset": "dataset1",
    "blocked": null,
    "role": null,
    "source": "recipes/lifecycle-lookup-links.yaml"
@@ -273,10 +245,10 @@
     "functional",
     "contract"
    ],
-   "operations": 23,
+   "operations": 21,
    "writes": true,
    "suite": "functional",
-   "dataset": null,
+   "dataset": "dataset1",
    "blocked": null,
    "role": null,
    "source": "recipes/lifecycle-lookup-records.yaml"
@@ -288,10 +260,10 @@
     "functional",
     "contract"
    ],
-   "operations": 23,
+   "operations": 21,
    "writes": true,
    "suite": "functional",
-   "dataset": null,
+   "dataset": "dataset1",
    "blocked": null,
    "role": null,
    "source": "recipes/lifecycle-lookup-tables.yaml"
@@ -303,10 +275,10 @@
     "functional",
     "contract"
    ],
-   "operations": 27,
+   "operations": 25,
    "writes": true,
    "suite": "functional",
-   "dataset": null,
+   "dataset": "dataset1",
    "blocked": null,
    "role": null,
    "source": "recipes/lifecycle-prontoui-gateway.yaml"
@@ -943,6 +915,34 @@
    "role": null,
    "source": "RTPE-API-Test-Suite/tests/api/e2e/verify-*.spec.ts"
   },
+  "recipe:e2e-mini": {
+   "kind": "recipe",
+   "types": [
+    "e2e"
+   ],
+   "operations": 15,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "blocked": "creates a currency, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500, qa2 2026-11-27: this recipe's run QA202611272317CRRZ left QA202611272317CRRZ_C). User decision 2026-11-27: create no more currencies; do not re-run e2e-mini.",
+   "role": null,
+   "source": "recipes/e2e-mini.yaml"
+  },
+  "recipe:lifecycle-conversion-currencies": {
+   "kind": "recipe",
+   "types": [
+    "e2e",
+    "functional",
+    "contract"
+   ],
+   "operations": 13,
+   "writes": true,
+   "suite": "functional",
+   "dataset": null,
+   "blocked": "creates currencies, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500, qa2 2026-11-27). User decision 2026-11-27: create no more currencies.",
+   "role": null,
+   "source": "recipes/lifecycle-conversion-currencies.yaml"
+  },
   "k6:smoke-cleanup": {
    "kind": "k6",
    "types": [
@@ -1506,18 +1506,18 @@
      "verified": 5
     },
     "functional": {
-     "covered": 28,
-     "blocked_only": 0,
+     "covered": 17,
+     "blocked_only": 11,
      "verified": 1
     },
     "contract": {
-     "covered": 28,
-     "blocked_only": 0,
+     "covered": 19,
+     "blocked_only": 9,
      "verified": 12
     },
     "e2e": {
-     "covered": 28,
-     "blocked_only": 0,
+     "covered": 20,
+     "blocked_only": 8,
      "verified": 1
     },
     "load": {
@@ -2104,16 +2104,16 @@
      "k6:smoke"
     ],
     "functional": [
-     "recipe:lifecycle-conversion-currencies",
-     "pw:verify"
+     "pw:verify",
+     "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
-     "legacy:RTPE-E2E/currency-conversions.js"
+     "legacy:RTPE-E2E/currency-conversions.js",
+     "recipe:lifecycle-conversion-currencies"
     ],
     "load": [
      "legacy:RTPE-E2E/currency-conversions.js",
@@ -2244,13 +2244,13 @@
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
      "legacy:RTPE-E2E/create-currency-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:lifecycle-conversion-currencies",
      "legacy:RTPE/create-conversion-data.js"
     ],
     "load": [
@@ -2333,29 +2333,14 @@
    ],
    "cells": {
     "functional": [
-     "recipe:lifecycle-conversion-currencies",
-     "recipe:lifecycle-evaluation-methods",
-     "recipe:lifecycle-lookup-links",
-     "recipe:lifecycle-lookup-records",
-     "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
-     "recipe:lifecycle-conversion-currencies",
-     "recipe:lifecycle-evaluation-methods",
-     "recipe:lifecycle-lookup-links",
-     "recipe:lifecycle-lookup-records",
-     "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
      "recipe:e2e-mini",
-     "recipe:lifecycle-conversion-currencies",
-     "recipe:lifecycle-evaluation-methods",
-     "recipe:lifecycle-lookup-links",
-     "recipe:lifecycle-lookup-records",
-     "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-conversion-currencies"
     ],
     "load": [
      "legacy:conversion/bridge-currency-conversions/load-bridge-currency-conversions.js"
@@ -2388,16 +2373,16 @@
     ],
     "functional": [
      "recipe:dataset1-functional",
-     "recipe:lifecycle-conversion-currencies",
-     "recipe:negative-reads"
+     "recipe:negative-reads",
+     "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
+     "recipe:lifecycle-conversion-currencies",
      "k6:smoke-cleanup"
     ],
     "load": [
@@ -2435,33 +2420,18 @@
      "k6:smoke"
     ],
     "functional": [
-     "recipe:lifecycle-conversion-currencies",
-     "recipe:lifecycle-evaluation-methods",
-     "recipe:lifecycle-lookup-links",
-     "recipe:lifecycle-lookup-records",
-     "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
-     "recipe:lifecycle-conversion-currencies",
-     "recipe:lifecycle-evaluation-methods",
-     "recipe:lifecycle-lookup-links",
-     "recipe:lifecycle-lookup-records",
-     "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "recipe:e2e-mini",
-     "recipe:lifecycle-conversion-currencies",
-     "recipe:lifecycle-evaluation-methods",
-     "recipe:lifecycle-lookup-links",
-     "recipe:lifecycle-lookup-records",
-     "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway",
      "k6:smoke",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "recipe:e2e-mini",
+     "recipe:lifecycle-conversion-currencies",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-conversion-data.js",
      "legacy:conversion/bridge-currency-conversions/delete-all-currencies.js"
@@ -2503,13 +2473,13 @@
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
      "legacy:RTPE-E2E/create-currency-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:lifecycle-conversion-currencies",
      "legacy:RTPE/create-conversion-data.js"
     ],
     "load": [
@@ -3198,7 +3168,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -3215,6 +3184,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
@@ -7728,7 +7698,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -7743,6 +7712,7 @@
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
@@ -7837,7 +7807,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -7854,6 +7823,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js"
     ],
     "load": [
@@ -9448,7 +9418,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -9465,6 +9434,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
@@ -9992,7 +9962,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -10002,7 +9971,8 @@
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "recipe:e2e-mini"
     ],
     "load": [
      "load:dimension-dataset1"
@@ -13156,7 +13126,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-prontoui-gateway",
@@ -13166,6 +13135,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:e2e-mini",
      "legacy:RTPE/create-evaluation-data.js",
      "legacy:RTPE/create-pm-guidance.js"
     ],
@@ -13398,7 +13368,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-prontoui-gateway",
@@ -13406,6 +13375,7 @@
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-evaluation-data.js",
      "legacy:RTPE/delete-pm-guidance.js"
@@ -13732,10 +13702,10 @@
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "k6:smoke",
-     "legacy:RTPE-E2E/evaluate-price-items.js"
+     "legacy:RTPE-E2E/evaluate-price-items.js",
+     "recipe:e2e-mini"
     ],
     "load": [
      "load:evaluation-dataset1",
@@ -13815,10 +13785,10 @@
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "k6:smoke",
-     "legacy:RTPE-E2E/evaluate-price-items.js"
+     "legacy:RTPE-E2E/evaluate-price-items.js",
+     "recipe:e2e-mini"
     ],
     "load": [
      "load:evaluation-dataset1-v2",
@@ -14342,7 +14312,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
@@ -14354,6 +14323,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:e2e-mini",
      "legacy:RTPE/create-lookup-data.js"
     ],
     "load": [
@@ -14711,7 +14681,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
@@ -14723,6 +14692,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "recipe:e2e-mini",
      "legacy:RTPE/create-lookup-data.js"
     ],
     "load": [
@@ -14995,7 +14965,6 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
@@ -15005,6 +14974,7 @@
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-lookup-data.js"
     ],
@@ -15314,14 +15284,14 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
      "k6:smoke",
-     "legacy:RTPE-E2E/retrieve-lookups.js"
+     "legacy:RTPE-E2E/retrieve-lookups.js",
+     "recipe:e2e-mini"
     ],
     "load": [
      "load:lookup-dataset1",

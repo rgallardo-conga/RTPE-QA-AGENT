@@ -169,10 +169,15 @@ def _ok_server(fail_on=None):
     return handler, seen
 
 
+def _unblocked(name):
+    """The recipe without its `blocked` finding: the runner's cleanup semantics are tested against a mock."""
+    return {k: v for k, v in recipe.load_recipe(name).items() if k != "blocked"}
+
+
 def test_recipe_e2e_mini_live_cleans_up_in_reverse(key_path):
     handler, seen = _ok_server()
     client = make(handler, key_path, suite="e2e")
-    run = recipe.RecipeRun(recipe.load_recipe("e2e-mini"), client, sweep.Resolver(client.target), live=True)
+    run = recipe.RecipeRun(_unblocked("e2e-mini"), client, sweep.Resolver(client.target), live=True)
     run.run()
     assert recipe.passed(run), recipe.summarize(run)
     deletes = [p for m, p in seen if m == "DELETE"]
@@ -182,7 +187,7 @@ def test_recipe_e2e_mini_live_cleans_up_in_reverse(key_path):
 def test_recipe_failure_still_cleans_up(key_path):
     handler, seen = _ok_server(fail_on="/method")
     client = make(handler, key_path, suite="e2e")
-    run = recipe.RecipeRun(recipe.load_recipe("e2e-mini"), client, sweep.Resolver(client.target), live=True)
+    run = recipe.RecipeRun(_unblocked("e2e-mini"), client, sweep.Resolver(client.target), live=True)
     run.run()
     assert not recipe.passed(run)
     deletes = [p for m, p in seen if m == "DELETE"]
@@ -199,7 +204,7 @@ def test_failed_cleanup_is_reported_not_retried_by_a_later_run(key_path):
 
     ok, _ = _ok_server()
     client = make(handler, key_path, suite="e2e")
-    run = recipe.RecipeRun(recipe.load_recipe("e2e-mini"), client, sweep.Resolver(client.target), live=True)
+    run = recipe.RecipeRun(_unblocked("e2e-mini"), client, sweep.Resolver(client.target), live=True)
     run.run()
     text = recipe.summarize(run)
     assert "3/4 cleanups ok" in text and f"leftovers --run-tag {TAG}" in text and "re-run the cleanup" not in text

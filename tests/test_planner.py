@@ -40,7 +40,7 @@ def test_path_and_types_pick_the_agent_first():
     soak = plan(service="evaluation", operation_id="getValues", test_type="soak")
     assert soak.chosen.argv[2] == "soak" and "4h" in soak.chosen.argv
     e2e = plan(service="dimension", operation_id="createDimension", test_type="e2e")
-    assert e2e.chosen.asset.id == "recipe:e2e-mini"
+    assert e2e.chosen.asset.id.startswith("recipe:lifecycle-")  # e2e-mini is blocked (conversion-delete-currency-500)
 
 
 def test_mass_writes_under_load_go_to_an_ec_account():

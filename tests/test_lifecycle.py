@@ -61,6 +61,49 @@ def test_every_lifecycle_recipe_passes_the_guards(name):
     assert data["writes"] and data["keep_going"] and run.cleanups == []  # every cleanup was planned too
 
 
+LOOKUP_FIXTURE = ("lookup-tables", "lookup-records", "lookup-links", "prontoui-gateway", "evaluation-methods")
+
+
+def test_lookup_fixture_prices_in_dataset1_currency_and_writes_no_currency():
+    """qa2 2026-11-27: DELETE /currency/id answers 500 and the currency stays (conversion-delete-currency-500). User
+    decision: create no more currencies; the lookup fixture uses dataset1's CURR1 as a value only (read-only)."""
+    from rtpe_qa.protected import ProtectedDataError
+
+    users = sorted(n for n, s in lifecycle.model()["lifecycles"].items() if s.get("fixture") == "lookup")
+    assert users == sorted(LOOKUP_FIXTURE)
+    for name in LOOKUP_FIXTURE:
+        data = recipe.load_recipe(f"{lifecycle.PREFIX}{name}")
+        calls = [c["call"] for c in lifecycle._all_calls(data["steps"])]
+        currency_writes = [c for c in calls if c.startswith("conversion.") and openapi.classify(openapi.find(*c.split(".", 1))) != "read"]
+        assert data["dataset"] == "dataset1" and not currency_writes, (name, currency_writes)
+        client = _dry_client(data["suite"])
+        run = recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=False)
+        run.start()
+        assert run.context["C"] == "CURR1"
+    client = _dry_client("functional")
+    with pytest.raises(ProtectedDataError, match="cataloged dataset"):
+        client.plan("conversion", "deleteCurrency", path={"id": "CURR1"})
+    with pytest.raises(ProtectedDataError):
+        client.plan("conversion", "upsertCurrencyOne", body={"id": "CURR1", "label": {"locale": "en-US", "value": "CURR1"}})
+
+
+def test_recipes_blocked_by_a_finding_are_counted_but_never_sent_live(capsys):
+    from rtpe_qa import coverage, manifests
+    from rtpe_qa.target import GuardError
+
+    for rid in ("recipe:lifecycle-conversion-currencies", "recipe:e2e-mini"):
+        assert "conversion-delete-currency-500" in (coverage.asset(rid).blocked or ""), rid
+    assert manifests.executor_blocked("recipe", "e2e-mini#create_currency")
+    assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa2", "--live"], env={}) == 2
+    assert "is blocked" in capsys.readouterr().err
+    assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa2"], env={}) == 0  # dry run plans
+    assert "BLOCKED (never sent live)" in capsys.readouterr().out
+    data = recipe.load_recipe("e2e-mini")
+    client = _dry_client(data["suite"])
+    with pytest.raises(GuardError, match="is blocked"):  # any entry point, not only the CLI
+        recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=True).start()
+
+
 def test_lifecycles_never_send_excluded_operations_and_cover_dimension():
     generated = lifecycle.build_all()
     sent = {key for g in generated.values() for key in g.ops}
