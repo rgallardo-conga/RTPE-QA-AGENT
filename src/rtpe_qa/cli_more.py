@@ -155,8 +155,13 @@ def add_parsers(sub: Any) -> None:
                     help="record these live runs (runs/<TESTID>/); no TESTID = every live report under runs/")
 
     ac = sub.add_parser("approved-cleanup",
-                        help="delete ONE leftover the user approved (catalog/approved-cleanups.yaml): GET, one DELETE, GET")
-    ac.add_argument("approval", help="approval id in catalog/approved-cleanups.yaml")
+                        help="delete ONE leftover (GET, one DELETE, GET): an approval of catalog/approved-cleanups.yaml, "
+                             "or --standing for a run-tagged object whose create a run report of the agent records")
+    ac.add_argument("approval", nargs="?", help="approval id in catalog/approved-cleanups.yaml (explicit user approval)")
+    ac.add_argument("--standing", action="store_true",
+                    help="standing approval (user decision 2026-11-27): the entry is built from the run's own report")
+    ac.add_argument("--run-tag", help="with --standing: the run that created the object")
+    ac.add_argument("--object", help="with --standing: the exact object name, as that run's report records it")
     _target_args(ac)
 
 
@@ -236,7 +241,14 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 def _approved_cleanup(args, env) -> int:
     from . import approved, report
 
-    e = approved.entry(args.approval)
+    if args.standing:
+        if args.approval or not (args.run_tag and args.object):
+            raise GuardError("--standing takes --run-tag and --object (the exact name that run's report records), not an approval id.")
+        e = approved.standing_entry(args.run_tag, args.object)
+    else:
+        if not args.approval or args.run_tag or args.object:
+            raise GuardError("Name an approval id of catalog/approved-cleanups.yaml, or use --standing --run-tag <tag> --object <name>.")
+        e = approved.entry(args.approval)
     target = resolve_target(args.realm, suite=e["suite"], namespace=args.namespace,
                             service_account=args.service_account or e["service_account"], cloud=args.cloud, env=env)
     print(target.describe())
@@ -245,8 +257,12 @@ def _approved_cleanup(args, env) -> int:
     http = Http(dry_run=not live)
     client = GenericClient(target, http, TokenProvider(target, http, dry_run=not live, env=env),
                            guard=DataGuard.approved_cleanup(e["run_tag"], [e["object"]]))
+    ev = evidence["ledger"]
     print(f"approval         : {e['id']} ({e['approved_by']})")
-    print(f"object           : {e['object']} (created by run {e['run_tag']}; reported by {evidence})\n")
+    print(f"object           : {e['object']} (created by run {e['run_tag']})")
+    print(f"ledger           : {ev['report']}: step {ev['step']} ({ev['call']}) answered {ev['status']}; its cleanup "
+          f"{ev['cleanup']['call']} answered {ev['cleanup']['status'] or 'nothing'}")
+    print(f"leftover report  : {evidence['leftovers']}\n")
     steps = approved.plan(e, client)
     if not live:
         print("DRY_RUN: nothing was sent. Planned, each sent once and never retried (no DELETE if the read says 404):")
@@ -264,9 +280,10 @@ def _approved_cleanup(args, env) -> int:
     path = report.write(testid, "approved-cleanup", target, live=True, summary_text=text,
                         data={"approval": {k: v for k, v in e.items() if k != "executed"}, "evidence": evidence,
                               "requests": rows, "result": "pass" if ok else "fail", "note": note},
-                        ok=ok, next_step=f"record `executed: {testid}` in catalog/approved-cleanups.yaml ({e['id']}); "
-                                         + ("nothing else" if ok else "report the finding; the object stays until the user decides"))
+                        ok=ok, next_step="nothing else" if ok else
+                        "report the finding; the object stays and gets no further attempt (user decision 2026-11-27)")
     print(f"\nReport: {path}")
+    print(f"Recorded in {approved.record_execution(e, testid, rows, ok, note)}: {e['object']} gets no further attempt.")
     return 0 if ok else 1
 
 

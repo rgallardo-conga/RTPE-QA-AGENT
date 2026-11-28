@@ -1,18 +1,33 @@
-"""Approved cleanups: one leftover object, deleted once, with the user's approval (user decision 2026-11-27).
+"""Approved cleanups: one leftover object, deleted once (user decisions 2026-11-27).
 
 The agent deletes only what it creates in the same run. When a run's own cleanup fails, the object stays (`rtpe-qa
-leftovers` reports it) until the user approves that specific cleanup. The approval is recorded in
-catalog/approved-cleanups.yaml: who approved and when, the exact object, its read and its delete. `rtpe-qa
-approved-cleanup <id>` refuses anything that differs from the entry, then sends GET, exactly one DELETE (never retried)
-and GET again, and writes the approval into the run report. An executed approval is never run again.
+leftovers` reports it, read-only). A later invocation deletes it only through `rtpe-qa approved-cleanup`, with one of
+two approvals:
+
+- explicit: the user approved that specific object (an entry in catalog/approved-cleanups.yaml; `rtpe-qa
+  approved-cleanup <id>`);
+- standing (user decision 2026-11-27): the agent may do it without asking when the object's name carries a run tag and
+  a run report of the agent records its successful create (`rtpe-qa approved-cleanup --standing --run-tag <tag>
+  --object <name>`: the entry is built from that report, never from a list or a search).
+
+Either way the code checks the run-report ledger: a live recipe report runs/<run tag>/recipe-*.json in which a write step
+answered 2xx and registered the cleanup that addresses exactly that object (a recipe registers a cleanup only after the
+step passed), by the same account and tenant; the approved DELETE is that registered cleanup. Then GET, exactly one
+DELETE (never retried) and GET. The execution is recorded in the catalog, and an object gets one attempt only, whatever
+the result.
 """
 
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import httpx
+import yaml
 
 from . import catalog, openapi
 from .generic import GenericClient, PlannedCall, object_params, tenant_wide
@@ -21,25 +36,53 @@ from .target import GuardError, Target
 
 REQUIRED = ("id", "approved_by", "realm", "namespace", "tenant", "environment", "service_account", "suite", "run_tag",
             "object", "read", "delete")
+STANDING = "standing approval (user decision 2026-11-27)"
+HEADER = """\
+# Approved cleanups of leftovers: objects of an agent run whose own cleanup failed. User decisions 2026-11-27: the agent
+# deletes only what it creates in the same run; a leftover is deleted only through `rtpe-qa approved-cleanup`, with the
+# user's explicit approval of that object (an entry below, added by hand) or the standing approval (the agent builds
+# the entry from the run's own report). rtpe_qa.approved checks the run-report ledger either way: the name carries a run
+# tag, a live recipe report of that run records its successful create, and the DELETE is the cleanup that run
+# registered. GET, exactly one DELETE (never retried), GET; the code then records `executed` here. One attempt per
+# object, whatever the result: an executed object is never tried again.
+"""
+
+
+def record_path() -> Path:
+    return catalog.root() / "catalog" / "approved-cleanups.yaml"
+
+
+def load_record(path: Path | None = None) -> dict[str, Any]:
+    """The catalog, read from disk on every call (executions are written while the process runs)."""
+    path = path or record_path()
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None) or {}
+
+
+def dump(data: dict[str, Any]) -> str:
+    ordered = {k: data[k] for k in ("standing", "approvals") if data.get(k) is not None}
+    return HEADER + yaml.safe_dump(ordered, sort_keys=False, default_flow_style=False, width=120, allow_unicode=True)
 
 
 def entries() -> dict[str, dict[str, Any]]:
-    return {e["id"]: e for e in (catalog.load("approved-cleanups") or {}).get("approvals") or []}
+    return {e["id"]: e for e in load_record().get("approvals") or []}
 
 
 def entry(approval_id: str) -> dict[str, Any]:
     found = entries().get(approval_id)
     if found is None:
         raise GuardError(f"No approval {approval_id!r} in catalog/approved-cleanups.yaml. A leftover is deleted only with "
-                         "the user's approval of that specific cleanup (user decision 2026-11-27).")
+                         "the user's approval of that object, or under the standing approval (--standing).")
     return found
 
 
 def validate(e: dict[str, Any]) -> None:
-    """Static checks (no network): one object of one earlier run, addressed exactly, by one single-object delete."""
+    """Static checks (no network): one run-tagged object, addressed exactly, by one single-object delete."""
     missing = [k for k in REQUIRED if not e.get(k)]
     if missing:
         raise GuardError(f"Approval {e.get('id')}: missing {', '.join(missing)}.")
+    by = str(e["approved_by"])
+    if not (by.startswith("user") or by == STANDING):
+        raise GuardError(f"Approval {e['id']}: approved_by must be the user's approval or the {STANDING}.")
     tag, name = e["run_tag"], e["object"]
     if not RUN_TAG_RE.fullmatch(tag) or tag not in name:
         raise ProtectedDataError(f"Approval {e['id']}: {name!r} does not carry the run tag {tag!r} of the run that created it.")
@@ -58,28 +101,109 @@ def validate(e: dict[str, Any]) -> None:
             raise ProtectedDataError(f"Approval {e['id']}: {op.key} is a bulk or tenant-wide operation.")
 
 
-def executed_runs(approval_id: str) -> list[str]:
-    """Live approved-cleanup reports of this approval under runs/ (an approval covers one execution)."""
+# ------------------------------------------------------------------------------------------------ run-report ledger
+
+def _params_from(op: openapi.Operation, path: str) -> dict[str, str] | None:
+    names = op.path_params
+    parts = re.split(r"\{[^}]+\}", op.path)
+    pattern = "".join(re.escape(part) + (f"(?P<g{i}>[^/]+)" if i < len(names) else "") for i, part in enumerate(parts))
+    m = re.fullmatch(pattern, path)
+    return {n: unquote(m.group(f"g{i}")) for i, n in enumerate(names)} if m else None
+
+
+def _api_path(url: str) -> str:
+    path = urlsplit(url).path
+    return path[len("/api"):] if path.startswith("/api/") else path
+
+
+def _find(call: str) -> openapi.Operation | None:
+    service, _, op_id = str(call or "").partition(".")
+    try:
+        return openapi.find(service, op_id)
+    except KeyError:
+        return None
+
+
+def ledger(run_tag: str, obj: str) -> dict[str, Any]:
+    """Evidence that the agent created `obj` in run `run_tag`: a live recipe report runs/<run_tag>/recipe-*.json with a
+    write step that answered 2xx and registered the cleanup (a DELETE) addressing exactly `obj`. Raises otherwise."""
     from .report import runs_dir
 
+    if not RUN_TAG_RE.fullmatch(run_tag or "") or run_tag not in (obj or ""):
+        raise ProtectedDataError(f"{obj!r} does not carry the run tag {run_tag!r}: only objects named with a run's tag are covered.")
+    folder = runs_dir() / run_tag
+    for path in sorted(folder.glob("recipe-*.json")) if folder.is_dir() else []:
+        rep = json.loads(path.read_text(encoding="utf-8"))
+        if not rep.get("live"):
+            continue
+        rows = [r for r in rep.get("data") or [] if isinstance(r, dict)]
+        for row in rows:
+            name = str(row.get("step", ""))
+            op = _find(row.get("call"))
+            if not row.get("cleanup") or not name.startswith("cleanup ") or not row.get("url") or op is None or op.method != "DELETE":
+                continue
+            params = _params_from(op, _api_path(row["url"]))
+            first = object_params(op)
+            if not params or not first or params.get(first[0]) != obj:
+                continue
+            for step in rows:
+                status, creator = step.get("status"), _find(step.get("call"))
+                if (step.get("cleanup") or step.get("step") != name[len("cleanup "):] or creator is None
+                        or openapi.classify(creator) == "read" or not isinstance(status, int) or not 200 <= status < 300):
+                    continue
+                return {"report": f"runs/{run_tag}/{path.name}", "kind": rep.get("kind"), "when_utc": rep.get("when_utc"),
+                        "step": step["step"], "call": creator.key, "status": status,
+                        "cleanup": {"call": op.key, "path": params, "status": row.get("status")},
+                        "who": rep.get("who") or {}, "where": rep.get("where") or {}}
+    raise ProtectedDataError(
+        f"{obj}: no live run report of {run_tag} (runs/{run_tag}/recipe-*.json) records its successful create by the agent "
+        "(a 2xx write step that registered the cleanup of exactly this object). Nothing else is ever covered.")
+
+
+def attempts(obj: str) -> list[str]:
+    """Earlier approved-cleanup attempts on this object: executed catalog entries and live reports under runs/."""
+    from .report import runs_dir
+
+    out = [f"catalog/approved-cleanups.yaml {e['id']}" for e in entries().values() if e.get("object") == obj and e.get("executed")]
     root = runs_dir()
-    out = []
     for path in sorted(root.glob("*/approved-cleanup.json")) if root.is_dir() else []:
         rep = json.loads(path.read_text(encoding="utf-8"))
-        if rep.get("live") and ((rep.get("data") or {}).get("approval") or {}).get("id") == approval_id:
-            out.append(path.parent.name)
+        if rep.get("live") and ((rep.get("data") or {}).get("approval") or {}).get("object") == obj:
+            out.append(f"runs/{path.parent.name}")
     return out
 
 
-def check_target(e: dict[str, Any], target: Target) -> str:
-    """Dynamic checks: not executed yet, the resolved target is the approved one, and the run's leftover check reported
-    the object. Returns the evidence file."""
+def standing_entry(run_tag: str, obj: str) -> dict[str, Any]:
+    """The entry of a standing-approval cleanup, built only from the run's own report (never from a list or a search)."""
+    ev = ledger(run_tag, obj)
+    delete = openapi.find(*ev["cleanup"]["call"].split(".", 1))
+    read = next((o for o in openapi.load_operations()
+                 if o.service == delete.service and o.method == "GET" and o.path == delete.path), None)
+    if read is None:
+        raise GuardError(f"{delete.key}: no GET on the same route to read {obj} before and after the delete.")
+    who, where = ev["who"], ev["where"]
+    return {
+        "id": f"standing-{obj}",
+        "approved_by": STANDING,
+        "reason": f"the cleanup of run {run_tag} ({ev['kind']}) failed; {ev['report']} records the create "
+                  f"(step {ev['step']}, {ev['call']}, {ev['status']})",
+        "realm": where.get("realm"), "namespace": where.get("namespace"), "tenant": who.get("tenant"),
+        "environment": who.get("environment"), "service_account": who.get("service_account"), "suite": where.get("suite"),
+        "run_tag": run_tag, "object": obj,
+        "read": {"call": read.key, "path": dict(ev["cleanup"]["path"])},
+        "delete": {"call": delete.key, "path": dict(ev["cleanup"]["path"])},
+    }
+
+
+def check_target(e: dict[str, Any], target: Target) -> dict[str, Any]:
+    """Dynamic checks: the object's first attempt, the approved target, the run-report ledger (the DELETE is the cleanup
+    the run registered, by the same account and tenant) and the run's live leftover report. Returns the evidence."""
     from .report import runs_dir
 
     validate(e)
-    done = executed_runs(e["id"])
-    if e.get("executed") or done:
-        raise GuardError(f"Approval {e['id']} was already executed ({e.get('executed') or done}): it covers one execution.")
+    done = attempts(e["object"])
+    if done:
+        raise GuardError(f"{e['object']} already had its one cleanup attempt ({', '.join(done)}): it is never tried again.")
     if target.tier != "safe":
         raise GuardError("Approved cleanups run only in safe realms.")
     sa = target.service_account
@@ -88,6 +212,15 @@ def check_target(e: dict[str, Any], target: Target) -> str:
     diff = [f"{k}: approved {e[k]}, resolved {v}" for k, v in actual.items() if str(e[k]) != str(v)]
     if diff:
         raise GuardError(f"The target differs from approval {e['id']}: " + "; ".join(diff))
+    ev = ledger(e["run_tag"], e["object"])
+    want = {"call": e["delete"]["call"], "path": {k: str(v) for k, v in (e["delete"].get("path") or {}).items()}}
+    if want != {"call": ev["cleanup"]["call"], "path": ev["cleanup"]["path"]}:
+        raise ProtectedDataError(f"Approval {e['id']}: the DELETE must be the cleanup run {e['run_tag']} registered for "
+                                 f"{e['object']}: {ev['cleanup']['call']} {ev['cleanup']['path']} ({ev['report']}).")
+    who = ev["who"]
+    if (who.get("service_account"), who.get("tenant"), who.get("environment")) != (e["service_account"], e["tenant"], e["environment"]):
+        raise GuardError(f"Approval {e['id']}: {e['object']} was created by {who.get('service_account')} in tenant "
+                         f"{who.get('tenant')}, environment {who.get('environment')} ({ev['report']}).")
     path = runs_dir() / e["run_tag"] / "leftovers.json"
     if not path.is_file():
         raise GuardError(f"No leftover report {path}: run `rtpe-qa leftovers --run-tag {e['run_tag']} --live` first.")
@@ -95,8 +228,10 @@ def check_target(e: dict[str, Any], target: Target) -> str:
     found = {n for c in rep.get("data") or [] for n in c.get("found") or []}
     if not rep.get("live") or e["object"] not in found:
         raise GuardError(f"{e['object']} is not in the live leftover report of {e['run_tag']} ({path}).")
-    return str(path)
+    return {"ledger": ev, "leftovers": f"runs/{e['run_tag']}/leftovers.json"}
 
+
+# ------------------------------------------------------------------------------------------------ execution
 
 def plan(e: dict[str, Any], client: GenericClient) -> list[tuple[str, PlannedCall]]:
     """The client's guard must be DataGuard.approved_cleanup(run_tag, [object]): it owns that name only."""
@@ -132,6 +267,31 @@ def run(e: dict[str, Any], client: GenericClient, steps: list[tuple[str, Planned
     return ok, [before, deleted, after], note
 
 
+def record_execution(e: dict[str, Any], testid: str, rows: list[dict], ok: bool, note: str,
+                     path: Path | None = None) -> Path:
+    """Write `executed` into the entry (standing entries are added): the object gets no further attempt."""
+    path = path or record_path()
+    data = load_record(path)
+    approvals = data.setdefault("approvals", [])
+    requests = []
+    for r in rows:
+        status = r["status"] if r["status"] is not None else r["body"]
+        line = f"{r['step']}: {status}" + (f" after {r['elapsed_ms']} ms" if r["method"] == "DELETE" and r.get("elapsed_ms") else "")
+        if r["status"] not in (200, 204, 404):
+            line += f" | {str(r['body'])[:160]}"
+        requests.append(line)
+    executed = {"testid": testid, "when_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "requests": requests, "result": f"{'pass' if ok else 'fail'}: {note}"}
+    for existing in approvals:
+        if existing.get("id") == e["id"]:
+            existing["executed"] = executed
+            break
+    else:
+        approvals.append({**{k: v for k, v in e.items() if k != "executed"}, "executed": executed})
+    path.write_text(dump(data), encoding="utf-8", newline="\n")
+    return path
+
+
 def summarize(e: dict[str, Any], rows: list[dict], ok: bool, note: str) -> str:
     lines = [f"Approved cleanup {e['id']}: {e['object']} (run {e['run_tag']})", f"approved by: {e['approved_by']}", ""]
     for r in rows:
@@ -139,5 +299,5 @@ def summarize(e: dict[str, Any], rows: list[dict], ok: bool, note: str) -> str:
                      f"{r['method']} {r['url']}")
         if r["status"] not in (200, 204, 404):
             lines.append(f"                 {r['body'][:200]}")
-    lines.append(f"\nResult: {'pass' if ok else 'fail'}: {note}. Not retried; the approval is used.")
+    lines.append(f"\nResult: {'pass' if ok else 'fail'}: {note}. Not retried; {e['object']} gets no further attempt.")
     return "\n".join(lines)
