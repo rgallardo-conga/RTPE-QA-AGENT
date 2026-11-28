@@ -103,6 +103,9 @@ def validate(e: dict[str, Any]) -> None:
         params = object_params(op)
         if not params or str((e[step].get("path") or {}).get(params[0])) != name:
             raise ProtectedDataError(f"Approval {e['id']}: {op.key} must address {name!r} itself ({params[0] if params else 'no object'}).")
+        if len(params) != 1 or not op.path.rstrip("/").endswith("{" + params[0] + "}"):
+            raise ProtectedDataError(f"Approval {e['id']}: {op.key} ({op.path}) is not the route of {name!r} itself "
+                                     "(a sub-resource or a child).")
         if kind == "delete" and (openapi.is_forbidden(op) or tenant_wide(op)):
             raise ProtectedDataError(f"Approval {e['id']}: {op.key} is a bulk or tenant-wide operation.")
 
@@ -152,7 +155,8 @@ def ledger(run_tag: str, obj: str) -> dict[str, Any]:
                 continue
             params = _params_from(op, _api_path(row["url"]))
             first = object_params(op)
-            if not params or not first or params.get(first[-1]) != obj:  # the object a DELETE deletes is its last one
+            if (not params or not first or params.get(first[-1]) != obj
+                    or not op.path.rstrip("/").endswith("{" + first[-1] + "}")):  # it deletes the object its route ends with
                 continue
             own = next((r for r in own_routes() if r["cleanup"] == op.key and r["param"] == first[-1]), None)
             if own is not None:

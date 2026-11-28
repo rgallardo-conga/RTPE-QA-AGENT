@@ -534,6 +534,10 @@ def test_standing_approval_deletes_an_orphaned_hierarchy_through_its_declared_ow
              "url": "https://dimension-pps.staging.proscloud.com/api/dimensions"},
             {"step": "create_hierarchy", "call": "dimension.createHierarchy_1", "status": 201, "ok": True, "cleanup": False,
              "url": f"{base}/{TAG}_D/hierarchies"},
+            {"step": "upsertDimensionIndexV2_1", "call": "dimension.upsertDimensionIndexV2_1", "status": 200, "ok": True,
+             "cleanup": False, "url": f"{base}/{TAG}_D/index"},
+            {"step": "cleanup upsertDimensionIndexV2_1", "call": "dimension.deleteDimensionIndex_1", "status": 204, "ok": True,
+             "cleanup": True, "url": f"{base}/{TAG}_D/index"},  # a sub-resource of D: never D's delete (qa2 dry run 2026-11-28)
             {"step": "cleanup create_hierarchy", "call": "dimension.deleteHierarchyByName", "status": 404, "ok": True,
              "cleanup": True, "url": f"{base}/{TAG}_D/hierarchies/name/{TAG}_H"},
             {"step": "cleanup create_dimension", "call": "dimension.deleteDimension_1", "status": 204, "ok": True,
@@ -556,3 +560,7 @@ def test_standing_approval_deletes_an_orphaned_hierarchy_through_its_declared_ow
     with pytest.raises(ProtectedDataError):
         approved.check_target({**e, "delete": {"call": "dimension.deleteHierarchyByName",
                                                "path": {"dimName": f"{TAG}_D", "hierarchyName": f"{TAG}_H"}}}, target)
+    index = {"call": "dimension.deleteDimensionIndex_1", "path": {"dimName": f"{TAG}_D"}}
+    with pytest.raises(ProtectedDataError, match="not the route"):  # a sub-resource delete is never an object's delete
+        approved.validate({**e, "object": f"{TAG}_D", "read": {"call": "dimension.getDimensionIndex_1", "path": index["path"]},
+                           "delete": index})
