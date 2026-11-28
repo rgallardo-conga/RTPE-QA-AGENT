@@ -1553,7 +1553,7 @@
    "eligible": 304,
    "any": 304,
    "any_blocked_only": 0,
-   "verified_any": 278,
+   "verified_any": 301,
    "columns": {
     "smoke": {
      "covered": 9,
@@ -1563,17 +1563,17 @@
     "functional": {
      "covered": 304,
      "blocked_only": 0,
-     "verified": 2
+     "verified": 243
     },
     "contract": {
      "covered": 304,
      "blocked_only": 0,
-     "verified": 54
+     "verified": 252
     },
     "e2e": {
      "covered": 304,
      "blocked_only": 0,
-     "verified": 5
+     "verified": 243
     },
     "load": {
      "covered": 9,
@@ -1618,17 +1618,17 @@
     "functional": {
      "covered": 41,
      "blocked_only": 0,
-     "verified": 3
+     "verified": 33
     },
     "contract": {
      "covered": 42,
      "blocked_only": 0,
-     "verified": 16
+     "verified": 35
     },
     "e2e": {
      "covered": 41,
      "blocked_only": 0,
-     "verified": 4
+     "verified": 33
     },
     "load": {
      "covered": 5,
@@ -1673,17 +1673,17 @@
     "functional": {
      "covered": 39,
      "blocked_only": 0,
-     "verified": 2
+     "verified": 35
     },
     "contract": {
      "covered": 39,
      "blocked_only": 0,
-     "verified": 9
+     "verified": 36
     },
     "e2e": {
      "covered": 38,
      "blocked_only": 0,
-     "verified": 4
+     "verified": 35
     },
     "load": {
      "covered": 5,
@@ -1728,17 +1728,17 @@
     "functional": {
      "covered": 20,
      "blocked_only": 0,
-     "verified": 2
+     "verified": 14
     },
     "contract": {
      "covered": 24,
      "blocked_only": 0,
-     "verified": 17
+     "verified": 21
     },
     "e2e": {
      "covered": 18,
      "blocked_only": 0,
-     "verified": 0
+     "verified": 14
     },
     "load": {
      "covered": 0,
@@ -1783,17 +1783,17 @@
     "functional": {
      "covered": 22,
      "blocked_only": 0,
-     "verified": 1
+     "verified": 14
     },
     "contract": {
      "covered": 22,
      "blocked_only": 0,
-     "verified": 10
+     "verified": 17
     },
     "e2e": {
      "covered": 22,
      "blocked_only": 1,
-     "verified": 0
+     "verified": 14
     },
     "load": {
      "covered": 0,
@@ -1984,6 +1984,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-conversion-units": "fail",
     "security-operations": "pass"
    }
   },
@@ -2445,6 +2446,7 @@
     ]
    },
    "live": {
+    "approved-cleanup": "fail",
     "recipe:e2e-mini": "fail",
     "security-operations": "pass"
    }
@@ -3115,6 +3117,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -3200,6 +3203,15 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-dimension-attributes": "pass",
+    "recipe:lifecycle-dimension-datasets": "pass",
+    "recipe:lifecycle-dimension-nodes": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -3257,6 +3269,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -3287,6 +3300,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -3317,6 +3331,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -3359,6 +3374,10 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
+    "recipe:lifecycle-dimension-datasets": "pass",
+    "recipe:lifecycle-dimension-nodes": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -3389,6 +3408,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -3419,6 +3439,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -3449,6 +3470,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -3479,6 +3501,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -3508,6 +3531,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -3537,6 +3561,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -3566,6 +3591,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -3595,6 +3621,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -3655,6 +3682,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -3696,6 +3724,10 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
+    "recipe:lifecycle-dimension-datasets": "pass",
+    "recipe:lifecycle-dimension-nodes": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -3725,6 +3757,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -3755,6 +3788,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -3785,6 +3819,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -3814,6 +3849,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -3844,6 +3880,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -3874,6 +3911,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -3903,6 +3941,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -3932,6 +3971,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -3961,6 +4001,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -3990,6 +4031,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -4019,6 +4061,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4077,6 +4120,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4106,6 +4150,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -4135,6 +4180,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4164,6 +4210,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4194,6 +4241,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -4224,6 +4272,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4253,6 +4302,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4283,6 +4333,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -4313,6 +4364,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4342,6 +4394,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -4371,6 +4424,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4400,6 +4454,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4429,6 +4484,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -4458,6 +4514,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4516,6 +4573,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4545,6 +4603,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -4574,6 +4633,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4633,6 +4693,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -4663,6 +4724,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -4693,6 +4755,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -4723,6 +4786,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -4752,6 +4816,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -4781,6 +4846,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -4810,6 +4876,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "fail",
     "security-operations": "pass"
    }
   },
@@ -4839,6 +4906,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -4899,6 +4967,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4928,6 +4997,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4957,6 +5027,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -4987,6 +5058,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -5017,6 +5089,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5046,6 +5119,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5076,6 +5150,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -5106,6 +5181,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5135,6 +5211,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -5164,6 +5241,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5193,6 +5271,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5222,6 +5301,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -5251,6 +5331,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5309,6 +5390,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5338,6 +5420,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -5367,6 +5450,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5396,6 +5480,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5426,6 +5511,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -5456,6 +5542,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5485,6 +5572,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5515,6 +5603,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -5545,6 +5634,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5574,6 +5664,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -5603,6 +5694,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5632,6 +5724,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5661,6 +5754,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -5690,6 +5784,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5748,6 +5843,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5777,6 +5873,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -5806,6 +5903,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -5865,6 +5963,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -5896,6 +5995,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -5926,6 +6026,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -5955,6 +6056,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -6073,6 +6175,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -6102,6 +6205,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "fail",
     "security-operations": "pass"
    }
   },
@@ -6131,6 +6235,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -6161,6 +6266,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -6191,6 +6297,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6220,6 +6327,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6249,6 +6357,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6278,6 +6387,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6307,6 +6417,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "fail",
     "security-operations": "pass"
    }
   },
@@ -6336,6 +6447,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6365,6 +6477,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6394,6 +6507,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6423,6 +6537,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6452,6 +6567,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "fail",
     "security-operations": "pass"
    }
   },
@@ -6481,6 +6597,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6541,6 +6658,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6570,6 +6688,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6599,6 +6718,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6629,6 +6749,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -6659,6 +6780,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6688,6 +6810,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6718,6 +6841,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -6748,6 +6872,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6777,6 +6902,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -6806,6 +6932,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6835,6 +6962,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6864,6 +6992,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -6893,6 +7022,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6951,6 +7081,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -6980,6 +7111,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -7009,6 +7141,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7038,6 +7171,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7068,6 +7202,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -7098,6 +7233,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7127,6 +7263,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7157,6 +7294,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -7187,6 +7325,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7216,6 +7355,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -7245,6 +7385,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7274,6 +7415,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7303,6 +7445,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -7332,6 +7475,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7390,6 +7534,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7419,6 +7564,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -7448,6 +7594,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -7510,6 +7657,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -7644,6 +7792,7 @@
    },
    "live": {
     "recipe:dataset1-functional": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
     "recipe:negative-reads": "pass",
     "security": "pass",
     "security-operations": "pass",
@@ -7727,6 +7876,15 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-dimension-attributes": "pass",
+    "recipe:lifecycle-dimension-datasets": "pass",
+    "recipe:lifecycle-dimension-nodes": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -7760,6 +7918,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -7838,6 +7997,15 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-dimension-attributes": "pass",
+    "recipe:lifecycle-dimension-datasets": "pass",
+    "recipe:lifecycle-dimension-nodes": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -7868,6 +8036,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -7898,6 +8067,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -7928,6 +8098,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -7958,6 +8129,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -7987,6 +8159,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -8016,6 +8189,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -8045,6 +8219,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "fail",
     "security-operations": "pass"
    }
   },
@@ -8074,6 +8249,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -8134,6 +8310,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8163,6 +8340,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8192,6 +8370,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8222,6 +8401,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -8252,6 +8432,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8281,6 +8462,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8311,6 +8493,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -8341,6 +8524,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8370,6 +8554,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -8399,6 +8584,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8428,6 +8614,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8457,6 +8644,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -8486,6 +8674,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8544,6 +8733,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8573,6 +8763,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -8602,6 +8793,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8631,6 +8823,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8661,6 +8854,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -8691,6 +8885,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8720,6 +8915,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8750,6 +8946,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -8780,6 +8977,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8809,6 +9007,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -8838,6 +9037,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8867,6 +9067,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8896,6 +9097,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -8925,6 +9127,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -8983,6 +9186,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9012,6 +9216,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -9041,6 +9246,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9100,6 +9306,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -9130,6 +9337,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -9160,6 +9368,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -9190,6 +9399,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -9219,6 +9429,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass"
    }
   },
@@ -9248,6 +9459,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -9277,6 +9489,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "fail",
     "security-operations": "pass"
    }
   },
@@ -9306,6 +9519,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -9368,6 +9582,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9450,6 +9665,15 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-dimension-attributes": "pass",
+    "recipe:lifecycle-dimension-datasets": "pass",
+    "recipe:lifecycle-dimension-nodes": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -9479,6 +9703,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9509,6 +9734,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -9539,6 +9765,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9568,6 +9795,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9598,6 +9826,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -9628,6 +9857,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9657,6 +9887,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -9686,6 +9917,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9715,6 +9947,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9744,6 +9977,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -9773,6 +10007,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9831,6 +10066,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9860,6 +10096,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -9889,6 +10126,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9918,6 +10156,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -9990,6 +10229,15 @@
    "live": {
     "recipe:dataset1-functional": "pass",
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-dimension-attributes": "pass",
+    "recipe:lifecycle-dimension-datasets": "pass",
+    "recipe:lifecycle-dimension-nodes": "pass",
+    "recipe:lifecycle-dimension-structure": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -10021,6 +10269,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10050,6 +10299,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10080,6 +10330,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -10110,6 +10361,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10139,6 +10391,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -10168,6 +10421,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10197,6 +10451,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10226,6 +10481,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -10255,6 +10511,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10313,6 +10570,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10342,6 +10600,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -10371,6 +10630,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10445,6 +10705,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -10476,6 +10737,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -10522,6 +10784,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -10568,6 +10831,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -10597,6 +10861,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -10721,6 +10986,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -10750,6 +11016,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "fail",
     "security-operations": "pass"
    }
   },
@@ -10782,6 +11049,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -10812,6 +11080,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -10842,6 +11111,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10871,6 +11141,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10900,6 +11171,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10929,6 +11201,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -10958,6 +11231,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "fail",
     "security-operations": "pass"
    }
   },
@@ -10987,6 +11261,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11016,6 +11291,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11045,6 +11321,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11074,6 +11351,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11103,6 +11381,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "fail",
     "security-operations": "pass"
    }
   },
@@ -11132,6 +11411,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11192,6 +11472,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11221,6 +11502,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11250,6 +11532,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11280,6 +11563,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -11310,6 +11594,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11339,6 +11624,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11369,6 +11655,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -11399,6 +11686,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11428,6 +11716,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -11457,6 +11746,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11486,6 +11776,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11515,6 +11806,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -11544,6 +11836,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11602,6 +11895,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11631,6 +11925,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -11660,6 +11955,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11689,6 +11985,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11719,6 +12016,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -11749,6 +12047,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11778,6 +12077,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11808,6 +12108,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -11838,6 +12139,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11867,6 +12169,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "warn"
    }
   },
@@ -11896,6 +12199,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11925,6 +12229,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11954,6 +12259,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -11983,6 +12289,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-attributes": "pass",
     "security-operations": "pass"
    }
   },
@@ -12041,6 +12348,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -12070,6 +12378,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "fail",
     "security-operations": "pass"
    }
   },
@@ -12100,6 +12409,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass"
    }
   },
@@ -12162,6 +12472,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12279,6 +12590,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass"
    }
   },
@@ -12377,6 +12689,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12527,6 +12840,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12595,6 +12909,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12646,6 +12961,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12798,6 +13114,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12837,6 +13154,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12876,6 +13194,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -12906,6 +13225,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -12938,6 +13258,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -12970,6 +13291,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13008,6 +13330,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -13047,6 +13370,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -13086,6 +13410,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -13150,6 +13475,8 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -13180,6 +13507,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -13210,6 +13538,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13239,6 +13568,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13297,6 +13627,7 @@
    },
    "live": {
     "recipe:dataset1-functional": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "recipe:negative-reads": "pass",
     "security": "pass",
     "security-operations": "pass",
@@ -13329,6 +13660,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13390,6 +13722,8 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -13420,6 +13754,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13450,6 +13785,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13480,6 +13816,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -13513,6 +13850,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -13543,6 +13881,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13603,6 +13942,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13632,6 +13972,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13661,6 +14002,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13753,6 +14095,7 @@
     "eval-smoke": "pass",
     "recipe:dataset1-functional": "pass",
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "recipe:negative-reads": "pass",
     "security-operations": "pass"
    }
@@ -13822,6 +14165,7 @@
    "live": {
     "recipe:dataset1-functional": "pass",
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13851,6 +14195,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13880,6 +14225,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -13909,6 +14255,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass"
    }
   },
@@ -14064,6 +14411,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-links": "pass",
     "security-operations": "pass"
    }
   },
@@ -14093,6 +14441,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-links": "pass",
     "security-operations": "pass"
    }
   },
@@ -14122,6 +14471,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-links": "pass",
     "security-operations": "pass"
    }
   },
@@ -14151,6 +14501,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-links": "pass",
     "security-operations": "pass"
    }
   },
@@ -14180,6 +14531,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-links": "pass",
     "security-operations": "pass"
    }
   },
@@ -14211,6 +14563,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-links": "pass",
     "security-operations": "pass"
    }
   },
@@ -14240,6 +14593,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-links": "pass",
     "security-operations": "pass"
    }
   },
@@ -14338,6 +14692,11 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -14371,6 +14730,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -14401,6 +14761,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass"
    }
   },
@@ -14430,6 +14791,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass"
    }
   },
@@ -14459,6 +14821,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass"
    }
   },
@@ -14489,6 +14852,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -14520,6 +14884,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass"
    }
   },
@@ -14550,6 +14915,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -14597,6 +14963,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -14643,6 +15010,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -14707,6 +15075,11 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -14736,6 +15109,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -14783,6 +15157,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -14813,6 +15188,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -14842,6 +15218,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -14896,6 +15273,7 @@
    },
    "live": {
     "recipe:dataset1-functional": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
     "recipe:negative-reads": "pass",
     "security": "pass",
     "security-operations": "pass",
@@ -14928,6 +15306,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass"
    }
   },
@@ -14988,6 +15367,11 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "fail",
     "security-operations": "pass"
    }
   },
@@ -15017,6 +15401,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass"
    }
   },
@@ -15047,6 +15432,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15078,6 +15464,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15125,6 +15512,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -15171,6 +15559,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -15200,6 +15589,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -15229,6 +15619,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -15313,6 +15704,11 @@
    "live": {
     "recipe:dataset1-functional": "pass",
     "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-evaluation-methods": "pass",
+    "recipe:lifecycle-lookup-links": "pass",
+    "recipe:lifecycle-lookup-records": "pass",
+    "recipe:lifecycle-lookup-tables": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15343,6 +15739,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -15372,6 +15769,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass"
    }
   },
@@ -15641,6 +16039,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15673,6 +16072,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15705,6 +16105,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15741,6 +16142,7 @@
    },
    "live": {
     "recipe:dataset1-functional": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15773,6 +16175,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15807,6 +16210,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15847,6 +16251,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15916,6 +16321,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -15949,6 +16355,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -15981,6 +16388,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -16014,6 +16422,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -16051,6 +16460,7 @@
    },
    "live": {
     "recipe:dataset1-functional": "pass",
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "recipe:negative-reads": "pass",
     "security-operations": "pass",
     "sweep": "pass"
@@ -16120,6 +16530,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -16152,6 +16563,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass"
    }
   },
@@ -16269,6 +16681,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -16917,6 +17330,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -16980,6 +17394,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -17080,6 +17495,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass"
    }
   },
@@ -17110,6 +17526,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "fail",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -17150,6 +17567,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-uom-units": "pass",
     "security": "pass",
     "security-operations": "pass",
     "sweep": "pass"
@@ -17185,6 +17603,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass"
    }
   },
@@ -17218,6 +17637,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "recipe:negative-reads": "pass",
     "security-operations": "pass"
    }
@@ -17248,6 +17668,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass"
    }
   },
@@ -17281,6 +17702,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass"
    }
   },
@@ -17319,6 +17741,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -17353,6 +17776,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass"
    }
   },
@@ -17382,6 +17806,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "fail",
     "security-operations": "pass"
    }
   },
@@ -17412,6 +17837,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "fail",
     "security-operations": "pass"
    }
   },
@@ -17441,6 +17867,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass"
    }
   },
@@ -17502,6 +17929,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -17533,6 +17961,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -17614,6 +18043,78 @@
   "QA202611272330IHIB": {
    "kind": "health",
    "when_utc": "2026-11-27T23:30:29+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280235QARX": {
+   "kind": "approved-cleanup",
+   "when_utc": "2026-11-28T02:35:38+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280254PHHS": {
+   "kind": "recipe-lifecycle-dimension-structure",
+   "when_utc": "2026-11-28T02:55:05+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280302LRDT": {
+   "kind": "recipe-lifecycle-dimension-nodes",
+   "when_utc": "2026-11-28T03:03:27+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA2026112803046W5J": {
+   "kind": "recipe-lifecycle-dimension-attributes",
+   "when_utc": "2026-11-28T03:04:58+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA2026112803068F1N": {
+   "kind": "recipe-lifecycle-dimension-datasets",
+   "when_utc": "2026-11-28T03:06:44+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280309B54Y": {
+   "kind": "recipe-lifecycle-lookup-tables",
+   "when_utc": "2026-11-28T03:09:18+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280319ZRRZ": {
+   "kind": "recipe-lifecycle-lookup-records",
+   "when_utc": "2026-11-28T03:19:52+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA2026112803205IAL": {
+   "kind": "recipe-lifecycle-lookup-links",
+   "when_utc": "2026-11-28T03:21:08+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280322VAHH": {
+   "kind": "recipe-lifecycle-uom-units",
+   "when_utc": "2026-11-28T03:22:42+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280334IF9A": {
+   "kind": "recipe-lifecycle-evaluation-methods",
+   "when_utc": "2026-11-28T03:35:22+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280336MFPY": {
+   "kind": "recipe-lifecycle-conversion-units",
+   "when_utc": "2026-11-28T03:36:57+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611280338RVQX": {
+   "kind": "recipe-lifecycle-prontoui-gateway",
+   "when_utc": "2026-11-28T03:38:24+00:00",
    "realm": "staging",
    "account": "control-developers"
   }
