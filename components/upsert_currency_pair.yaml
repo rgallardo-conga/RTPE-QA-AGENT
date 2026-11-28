@@ -11,5 +11,6 @@ destructive: false
 prod_safe: false
 cleanup: delete_currency
 executor:
+  tool: upsert_currency_pair
   k6_modern: smoke
   playwright: tests/api/e2e/load-currency-conversions.spec.ts

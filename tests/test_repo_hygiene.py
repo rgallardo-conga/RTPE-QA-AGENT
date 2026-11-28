@@ -36,7 +36,9 @@ def test_no_key_material_in_repo():
     leaks = []
     for path in ROOT.rglob("*"):
         if path.is_file() and path.suffix in {".py", ".yaml", ".md", ".toml", ".json", ".txt", ".pem", ".key"}:
-            if {".venv", "__pycache__", ".pytest-tmp", ".pytest_cache"} & set(path.parts):
+            # package caches inside the repo (rule 8: uv and Playwright write their caches under .tmp/) hold third-party
+            # sources, like .venv
+            if {".venv", "__pycache__", ".pytest-tmp", ".pytest_cache", "uv-cache", "ms-playwright"} & set(path.parts):
                 continue
             if marker in path.read_text(encoding="utf-8", errors="ignore"):
                 leaks.append(str(path.relative_to(ROOT)))

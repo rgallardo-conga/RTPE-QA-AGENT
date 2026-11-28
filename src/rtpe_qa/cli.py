@@ -111,9 +111,10 @@ def build_parser() -> argparse.ArgumentParser:
     cov.add_argument("--uncovered", action="store_true", help="list the operations that nothing covers")
     cov.add_argument("--scan", action="append", help="folder with k6/Playwright sources to grep for routes (repeatable, heuristic)")
 
-    from . import cli_more
+    from . import cli_more, cli_tools
 
     cli_more.add_parsers(sub)
+    cli_tools.add_parsers(sub)
     return parser
 
 
@@ -375,8 +376,10 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             return _cmd_call(args, env)
         if args.cmd == "coverage":
             return _cmd_coverage(args)
-        from . import cli_more
+        from . import cli_more, cli_tools
 
+        if args.cmd in cli_tools.COMMANDS:
+            return cli_tools.run(args, env)
         if args.cmd in cli_more.COMMANDS:
             return cli_more.run(args, env)
     except NeedsChoice as exc:

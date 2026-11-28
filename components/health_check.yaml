@@ -11,6 +11,7 @@ destructive: false
 prod_safe: true
 cleanup: null
 executor:
+  tool: health_check
   agent: health
   python: rtpe_qa.components.health_check
   k6_modern: health

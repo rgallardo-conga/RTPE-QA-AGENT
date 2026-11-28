@@ -21,7 +21,7 @@ from . import catalog, openapi
 SERVICES = ("conversion", "dimension", "evaluation", "lookup", "prontoui", "uom", "all")
 REQUIRED = ("name", "service", "description", "operations", "inputs", "outputs", "requires", "produces",
             "destructive", "prod_safe", "cleanup", "executor")
-EXECUTOR_KINDS = ("agent", "python", "recipe", "load", "call", "k6_modern", "k6_legacy", "playwright")
+EXECUTOR_KINDS = ("agent", "python", "recipe", "load", "call", "k6_modern", "k6_legacy", "playwright", "tool")
 AGENT_COMMANDS = ("health", "eval-smoke", "probe-lookup", "sweep", "security")
 
 
@@ -143,6 +143,12 @@ def executor_operations(kind: str, ref: str) -> set[str] | None:
         if ref not in specs:
             raise KeyError(f"Playwright spec {ref!r} is not in catalog/suite-routes.yaml")
         return set(specs[ref].get("ops") or ())
+    if kind == "tool":
+        from .tools import registry
+
+        if ref not in registry.tools():
+            raise KeyError(f"no tool {ref!r} in rtpe_qa.tools")
+        return set(registry.tools()[ref].operations)
     raise KeyError(f"unknown executor kind {kind!r} (known: {', '.join(EXECUTOR_KINDS)})")
 
 
@@ -163,6 +169,8 @@ def executor_assets(comp: Component) -> list[str]:
                 ids.append(f"legacy:{ref}")
             elif kind == "playwright":
                 ids.append(_playwright_group(ref))
+            elif kind == "tool":
+                ids.append(f"tool:{ref}")
     return [i for i in dict.fromkeys(ids) if i]
 
 

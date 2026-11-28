@@ -38,3 +38,14 @@ tenant_wide_paths: ['^/configure/unit/product-dimension$', '^/configure/(iterati
 
 # Path parameters that do not name an object (they select a representation or a variant).
 non_object_path_params: [columnSpec, method-reference-type, values, version]
+
+# User decision 2026-11-28 (D2): these tenant-wide operations may be sent ONLY by a test session of an EC account
+# (rtpe-ec, rtpe-ec2, rtpe-ec3) in qa2 (rtpe_qa.tools.session.SessionClient), with a snapshot of the setting first and
+# its restore registered as the session's cleanup. Everywhere else (recipes, probes, sweeps, the other accounts) they
+# stay excluded by rule. Value = the setting it changes (a cache invalidation has nothing to restore: it is rebuilt).
+ec_tenant_wide:
+  conversion.putProductDim: product-dimension
+  conversion.deleteProductDim: product-dimension
+  conversion.deleteVersion: cache       # DELETE /configure/cache (conversion)
+  dimension.clearCache: cache           # DELETE /dimensions/cache
+  uom.deleteVersion: cache              # DELETE /configure/cache (uom)

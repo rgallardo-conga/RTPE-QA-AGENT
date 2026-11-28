@@ -11,5 +11,6 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
+  tool: delete_lookup_table
   recipe: lifecycle-lookup-tables#create_table.cleanup
   playwright: tests/api/e2e/delete-lookups.spec.ts

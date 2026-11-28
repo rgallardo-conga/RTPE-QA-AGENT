@@ -1303,6 +1303,377 @@
    "account_gap": null,
    "source": "RTPE-API-Test-Suite/tests/api/e2e/verify-*.spec.ts"
   },
+  "tool:add_nodes": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:create_dimension": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 4,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:create_hierarchy": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:create_lookup_table": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 3,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (lookup)"
+  },
+  "tool:create_pricing_method": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (evaluation)"
+  },
+  "tool:delete_conversion": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:delete_currency": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:delete_dimension": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:delete_hierarchy": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:delete_lookup_table": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (lookup)"
+  },
+  "tool:delete_pricing_method": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (evaluation)"
+  },
+  "tool:evaluate_price_items": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "e2e",
+    "smoke"
+   ],
+   "operations": 2,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (evaluation)"
+  },
+  "tool:fetch_conversions": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 2,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:health_check": {
+   "kind": "tool",
+   "types": [
+    "smoke"
+   ],
+   "operations": 22,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (all)"
+  },
+  "tool:load_lookup_records": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (lookup)"
+  },
+  "tool:read_currency": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:read_dimension": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 2,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:read_pricing_method": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 2,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (evaluation)"
+  },
+  "tool:retrieve_lookup_records": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (lookup)"
+  },
+  "tool:search_nodes": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:upsert_currency": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 3,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:upsert_currency_pair": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:whoami": {
+   "kind": "tool",
+   "types": [
+    "smoke"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
   "recipe:e2e-mini": {
    "kind": "recipe",
    "types": [
@@ -1977,13 +2348,13 @@
    "verified_any": 28,
    "columns": {
     "smoke": {
-     "covered": 10,
+     "covered": 11,
      "blocked_only": 0,
      "verified": 5
     },
     "functional": {
-     "covered": 17,
-     "blocked_only": 11,
+     "covered": 23,
+     "blocked_only": 5,
      "verified": 16
     },
     "contract": {
@@ -1992,8 +2363,8 @@
      "verified": 19
     },
     "e2e": {
-     "covered": 20,
-     "blocked_only": 8,
+     "covered": 23,
+     "blocked_only": 5,
      "verified": 16
     },
     "load": {
@@ -2032,7 +2403,7 @@
    "verified_any": 301,
    "columns": {
     "smoke": {
-     "covered": 9,
+     "covered": 11,
      "blocked_only": 0,
      "verified": 1
     },
@@ -2087,7 +2458,7 @@
    "verified_any": 42,
    "columns": {
     "smoke": {
-     "covered": 11,
+     "covered": 12,
      "blocked_only": 0,
      "verified": 8
     },
@@ -2252,7 +2623,7 @@
    "verified_any": 25,
    "columns": {
     "smoke": {
-     "covered": 4,
+     "covered": 5,
      "blocked_only": 0,
      "verified": 4
     },
@@ -2436,7 +2807,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-conversion-units"
@@ -2521,7 +2893,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-conversion-currencies"
@@ -2642,10 +3015,14 @@
    ],
    "cells": {
     "smoke": [
-     "k6:smoke"
+     "k6:smoke",
+     "tool:fetch_conversions"
     ],
     "functional": [
      "pw:verify",
+     "tool:delete_conversion",
+     "tool:fetch_conversions",
+     "tool:upsert_currency_pair",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
@@ -2654,6 +3031,9 @@
     "e2e": [
      "k6:smoke",
      "legacy:RTPE-E2E/currency-conversions.js",
+     "tool:delete_conversion",
+     "tool:fetch_conversions",
+     "tool:upsert_currency_pair",
      "recipe:lifecycle-conversion-currencies"
     ],
     "load": [
@@ -2695,12 +3075,14 @@
    "components": [],
    "cells": {
     "functional": [
+     "tool:delete_conversion",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
+     "tool:delete_conversion",
      "recipe:lifecycle-conversion-currencies"
     ],
     "security": [
@@ -2723,13 +3105,18 @@
    "deprecated": true,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:fetch_conversions"
+    ],
     "functional": [
+     "tool:fetch_conversions",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
+     "tool:fetch_conversions",
      "recipe:lifecycle-conversion-currencies"
     ],
     "load": [
@@ -2799,6 +3186,7 @@
      "k6:smoke"
     ],
     "functional": [
+     "tool:upsert_currency_pair",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
@@ -2811,6 +3199,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:upsert_currency_pair",
      "recipe:lifecycle-conversion-currencies",
      "legacy:RTPE/create-conversion-data.js"
     ],
@@ -2847,7 +3236,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-conversion-currencies"
@@ -2900,12 +3290,14 @@
    ],
    "cells": {
     "functional": [
+     "tool:upsert_currency",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
+     "tool:upsert_currency",
      "recipe:e2e-mini",
      "recipe:lifecycle-conversion-currencies"
     ],
@@ -2936,11 +3328,15 @@
    ],
    "cells": {
     "smoke": [
-     "k6:smoke"
+     "k6:smoke",
+     "tool:read_currency"
     ],
     "functional": [
      "recipe:dataset1-functional",
      "recipe:negative-reads",
+     "tool:delete_currency",
+     "tool:read_currency",
+     "tool:upsert_currency",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
@@ -2949,6 +3345,9 @@
     ],
     "e2e": [
      "k6:smoke",
+     "tool:delete_currency",
+     "tool:read_currency",
+     "tool:upsert_currency",
      "recipe:lifecycle-conversion-currencies",
      "k6:smoke-cleanup"
     ],
@@ -2997,6 +3396,7 @@
      "k6:smoke"
     ],
     "functional": [
+     "tool:delete_currency",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
@@ -3007,6 +3407,7 @@
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "tool:delete_currency",
      "recipe:e2e-mini",
      "recipe:lifecycle-conversion-currencies",
      "k6:smoke-cleanup",
@@ -3045,6 +3446,7 @@
      "k6:smoke"
     ],
     "functional": [
+     "tool:upsert_currency",
      "recipe:lifecycle-conversion-currencies"
     ],
     "contract": [
@@ -3057,6 +3459,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:upsert_currency",
      "recipe:lifecycle-conversion-currencies",
      "legacy:RTPE/create-conversion-data.js"
     ],
@@ -3438,7 +3841,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-conversion-units",
@@ -3544,7 +3948,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-conversion-units"
@@ -3727,7 +4132,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-dimension-structure",
@@ -3791,6 +4197,7 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:create_dimension",
      "legacy:conversion/unit/dataSetup.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js",
@@ -3828,6 +4235,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:create_dimension",
      "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
@@ -9014,11 +9422,17 @@
     "read_dimension"
    ],
    "cells": {
+    "smoke": [
+     "tool:read_dimension"
+    ],
     "functional": [
      "recipe:dataset1-functional",
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure",
-     "recipe:negative-reads"
+     "recipe:negative-reads",
+     "tool:create_dimension",
+     "tool:delete_dimension",
+     "tool:read_dimension"
     ],
     "contract": [
      "sweep",
@@ -9027,7 +9441,10 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-index",
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:create_dimension",
+     "tool:delete_dimension",
+     "tool:read_dimension"
     ],
     "load": [
      "load:metadata-reads",
@@ -9088,6 +9505,7 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:delete_dimension",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js",
@@ -9122,6 +9540,7 @@
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "tool:delete_dimension",
      "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-dimension-data.js",
@@ -9227,6 +9646,7 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:create_dimension",
      "legacy:conversion/unit/dataSetup.js"
     ],
     "contract": [
@@ -9258,6 +9678,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:create_dimension",
      "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js"
     ],
@@ -11100,6 +11521,7 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:add_nodes",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js",
@@ -11135,6 +11557,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:add_nodes",
      "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
@@ -11734,6 +12157,9 @@
     "read_dimension"
    ],
    "cells": {
+    "smoke": [
+     "tool:read_dimension"
+    ],
     "functional": [
      "recipe:dataset1-functional",
      "recipe:lifecycle-dimension-attributes",
@@ -11745,7 +12171,9 @@
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:add_nodes",
+     "tool:read_dimension"
     ],
     "contract": [
      "sweep",
@@ -11771,6 +12199,8 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:add_nodes",
+     "tool:read_dimension",
      "recipe:e2e-mini"
     ],
     "load": [
@@ -12257,7 +12687,8 @@
     ],
     "functional": [
      "recipe:lifecycle-dimension-index",
-     "pw:verify"
+     "pw:verify",
+     "tool:search_nodes"
     ],
     "contract": [
      "recipe:lifecycle-dimension-index"
@@ -12265,7 +12696,8 @@
     "e2e": [
      "recipe:lifecycle-dimension-index",
      "k6:smoke",
-     "legacy:RTPE-E2E/dimension-nodes-search.js"
+     "legacy:RTPE-E2E/dimension-nodes-search.js",
+     "tool:search_nodes"
     ],
     "load": [
      "load:reads-dimension-companyp-default",
@@ -12348,14 +12780,18 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:create_hierarchy",
+     "tool:delete_hierarchy"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-dimension-structure"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:create_hierarchy",
+     "tool:delete_hierarchy"
     ],
     "load": [
      "load:reads-dimension-companyp-default",
@@ -12398,7 +12834,8 @@
     ],
     "functional": [
      "recipe:lifecycle-dimension-index",
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:create_hierarchy"
     ],
     "contract": [
      "recipe:lifecycle-dimension-index",
@@ -12410,6 +12847,7 @@
      "k6:smoke",
      "legacy:RTPE-E2E/create-dimension-data.js",
      "pw:load",
+     "tool:create_hierarchy",
      "legacy:RTPE/create-hierarchy-data.js"
     ],
     "load": [
@@ -12445,7 +12883,8 @@
     ],
     "functional": [
      "recipe:lifecycle-dimension-index",
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:delete_hierarchy"
     ],
     "contract": [
      "recipe:lifecycle-dimension-index",
@@ -12457,6 +12896,7 @@
      "k6:smoke",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "pw:delete",
+     "tool:delete_hierarchy",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-hierarchy-data.js"
     ],
@@ -15112,7 +15552,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-evaluation-methods"
@@ -15164,7 +15605,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-evaluation-methods"
@@ -15350,7 +15792,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-evaluation-methods"
@@ -15402,7 +15845,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-evaluation-methods"
@@ -15454,7 +15898,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-evaluation-methods"
@@ -15510,6 +15955,7 @@
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:create_pricing_method",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js",
@@ -15534,6 +15980,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:create_pricing_method",
      "recipe:e2e-mini",
      "legacy:RTPE/create-evaluation-data.js",
      "legacy:RTPE/create-pm-guidance.js"
@@ -15676,14 +16123,18 @@
    "cells": {
     "smoke": [
      "recipe:companyp-smoke",
-     "k6:smoke"
+     "k6:smoke",
+     "tool:read_pricing_method"
     ],
     "functional": [
      "probe-lookup",
      "recipe:companyp-smoke",
      "recipe:dataset1-functional",
      "recipe:lifecycle-evaluation-methods",
-     "recipe:negative-reads"
+     "recipe:negative-reads",
+     "tool:create_pricing_method",
+     "tool:delete_pricing_method",
+     "tool:read_pricing_method"
     ],
     "contract": [
      "sweep",
@@ -15692,7 +16143,10 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods",
-     "k6:smoke"
+     "k6:smoke",
+     "tool:create_pricing_method",
+     "tool:delete_pricing_method",
+     "tool:read_pricing_method"
     ],
     "load": [
      "load:metadata-reads",
@@ -15782,6 +16236,7 @@
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:delete_pricing_method",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js",
@@ -15804,6 +16259,7 @@
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "tool:delete_pricing_method",
      "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-evaluation-data.js",
@@ -15971,15 +16427,20 @@
     "read_pricing_method"
    ],
    "cells": {
+    "smoke": [
+     "tool:read_pricing_method"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -16049,7 +16510,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "contract": [
      "sweep"
@@ -16220,7 +16682,8 @@
     "smoke": [
      "eval-smoke",
      "recipe:companyp-smoke",
-     "k6:smoke"
+     "k6:smoke",
+     "tool:evaluate_price_items"
     ],
     "functional": [
      "eval-smoke",
@@ -16229,6 +16692,7 @@
      "recipe:lifecycle-evaluation-methods",
      "recipe:negative-reads",
      "pw:verify",
+     "tool:evaluate_price_items",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js",
@@ -16246,6 +16710,7 @@
      "recipe:lifecycle-evaluation-methods",
      "k6:smoke",
      "legacy:RTPE-E2E/evaluate-price-items.js",
+     "tool:evaluate_price_items",
      "recipe:e2e-mini"
     ],
     "load": [
@@ -16322,13 +16787,15 @@
    "cells": {
     "smoke": [
      "eval-smoke",
-     "k6:smoke"
+     "k6:smoke",
+     "tool:evaluate_price_items"
     ],
     "functional": [
      "eval-smoke",
      "recipe:dataset1-functional",
      "recipe:lifecycle-evaluation-methods",
-     "pw:verify"
+     "pw:verify",
+     "tool:evaluate_price_items"
     ],
     "contract": [
      "recipe:lifecycle-evaluation-methods"
@@ -16337,6 +16804,7 @@
      "recipe:lifecycle-evaluation-methods",
      "k6:smoke",
      "legacy:RTPE-E2E/evaluate-price-items.js",
+     "tool:evaluate_price_items",
      "recipe:e2e-mini"
     ],
     "load": [
@@ -16859,7 +17327,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "probe-lookup"
@@ -16909,6 +17378,7 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:create_lookup_table",
      "legacy:evaluation/event-based-cache-eviction/rename-lookup.js",
      "legacy:evaluation/event-based-cache-eviction/update-lookup-items.js"
     ],
@@ -16931,6 +17401,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:create_lookup_table",
      "recipe:e2e-mini",
      "legacy:RTPE/create-lookup-data.js"
     ],
@@ -17328,6 +17799,7 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:load_lookup_records",
      "legacy:evaluation/event-based-cache-eviction/rename-lookup.js",
      "legacy:evaluation/event-based-cache-eviction/update-lookup-items.js"
     ],
@@ -17350,6 +17822,7 @@
      "legacy:RTPE-E2E/create-uom-data.js",
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
+     "tool:load_lookup_records",
      "recipe:e2e-mini",
      "legacy:RTPE/create-lookup-data.js"
     ],
@@ -17558,7 +18031,9 @@
      "probe-lookup",
      "recipe:dataset1-functional",
      "recipe:lifecycle-lookup-tables",
-     "recipe:negative-reads"
+     "recipe:negative-reads",
+     "tool:create_lookup_table",
+     "tool:delete_lookup_table"
     ],
     "contract": [
      "sweep",
@@ -17566,7 +18041,9 @@
     ],
     "e2e": [
      "recipe:lifecycle-lookup-tables",
-     "k6:smoke"
+     "k6:smoke",
+     "tool:create_lookup_table",
+     "tool:delete_lookup_table"
     ],
     "load": [
      "load:metadata-reads",
@@ -17653,6 +18130,7 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
+     "tool:delete_lookup_table",
      "legacy:evaluation/event-based-cache-eviction/rename-lookup.js",
      "legacy:evaluation/event-based-cache-eviction/update-lookup-items.js"
     ],
@@ -17673,6 +18151,7 @@
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
+     "tool:delete_lookup_table",
      "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-lookup-data.js"
@@ -18009,7 +18488,9 @@
      "recipe:lifecycle-lookup-records",
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
-     "pw:verify"
+     "pw:verify",
+     "tool:load_lookup_records",
+     "tool:retrieve_lookup_records"
     ],
     "contract": [
      "sweep",
@@ -18027,6 +18508,8 @@
      "recipe:lifecycle-prontoui-gateway",
      "k6:smoke",
      "legacy:RTPE-E2E/retrieve-lookups.js",
+     "tool:load_lookup_records",
+     "tool:retrieve_lookup_records",
      "recipe:e2e-mini"
     ],
     "load": [
@@ -18375,7 +18858,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "contract": [
      "sweep"
@@ -18421,7 +18905,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "contract": [
      "sweep"
@@ -18602,14 +19087,16 @@
     "functional": [
      "recipe:dataset1-functional",
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:create_dimension"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:create_dimension"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -18743,7 +19230,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
@@ -18837,7 +19325,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
@@ -19028,14 +19517,16 @@
      "recipe:dataset1-functional",
      "recipe:lifecycle-prontoui-gateway",
      "recipe:negative-reads",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:create_lookup_table"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:create_lookup_table"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -19078,7 +19569,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "pw:gateway"
@@ -19980,7 +20472,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-uom-units"
@@ -20056,7 +20549,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-uom-units"
@@ -20264,7 +20758,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-uom-units"
@@ -20463,7 +20958,8 @@
    "cells": {
     "smoke": [
      "health",
-     "k6:health"
+     "k6:health",
+     "tool:health_check"
     ],
     "functional": [
      "recipe:lifecycle-uom-units"
@@ -20647,6 +21143,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:whoami"
+    ],
     "functional": [
      "recipe:lifecycle-user-data"
     ],

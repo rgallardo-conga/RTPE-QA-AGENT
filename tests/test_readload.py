@@ -222,14 +222,17 @@ def test_stepped_load_stops_at_the_first_failed_gate(key_path, tmp_path, monkeyp
 
 
 def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_path, tmp_path, monkeypatch, capsys):
-    """User decision 2026-11-28: no long tests. A live load planned longer than 10 min is refused before anything is
-    sent (no token, no fixture, no k6, no run folder) unless --allow-long; sanity and spike stay short; dry runs are
-    never refused."""
+    """User decision 2026-11-28: no long tests. A live load planned longer than 10 min (5 min for control-developers:
+    ask before load over 5 min, user decision 2026-11-28) is refused before anything is sent (no token, no fixture, no
+    k6, no run folder) unless --allow-long; sanity stays short; dry runs are never refused."""
     client = _dry_client()
     seconds = {p: load.total_seconds(load.plan_load(client, p, workload="reads-evaluation-dataset1", rate=None, base=None,
                                                      duration=None, testid=TAG).stages)
                for p in ("sanity", "spike", "baseline", "load", "stepped", "breakpoint", "soak")}
     assert [p for p, s in seconds.items() if longrun.is_long(s)] == ["baseline", "load", "stepped", "breakpoint", "soak"]
+    five = longrun.limit_for("control-developers")
+    assert five == 300 and longrun.limit_for("rtpe-ec") == 600
+    assert [p for p, s in seconds.items() if longrun.is_long(s, five)] == ["spike", "baseline", "load", "stepped", "breakpoint", "soak"]
     ten = load.plan_load(client, "baseline", workload="reads-evaluation-dataset1", rate=None, base=None, duration="9m", testid=TAG)
     longrun.check(load.total_seconds(ten.stages), allow_long=False, what="exactly 10 min")  # the limit itself is allowed
 
@@ -237,7 +240,7 @@ def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_p
     calls = []
     live = _mock_client(key_path, lambda request: httpx.Response(200, json={}))
     owned = load.plan_load(live, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration=None, testid=TAG)
-    with pytest.raises(longrun.LongRunError, match="planned duration 11m is longer than 10 min"):
+    with pytest.raises(longrun.LongRunError, match="planned duration 11m is longer than 5 min"):
         load.execute(owned, live, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
     assert calls == [] and not (tmp_path / "runs").exists()
 
@@ -247,16 +250,17 @@ def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_p
     monkeypatch.setattr(load, "execute", reached)
     env = {"PRIVATE_KEY_PATH": key_path}
     argv = ["load", "--realm", "qa2", "--service", "evaluation", "--live", "--profile"]
-    assert cli.main(argv + ["baseline"], env=env) == 2
-    err = capsys.readouterr().err
-    assert "planned duration 11m is longer than 10 min" in err and "--allow-long" in err and "Nothing was sent" in err
-    for allowed in (["baseline", "--allow-long"], ["sanity"], ["spike"]):  # the user asked for a long test; short runs
+    for refused in (["baseline"], ["spike"]):  # control-developers: over 5 min
+        assert cli.main(argv + refused, env=env) == 2
+        err = capsys.readouterr().err
+        assert "is longer than 5 min" in err and "--allow-long" in err and "Nothing was sent" in err, refused
+    for allowed in (["baseline", "--allow-long"], ["spike", "--allow-long"], ["sanity"]):  # the user asked for it; short runs
         assert cli.main(argv + allowed, env=env) == 2 and "reached load.execute" in capsys.readouterr().err, allowed
     assert cli.main(["load", "--realm", "qa2", "--service", "evaluation", "--profile", "soak"], env={}) == 0
-    assert "long run: planned duration 4h2m is longer than 10 min: --live is refused" in capsys.readouterr().out
+    assert "long run: planned duration 4h2m is longer than 5 min: --live is refused" in capsys.readouterr().out
     assert cli.main(["load-plan", "--realm", "qa2", "--service", "evaluation", "--profile", "spike", "--profile", "baseline"], env={}) == 0
     out = capsys.readouterr().out
-    assert " 6m20s " in out and " 11m* " in out and "* longer than 10 min: a live run is refused" in out
+    assert " 6m20s* " in out and " 11m* " in out and "* longer than 5 min for control-developers: a live run is refused" in out
 
 
 def test_performance_gates_per_endpoint_and_the_recorded_baseline(tmp_path):

@@ -62,6 +62,7 @@ class ApiResult:
     body: str  # redacted, truncated (for display)
     data: Any = None  # parsed JSON (for checks and captures; never logged as is)
     headers: dict[str, str] = field(default_factory=dict)
+    size: int = 0  # bytes of the response body
 
 
 def _is_id_param(name: str) -> bool:
@@ -222,11 +223,18 @@ class GenericClient:
         url = self.target.service_base_url(op.service) + _fill(op.path, path)
         return PlannedCall(op, kind, disruptive, url, query, body, tuple(notes), headers, media, probe)
 
+    def _tenant_wide_allowed(self, op: openapi.Operation) -> str | None:
+        """Why this tenant-wide or cache operation may be sent (None: never, the default). Only a test session of an EC
+        account in qa2 allows the operations of catalog/generic-client.yaml ec_tenant_wide, with a snapshot first
+        (user decision 2026-11-28, D2): rtpe_qa.tools.session.SessionClient."""
+        return None
+
     def _check_guards(
         self, op: openapi.Operation, kind: str, disruptive: bool, path: Mapping[str, str], body: Any, probe: bool = False
     ) -> list[str]:
         forbidden = openapi.is_forbidden(op)
-        if forbidden:
+        allowed = self._tenant_wide_allowed(op) if not probe and (forbidden or tenant_wide(op)) else None
+        if forbidden and not allowed:
             raise ProtectedDataError(
                 f"{op.key} refused: bulk or tenant-wide operation (matches {forbidden!r}). Delete by name only what this run created."
             )
@@ -245,6 +253,8 @@ class GenericClient:
             raise GuardError(f"{op.key} writes data: it runs inside a recipe, with the run tag that run creates.")
         self.guard.check_reuse(f"{op.method} {op.key}")
         notes = [f"run tag {self.guard.run_tag}"]
+        if allowed:
+            return notes + [allowed]
         if kind == "delete" and not object_params(op):
             self.guard.check_bulk(f"{op.key} (DELETE without an object in the path)")
         if tenant_wide(op):
@@ -312,6 +322,7 @@ class GenericClient:
             self._track_ids(op, data)
         return ApiResult(
             response.status_code, record.elapsed_ms, redact_body(response.content, max_chars), data, dict(response.headers),
+            len(response.content or b""),
         )
 
     def _track_ids(self, op: openapi.Operation, data: Any) -> None:

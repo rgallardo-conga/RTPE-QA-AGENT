@@ -11,6 +11,7 @@ destructive: false
 prod_safe: true
 cleanup: null
 executor:
+  tool: read_dimension
   agent: [health, sweep]
   recipe: [dataset1-functional#dimension_levels, dataset1-functional#node_level5]
   load: dimension-dataset1

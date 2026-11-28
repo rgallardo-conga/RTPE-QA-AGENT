@@ -2,7 +2,8 @@
 
 Goal: run any test (smoke, functional, e2e, load, soak, spike, security, UI) for the RTPE services
 (Conversion, Dimension, Lookup, Evaluation), Pronto UI (BFF) and UoM, by composing existing
-components and executors. Also: analyze degradations and find root cause of failures and B2BL3 tickets.
+components and executors, and the small executable tools (`rtpe_qa.tools`, skill `.claude/skills/rtpe-qa`).
+Also: analyze degradations and find root cause of failures and B2BL3 tickets.
 
 Read first: `docs/design.md`, then `catalog/*.yaml`.
 
@@ -13,6 +14,8 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    proscloud). Preview needs ALLOW_PREVIEW=true, prod needs ALLOW_PROD=true and an explicit user confirmation.
    In preview and prod always use the realm's own "RTPE Smoke Tests" service account and only smoke-type
    recipes; read-only realms get health_check only.
+   User decision 2026-11-28 (D1): live calls in qa1 are allowed (this replaces "no live calls in qa1" of 2026-11-27).
+   Preview and prod stay out of scope for now.
 7. Pick the service account with `catalog/service-accounts.yaml`: it must hold the dataset the test needs.
    Default in qa1 and qa2: Control Developers / Rafael Gallardo (control-developers). If the default does not
    fit and more than one account is valid, show the candidates, recommend one and let the user choose.
@@ -21,9 +24,17 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    (`rule7_exception` in `catalog/executors.yaml`, e.g. k6 high-create/high-delete on the default account) stand:
    do not raise them again.
    User decision 2026-11-27: company-p (CompanyP) serves the companyp-default tests and, chosen explicitly, the
-   run-tagged lifecycles; never heavy (heavy stays on the EC pool in qa2). No live calls in qa1 for now, not even token
-   requests. A permission an account lacks is an account gap, not a product finding: record it in the catalog
-   (`account_gap` in `catalog/lifecycles.yaml`, `denied_services` in `catalog/service-accounts.yaml`).
+   run-tagged lifecycles; never heavy (heavy stays on the EC pool in qa2). A permission an account lacks is an account
+   gap, not a product finding: record it in the catalog (`account_gap` in `catalog/lifecycles.yaml`, `denied_services`
+   in `catalog/service-accounts.yaml`).
+   User decision 2026-11-28 (tenants; `policy` in `catalog/service-accounts.yaml`, enforced by `rtpe_qa.tools.tenancy`):
+   control-developers stays the default in qa1 and qa2 and runs smoke and small tests (create -> evaluate -> delete of
+   little data) without asking; load over 5 min or high load needs the user's approval (long-run limit 5 min).
+   global-platform-qe (smoke only, or load/perf on its own data; daily staging load runs use it), company-p (daily runs)
+   and smoke-test (RTPE Smoke Tests: keeps no data) need a fresh approval before every use: a session opens only with an
+   approval of `catalog/approvals.yaml` that covers the account and realm, and runs only its tools. rtpe-ec, rtpe-ec2 and
+   rtpe-ec3 (qa2 only) take any test (heavy, destructive, indexing, cross-env confirmation). When an endpoint fails in
+   one tenant, confirm it in another allowed tenant before calling it a product bug.
 3. Never write credentials (PEM, secrets, tokens) to the repo, chat, logs or reports. Redact before logging.
    Credentials come from an ADO secret/secure file or a git-ignored local PEM.
 4. Cataloged datasets (`catalog/datasets.yaml`) are READ-ONLY. Read them and evaluate against them
@@ -52,6 +63,15 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    (QA202611272317CRRZ_C already had it).
    Operations excluded by rule (`rtpe_qa.policy`: forbidden, tenant-wide, not served) are never sent, not even as
    security probes; security probes on writes and deletes carry no valid token and only run-tagged names.
+   User decisions 2026-11-28: (D3) in a test session (`rtpe-qa session`, the MCP tools) deletes and updates across tool
+   calls are allowed when the session ledger (`runs/<tag>/ledger.jsonl`) proves the session created the object (2xx
+   create, same account and tenant); this replaces "a delete runs only in the invocation that created the data" for
+   sessions. Targets still never come from a list or a search; every delete is sent once. (D2) Tenant-wide operations
+   only on the RTPE-EC tenants in qa2, with a snapshot of the setting first and its restore at the end: product-dimension
+   configuration and cache invalidation (`ec_tenant_wide` in `catalog/generic-client.yaml`); everywhere else they stay
+   excluded. Creating currencies stays restricted (2026-11-27) except for the reproduction of
+   `conversion-delete-currency-500` (approval `currency-delete-500-repro`: rtpe-ec, rtpe-ec2 in qa2; control-developers
+   in qa1; company-p and smoke-test in qa2 and qa1, step 1 only; never Global_Platform_QE).
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new
    difference, add it there.
 6. Prefer an existing executor (see `catalog/executors.yaml`, `catalog/legacy-k6.yaml`) over writing a new test.
@@ -63,8 +83,20 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    RTPEPerformanceTestSuite), C:\Projects\Projects\pronto-azure-devops, other repos and C:\RAFA\pem. No edits, no
    generated files, no dependency installs (a missing node_modules blocks that suite), no git command that writes there
    (read-only checks: `git --no-optional-locks`). Scripts that need a fix in tools stay blocked and are reported.
+   Package caches of the repo's own tooling also stay inside: `UV_CACHE_DIR=.tmp\uv-cache` for uv, Playwright browsers
+   under `.tmp/ms-playwright`.
+9. User decisions 2026-11-28: (D4) the Pronto UI suite signs in once, interactively, in a headed browser the agent
+   opens; the storage state lives in `.tmp/ui-auth/` (git-ignored) and is a credential: never printed, logged, copied or
+   attached. (D5) The skill lives in the repo (`.claude/skills/rtpe-qa/`); the personal install
+   (`rtpe-qa skill install --personal --yes`) is a command the user runs: the agent never writes outside the repo.
 
 ## Workflow
+- Tools (the small pieces, `rtpe_qa.tools`; skill `.claude/skills/rtpe-qa/SKILL.md`; MCP server `rtpe-qa mcp`,
+  `.mcp.json`): `rtpe-qa session open --realm <qa1|qa2> [--service-account X] [--approval ID] [--live]` (shows realm,
+  tenant, environment, account) -> `rtpe-qa plan-prerequisites <goal> --session <tag>` -> `rtpe-qa tool <name> --session
+  <tag> --set k=v [--live]` -> `rtpe-qa session close <tag> [--live]` (cleanup in reverse order, read-only leftovers
+  must be 0, `runs/<tag>/report.json|md`, `metrics.csv`). After changing tools: `rtpe-qa tools validate`,
+  `rtpe-qa skill generate`, `rtpe-qa components --validate`, `rtpe-qa matrix --write`.
 - Intent -> `rtpe-qa test --service <svc> [--operation <id>] --type <type> --realm <realm>` (dry run: realm, account,
   dataset, executor, exact command) -> check dataset exists (read-only) -> run with --live -> collect ->
   compare with Prometheus baseline -> report (what ran, where, result, evidence, next step).
@@ -87,7 +119,8 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
   are cancelled and void (nothing was sent): never resume or reuse them, even if a later message says "continue". A long
   test needs a new, explicit request from the user, then a new plan and a new approval; a form or coordinator approval
   given before that request does not count. Enforced in code (`rtpe_qa.longrun`): a live load-type run planned longer
-  than 10 min is refused before anything is sent unless `--allow-long`. That covers `load` (baseline 11 min, load,
+  than 10 min (5 min for control-developers: `policy.long_limit_s`, user decision 2026-11-28) is refused before anything
+  is sent unless `--allow-long`. That covers `load` (baseline 11 min, load,
   stepped, breakpoint, soak, b2bl3-10596), `test` and the planner, and the k6-suite and legacy k6 load scenarios (the
   external script sets their duration: unknown, so long; this includes the legacy rtpe-e2e flow). Pass `--allow-long`
   (pipeline: `ALLOW_LONG`) only when the user explicitly asks for a long test in that same request. Dry runs and short

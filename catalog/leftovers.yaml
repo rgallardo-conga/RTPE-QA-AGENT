@@ -14,15 +14,20 @@ lists:   # list endpoints: every string of the response that carries the tag is 
   - {call: uom.GetUomCategory}
   - {call: uom.GetUom}
 by_name:  # no usable list: GET each name that a recipe (or the security probes, <tag>_SEC) gives such objects; 404 = absent
+  # kinds: the object kinds of a tool session ledger (runs/<tag>/ledger.jsonl) whose names this check reads
   # versioned dimensions: the list may miss a dimension that a GET by name still answers (qa2 2026-11-28, QA202611280420OBIZ)
-  - {call: dimension.getDimensionMetadata_1, param: dimName, headers: {pros-dimension-consistency: HIGHEST},
+  - {call: dimension.getDimensionMetadata_1, param: dimName, headers: {pros-dimension-consistency: HIGHEST}, kinds: [dimension, hierarchy],
      from: {dimension.createDimension: body.name, dimension.createHierarchy_1: body.name, dimension.renameDimension: body,
             dimension.renameDimension_1: body}}
-  - {call: lookup.getTableMetadataByName, param: table-name, from: {lookup.createTableMetadata: body.name, lookup.renameTableMetadata: body}}
-  - {call: lookup.getLinkByName, param: linkName, from: {lookup.create: body.name}}
+  - {call: lookup.getTableMetadataByName, param: table-name, kinds: [lookup_table],
+     from: {lookup.createTableMetadata: body.name, lookup.renameTableMetadata: body}}
+  - {call: lookup.getLinkByName, param: linkName, kinds: [link], from: {lookup.create: body.name}}
   # user data is not served by dimension and lookup (verified-behavior user-endpoint-dimension-lookup)
-  - {call: prontoui.getUserData, param: name, from: {prontoui.saveUserData: path.name}}
-  - {call: uom.getUserData, param: name, from: {uom.saveUserData: path.name}}
+  - {call: prontoui.getUserData, param: name, kinds: [user_data_prontoui], from: {prontoui.saveUserData: path.name}}
+  - {call: uom.getUserData, param: name, kinds: [user_data_uom], from: {uom.saveUserData: path.name}}
   # the unit list may not show every unit (qa2 2026-11-28): read the run's unit and category codes directly
-  - {call: uom.GetUomById, param: uomCode, from: {uom.CreateUom: body.uomCode, uom.CreateUomCategory: body.baseUom.uomCode}}
-  - {call: uom.GetUomCategoryById, param: categoryId, from: {uom.CreateUomCategory: body.categoryId}}
+  - {call: uom.GetUomById, param: uomCode, kinds: [uom_unit], from: {uom.CreateUom: body.uomCode, uom.CreateUomCategory: body.baseUom.uomCode}}
+  - {call: uom.GetUomCategoryById, param: categoryId, kinds: [uom_category], from: {uom.CreateUomCategory: body.categoryId}}
+  # tool sessions only (the lists above cover recipes): read each currency and pricing method the ledger names
+  - {call: conversion.currencyOne, param: id, headers: {pros-conv-consistency: HIGHEST}, kinds: [currency]}
+  - {call: evaluation.getByName, param: method-name, kinds: [pricing_method]}

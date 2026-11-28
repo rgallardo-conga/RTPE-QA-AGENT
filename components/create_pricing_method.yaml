@@ -11,6 +11,7 @@ destructive: false
 prod_safe: false
 cleanup: delete_pricing_method
 executor:
+  tool: create_pricing_method
   recipe: lifecycle-evaluation-methods#create_method
   k6_modern: smoke
   playwright: tests/api/e2e/load-evaluation-data.spec.ts

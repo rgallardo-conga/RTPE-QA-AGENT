@@ -11,6 +11,7 @@ destructive: false
 prod_safe: false
 cleanup: delete_hierarchy
 executor:
+  tool: create_hierarchy
   recipe: lifecycle-dimension-index
   k6_modern: smoke
   playwright: tests/api/e2e/load-dimension-nodes.spec.ts

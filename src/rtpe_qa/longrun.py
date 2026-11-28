@@ -32,9 +32,17 @@ def is_load_type(types: Iterable[str]) -> bool:
     return bool(LOAD_TYPES & set(types or ()))
 
 
-def is_long(seconds: float | None) -> bool:
+def is_long(seconds: float | None, limit_s: float = LIMIT_S) -> bool:
     """None = unknown (set by an external script): counts as long."""
-    return seconds is None or float(seconds) > LIMIT_S
+    return seconds is None or float(seconds) > limit_s
+
+
+def limit_for(account: str | None) -> int:
+    """The account's long-run limit (catalog/service-accounts.yaml policy.long_limit_s): 5 min for control-developers
+    (user decision 2026-11-28: ask before load over 5 min), 10 min otherwise."""
+    from .tools.tenancy import long_limit_s
+
+    return long_limit_s(account)
 
 
 def human(seconds: float | None) -> str:
@@ -46,28 +54,28 @@ def human(seconds: float | None) -> str:
     return "".join(part for part in (f"{h}h" if h else "", f"{m}m" if m else "", f"{s}s" if s or not sec else ""))
 
 
-def _length(seconds: float | None) -> str:
+def _length(seconds: float | None, limit_s: float = LIMIT_S) -> str:
     if seconds is None:
-        return f"planned duration {UNKNOWN}, counted as longer than {LIMIT_S // 60} min"
-    return f"planned duration {human(seconds)} is longer than {LIMIT_S // 60} min"
+        return f"planned duration {UNKNOWN}, counted as longer than {int(limit_s) // 60} min"
+    return f"planned duration {human(seconds)} is longer than {int(limit_s) // 60} min"
 
 
-def note(seconds: float | None, *, allow_long: bool) -> str | None:
+def note(seconds: float | None, *, allow_long: bool, limit_s: float = LIMIT_S) -> str | None:
     """Plan note for a long run (dry runs print it), or None for a short one."""
-    if not is_long(seconds):
+    if not is_long(seconds, limit_s):
         return None
     if allow_long:
-        return f"long run: {_length(seconds)}; allowed by {FLAG}"
-    return (f"long run: {_length(seconds)}: --live is refused unless the user explicitly asks for a long test in that "
-            f"request ({FLAG}; {DECISION})")
+        return f"long run: {_length(seconds, limit_s)}; allowed by {FLAG}"
+    return (f"long run: {_length(seconds, limit_s)}: --live is refused unless the user explicitly asks for a long test in "
+            f"that request ({FLAG}; {DECISION})")
 
 
-def check(seconds: float | None, *, allow_long: bool, what: str) -> None:
+def check(seconds: float | None, *, allow_long: bool, what: str, limit_s: float = LIMIT_S) -> None:
     """Raise LongRunError unless a live load-type run of this planned duration may start. Call it before anything is
     sent (no token, no fixture, no process)."""
-    if allow_long or not is_long(seconds):
+    if allow_long or not is_long(seconds, limit_s):
         return
     raise LongRunError(
-        f"{what}: {_length(seconds)}. Long tests run only when the user explicitly asks for one in the same request "
-        f"({DECISION}); then pass {FLAG}. Nothing was sent."
+        f"{what}: {_length(seconds, limit_s)}. Long tests run only when the user explicitly asks for one in the same "
+        f"request ({DECISION}); then pass {FLAG}. Nothing was sent."
     )

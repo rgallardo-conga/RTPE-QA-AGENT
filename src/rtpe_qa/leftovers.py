@@ -45,7 +45,8 @@ def config() -> dict[str, Any]:
 
 
 def candidate_names(tag: str) -> dict[str, set[str]]:
-    """operation key of a by_name check -> names the recipes (and the security probes) give such objects, for `tag`."""
+    """operation key of a by_name check -> names the recipes (and the security probes) give such objects, for `tag`,
+    plus the names a tool session ledger of that tag recorded (runs/<tag>/ledger.jsonl, by object kind)."""
     sources: dict[str, dict[str, str]] = {}
     for entry in config()["by_name"]:
         for op, where in (entry.get("from") or {}).items():
@@ -60,6 +61,35 @@ def candidate_names(tag: str) -> dict[str, set[str]]:
                 name = _render(value, tag, variables) if isinstance(value, str) else None
                 if name:
                     out[check].add(name)
+    for check, names in ledger_names(tag).items():
+        out.setdefault(check, set()).update(names)
+    return out
+
+
+def ledger_names(tag: str) -> dict[str, set[str]]:
+    """by_name check -> names of objects a tool session of `tag` created (live creates, deleted or not: the check
+    proves they are gone). Read-only: the ledger only says which names to read."""
+    import json
+
+    from .report import runs_dir
+
+    path = runs_dir() / tag / "ledger.jsonl"
+    if not path.is_file():
+        return {}
+    by_kind: dict[str, str] = {}
+    for entry in config()["by_name"]:
+        for kind in entry.get("kinds") or []:
+            by_kind[kind] = entry["call"]
+    out: dict[str, set[str]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("type") != "create" or rec.get("planned"):
+            continue
+        check = by_kind.get(rec.get("kind", ""))
+        if check and tag in str(rec.get("name", "")):
+            out.setdefault(check, set()).add(rec["name"])
     return out
 
 

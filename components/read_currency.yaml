@@ -11,6 +11,7 @@ destructive: false
 prod_safe: true
 cleanup: null
 executor:
+  tool: read_currency
   agent: [health, sweep, security]
   recipe: [dataset1-functional#currency, negative-reads#missing_currency]
   load: metadata-reads

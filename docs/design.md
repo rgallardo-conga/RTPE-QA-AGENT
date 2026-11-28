@@ -216,3 +216,45 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
 - `rtpe-qa load-plan` muestra el plan completo sin enviar nada: endpoints, tasas frente al presupuesto, duraciones,
   peticiones, si k6 está instalado y la ventana que evita los trabajos programados de qa2 (warm-up a las 04:45 UTC y la
   carga pequeña de evaluación a las 11:15 UTC, de lunes a viernes).
+## Herramientas ejecutables, sesiones y agente en el chat (2026-11-28)
+
+- Petición del usuario (2026-11-28): un agente que se ejecute en el mismo chat, con "piezas pequeñas" independientes
+  (herramientas) para cualquier prueba en dimension, lookup, conversion, evaluation, uom y prontoui, y los flujos que
+  respetan las dependencias (para crear conversiones hacen falta divisas; para crear nodos, dimensiones; etc.).
+- `rtpe_qa.tools`: una herramienta por acción de negocio (crear una dimensión con sus niveles, añadir n nodos, crear
+  una jerarquía, una tabla lookup, cargar sus registros, crear divisas y conversiones, crear y evaluar un método de
+  precios, borrar cualquiera de ellos, health, whoami, leftovers). Cada una declara parámetros con JSON Schema,
+  `requires`/`produces` (el grafo de dependencias), su herramienta de limpieza y su clase de efecto (read, write-own,
+  tenant-wide, forbidden). Todas pasan por el cliente genérico: mismos guards que las recetas.
+- Sesiones de prueba (`rtpe-qa session open|status|list|close`, o las herramientas MCP del mismo nombre): run tag,
+  target resuelto y un ledger `runs/<tag>/ledger.jsonl` con cada llamada (operación, estado, latencia, bytes, retries,
+  request/error id), cada objeto creado (2xx, cuenta, tenant, su limpieza y su DELETE) y cada borrado. El cierre limpia
+  en orden inverso de creación (= orden inverso de dependencias), verifica que no queda nada (leftovers de solo lectura)
+  y escribe `report.json`, `report.md` y `metrics.csv` (p50/p90/p95/p99/max por operación, tasa de error, throughput,
+  tiempo de consistencia por servicio consumidor). Cada DELETE se envía una vez; si falla, el objeto sigue el flujo de
+  limpieza aprobada.
+- Propagación: tras cada escritura la herramienta lee hasta ver el cambio (backoff 1, 2, 4... s, 60 s por defecto) y
+  registra `time_to_consistency_ms`; si se pasa del límite queda un check "propagation timeout".
+- Resolver de dependencias: `rtpe-qa plan-prerequisites <meta>` devuelve la cadena ordenada con parámetros sugeridos
+  (escritura: mini fixture con run tag; lectura: el dataset catalogado de la cuenta, de solo lectura).
+- Frentes: CLI (`rtpe-qa tools list|describe`, `rtpe-qa tool <nombre> --session <tag> --set k=v [--live]`) y servidor
+  MCP por stdio (`rtpe-qa mcp`, `.mcp.json`) para Copilot, VS Code y Claude Code. Skill: `.claude/skills/rtpe-qa/SKILL.md`
+  con referencias generadas desde el código (`rtpe-qa skill generate`; un test comprueba que coinciden).
+- Decisiones del usuario (2026-11-28), sustituyen a las anteriores donde difieren:
+  - D1: llamadas en vivo en qa1 permitidas (antes: ninguna). Reproducción del 500 de DELETE /currency/id aprobada en
+    rtpe-ec y rtpe-ec2 (qa2), control-developers (qa1), company-p y smoke-test (qa2 y qa1, solo el paso 1); nunca en
+    Global_Platform_QE. Crear divisas sigue restringido fuera de esa reproducción (`catalog/approvals.yaml`).
+  - D2: operaciones de todo el tenant solo en los tenants RTPE-EC de qa2, con snapshot antes y restauración al final:
+    configuración de la dimensión de producto e invalidación de caché (`ec_tenant_wide` en
+    `catalog/generic-client.yaml`). En el resto siguen excluidas.
+  - D3: borrados entre llamadas de herramientas de la misma sesión, si el ledger prueba que la sesión creó el objeto
+    (2xx, misma cuenta y tenant). Los objetivos nunca salen de listas ni búsquedas.
+  - D4: la suite de UI se autentica una vez, de forma interactiva, en un navegador visible; el estado queda en
+    `.tmp/ui-auth/` (ignorado por git; es una credencial).
+  - D5: skill en el repo y personal; la instalación personal la ejecuta el usuario (`rtpe-qa skill install --personal
+    --yes`): el agente nunca escribe fuera del repo.
+- Tenants (`policy` en `catalog/service-accounts.yaml`, `rtpe_qa.tools.tenancy`): control-developers es el de por
+  defecto en qa1 y qa2 y corre smoke y pruebas pequeñas sin preguntar (carga de más de 5 min o alta: preguntar; el
+  límite de pruebas largas es 5 min para esta cuenta). global-platform-qe, company-p y smoke-test piden una aprobación
+  nueva antes de cada uso (`catalog/approvals.yaml`). rtpe-ec, rtpe-ec2 y rtpe-ec3 (solo qa2) aceptan cualquier prueba;
+  una cuenta EC por ejecución concurrente (lock).

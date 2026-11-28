@@ -11,6 +11,7 @@ destructive: false
 prod_safe: true
 cleanup: null
 executor:
+  tool: evaluate_price_items
   agent: eval-smoke
   python: rtpe_qa.components.evaluation
   recipe: [dataset1-functional#pm1, dataset1-functional#pm5_v2]

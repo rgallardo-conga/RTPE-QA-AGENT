@@ -21,6 +21,9 @@ summary.json
 .tmp/
 .pytest-tmp/
 
+# Machine-local settings (key PATH only, see rtpe-qa.local.example.yaml)
+rtpe-qa.local.yaml
+
 # Local tooling
 __pycache__/
 *.py[cod]

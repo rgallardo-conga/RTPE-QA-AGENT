@@ -11,6 +11,7 @@ destructive: false
 prod_safe: false
 cleanup: delete_dimension
 executor:
+  tool: create_dimension
   recipe: [lifecycle-dimension-structure#create_dimension, lifecycle-dimension-structure#create_level_L1]
   k6_modern: smoke
   k6_legacy: RTPE-E2E/create-dimension-data.js

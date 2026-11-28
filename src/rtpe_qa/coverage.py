@@ -202,9 +202,9 @@ def format_report(report: dict, *, uncovered: bool = False) -> str:
 # Built only from code and catalogs: the agent's components, recipes, sweep, security probes and load workloads,
 # plus the external suites through the static-analysis snapshot (catalog/suite-routes.yaml).
 
-KIND_ORDER = ("agent", "recipe", "load", "k6", "legacy", "playwright")
+KIND_ORDER = ("agent", "recipe", "load", "k6", "legacy", "playwright", "tool")
 KIND_LABELS = {"agent": "agent command", "recipe": "agent recipe", "load": "agent load workload", "k6": "k6 suite (modern)",
-               "legacy": "k6 legacy script", "playwright": "Playwright group"}
+               "legacy": "k6 legacy script", "playwright": "Playwright group", "tool": "agent tool (in a session)"}
 
 
 @dataclass(frozen=True)
@@ -334,6 +334,14 @@ def assets() -> tuple[Asset, ...]:
         out.append(Asset("pw:excluded-specs", "playwright", ("e2e",), frozenset(op for f in excluded for op in specs.get(f, {}).get("ops", [])),
                          suite="e2e", writes=True, blocked="tenant-wide UoM configuration and fixed names (playwright_runner.excluded_specs)",
                          source="RTPE-API-Test-Suite/" + ", ".join(sorted(f.rsplit("/", 1)[-1] for f in excluded))))
+    from .tools import registry as tool_registry
+
+    for spec in tool_registry.tools().values():  # executable tools: composed inside a test session (rtpe_qa.tools)
+        if not spec.operations:
+            continue
+        out.append(Asset(f"tool:{spec.name}", "tool", spec.types, frozenset(spec.operations),
+                         suite="heavy" if spec.ec_only else ("smoke" if spec.side_effect == "read" else "e2e"),
+                         writes=spec.side_effect != "read", source=f"rtpe_qa.tools ({spec.service})"))
     known = {o.key for o in openapi.load_operations()}
     for asset in out:
         unknown = sorted(asset.ops - known)

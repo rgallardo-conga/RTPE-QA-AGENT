@@ -11,5 +11,6 @@ destructive: true
 prod_safe: false
 cleanup: null
 executor:
+  tool: delete_hierarchy
   recipe: lifecycle-dimension-index
   playwright: tests/api/e2e/delete-dimension-nodes.spec.ts

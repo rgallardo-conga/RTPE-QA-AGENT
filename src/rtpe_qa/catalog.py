@@ -35,6 +35,7 @@ CATALOG_FILES = (
     "verified-live",
     "approved-cleanups",
     "load-reads",
+    "approvals",
 )
 
 

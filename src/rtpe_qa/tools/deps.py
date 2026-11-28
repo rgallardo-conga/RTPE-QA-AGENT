@@ -1,0 +1,142 @@
+"""Dependency resolver: plan_prerequisites(goal) -> the ordered tool chain that makes a goal runnable.
+
+The graph comes from the tools themselves (`requires` -> the kinds that must exist; `produces` -> the kinds a tool leaves
+behind). Writes build run-tagged fixtures (a mini dataset named with the session's tag); read-only goals reuse the
+cataloged dataset of the account when it has one (datasets are read-only: read and evaluate, never write). The cleanup
+order is the reverse of the creation order. Rules that shape the chain:
+- a level is created with its dimension; parents (upper level) before children;
+- a lookup table needs a dimension and a level per access-sequence entry; records need the nodes of their keys and a
+  currency (an own currency where creating currencies is allowed, else the account dataset's, used only as a value);
+- a pricing method needs every table its formulas read; an evaluation needs the method and keys that exist;
+- product UoM needs the product dimension configured (tenant-wide: EC accounts only) and its units.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .core import ToolError
+from .registry import get, tools
+
+# kind -> the tool that produces it (first choice)
+PRODUCER = {
+    "dimension": "create_dimension", "level": "create_dimension", "nodes": "add_nodes", "hierarchy": "create_hierarchy",
+    "lookup_table": "create_lookup_table", "records": "load_lookup_records", "currency": "upsert_currency",
+    "conversion": "upsert_currency_pair", "pricing_method": "create_pricing_method",
+}
+
+# parameters of a run-tagged mini fixture, per tool (${tag} is the session's run tag)
+FIXTURE = {
+    "create_dimension": {"name": "${tag}_D", "levels": ["L1"]},
+    "add_nodes": {"dimension": "${tag}_D", "level": "L1", "names": ["1", "2", "3"]},
+    "create_hierarchy": {"dimension": "${tag}_D", "name": "${tag}_H", "levels": ["L1"]},
+    "create_lookup_table": {"name": "${tag}_L", "dimension": "${tag}_D", "level": "L1"},
+    "load_lookup_records": {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "values": [10, 20, 30]},
+    "upsert_currency": {"codes": ["${tag}_C1", "${tag}_C2"]},
+    "upsert_currency_pair": {"base": "${tag}_C1", "quotes": ["${tag}_C2"], "rates": ["1/2"]},
+    "create_pricing_method": {"name": "${tag}_PM", "lookups": ["${tag}_L"]},
+    "evaluate_price_items": {"method": "${tag}_PM", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "expected": [10, 20, 30]},
+    "retrieve_lookup_records": {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "expected": [10, 20, 30]},
+    "fetch_conversions": {"pairs": ["${tag}_C1/${tag}_C2"], "expected": {"${tag}_C1/${tag}_C2": "1/2"}},
+    "read_dimension": {"name": "${tag}_D", "level": "L1", "node": "1"},
+    "search_nodes": {"dimension": "${tag}_D", "level": "L1", "query": "1"},
+    "read_pricing_method": {"name": "${tag}_PM"},
+    "read_currency": {"code": "${tag}_C1"},
+    "delete_dimension": {"name": "${tag}_D"}, "delete_lookup_table": {"name": "${tag}_L"},
+    "delete_pricing_method": {"name": "${tag}_PM"}, "delete_hierarchy": {"dimension": "${tag}_D", "name": "${tag}_H"},
+    "delete_currency": {"code": "${tag}_C1"}, "delete_conversion": {"base": "${tag}_C1", "quote": "${tag}_C2"},
+}
+
+# read-only goals against a cataloged dataset (catalog/datasets.yaml): never written
+DATASET_READS = {
+    "dataset1": {
+        "evaluate_price_items": {"method": "PM3", "dimension": "DIM1", "nodes": ["7"],
+                                 "extra_key": [{"dimension": f"DIM{d}", "node": "7"} for d in range(2, 6)], "expected": [21]},
+        "retrieve_lookup_records": {"table": "LOOKUP1", "dimension": "DIM1", "nodes": ["7"]},
+        "read_dimension": {"name": "DIM1", "level": "LEVEL5", "node": "7"},
+        "read_pricing_method": {"name": "PM1"},
+        "read_currency": {"code": "CURR1"},
+        "fetch_conversions": {"pairs": ["CURR1/CURR2"]},
+        "search_nodes": {"dimension": "DIM1", "level": "LEVEL5", "query": "7"},
+    },
+    "companyp-default": {
+        "read_dimension": {"name": "Product", "level": "SKU", "node": "PID10000"},
+        "read_pricing_method": {"name": "EvaluationService-HighTraffic"},
+        "read_currency": {"code": "USD"},
+    },
+}
+
+
+def chain(goal: str) -> list[str]:
+    """Tools in creation order that make `goal` (a tool or an object kind) runnable, `goal` last when it is a tool."""
+    if goal in PRODUCER and goal not in tools():
+        goal_tool = PRODUCER[goal]
+    else:
+        goal_tool = get(goal).name
+    order: list[str] = []
+    produced: set[str] = set()
+
+    def need(tool_name: str, stack: tuple[str, ...]) -> None:
+        if tool_name in stack:
+            raise ToolError(f"dependency cycle: {' -> '.join(stack + (tool_name,))}")
+        spec = get(tool_name)
+        for kind in spec.requires:
+            if kind in produced:
+                continue
+            producer = PRODUCER.get(kind)
+            if producer is None:
+                raise ToolError(f"{tool_name} requires {kind!r} and no tool produces it.")
+            need(producer, stack + (tool_name,))
+        if tool_name not in order:
+            order.append(tool_name)
+            produced.update(spec.produces)
+
+    need(goal_tool, ())
+    return order
+
+
+def plan_prerequisites(goal: str, *, mode: str = "write", dataset: str | None = None, currency_allowed: bool = False,
+                       dataset_currency: str | None = None) -> dict[str, Any]:
+    """The ordered steps (tool + suggested parameters) for `goal`, and the cleanup order.
+    mode=read with a dataset: reuse the cataloged dataset (no writes). mode=write: a run-tagged mini fixture.
+    currency_allowed=False (the default, user decision 2026-11-27): records are priced in the dataset currency (a value
+    only) and no currency is created."""
+    goal_name = PRODUCER.get(goal, goal) if goal not in tools() else goal
+    spec = get(goal_name)
+    if mode == "read":
+        reads = DATASET_READS.get(dataset or "", {})
+        if spec.side_effect != "read":
+            raise ToolError(f"{goal_name} writes: a read-only plan cannot run it (use mode=write: a run-tagged fixture).")
+        if goal_name not in reads:
+            raise ToolError(f"No read-only plan for {goal_name} on dataset {dataset or '-'} (known: "
+                            f"{', '.join(f'{d}: {sorted(r)}' for d, r in DATASET_READS.items())}).")
+        return {"goal": goal_name, "mode": "read", "dataset": dataset,
+                "steps": [{"tool": goal_name, "params": reads[goal_name],
+                           "why": f"cataloged dataset {dataset} (read-only: read and evaluate, never write)"}],
+                "cleanup": []}
+    names = chain(goal)
+    steps = []
+    for name in names:
+        params = dict(FIXTURE.get(name, {}))
+        why = "goal" if name == goal_name else f"produces {', '.join(get(name).produces) or '-'} for the next steps"
+        if name == "upsert_currency" and not currency_allowed:
+            steps.append({"tool": name, "skipped": True, "why": "creating currencies is restricted (user decision 2026-11-27; "
+                          "catalog/approvals.yaml): the records use the account dataset's currency as a value"})
+            continue
+        if name == "load_lookup_records" and not currency_allowed:
+            params["currency"] = dataset_currency or "<dataset currency>"
+        steps.append({"tool": name, "params": params, "why": why})
+    cleanup = []
+    for step in reversed(steps):
+        if step.get("skipped"):
+            continue
+        undo = get(step["tool"]).cleanup
+        if undo and undo != step["tool"] and get(step["tool"]).side_effect != "read":
+            entry = {"tool": undo, "params": FIXTURE.get(undo, {})}
+            if entry not in cleanup and undo in ("delete_pricing_method", "delete_lookup_table", "delete_hierarchy",
+                                                 "delete_dimension", "delete_conversion", "delete_currency") \
+                    and step["tool"] in ("create_pricing_method", "create_lookup_table", "create_hierarchy", "create_dimension",
+                                         "upsert_currency_pair", "upsert_currency"):
+                cleanup.append(entry)
+    return {"goal": goal_name, "mode": "write", "steps": steps, "cleanup": cleanup,
+            "note": "session close runs the cleanup from the ledger in this order (reverse creation order)"}

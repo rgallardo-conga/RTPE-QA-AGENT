@@ -1,0 +1,45 @@
+# User approvals for accounts that need one before every use, and tools restricted by an earlier user decision.
+# Read by rtpe_qa.tools.tenancy: a session of an account whose policy is `ask_before: always` opens only with an approval
+# id from here that covers the account and the realm, and runs only the tools it lists. A restricted tool runs only where
+# an approval that lists it covers the account and realm. Add an approval only after the user gave it (who, when, what).
+# Realm names: staging = qa2 (proscloud), qa1s1 = qa1 (congacloud).
+
+restricted_tools:
+  upsert_currency: >-
+    create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed:
+    finding conversion-delete-currency-500); lifted 2026-11-28 only for the reproduction of that finding, in the tenants
+    of approval currency-delete-500-repro
+
+approvals:
+  - id: currency-delete-500-repro
+    date: 2026-11-28
+    by: "user, form of 2026-11-28 item 2 (relayed by the coordinator session; letters A-E, H, I mapped in the order shown)"
+    finding: conversion-delete-currency-500
+    scope: >-
+      Reproduce DELETE /currency/id/{id} 500 with run-tagged currencies, one factor at a time, one currency per step,
+      each DELETE sent once (never retried). Order: rtpe-ec (qa2), control-developers (qa1), rtpe-ec2 (qa2), company-p
+      (qa2, qa1), smoke-test (qa2, qa1). company-p and smoke-test: step 1 only (bare currency) and only if the earlier
+      tenants did not settle it. Stop creating currencies as soon as the cause is classified; a failed DELETE leaves a
+      leftover (approved-cleanup flow) and ends currency creation in that tenant. Not Global_Platform_QE.
+    accounts:
+      rtpe-ec: [staging]
+      rtpe-ec2: [staging]
+      control-developers: [qa1s1]
+      company-p: [staging, qa1s1]
+      smoke-test: [staging, qa1s1]
+    tools: [upsert_currency, read_currency, delete_currency, upsert_currency_pair, fetch_conversions, delete_conversion,
+            create_dimension, add_nodes, create_lookup_table, load_lookup_records, retrieve_lookup_records,
+            delete_lookup_table, delete_dimension, create_pricing_method, evaluate_price_items, delete_pricing_method,
+            health_check]
+    tools_by_account:   # step 1 only (bare currency) in the tenants the user asks about before every use
+      company-p: [upsert_currency, read_currency, delete_currency, health_check]
+      smoke-test: [upsert_currency, read_currency, delete_currency, health_check]
+    not: [global-platform-qe]
+
+  - id: companyp-qa1-whoami
+    date: 2026-11-28
+    by: "user, form of 2026-11-28 item 1 (relayed by the coordinator session)"
+    scope: "read-only whoami with company-p in qa1, to record its qa1 environment id (TODO in service-accounts.yaml)"
+    accounts:
+      company-p: [qa1s1]
+    tools: [whoami]

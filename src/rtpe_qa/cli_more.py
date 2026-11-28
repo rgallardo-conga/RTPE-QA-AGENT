@@ -505,7 +505,9 @@ def _test(args, env) -> int:
                              "before a live run.")
     for step in steps:  # every step, before any of them runs (user decision 2026-11-28: no long tests)
         if step.long:
-            longrun.check(step.duration_s, allow_long=args.allow_long, what=f"{step.asset.id} (rtpe-qa {' '.join(step.argv)})")
+            limit = longrun.limit_for(step.target.service_account.name) if step.target else longrun.LIMIT_S
+            longrun.check(step.duration_s, allow_long=args.allow_long, what=f"{step.asset.id} (rtpe-qa {' '.join(step.argv)})",
+                          limit_s=limit)
     worst = 0
     for step in steps:
         argv = step.argv + ["--live"] + ([longrun.FLAG] if step.long and args.allow_long and step.argv[0] in longrun.COMMANDS else [])
@@ -779,7 +781,8 @@ def _load(args, env) -> int:
     print()
     print(plan.describe())
     seconds = load.total_seconds(plan.stages)
-    long_note = longrun.note(seconds, allow_long=args.allow_long)
+    limit = longrun.limit_for(client.target.service_account.name)
+    long_note = longrun.note(seconds, allow_long=args.allow_long, limit_s=limit)
     if long_note:
         print(f"note             : {long_note}")
     prom_rw = None
@@ -790,7 +793,8 @@ def _load(args, env) -> int:
         _load_dry_run(plan, client, testid, prom_rw)
         return 0
     # before anything is sent: no discovery read, no token, no fixture, no k6 (user decision 2026-11-28)
-    longrun.check(seconds, allow_long=args.allow_long, what=f"rtpe-qa load --profile {args.profile} ({plan.workload})")
+    longrun.check(seconds, allow_long=args.allow_long, what=f"rtpe-qa load --profile {args.profile} ({plan.workload})",
+                  limit_s=limit)
 
     def fetch(service: str, op_id: str, path: dict[str, str]) -> Any:
         res = client.call(client.plan(service, op_id, path=path), max_chars=200)
@@ -860,6 +864,7 @@ def _load_plan(args, env) -> int:
     print(target.describe())
     print(f"dataset          : {dataset} (read-only, catalog/datasets.yaml)")
     profiles = args.profile or list(LOAD_PLAN_PROFILES)
+    limit = longrun.limit_for(target.service_account.name)
     totals = {p: [0, 0] for p in profiles}
     print(f"\n{'service':<11} {'endpoints':<18} {'not sent':>8}  {'budget (p95 start / ceiling)':<29} "
           + "  ".join(f"{p:<34}" for p in profiles))
@@ -884,14 +889,14 @@ def _load_plan(args, env) -> int:
             totals[p][1] += reqs
             rates = sorted({s["target"] for s in plan.stages})
             rate = f"{rates[0]:g}" if len(rates) == 1 else f"{rates[0]:g}->{rates[-1]:g}"
-            cells.append(f"{rate + ' rps':<14} {load.human(secs) + ('*' if longrun.is_long(secs) else ''):<9} {reqs:>9,}")
+            cells.append(f"{rate + ' rps':<14} {load.human(secs) + ('*' if longrun.is_long(secs, limit) else ''):<9} {reqs:>9,}")
         print(f"{service:<11} {counts:<18} {len(first.excluded):>8}  {budget:<29} " + "  ".join(f"{c:<34}" for c in cells))
     print(f"{'total':<11} {'':<18} {'':>8}  {'(one service at a time)':<29} "
           + "  ".join(f"{'':<14} {load.human(totals[p][0]):<9} {totals[p][1]:>9,}".ljust(34) for p in profiles))
     print("\nendpoints: d = dataset (GETs and read-only POSTs), n = negative (expected error answer), o = run-owned fixture "
           "(created before the load, deleted after it). Not sent: known failures and endpoints the dataset cannot parameterize.")
-    print(f"* longer than {longrun.LIMIT_S // 60} min: a live run is refused unless the user explicitly asks for a long test in "
-          f"that request ({longrun.FLAG}; {longrun.DECISION}).")
+    print(f"* longer than {limit // 60} min for {target.service_account.name}: a live run is refused unless the user "
+          f"explicitly asks for a long test in that request ({longrun.FLAG}; {longrun.DECISION}).")
     k6 = shutil.which("k6")
     print(f"\nk6               : {k6 or 'NOT installed: live load cannot run (the agent never installs it)'}")
     print("Prometheus       : nothing is written by the agent (k6 runs without --prom-rw; results stay in runs/<testid>/). "

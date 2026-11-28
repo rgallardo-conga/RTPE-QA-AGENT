@@ -1,0 +1,347 @@
+"""Executable tools: registry, sessions and ledger, guards and tenant policy, the resolver, and live runs against a
+stateful fake of the services (httpx.MockTransport). Nothing here reaches a real service."""
+
+import json
+import re
+from urllib.parse import unquote
+
+import httpx
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from rtpe_qa import report as report_mod
+from rtpe_qa.http import Http
+from rtpe_qa.tools import deps, registry, runner, session as sessions, tenancy
+from rtpe_qa.tools.core import Param, ToolError
+from rtpe_qa.target import GuardError
+
+NOSLEEP = {"sleep": lambda s: None}
+
+
+@pytest.fixture(autouse=True)
+def isolated_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "runs_dir", lambda: tmp_path / "runs")
+    monkeypatch.setattr(sessions, "locks_dir", lambda: tmp_path / "locks")
+    monkeypatch.setattr(report_mod, "runs_dir", lambda: tmp_path / "runs")
+    return tmp_path
+
+
+@pytest.fixture()
+def env(tmp_path):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    path = tmp_path / "privatekey.pem"
+    path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    return {"PRIVATE_KEY_PATH": str(path)}
+
+
+class FakeRtpe:
+    """Just enough state for the slice tools: dimensions, levels, nodes, tables, records, methods, currencies."""
+
+    def __init__(self, currency_delete_status=204):
+        self.dims, self.tables, self.records, self.methods, self.currencies, self.pairs = {}, {}, {}, {}, {}, {}
+        self.currency_delete_status = currency_delete_status
+        self.sent = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        host = request.url.host.split(".")[0].replace("-pps", "")
+        method = request.method
+        if path == "/api/login/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t" * 40, "expires_in": 7200})
+        self.sent.append((method, host, path))
+        body = json.loads(request.content) if request.content and request.headers.get("content-type", "").startswith("application/json") else None
+        p = path[len("/api"):]
+        if host == "dimension":
+            if method == "POST" and p == "/dimensions":
+                self.dims[body["name"]] = {"id": f"dim-{len(self.dims)}", "aspects": {}, "nodes": {}}
+                return httpx.Response(201, json={"id": self.dims[body["name"]]["id"], "name": body["name"]})
+            m = re.fullmatch(r"/dimensions/name/([^/]+)(/aspects(/name/([^/]+)/nodes(/batch|/name/([^/]+))?)?)?", p)
+            if m:
+                d = self.dims.get(m.group(1))
+                if d is None:
+                    return httpx.Response(404, json={"errorID": "DIM-001101"})
+                if method == "POST" and m.group(2) == "/aspects":
+                    d["aspects"][body["name"]] = f"asp-{body['name']}"
+                    return httpx.Response(201, json={"id": d["aspects"][body["name"]], "name": body["name"]})
+                if method == "POST" and m.group(5) == "/batch":
+                    for n in body["nodes"]:
+                        d["nodes"][n["name"]] = m.group(4)
+                    return httpx.Response(200, json={"nodes": [{"name": n["name"]} for n in body["nodes"]]})
+                if method == "GET" and m.group(6):
+                    return httpx.Response(200, json={"name": m.group(6), "id": "n-" + m.group(6)}) if m.group(6) in d["nodes"] else httpx.Response(404)
+                if method == "GET" and not m.group(2):
+                    return httpx.Response(200, json={"id": d["id"], "name": m.group(1),
+                                                     "aspects": [{"name": a, "id": i} for a, i in d["aspects"].items()]})
+                if method == "DELETE" and not m.group(2):
+                    del self.dims[m.group(1)]
+                    return httpx.Response(204)
+        if host == "lookup":
+            if method == "POST" and p == "/table":
+                self.tables[body["name"]] = f"tbl-{len(self.tables)}"
+                return httpx.Response(201, json={"id": self.tables[body["name"]], "name": body["name"]})
+            m = re.fullmatch(r"/table/id/([^/]+)/data/scope/batch", p)
+            if m and method == "POST":
+                name = next(n for n, i in self.tables.items() if i == m.group(1))
+                for item in body["batch"]:
+                    self.records[(name, item["key"][0]["nodeName"])] = item["records"][0]["values"][0]["value"]
+                return httpx.Response(200, json={"batch": [{"key": i["key"]} for i in body["batch"]]})
+            m = re.fullmatch(r"/table/name/([^/]+)(/data;col1/nameKey;[^=]+=(.+))?", p)
+            if m:
+                if method == "DELETE":
+                    self.tables.pop(m.group(1), None)
+                    return httpx.Response(204)
+                if m.group(1) not in self.tables:
+                    return httpx.Response(404)
+                if m.group(2):
+                    value = self.records.get((m.group(1), m.group(3)))
+                    return httpx.Response(200, json={"values": [{"name": "col1", "value": value}]}) if value else httpx.Response(204)
+                return httpx.Response(200, json={"name": m.group(1), "id": self.tables[m.group(1)]})
+        if host == "evaluation":
+            if method == "POST" and p == "/method":
+                self.methods[body["name"]] = body
+                return httpx.Response(201, json={"id": f"pm-{len(self.methods)}", "name": body["name"]})
+            m = re.fullmatch(r"/method/name/([^/]+)(/values/batch)?", p)
+            if m:
+                if method == "DELETE":
+                    self.methods.pop(m.group(1), None)
+                    return httpx.Response(204)
+                pm = self.methods.get(m.group(1))
+                if pm is None:
+                    return httpx.Response(404)
+                if m.group(2):
+                    table = re.search(r'SEARCH,"([^"]+)"', pm["elements"][0]["formula"]).group(1)
+                    return httpx.Response(200, json={"itemResults": [
+                        {"elements": [{"name": "Element1", "value": self.records.get((table, i["key"][0]["nodeName"]))}]}
+                        for i in body["batchItems"]]})
+                return httpx.Response(200, json={"name": m.group(1), "elements": pm["elements"]})
+        if host == "conversion":
+            if method == "POST" and p == "/currency":
+                self.currencies[body["id"]] = body
+                return httpx.Response(201, json={"id": body["id"]})
+            m = re.fullmatch(r"/currency/id/([^/]+)", p)
+            if m:
+                if method == "DELETE":
+                    if self.currency_delete_status == 500:  # the shape conversion answered in qa2 (QA202611272317CRRZ)
+                        return httpx.Response(500, json={"code": 500, "message": "There was an error processing your request. "
+                                                                                 "It has been logged (ID edcc1bc3c4aa630f)."})
+                    self.currencies.pop(m.group(1), None)
+                    return httpx.Response(204)
+                return httpx.Response(200, json={"id": m.group(1)}) if m.group(1) in self.currencies else httpx.Response(404)
+            if method == "POST" and p == "/currency/conversion/upsert":
+                self.pairs[f"{body['base']}/{body['quote']}"] = body["rates"][0]
+                return httpx.Response(200, json={})
+            if method == "POST" and p == "/currency/conversion/fetch":
+                return httpx.Response(200, json={"conversions": [
+                    {"base": c["base"], "quote": c["quote"], "rate": self.pairs.get(f"{c['base']}/{c['quote']}")} for c in body["conversions"]]})
+            m = re.fullmatch(r"/currency/conversion/pair/([^/]+)/([^/]+)", p)
+            if m and method == "DELETE":
+                self.pairs.pop(f"{m.group(1)}/{m.group(2)}", None)
+                return httpx.Response(204)
+        if host == "uom" and p == "/user-details":
+            return httpx.Response(200, json={"tenantId": "16ec632f-7bb3-4b3d-8af8-d332088b9f2d", "tenantName": "x",
+                                             "environmentId": "d783b71e-5977-481e-8bd8-e7bb1e2c5384", "environmentName": "y"})
+        if method == "GET":  # leftover lists and anything else: nothing carries the tag
+            return httpx.Response(404 if "/name/" in p or "/id/" in p else 200, json=[] if "/name/" not in p else {})
+        return httpx.Response(418, text=f"fake: unexpected {method} {host} {p}")
+
+
+def live(fake, s, name, params, env):
+    http = Http(dry_run=False, transport=httpx.MockTransport(fake))
+    return runner.execute(name, params, session=s, live=True, env=env, http=http, **NOSLEEP)
+
+
+# ----------------------------------------------------------------------------- registry and parameters
+
+def test_registry_is_valid_and_every_tool_has_a_schema():
+    assert registry.validate() == []
+    for t in registry.tools().values():
+        schema = t.input_schema()
+        assert schema["type"] == "object" and set(schema["required"]) <= set(schema["properties"])
+        assert t.side_effect == "read" or t.cleanup or not t.produces, t.name
+
+
+def test_parameters_coerce_cli_strings_and_reject_bad_values():
+    assert Param("n", "integer", "").coerce("3") == 3
+    assert Param("a", "array", "", items="string").coerce("x,y") == ["x", "y"]
+    assert Param("a", "array", "", items="integer").coerce("[1, 2]") == [1, 2]
+    assert Param("b", "boolean", "").coerce("false") is False
+    with pytest.raises(ToolError):
+        Param("n", "integer", "", minimum=1).coerce("0")
+    with pytest.raises(ToolError, match="unknown parameter"):
+        registry.get("create_dimension").bind({"nope": 1})
+    with pytest.raises(ToolError, match="missing parameter"):
+        registry.get("add_nodes").bind({})
+
+
+def test_resolver_orders_prerequisites_and_cleanup():
+    plan = deps.plan_prerequisites("evaluate_price_items", dataset_currency="CURR1")
+    tools = [s["tool"] for s in plan["steps"]]
+    assert tools == ["create_dimension", "add_nodes", "create_lookup_table", "upsert_currency", "load_lookup_records",
+                     "create_pricing_method", "evaluate_price_items"]
+    assert plan["steps"][3]["skipped"] and plan["steps"][4]["params"]["currency"] == "CURR1"
+    assert [c["tool"] for c in plan["cleanup"]] == ["delete_pricing_method", "delete_lookup_table", "delete_dimension"]
+    with_currency = deps.plan_prerequisites("fetch_conversions", currency_allowed=True)
+    assert [s["tool"] for s in with_currency["steps"]] == ["upsert_currency", "upsert_currency_pair", "fetch_conversions"]
+    read = deps.plan_prerequisites("evaluate_price_items", mode="read", dataset="dataset1")
+    assert read["steps"][0]["params"]["method"] == "PM3" and not read["cleanup"]
+    with pytest.raises(ToolError, match="writes"):
+        deps.plan_prerequisites("create_dimension", mode="read", dataset="dataset1")
+
+
+# ----------------------------------------------------------------------------- policy
+
+def test_tenant_policy_asks_before_using_shared_tenants():
+    with pytest.raises(tenancy.PolicyError, match="approval before every use"):
+        sessions.Session.open("qa2", service_account="global-platform-qe", env={})
+    with pytest.raises(tenancy.PolicyError, match="approval before every use"):
+        sessions.Session.open("qa1", service_account="company-p", env={})
+    with pytest.raises(tenancy.PolicyError, match="does not cover"):
+        sessions.Session.open("qa2", service_account="company-p", approval="companyp-qa1-whoami", env={})
+    s = sessions.Session.open("qa1", service_account="company-p", approval="companyp-qa1-whoami", env={})
+    assert runner.execute("whoami", {}, session=s, live=False, env={}).status == "planned"
+    refused = runner.execute("create_dimension", {}, session=s, live=False, env={})
+    assert refused.status == "refused" and "not covered by approval" in refused.error
+    assert tenancy.account_policy("control-developers").long_limit_s == 300
+    assert tenancy.account_policy("rtpe-ec3").ask_before == "never"
+
+
+def test_creating_currencies_is_restricted_to_the_approved_reproduction():
+    cd_qa2 = sessions.Session.open("qa2", env={})
+    assert "restricted" in runner.execute("upsert_currency", {}, session=cd_qa2, live=False, env={}).error
+    cd_qa1 = sessions.Session.open("qa1", env={})
+    assert runner.execute("upsert_currency", {}, session=cd_qa1, live=False, env={}).status == "planned"
+    ec = sessions.Session.open("qa2", service_account="rtpe-ec", env={})
+    assert runner.execute("upsert_currency", {}, session=ec, live=False, env={}).status == "planned"
+    smoke = sessions.Session.open("qa2", service_account="smoke-test", approval="currency-delete-500-repro", env={})
+    assert runner.execute("upsert_currency", {}, session=smoke, live=False, env={}).status == "planned"
+    narrowed = runner.execute("upsert_currency_pair", {"base": "x", "quotes": ["y"]}, session=smoke, live=False, env={})
+    assert narrowed.status == "refused" and "not covered" in narrowed.error  # step 1 only for smoke-test and company-p
+
+
+def test_one_ec_account_per_concurrent_live_session():
+    first = sessions.Session.open("qa2", service_account="rtpe-ec", live=True, env={})
+    with pytest.raises(GuardError, match="in use by open session"):
+        sessions.Session.open("qa2", service_account="rtpe-ec", live=True, env={})
+    assert sessions.Session.open("qa2", service_account="rtpe-ec2", live=True, env={}).meta["suite"] == "heavy"
+    runner.close(first, live=True, env={}, http=Http(dry_run=False, transport=httpx.MockTransport(FakeRtpe())), **NOSLEEP)
+    sessions.Session.open("qa2", service_account="rtpe-ec", live=True, env={})  # released at close
+
+
+# ----------------------------------------------------------------------------- guards
+
+def test_dry_session_chains_plans_and_refuses_what_it_does_not_own():
+    s = sessions.Session.open("qa2", env={})
+    tag = s.tag
+    for name, params in [("create_dimension", {}), ("add_nodes", {"dimension": "${tag}_D", "level": "L1", "count": 3}),
+                         ("create_lookup_table", {"dimension": "${tag}_D", "level": "L1"}),
+                         ("load_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["N1", "N2", "N3"]}),
+                         ("create_pricing_method", {"lookups": ["${tag}_L"]})]:
+        result = runner.execute(name, params, session=s, live=False, env={})
+        assert result.status == "planned", (name, result.error)
+    for name, params, why in [("delete_dimension", {"name": "DIM1"}, "not in the ledger"),
+                              ("add_nodes", {"dimension": "DIM1", "level": "LEVEL5", "count": 1}, "not in the ledger"),
+                              ("create_dimension", {"name": "PLAIN"}, "was not created by this run"),
+                              ("delete_dimension", {"name": f"{tag}_OTHER"}, "not in the ledger")]:
+        result = runner.execute(name, params, session=s, live=False, env={})
+        assert result.status == "refused" and why in result.error, (name, result.error)
+    assert runner.execute("create_dimension", {}, session=s, live=True, env={}).error.startswith(f"Session {tag} is a dry session")
+    planned = runner.close(s, live=False, env={})
+    assert [c["tool"] for c in planned["planned_cleanups"]] == ["delete_pricing_method", "delete_lookup_table", "delete_dimension"]
+
+
+def test_session_client_refuses_tagged_anchors_the_ledger_does_not_hold(env):
+    s = sessions.Session.open("qa2", live=True, env={})
+    fake = FakeRtpe()
+    fake.dims[f"{s.tag}_X"] = {"id": "dim-x", "aspects": {"L1": "a"}, "nodes": {}}  # exists, carries the tag, not created here
+    result = live(fake, s, "add_nodes", {"dimension": f"{s.tag}_X", "level": "L1", "count": 1}, env)
+    assert result.status == "refused" and "not in the ledger" in result.error
+    assert not [x for x in fake.sent if x[0] != "GET"]
+
+
+# ----------------------------------------------------------------------------- live against the fake
+
+def test_live_e2e_chain_measures_cleans_up_in_reverse_and_reports(env, isolated_runs):
+    fake = FakeRtpe()
+    s = sessions.Session.open("qa2", live=True, purpose="unit", env={})
+    steps = [("create_dimension", {"levels": ["L1"]}),
+             ("add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["1", "2", "3"]}),
+             ("create_lookup_table", {"dimension": "${tag}_D", "level": "L1"}),
+             ("load_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "values": [10, 20, 30]}),
+             ("create_pricing_method", {"lookups": ["${tag}_L"]}),
+             ("evaluate_price_items", {"method": "${tag}_PM", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "expected": [10, 20, 30]}),
+             ("retrieve_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["2"], "expected": [20]})]
+    for name, params in steps:
+        result = live(fake, s, name, params, env)
+        assert result.status == "ok", (name, result.error, result.checks)
+        assert result.calls and all(c["ms"] is not None for c in result.calls)
+    assert result.outputs["values"] == {"2": "20"}
+    ev = live(fake, s, "evaluate_price_items", {"method": "${tag}_PM", "dimension": "${tag}_D", "nodes": ["3"], "expected": [99],
+                                                "timeout_s": 3}, env)
+    assert ev.status == "fail" and any("propagation timeout" in c["detail"] for c in ev.checks)
+    fake.sent.clear()
+    rep = runner.close(s, live=True, env=env, http=Http(dry_run=False, transport=httpx.MockTransport(fake)), **NOSLEEP)
+    deletes = [x for x in fake.sent if x[0] == "DELETE"]
+    assert [x[1] for x in deletes] == ["evaluation", "lookup", "dimension"]  # reverse dependency order
+    assert rep["leftovers"]["found"] == [] and rep["cleanup"]["failed"] == []
+    assert rep["result"] == "fail"  # the deliberate mismatch above
+    assert rep["metrics"]["time_to_consistency_ms"]["dimension"]["n"] >= 2
+    folder = isolated_runs / "runs" / s.tag
+    assert {"report.json", "report.md", "metrics.csv", "ledger.jsonl", "session.json"} <= {p.name for p in folder.iterdir()}
+    assert "dimension.createDimension" in (folder / "metrics.csv").read_text(encoding="utf-8")
+    assert sessions.Session.load(s.tag).closed
+    with pytest.raises(GuardError, match="already closed"):
+        runner.close(sessions.Session.load(s.tag), live=True, env=env)
+
+
+def test_a_currency_delete_is_sent_once_and_a_failure_stays_a_reported_leftover(env):
+    fake = FakeRtpe(currency_delete_status=500)
+    s = sessions.Session.open("qa2", service_account="rtpe-ec", live=True, env={})
+    assert live(fake, s, "upsert_currency", {}, env).status == "ok"
+    fake.sent.clear()
+    result = live(fake, s, "delete_currency", {"code": "${tag}_C1", "timeout_s": 2}, env)
+    assert result.status == "fail" and result.outputs["delete_status"] == 500 and result.outputs["gone"] is False
+    assert result.evidence["error_ids"] == ["edcc1bc3c4aa630f"]
+    assert [x for x in fake.sent if x[0] == "DELETE"] == [("DELETE", "conversion", f"/api/currency/id/{s.tag}_C1")]
+    again = live(fake, s, "delete_currency", {"code": "${tag}_C1"}, env)
+    assert again.status == "refused" and "already sent" in again.error
+    fake.sent.clear()
+    rep = runner.close(s, live=True, env=env, http=Http(dry_run=False, transport=httpx.MockTransport(fake)), **NOSLEEP)
+    assert not [x for x in fake.sent if x[0] == "DELETE"]  # never re-sent at close
+    assert rep["leftovers"]["objects_not_gone"] == [{"kind": "currency", "name": f"{s.tag}_C1"}]
+
+
+def test_whoami_and_health_run_in_a_session(env):
+    s = sessions.Session.open("qa2", live=True, env={})
+    who = live(FakeRtpe(), s, "whoami", {}, env)
+    assert who.status == "ok" and who.outputs["identity"]["tenantId"] == "16ec632f-7bb3-4b3d-8af8-d332088b9f2d"
+    plan = runner.execute("health_check", {}, session=s, live=False, env={})
+    assert plan.status == "planned" and len(plan.requests) == 22
+
+
+# ----------------------------------------------------------------------------- front-ends
+
+def test_local_settings_hold_key_paths_only(tmp_path, monkeypatch):
+    from rtpe_qa import localsettings
+
+    monkeypatch.setattr(localsettings, "path", lambda: tmp_path / "rtpe-qa.local.yaml")
+    (tmp_path / "rtpe-qa.local.yaml").write_text("PRIVATE_KEY_PATH: C:\\keys\\k.pem\nPRIVATE_KEY_PATH_QA1S1: C:\\keys\\q1.pem\n",
+                                               encoding="utf-8")
+    env = localsettings.environment({})
+    assert env["PRIVATE_KEY_PATH"] == "C:\\keys\\k.pem"
+    assert localsettings.environment({"PRIVATE_KEY_PATH": "x"})["PRIVATE_KEY_PATH"] == "x"  # the environment wins
+    assert localsettings.for_realm(env, "qa1s1")["PRIVATE_KEY_PATH"] == "C:\\keys\\q1.pem"
+    marker = "-" * 5 + "BEGIN PRIVATE KEY" + "-" * 5  # built from parts: the repo hygiene test scans for the literal
+    (tmp_path / "rtpe-qa.local.yaml").write_text(f"PRIVATE_KEY_PATH: '{marker}'\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="never the key itself"):
+        localsettings.load()
+
+
+def test_session_reports_feed_verified_live():
+    from rtpe_qa import verified
+
+    report = {"live": True, "kind": "tools-session", "testid": "QA202611281200ABCD", "when_utc": "2026-11-28T12:00:00+00:00",
+              "data": [{"op": "dimension.createDimension", "tool": "create_dimension", "verdict": "pass"},
+                       {"op": "conversion.deleteCurrency", "tool": "delete_currency", "verdict": "fail"}]}
+    assert verified.extract(report) == {"dimension.createDimension": {"tool:create_dimension": "pass"},
+                                        "conversion.deleteCurrency": {"tool:delete_currency": "fail"}}

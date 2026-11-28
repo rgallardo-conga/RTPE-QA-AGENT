@@ -20,7 +20,7 @@ from .load import workload_spec as load_workload_spec
 from .recipe import account_gap, dataset_for, load_recipe, recipe_datasets
 from .target import GuardError, NeedsChoice, Target, resolve_target
 
-RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5}
+RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5, "tool": 6}
 LOAD_PROFILE = {"load": "stepped", "performance": "baseline", "soak": "soak", "spike": "spike", "stress": "breakpoint"}
 DATASET_AGNOSTIC = ("health", "security", "security-operations", "probe-lookup", "sweep")  # any account holding the dataset
 
@@ -211,7 +211,7 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             choice.argv = ["load", "--profile", profile, "--workload", name] + _load_rates(ctx, asset, test_type, bool(spec.get("generated")))
             choice.dataset = ds
             choice.duration_s = _load_duration(choice.target, profile, name, choice.argv)
-            choice.long = longrun.is_long(choice.duration_s)
+            choice.long = longrun.is_long(choice.duration_s, longrun.limit_for(choice.target.service_account.name))
             if spec.get("generated"):
                 choice.notes.append("generated read workload: every eligible read endpoint of the service; rates from the budget "
                                     "(catalog/capacity.yaml); a verification pass sends each endpoint once before k6")
@@ -273,6 +273,10 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             if cleanups:
                 choice.notes.append(f"cleanup always runs at the end: {', '.join(cleanups)} (same CODE)")
             ctx = {**ctx, "service_account": account}
+        elif kind == "tool":
+            choice.problem = (f"a tool runs inside a test session: `rtpe-qa session open --realm {ctx['realm']} [--live]`, "
+                              f"`rtpe-qa plan-prerequisites {name} --session <tag>`, `rtpe-qa tool {name} --session <tag> ...`, "
+                              "`rtpe-qa session close <tag>` (or the MCP tools of the same names)")
         else:
             raise GuardError(f"unknown executor kind {kind}")
     except NeedsChoice as exc:
@@ -288,7 +292,8 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
     except (GuardError, KeyError) as exc:
         choice.problem = str(exc.args[0] if exc.args else exc)
     if choice.long and choice.problem is None:
-        choice.notes.append(longrun.note(choice.duration_s, allow_long=False))
+        limit = longrun.limit_for(choice.target.service_account.name) if choice.target else longrun.LIMIT_S
+        choice.notes.append(longrun.note(choice.duration_s, allow_long=False, limit_s=limit))
     choice.argv = choice.argv + _target_argv(ctx) if choice.argv else []
     return choice
 
@@ -505,8 +510,9 @@ def format_plan(plan: TestPlan) -> str:
         lines.append(c.target.describe())
     lines.append(_line("dataset", (c.dataset or "-") + (" (read-only, catalog/datasets.yaml)" if c.dataset else "")))
     if c.duration_s is not None or c.long:
+        limit = longrun.limit_for(c.target.service_account.name) if c.target else longrun.LIMIT_S
         lines.append(_line("duration", longrun.human(c.duration_s) + (
-            "" if not c.long else f" (long: > {longrun.LIMIT_S // 60} min, live only with {longrun.FLAG})" if c.duration_s is not None
+            "" if not c.long else f" (long: > {limit // 60} min, live only with {longrun.FLAG})" if c.duration_s is not None
             else f": counted as long, live only with {longrun.FLAG}")))
     lines.append(_line("command", "rtpe-qa " + " ".join(c.argv)))
     lines.append(INDENT + "(dry run: nothing is sent; `rtpe-qa test ... --live` runs this command with --live)")

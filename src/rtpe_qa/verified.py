@@ -102,6 +102,9 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
             if r.get("method") == "DELETE":
                 good = isinstance(r.get("status"), int) and 200 <= r["status"] < 300
                 add(r.get("call"), "approved-cleanup", "pass" if good else "fail")
+    elif kind == "tools-session":  # rtpe_qa.tools.runner: per operation and tool, the worst answer of the session
+        for r in data:
+            add(r.get("op"), f"tool:{r.get('tool')}", r.get("verdict") if r.get("verdict") in ORDER else None)
     return out
 
 

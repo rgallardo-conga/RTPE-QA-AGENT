@@ -11,6 +11,7 @@ destructive: false
 prod_safe: true
 cleanup: null
 executor:
+  tool: search_nodes
   call: dimension.searchAdvanced_4
   k6_modern: smoke
   k6_legacy: dimension/dimension-nodes-search.js

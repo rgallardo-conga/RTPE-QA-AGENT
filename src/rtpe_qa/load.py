@@ -520,7 +520,8 @@ def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mappin
     """Live run: discovery (generated workloads), the run-owned fixture, the verification pass, k6, the fixture's
     cleanups (always, reverse order, also when the load fails). A run planned longer than 10 min is refused first
     unless allow_long (user decision 2026-11-28: no long tests; rtpe_qa.longrun)."""
-    longrun.check(total_seconds(plan.stages), allow_long=allow_long, what=f"load {plan.profile} ({plan.workload})")
+    longrun.check(total_seconds(plan.stages), allow_long=allow_long, what=f"load {plan.profile} ({plan.workload})",
+                  limit_s=longrun.limit_for(client.target.service_account.name))
     if shutil.which(k6) is None:
         raise GuardError("k6 is not installed or not on PATH (the agent never installs it).")
     result = LoadResult()

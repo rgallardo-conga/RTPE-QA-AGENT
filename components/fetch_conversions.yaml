@@ -11,6 +11,7 @@ destructive: false
 prod_safe: true
 cleanup: null
 executor:
+  tool: fetch_conversions
   call: conversion.conversionFetch
   k6_modern: smoke
   k6_legacy: conversion/currencies-conversions.js

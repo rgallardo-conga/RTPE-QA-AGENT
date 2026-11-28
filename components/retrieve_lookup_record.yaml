@@ -11,6 +11,7 @@ destructive: false
 prod_safe: true
 cleanup: null
 executor:
+  tool: retrieve_lookup_records
   agent: sweep
   recipe: [dataset1-functional#lookup_record, dataset1-functional#lookup_metadata]
   load: lookup-dataset1

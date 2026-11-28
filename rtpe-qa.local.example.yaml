@@ -1,0 +1,5 @@
+# Copy to rtpe-qa.local.yaml (git-ignored) and set the PATH of the signing key of the service accounts.
+# Paths only: never put key material here. The environment variable wins when both are set.
+PRIVATE_KEY_PATH: C:\path\to\privatekey.pem
+# Optional, when a realm needs another key (realm names: staging = qa2, qa1s1 = qa1):
+# PRIVATE_KEY_PATH_QA1S1: C:\path\to\other\privatekey.pem
