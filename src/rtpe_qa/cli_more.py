@@ -325,7 +325,9 @@ def _approved_cleanup(args, env) -> int:
     ev = evidence["ledger"]
     print(f"approval         : {e['id']} ({e['approved_by']})")
     print(f"object           : {e['object']} (created by run {e['run_tag']})")
-    print(f"ledger           : {ev['report']}: step {ev['step']} ({ev['call']}) answered {ev['status']}; its cleanup "
+    answered = (f"answered {ev['status']}" if ev["status"] is not None
+                else f"got no answer ({ev.get('unanswered') or 'no HTTP answer'}; covered only by the user's explicit approval)")
+    print(f"ledger           : {ev['report']}: step {ev['step']} ({ev['call']}) {answered}; its cleanup "
           f"{ev['cleanup']['call']} answered {ev['cleanup']['status'] or 'nothing'}")
     if ev.get("own_route"):
         print(f"own route        : {ev['delete']['call']} ({ev['own_route']})")

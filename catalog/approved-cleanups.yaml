@@ -2,9 +2,11 @@
 # deletes only what it creates in the same run; a leftover is deleted only through `rtpe-qa approved-cleanup`, with the
 # user's explicit approval of that object (an entry below, added by hand) or the standing approval (the agent builds
 # the entry from the run's own report). rtpe_qa.approved checks the run-report ledger either way: the name carries a run
-# tag, a live recipe report of that run records its successful create, and the DELETE is the cleanup that run
-# registered (or the own route declared below for a child addressed through its parent). GET, exactly one DELETE (never
-# retried), GET; the code then records `executed` here. One attempt per object, whatever the result.
+# tag, a live recipe report (or tool-session ledger.jsonl) of that run records its successful create, and the DELETE is
+# the cleanup that run registered (or the own route declared below for a child addressed through its parent). Only an
+# explicit user approval also covers a create that got no HTTP answer (the session's ledger names the object it sent).
+# GET, exactly one DELETE (never retried), GET; the code then records `executed` here. One attempt per object, whatever
+# the result.
 standing:
   decided_by: user, via coordinator form, 2026-11-27 (durable)
   rule: The agent may run one approved cleanup (GET, a single DELETE, GET) without asking on a leftover whose name carries
@@ -197,3 +199,34 @@ approvals:
       (ID 2b530ee4c80a83e3)."}'
     - 'read after: 200'
     result: 'fail: NOT deleted: the object remains'
+- id: uom-category-QA202611281739VPD5_CAT0
+  approved_by: 'user, in this session, 2026-11-28 22:09 UTC: "yes do it" (to: delete QA202611281739VPD5_CAT0 and its base
+    unit in RTPE-EC-2), this object only'
+  reason: tool session QA202611281739VPD5 sent POST /pop/uom/category for exactly this category (base unit QA202611281739VPD5_BASE0);
+    the request got no answer within 30 s (ReadTimeout), so the ledger holds no 2xx create, yet the category was created (17:39:20
+    UTC, creator the session's account efaba13e) and stayed. Deleting the category removes its units (verified-behavior uom-batch-delete-500),
+    so its base unit goes with it.
+  realm: staging
+  namespace: PODPPS
+  tenant: d4b397ad-4a63-4dc7-83f3-af27853ffa53
+  environment: 06e7bdf2-1981-4a1c-82a9-6e9f1e73c81c
+  service_account: rtpe-ec2
+  suite: heavy
+  run_tag: QA202611281739VPD5
+  object: QA202611281739VPD5_CAT0
+  read:
+    call: uom.GetUomCategoryById
+    path:
+      categoryId: QA202611281739VPD5_CAT0
+  delete:
+    call: uom.DeleteCategory
+    path:
+      categoryId: QA202611281739VPD5_CAT0
+  executed:
+    testid: QA202611282215O0LA
+    when_utc: '2026-11-28T22:15:21+00:00'
+    requests:
+    - 'read before: 200'
+    - 'delete (once): 204 after 1503 ms'
+    - 'read after: 404'
+    result: 'pass: deleted (DELETE 2xx, then 404)'

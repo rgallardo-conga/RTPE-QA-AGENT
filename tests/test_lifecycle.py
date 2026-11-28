@@ -496,6 +496,38 @@ def test_approved_cleanup_needs_the_run_report_ledger(cleanup_world, capsys):
     assert "No approval 'nope'" in capsys.readouterr().err
 
 
+def test_tool_session_ledgers_are_evidence_and_an_unanswered_create_needs_the_user(cleanup_world):
+    """A tool session's ledger.jsonl proves a 2xx create (standing approval) or, with the user's explicit approval only
+    (user 2026-11-28, QA202611281739VPD5_CAT0), a create the session sent for exactly that object without an answer."""
+    from rtpe_qa import approved
+    from rtpe_qa.protected import ProtectedDataError
+
+    runs, _ = cleanup_world
+    (runs / TAG).mkdir()
+    (runs / TAG / "session.json").write_text(json.dumps(
+        {"tag": TAG, "live": True, "realm": "staging", "namespace": "PODPPS", "suite": "e2e", "account": "control-developers",
+         "account_id": "6d5d4823-43b5-47d7-b17e-0623d99f38a2", "tenant_id": WHO["tenant"], "environment_id": WHO["environment"]}))
+    cat, lt = f"{TAG}_CAT", f"{TAG}_L"
+    records = [
+        {"type": "call", "tool": "create_uom_category", "invocation": 1, "op": "uom.CreateUomCategory", "method": "POST",
+         "status": None, "note": "ReadTimeout"},
+        {"type": "tool", "tool": "create_uom_category", "invocation": 1, "status": "fail",
+         "params": {"category": cat, "base_uom": f"{TAG}_BASE"}},
+        {"type": "create", "tool": "create_lookup_table", "invocation": 2, "kind": "lookup_table", "name": lt, "status": 201,
+         "op": "lookup.createTableMetadata", "delete": {"call": "lookup.deleteTableMetadataByName", "path": {"table-name": lt}}},
+        {"type": "delete", "tool": "delete_lookup_table", "invocation": 3, "kind": "lookup_table", "name": lt, "status": 500},
+    ]
+    (runs / TAG / "ledger.jsonl").write_text("\n".join(json.dumps(r) for r in records) + "\n")
+    table = approved.standing_entry(TAG, lt)  # a 2xx create in the session ledger: the standing approval covers it
+    assert table["delete"] == {"call": "lookup.deleteTableMetadataByName", "path": {"table-name": lt}}
+    with pytest.raises(ProtectedDataError, match="explicit approval"):
+        approved.standing_entry(TAG, cat)  # no answer: never under the standing approval
+    ev = approved.ledger(TAG, cat, unanswered_ok=True)
+    assert ev["status"] is None and ev["unanswered"] == "ReadTimeout"
+    assert ev["delete"] == {"call": "uom.DeleteCategory", "path": {"categoryId": cat}}
+    with pytest.raises(ProtectedDataError):
+        approved.ledger(TAG, f"{TAG}_OTHER", unanswered_ok=True)  # the session never sent it
+
 def test_standing_approval_takes_its_target_from_the_ledger_and_gives_one_attempt(cleanup_world, capsys):
     """User decision 2026-11-27 (durable): a run-tagged leftover whose create a run report records may be cleaned up
     without asking: GET, one DELETE, GET. A failed DELETE is reported and the object is never tried again."""
