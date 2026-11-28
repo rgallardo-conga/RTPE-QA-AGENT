@@ -59,3 +59,11 @@ approvals:
     call: lookup.deleteTableMetadataByName
     path:
       table-name: QA202611280338RVQX_L
+  executed:
+    testid: QA2026112804067R93
+    when_utc: '2026-11-28T04:06:27+00:00'
+    requests:
+    - 'read before: 200'
+    - 'delete (once): 204 after 127 ms'
+    - 'read after: 404'
+    result: 'pass: deleted (DELETE 2xx, then 404)'
