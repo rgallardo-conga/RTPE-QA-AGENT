@@ -344,7 +344,10 @@
     (QA2026112804279MEW, 04:27 UTC): DELETE /dimensions/name/<H> answered 204, but GET <H> answered 200 right after and
     still 200 with pros-dimension-consistency HIGHEST minutes later; and the dimension <D> (id
     fc78a6f0-eae2-11f1-8acf-9b280f16a229), whose delete had answered 204 at 04:21, answered 200 again at HIGHEST and was
-    listed again (the list no longer showed H). H's root aspect is D's id. So for a versioned dimension with a hierarchy,
-    deletes answer 204 while the objects stay or come back.
-  verified: {date: 2026-11-28, realm: staging (RTPE-EC tenant, rtpe-ec), tool: "rtpe-qa recipe run lifecycle-dimension-index --live (QA202611280420OBIZ, QA2026112804187SHC); rtpe-qa approved-cleanup --standing (QA2026112804279MEW); rtpe-qa call ... HIGHEST"}
-  status: "open product finding: deletes of a versioned dimension and its hierarchy answer 204 but do not stick. Needs the dimension team."
+    listed again (the list no longer showed H). H's root aspect is D's id. The one standing cleanup of D
+    (QA202611280432PQY4, 04:32): GET 200, DELETE 204, GET 404 (HIGHEST); a minute later D answered 200 again at HIGHEST
+    and H 404; at 04:37 both answered 404 at HIGHEST and the list was clean. So for a versioned dimension with a
+    hierarchy, deletes answer 204 while reads at HIGHEST keep returning (or bring back) the objects for minutes; it
+    converged within about 15 minutes of the first delete.
+  verified: {date: 2026-11-28, realm: staging (RTPE-EC tenant, rtpe-ec), tool: "rtpe-qa recipe run lifecycle-dimension-index --live (QA202611280420OBIZ, QA2026112804187SHC); rtpe-qa approved-cleanup --standing (QA2026112804279MEW, QA202611280432PQY4); rtpe-qa call ... HIGHEST; rtpe-qa leftovers"}
+  status: "open product finding: HIGHEST-consistency reads return deleted versioned dimensions and hierarchies for minutes, and the hierarchy delete through its dimension answers 404 after version activations. Needs the dimension team. No leftover remains."

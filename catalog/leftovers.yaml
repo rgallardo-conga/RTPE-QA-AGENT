@@ -14,6 +14,10 @@ lists:   # list endpoints: every string of the response that carries the tag is 
   - {call: uom.GetUomCategory}
   - {call: uom.GetUom}
 by_name:  # no usable list: GET each name that a recipe (or the security probes, <tag>_SEC) gives such objects; 404 = absent
+  # versioned dimensions: the list may miss a dimension that a GET by name still answers (qa2 2026-11-28, QA202611280420OBIZ)
+  - {call: dimension.getDimensionMetadata_1, param: dimName, headers: {pros-dimension-consistency: HIGHEST},
+     from: {dimension.createDimension: body.name, dimension.createHierarchy_1: body.name, dimension.renameDimension: body,
+            dimension.renameDimension_1: body}}
   - {call: lookup.getTableMetadataByName, param: table-name, from: {lookup.createTableMetadata: body.name, lookup.renameTableMetadata: body}}
   - {call: lookup.getLinkByName, param: linkName, from: {lookup.create: body.name}}
   # user data is not served by dimension and lookup (verified-behavior user-endpoint-dimension-lookup)

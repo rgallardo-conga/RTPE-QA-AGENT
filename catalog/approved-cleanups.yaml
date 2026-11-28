@@ -105,3 +105,32 @@ approvals:
     - 'delete (once): 204 after 135 ms'
     - 'read after: 200'
     result: 'fail: NOT deleted: the object remains'
+- id: standing-QA202611280420OBIZ_D
+  approved_by: standing approval (user decision 2026-11-27)
+  reason: the cleanup of run QA202611280420OBIZ (recipe-lifecycle-dimension-index) failed or answered 404 while the object
+    remained; runs/QA202611280420OBIZ/recipe-lifecycle-dimension-index.json records the create (step create_dimension, dimension.createDimension,
+    201)
+  realm: staging
+  namespace: PODPPS
+  tenant: d4b397ad-4a63-4dc7-83f3-af27853ffa53
+  environment: d4b397ad-4a63-4dc7-83f3-af27853ffa53
+  service_account: rtpe-ec
+  suite: heavy
+  run_tag: QA202611280420OBIZ
+  object: QA202611280420OBIZ_D
+  read:
+    call: dimension.getDimensionMetadata_1
+    path:
+      dimName: QA202611280420OBIZ_D
+  delete:
+    call: dimension.deleteDimension_1
+    path:
+      dimName: QA202611280420OBIZ_D
+  executed:
+    testid: QA202611280432PQY4
+    when_utc: '2026-11-28T04:32:33+00:00'
+    requests:
+    - 'read before: 200'
+    - 'delete (once): 204 after 115 ms'
+    - 'read after: 404'
+    result: 'pass: deleted (DELETE 2xx, then 404)'

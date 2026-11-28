@@ -129,7 +129,7 @@ def plan(client: GenericClient, tag: str | None, services: list[str] | None = No
             if services and service not in services:
                 continue
             for name in sorted(names[entry["call"]]):
-                out.append((client.plan(service, op_id, path={entry["param"]: name}), "name"))
+                out.append((client.plan(service, op_id, path={entry["param"]: name}, headers=entry.get("headers")), "name"))
     for planned, _ in out:
         if planned.kind != "read":
             raise AssertionError(f"leftover checks only read: {planned.operation.key}")
