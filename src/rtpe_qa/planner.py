@@ -181,7 +181,7 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             ds = dataset if dataset in options else dataset_for(data, ctx.get("service_account"))
             choice.argv = ["recipe", "run", name] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
             choice.target = _resolve(ctx, env, suite=data["suite"], dataset=ds)
-            problem = account_gap(data, choice.target.service_account.name)
+            problem = account_gap(data, choice.target.service_account)
             if problem:
                 raise GuardError(problem)
             choice.dataset = ds

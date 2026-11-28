@@ -375,3 +375,17 @@
   verified: {date: 2026-11-28, realm: staging (CompanyP, company-p), tool: "rtpe-qa recipe run lifecycle-conversion-units --live (QA202611280456272F)"}
   contract:
     - {service: conversion, ops: [delete], error: "^\\$\\.conversions\\[\\d+\\]: required property 'operations' missing$"}
+
+- id: company-p-prontoui-account-gap
+  services: [prontoui]
+  observed: >
+    With company-p (CompanyP), the token request for the rtpe application (Pronto UI BFF, prontoui) answers 400
+    invalid_request "Invalid request: Service account is not allowed to access the application". The same key gets
+    tokens for conversion, dimension, lookup, evaluation and uom (whoami QA202611280447Z8YE, conversion-units
+    QA202611280456272F). One token request; nothing else was sent.
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa health --realm qa2 --service-account company-p --live"}
+  status: >
+    account gap, not a product finding: the CompanyP service account has no grant for the rtpe application in qa2.
+    catalog/service-accounts.yaml company-p.by_realm.staging.denied_services: no token is requested for prontoui,
+    health and sweep skip it, recipes that call it are refused for company-p (prontoui-gateway runs with the default
+    account).

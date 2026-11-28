@@ -593,17 +593,20 @@ def _accounts_section() -> list[str]:
            "Safe-realm accounts (`catalog/service-accounts.yaml`). The planner resolves one per realm, suite and dataset;",
            "`--service-account` chooses among the valid ones. Recipes with alternative datasets read the values of the",
            "chosen account's dataset; an account gap names accounts that lack a permission a recipe needs.", "",
-           "| account | tenant | tenant id | environment id | realms | used for | datasets |", "|---|---|---|---|---|---|---|"]
+           "| account | tenant | tenant id | environment id | realms | used for | datasets | account gaps |",
+           "|---|---|---|---|---|---|---|---|"]
     for name, raw in data["service_accounts"].items():
         envs = raw.get("environment_id") or "-"
         if raw.get("by_realm"):
             envs = "; ".join(f"{r}: {(v or {}).get('environment_id') or 'TODO'}" for r, v in raw["by_realm"].items())
+        gaps = "; ".join(f"{r}: {', '.join(sorted(v['denied_services']))} (no token is requested)"
+                         for r, v in (raw.get("by_realm") or {}).items() if (v or {}).get("denied_services"))
         if name in pool:
             use = "heavy, destructive or disruptive suites (EC pool, one per concurrent run)"
         else:
             use = ", ".join(raw.get("purpose") or []) + (" (default)" if name == default else "")
         out.append(f"| {name} | {raw.get('tenant') or '-'} | {raw.get('tenant_id') or '-'} | {envs} | "
-                   f"{', '.join(raw.get('realms') or [])} | {use} | {', '.join(raw.get('datasets') or []) or '-'} |")
+                   f"{', '.join(raw.get('realms') or [])} | {use} | {', '.join(raw.get('datasets') or []) or '-'} | {gaps or '-'} |")
     return out
 
 

@@ -198,6 +198,10 @@ def plan(client: GenericClient, resolver: Resolver, services: list[str] | None =
         if served:
             out.append((op, None, f"skip: not served (catalog/verified-behavior.yaml {served})"))
             continue
+        gap = client.target.service_account.denied_reason(op.service)
+        if gap:
+            out.append((op, None, f"skip: account gap ({gap})"))
+            continue
         try:
             path = {p: resolver.value(p, op) for p in op.path_params}
             query = {p.name: resolver.value(p.name, op) for p in op.params if p.where == "query" and p.required}

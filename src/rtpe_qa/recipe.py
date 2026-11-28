@@ -93,13 +93,31 @@ def dataset_for(recipe: dict[str, Any], service_account: str | None = None) -> s
     return options[0]
 
 
-def account_gap(recipe: dict[str, Any], account: str) -> str | None:
-    """Why the account cannot run the recipe (catalog/lifecycles.yaml account_gap), or None."""
+def account_gap(recipe: dict[str, Any], account: Any) -> str | None:
+    """Why the account (a ServiceAccount resolved for the realm, or a name) cannot run the recipe, or None: the
+    recipe's own account_gap (catalog/lifecycles.yaml) or a service it calls that the account may not call there
+    (catalog/service-accounts.yaml by_realm.denied_services)."""
+    name = getattr(account, "name", account)
     gap = recipe.get("account_gap") or {}
-    if account not in (gap.get("accounts") or []):
-        return None
-    return (f"account gap: {account} answers {gap['answer']} ({gap.get('evidence', 'catalog/lifecycles.yaml')}); "
-            f"run it with --service-account {' or '.join(gap['use'])}")
+    if name in (gap.get("accounts") or []):
+        return (f"account gap: {name} answers {gap['answer']} ({gap.get('evidence', 'catalog/lifecycles.yaml')}); "
+                f"run it with --service-account {' or '.join(gap['use'])}")
+    denied = dict(getattr(account, "denied", ()) or ())
+    services = sorted({call.split(".", 1)[0] for call in recipe_calls(recipe)} & set(denied))
+    if services:
+        return f"account gap: {name} may not call {', '.join(services)} here ({'; '.join(denied[s] for s in services)})"
+    return None
+
+
+def recipe_calls(recipe: dict[str, Any]) -> list[str]:
+    """Every service.operationId a recipe sends (steps and their cleanups)."""
+    calls = []
+    for step in recipe.get("steps") or []:
+        if step.get("call"):
+            calls.append(step["call"])
+        if isinstance(step.get("cleanup"), dict) and step["cleanup"].get("call"):
+            calls.append(step["cleanup"]["call"])
+    return calls
 
 
 @dataclass

@@ -103,15 +103,15 @@ Safe-realm accounts (`catalog/service-accounts.yaml`). The planner resolves one 
 `--service-account` chooses among the valid ones. Recipes with alternative datasets read the values of the
 chosen account's dataset; an account gap names accounts that lack a permission a recipe needs.
 
-| account | tenant | tenant id | environment id | realms | used for | datasets |
-|---|---|---|---|---|---|---|
-| smoke-test | RTPE Smoke Tests | 40aa0d96-7f39-4bca-b7fc-e94b3271a2b9 | 40aa0d96-7f39-4bca-b7fc-e94b3271a2b9 | staging, qa1s1 | smoke, functional, e2e | - |
-| control-developers | Control Developers / Rafael Gallardo | 16ec632f-7bb3-4b3d-8af8-d332088b9f2d | d783b71e-5977-481e-8bd8-e7bb1e2c5384 | staging, qa1s1 | smoke, functional, e2e, load, performance, soak (default) | dataset1, dataset2, dataset3 |
-| global-platform-qe | Global_Platform_QE | f6cc9e37-3869-42a0-92ac-3720f7a73171 | f6cc9e37-3869-42a0-92ac-3720f7a73171 | staging, qa1s1 | smoke, functional, load, performance | dataset1 |
-| company-p | CompanyP | bdd00000-0000-0000-0000-bdd000000000 | staging: bdd00000-0000-0000-0000-bdd000000000; qa1s1: TODO | staging, qa1s1 | customer_like, smoke, functional, e2e | companyp-default |
-| rtpe-ec | RTPE-EC | d4b397ad-4a63-4dc7-83f3-af27853ffa53 | d4b397ad-4a63-4dc7-83f3-af27853ffa53 | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - |
-| rtpe-ec2 | - | - | - | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - |
-| rtpe-ec3 | - | - | - | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - |
+| account | tenant | tenant id | environment id | realms | used for | datasets | account gaps |
+|---|---|---|---|---|---|---|---|
+| smoke-test | RTPE Smoke Tests | 40aa0d96-7f39-4bca-b7fc-e94b3271a2b9 | 40aa0d96-7f39-4bca-b7fc-e94b3271a2b9 | staging, qa1s1 | smoke, functional, e2e | - | - |
+| control-developers | Control Developers / Rafael Gallardo | 16ec632f-7bb3-4b3d-8af8-d332088b9f2d | d783b71e-5977-481e-8bd8-e7bb1e2c5384 | staging, qa1s1 | smoke, functional, e2e, load, performance, soak (default) | dataset1, dataset2, dataset3 | - |
+| global-platform-qe | Global_Platform_QE | f6cc9e37-3869-42a0-92ac-3720f7a73171 | f6cc9e37-3869-42a0-92ac-3720f7a73171 | staging, qa1s1 | smoke, functional, load, performance | dataset1 | - |
+| company-p | CompanyP | bdd00000-0000-0000-0000-bdd000000000 | staging: bdd00000-0000-0000-0000-bdd000000000; qa1s1: TODO | staging, qa1s1 | customer_like, smoke, functional, e2e | companyp-default | staging: prontoui (no token is requested) |
+| rtpe-ec | RTPE-EC | d4b397ad-4a63-4dc7-83f3-af27853ffa53 | d4b397ad-4a63-4dc7-83f3-af27853ffa53 | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - | - |
+| rtpe-ec2 | - | - | - | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - | - |
+| rtpe-ec3 | - | - | - | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - | - |
 
 ## Main gaps
 

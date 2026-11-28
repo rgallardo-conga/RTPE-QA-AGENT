@@ -101,6 +101,33 @@ def test_known_issues_are_reported_as_known_not_fail(key_path):
     assert not health_check.all_failures_known(results2)  # same failure in another tenant is NEW
 
 
+def test_account_gap_services_are_never_requested_and_are_not_failures(key_path):
+    """qa2 2026-11-28: company-p gets no token for the rtpe application (prontoui), an account gap (verified-behavior
+    company-p-prontoui-account-gap): no token request and no call for it, the other services run."""
+    import dataclasses
+
+    from rtpe_qa import verified
+    from rtpe_qa.auth import AuthError
+
+    target = resolve_target("qa2", suite="health", service_account="company-p", env={})
+    assert target.service_account.denied_reason("prontoui") and not target.service_account.denied_reason("lookup")
+    assert not resolve_target("qa1", suite="health", service_account="company-p", env={}).service_account.denied  # not seen in qa1
+    assert not resolve_target("qa2", suite="health", env={}).service_account.denied
+    http = _live_http()
+    tokens = TokenProvider(target, http, dry_run=False, key_path=key_path)
+    with pytest.raises(AuthError, match="account gap"):
+        tokens.token("prontoui")
+    assert http.calls == []  # refused before any request
+    results = health_check.run(target, http, tokens)
+    gaps = [r for r in results if r.gap]
+    assert {r.request.service for r in gaps} == {"prontoui"} and len(gaps) == 5
+    assert not any(str(c.url).startswith("https://rtpe.") for c in http.calls)
+    text = health_check.summarize(results)
+    assert health_check.all_failures_known(results) and "17/22 checks passed, 5 not sent (account gap" in text and "FAIL " not in text
+    report = {"live": True, "kind": "health", "data": [dataclasses.asdict(r) for r in results]}
+    assert {k.split(".")[0] for k in verified.extract(report)} == {"dimension", "lookup", "evaluation", "conversion", "uom"}
+
+
 def test_cli_health_dry_run_sends_nothing(capsys):
     code = cli.main(["health", "--realm", "qa2"], env={})
     out = capsys.readouterr().out

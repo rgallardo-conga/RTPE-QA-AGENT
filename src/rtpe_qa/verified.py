@@ -69,6 +69,8 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
             add(ops.get(f.get("service")), "security", {"pass": "pass", "warn": "warn", "fail": "fail"}.get(f.get("verdict")))
     elif kind == "health":
         for r in data:
+            if r.get("gap"):  # not sent: an account gap is no result for the endpoint
+                continue
             req = r.get("request") or {}
             verdict = "pass" if r.get("ok") else ("known" if r.get("known_issue") else "fail")
             add(_concrete(req.get("service", ""), req.get("method", "GET"), req.get("url", "")), "health", verdict)

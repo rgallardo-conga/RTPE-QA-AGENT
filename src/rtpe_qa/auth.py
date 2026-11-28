@@ -132,6 +132,10 @@ class TokenProvider:
         scope = self._scope_name(service)  # validated even in dry run, so typos fail in rehearsal
         if self.dry_run:
             return DRY_RUN_TOKEN
+        gap = self.target.service_account.denied_reason(service)
+        if gap:  # a request known to be refused is never sent (catalog/service-accounts.yaml by_realm.denied_services)
+            raise AuthError(f"account gap: {self.target.service_account.name} may not call {service} in {self.target.realm} "
+                            f"({gap}); no token was requested.")
         cached = self._cache.get(scope)
         if cached and self._clock() < cached.refresh_at:
             return cached.token

@@ -70,14 +70,21 @@ class ServiceAccount:
     realms: tuple[str, ...]
     datasets: tuple[str, ...]
     purpose: tuple[str, ...]
-    by_realm: tuple[tuple[str, str | None, str | None], ...] = ()  # (realm, tenant_id, environment_id) where they differ
+    # (realm, tenant_id, environment_id, denied services) where they differ by realm
+    by_realm: tuple[tuple[str, str | None, str | None, tuple[tuple[str, str], ...]], ...] = ()
+    denied: tuple[tuple[str, str], ...] = ()  # (service, evidence): no grant for that service's application in this realm
 
     def in_realm(self, realm: str) -> "ServiceAccount":
-        """The account with the tenant and environment ids cataloged for that realm (by_realm), when there are any."""
-        for name, tenant_id, environment_id in self.by_realm:
+        """The account with the ids and the denied services cataloged for that realm (by_realm), when there are any."""
+        for name, tenant_id, environment_id, denied in self.by_realm:
             if name == realm:
-                return replace(self, tenant_id=tenant_id or self.tenant_id, environment_id=environment_id or self.environment_id)
+                return replace(self, tenant_id=tenant_id or self.tenant_id, environment_id=environment_id or self.environment_id,
+                               denied=denied)
         return self
+
+    def denied_reason(self, service: str) -> str | None:
+        """Why this account may not call the service here (an account gap verified live), or None."""
+        return dict(self.denied).get(service)
 
 
 @dataclass(frozen=True)
@@ -147,7 +154,8 @@ def load_service_accounts() -> dict[str, ServiceAccount]:
             realms=tuple(raw.get("realms", ())),
             datasets=tuple(datasets) if isinstance(datasets, list) else (),
             purpose=tuple(raw.get("purpose", ())),
-            by_realm=tuple((r, (v or {}).get("tenant_id"), (v or {}).get("environment_id"))
+            by_realm=tuple((r, (v or {}).get("tenant_id"), (v or {}).get("environment_id"),
+                            tuple(((v or {}).get("denied_services") or {}).items()))
                            for r, v in (raw.get("by_realm") or {}).items()),
         )
     known_ids = {a.id for a in accounts.values()}

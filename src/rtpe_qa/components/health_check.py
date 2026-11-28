@@ -83,6 +83,7 @@ class Result:
     error: str | None = None
     detail: str | None = None  # on failure: who answered (headers) and a short, redacted body excerpt
     known_issue: str | None = None  # id in catalog/verified-behavior.yaml when this check is a known failure
+    gap: str | None = None  # the account may not call this service here (account gap): not sent, not a failure
 
 
 def known_issue_for(target: Target, item: "PlannedRequest") -> str | None:
@@ -134,6 +135,10 @@ def format_plan(plan: list[PlannedRequest]) -> str:
 def run(target: Target, http: Http, tokens: TokenProvider) -> list[Result]:
     results: list[Result] = []
     for item in build_plan(target):
+        gap = target.service_account.denied_reason(item.service)
+        if gap:
+            results.append(Result(item, None, 0.0, False, "account gap", detail=gap, gap=gap))
+            continue
         started = time.perf_counter()
         try:
             token = tokens.token(item.service)
@@ -158,28 +163,33 @@ def run(target: Target, http: Http, tokens: TokenProvider) -> list[Result]:
 
 
 def all_failures_known(results: list[Result]) -> bool:
-    return all(r.ok or r.known_issue for r in results)
+    return all(r.ok or r.known_issue or r.gap for r in results)
 
 
 def summarize(results: list[Result]) -> str:
     passed = sum(1 for r in results if r.ok)
-    known = sorted({r.known_issue for r in results if not r.ok and r.known_issue})
+    gaps = sum(1 for r in results if r.gap)
+    known = sorted({r.known_issue for r in results if not r.ok and r.known_issue and not r.gap})
     fixed = sorted({r.known_issue for r in results if r.ok and r.known_issue})
     lines = []
     for r in results:
-        mark = "PASS" if r.ok else ("KNOWN" if r.known_issue else "FAIL")
+        mark = "PASS" if r.ok else ("GAP" if r.gap else ("KNOWN" if r.known_issue else "FAIL"))
         detail = f"HTTP {r.status}" if r.status is not None else f"error {r.error}"
         lines.append(f"  {mark}  {r.elapsed_ms:7.0f} ms  {detail:<12} {r.request.description}")
-        if not r.ok:
+        if r.gap:
+            lines.append(f"        not sent: account gap ({r.gap})")
+        elif not r.ok:
             lines.append(f"        GET {r.request.url}")
             if r.known_issue:
                 lines.append(f"        known issue: {r.known_issue} (catalog/verified-behavior.yaml)")
             if r.detail:
                 lines.append(f"        {r.detail}")
-    unknown = sum(1 for r in results if not r.ok and not r.known_issue)
+    unknown = sum(1 for r in results if not r.ok and not r.known_issue and not r.gap)
     summary = f"{passed}/{len(results)} checks passed"
     if known:
-        summary += f", {len(results) - passed - unknown} known issues ({', '.join(known)}), {unknown} new failures"
+        summary += f", {len(results) - passed - unknown - gaps} known issues ({', '.join(known)}), {unknown} new failures"
+    if gaps:
+        summary += f", {gaps} not sent (account gap, catalog/service-accounts.yaml)"
     lines.append(summary)
     for issue in fixed:
         lines.append(f"Known issue {issue} now PASSES: consider closing it in catalog/verified-behavior.yaml")

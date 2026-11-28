@@ -541,7 +541,7 @@ def _recipe(args, env) -> int:
     print(f"run tag          : {client.guard.run_tag}\n")
     if data.get("blocked"):
         print(f"BLOCKED (never sent live): {data['blocked']}\n")
-    gap = rec.account_gap(data, client.target.service_account.name)
+    gap = rec.account_gap(data, client.target.service_account)
     if gap:
         if live:
             raise GuardError(f"Recipe {data['name']}: {gap}.")

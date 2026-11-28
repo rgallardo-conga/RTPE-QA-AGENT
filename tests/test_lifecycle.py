@@ -146,6 +146,11 @@ def test_companyp_tests_read_only_protected_objects_and_never_evaluate_in_the_sw
     assert planned["getTableMetadataByName"][0].url.endswith("/table/name/Lookup-1")
     assert planned["getByName"][0].url.endswith("/method/name/EvaluationService-HighTraffic")
     assert planned["getValue"][0] is None and "unresolved" in planned["getValue"][1]  # the sweep never evaluates them
+    gateway = sweep.plan(client, sweep.Resolver(client.target), ["prontoui"])  # account gap in qa2: nothing is planned
+    assert gateway and all(call is None for _op, call, _why in gateway) and any("account gap" in why for _op, _c, why in gateway)
+    data = recipe.load_recipe("lifecycle-prontoui-gateway")
+    assert "may not call prontoui" in recipe.account_gap(data, client.target.service_account)
+    assert recipe.account_gap(data, resolve_target("qa1", suite="functional", service_account="company-p", env={}).service_account) is None
 
 
 def test_recipes_blocked_by_a_finding_are_counted_but_never_sent_live(capsys):
