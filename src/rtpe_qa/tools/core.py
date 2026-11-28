@@ -221,6 +221,7 @@ class Outcome:
     dry: bool = False
     note: str = ""
     planned: PlannedCall | None = None
+    size: int = 0  # bytes of the answer (text bodies are withheld: their length is still known)
 
 
 @dataclass
@@ -397,7 +398,7 @@ class ToolContext:
                 break
             rid, eid = evidence_ids(res)
             outcome = Outcome(planned.operation.key, res.status, res.status in statuses, res.elapsed_ms, attempt, res.data,
-                              res.body, rid, eid, note=note, planned=planned)
+                              res.body, rid, eid, note=note, planned=planned, size=res.size)
             if outcome.ok or res.status not in retry_on or attempt == attempts:
                 break
             self.sleep(delay_s)
@@ -479,7 +480,7 @@ class ToolContext:
             if res is not None:
                 rid, eid = evidence_ids(res)
                 last = Outcome(planned.operation.key, res.status, False, res.elapsed_ms, polls, res.data, res.body, rid, eid,
-                               note=note, planned=planned)
+                               note=note, planned=planned, size=res.size)
                 if until(last):
                     last.ok = True
                     ms = round(max(self.clock() - started, waited) * 1000)

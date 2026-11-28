@@ -390,3 +390,109 @@ def test_session_reports_feed_verified_live():
                        {"op": "conversion.deleteCurrency", "tool": "delete_currency", "verdict": "fail"}]}
     assert verified.extract(report) == {"dimension.createDimension": {"tool:create_dimension": "pass"},
                                         "conversion.deleteCurrency": {"tool:delete_currency": "fail"}}
+
+
+class FakeUom(FakeRtpe):
+    """FakeRtpe plus the tenant's product dimension (conversion /configure) and /pop/uom, as observed in qa2 2026-11-28:
+    without a product dimension CreateUomCategory answers 500 and the product search 400; BatchDeleteUom answers 500;
+    deleting a category removes its units."""
+
+    def __init__(self, product_dim=None):
+        super().__init__()
+        self.product_dim, self.categories, self.units, self.product_uoms = product_dim, {}, {}, {}
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        host, method, p = request.url.host.split(".")[0].replace("-pps", ""), request.method, path[len("/api"):]
+        if path == "/api/login/oauth2/token" or not (p.startswith("/pop/uom") or p == "/configure/unit/product-dimension"):
+            return super().__call__(request)
+        self.sent.append((method, host, path))
+        body = json.loads(request.content) if request.content and "json" in request.headers.get("content-type", "") else None
+        if host == "conversion":
+            if method == "GET":
+                return (httpx.Response(200, text=self.product_dim) if self.product_dim
+                        else httpx.Response(404, json={"errorID": "CONV-001400"}))
+            if method == "PUT":
+                self.product_dim = request.content.decode()
+                return httpx.Response(204)
+            self.product_dim = None
+            return httpx.Response(204)
+        products = set(self.dims.get(self.product_dim, {}).get("nodes", {})) if self.product_dim else set()
+        if p == "/pop/uom/category" and method == "POST":
+            if not self.product_dim:
+                return httpx.Response(500, json={"errorID": "INTERNAL_SERVER_ERROR", "requestID": "UOM-fake500cat"})
+            self.categories[body["categoryId"]] = True
+            self.units[body["baseUom"]["uomCode"]] = body["categoryId"]
+            return httpx.Response(201, json={"categoryId": body["categoryId"]})
+        m = re.fullmatch(r"/pop/uom/category/id/([^/]+)", p)
+        if m:
+            if method == "DELETE":
+                self.categories.pop(m.group(1), None)
+                self.units = {u: c for u, c in self.units.items() if c != m.group(1)}
+                return httpx.Response(204)
+            return httpx.Response(200, json={"categoryId": m.group(1)}) if m.group(1) in self.categories else httpx.Response(404)
+        if p == "/pop/uom/unit" and method == "POST":
+            self.units[body["uomCode"]] = body["categoryId"]
+            return httpx.Response(201, json={"uomCode": body["uomCode"]})
+        m = re.fullmatch(r"/pop/uom/unit/id/([^/]+)", p)
+        if m:
+            return httpx.Response(200, json={"uomCode": m.group(1)}) if m.group(1) in self.units else httpx.Response(404)
+        if p == "/pop/uom/unit/delete":
+            return httpx.Response(500, json={"errorID": "INTERNAL_SERVER_ERROR", "requestID": "UOM-fake500del"})
+        if p == "/pop/uom/product/unit" and method in ("POST", "PATCH"):
+            assert body["productId"] in products and body["sourceUomCode"] in self.units and body["targetUomCode"] in self.units
+            self.product_uoms[(body["productId"], body["sourceUomCode"], body["targetUomCode"])] = body["conversionFactor"]
+            return httpx.Response(200, json=body)
+        if p == "/pop/uom/product/unit/resolve":
+            return httpx.Response(200, json={"productUoms": [
+                {"productId": k[0], "sourceUom": k[1], "targetUom": k[2], "conversionFactor": f}
+                for k, f in self.product_uoms.items() if k[0] in body["productNames"]]})
+        if p == "/pop/uom/product/unit/delete":
+            for item in body:
+                self.product_uoms.pop((item["productId"], item["sourceUomCode"], item["targetUomCode"]), None)
+            return httpx.Response(204)
+        if p == "/pop/uom/product/unit/search":
+            if not self.product_dim:
+                return httpx.Response(400, json={"errorID": "PRODUCT_DIMENSION_NOT_CONFIGURED"})
+            q = request.url.params.get("q", "")
+            return httpx.Response(200, json={"data": [{"name": n} for n in sorted(products) if q in n], "meta": {}})
+        return httpx.Response(418, text=f"fake: unexpected {method} {p}")
+
+
+def test_product_uoms_on_an_ec_account_snapshot_configure_and_restore(env):
+    """D2: the product dimension is configured only by EC accounts in qa2, after a snapshot, and restored at close; the
+    category needs it (500 without); product UoMs only for the session's own products."""
+    fake = FakeUom()
+    s = sessions.Session.open("qa2", service_account="rtpe-ec", live=True, env=env)
+    t = s.tag
+    early = live(fake, s, "create_uom_category", {}, env)
+    assert early.status == "fail" and "UOM-fake500cat" in early.evidence["request_ids"]
+    for name, params in (("create_dimension", {"name": f"{t}_D", "levels": ["L1"]}),
+                         ("add_nodes", {"dimension": f"{t}_D", "level": "L1", "names": ["1", "2"]}),
+                         ("configure_product_dimension", {"dimension": f"{t}_D", "probe_product": "1"}),
+                         ("create_uom_category", {}), ("create_uom_units", {"category": f"{t}_CAT", "count": 2}),
+                         ("create_product_uoms", {"products": ["1", "2"], "source_uom": f"{t}_BASE",
+                                                  "target_uoms": [f"{t}_U1", f"{t}_U2"]}),
+                         ("update_product_uom", {"item": f"1|{t}_BASE|{t}_U1", "factor": 7}),
+                         ("resolve_product_uoms", {"products": ["1"], "expected": {f"1|{t}_BASE|{t}_U1": 7, f"1|{t}_BASE|{t}_U2": 3}})):
+        r = live(fake, s, name, params, env)
+        assert r.status == "ok", (name, r.error, r.checks)
+    assert fake.product_dim == f"{t}_D" and any(x.get("type") == "snapshot" for x in s.ledger().records)
+    batch = live(fake, s, "delete_uom_units", {"codes": [f"{t}_U2"]}, env)
+    assert batch.status == "fail" and "UOM-fake500del" in batch.evidence["request_ids"]
+    assert live(fake, s, "create_product_uoms", {"products": ["9"], "source_uom": f"{t}_BASE", "target_uoms": [f"{t}_U1"]},
+                env).status == "refused"  # not a node of this session
+    rep = runner.close(s, live=True, env=env, http=Http(dry_run=False, transport=httpx.MockTransport(fake)), **NOSLEEP)
+    assert rep["leftovers"]["found"] == [] and fake.product_dim is None and not fake.categories and not fake.product_uoms
+    order = [t["tool"] for t in rep["tools"]["list"]]
+    assert order.index("restore_product_dimension") < order.index("delete_dimension")
+    assert rep["cleanup"]["failed"] == []
+
+    other = sessions.Session.open("qa2", live=True, env=env)  # control-developers: never tenant-wide
+    assert live(fake, other, "invalidate_cache", {"service": "conversion"}, env).status == "refused"
+    ec2 = sessions.Session.open("qa2", service_account="rtpe-ec2", live=True, env=env)
+    preset = FakeUom(product_dim="SOMEONE_ELSES")
+    live(preset, ec2, "create_dimension", {"name": f"{ec2.tag}_D", "levels": ["L1"]}, env)
+    refused = live(preset, ec2, "configure_product_dimension", {"dimension": f"{ec2.tag}_D"}, env)
+    assert refused.status == "refused" and "cannot be read back" in refused.error and preset.product_dim == "SOMEONE_ELSES"
+    assert not [x for x in preset.sent if x[0] == "PUT"]

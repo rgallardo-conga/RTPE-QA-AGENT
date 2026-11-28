@@ -72,7 +72,9 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    create, same account and tenant); this replaces "a delete runs only in the invocation that created the data" for
    sessions. Targets still never come from a list or a search; every delete is sent once. (D2) Tenant-wide operations
    only on the RTPE-EC tenants in qa2, with a snapshot of the setting first and its restore at the end: product-dimension
-   configuration and cache invalidation (`ec_tenant_wide` in `catalog/generic-client.yaml`); everywhere else they stay
+   configuration and cache invalidation (`ec_tenant_wide` in `catalog/generic-client.yaml`; tools
+   configure_product_dimension, restore_product_dimension and invalidate_cache: a tenant that already has a product
+   dimension is refused, its value cannot be read back; uom has no cache route); everywhere else they stay
    excluded. Creating currencies stays restricted (2026-11-27) except for the reproduction of
    `conversion-delete-currency-500` (approval `currency-delete-500-repro`: rtpe-ec, rtpe-ec2 in qa2; control-developers
    in qa1; company-p and smoke-test in qa2 and qa1, step 1 only; never Global_Platform_QE).

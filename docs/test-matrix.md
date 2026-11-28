@@ -17,13 +17,13 @@ coverage the agent refuses to run, see the executor list). Plan any cell with
 
 | service | ops | excluded | eligible | smoke | functional | contract | e2e | load | soak/spike/stress | performance | security | ui | any type |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| conversion | 34 | 6 | 28 | 11 (39%) | 26 (93%) +2 b | 27 (96%) +1 b | 26 (93%) +2 b | 18 (64%) +2 b | 15 (54%) | 15 (54%) | 28 (100%) | 0 | 28 (100%) |
+| conversion | 34 | 6 | 28 | 12 (43%) | 26 (93%) +2 b | 27 (96%) +1 b | 26 (93%) +2 b | 18 (64%) +2 b | 15 (54%) | 15 (54%) | 28 (100%) | 0 | 28 (100%) |
 | dimension | 309 | 8 | 301 | 11 (4%) | 301 (100%) | 301 (100%) | 301 (100%) | 107 (36%) | 101 (34%) | 101 (34%) | 301 (100%) | 0 | 301 (100%) |
 | evaluation | 45 | 3 | 42 | 12 (29%) | 41 (98%) | 42 (100%) | 41 (98%) | 32 (76%) | 30 (71%) | 30 (71%) | 42 (100%) | 0 | 42 (100%) |
 | lookup | 47 | 11 | 36 | 6 (17%) | 36 (100%) | 36 (100%) | 35 (97%) | 16 (44%) | 13 (36%) | 13 (36%) | 36 (100%) | 0 | 36 (100%) |
 | prontoui | 24 | 0 | 24 | 5 (21%) | 20 (83%) | 24 (100%) | 18 (75%) | 22 (92%) | 22 (92%) | 22 (92%) | 24 (100%) | 0 | 24 (100%) |
-| uom | 60 | 35 | 25 | 5 (20%) | 22 (88%) | 22 (88%) | 22 (88%) +1 b | 14 (56%) | 14 (56%) | 14 (56%) | 25 (100%) | 0 | 25 (100%) |
-| **total** | **519** | **63** | **456** | 50 (11%) | 446 (98%) +2 b | 452 (99%) +1 b | 443 (97%) +3 b | 209 (46%) +2 b | 195 (43%) | 195 (43%) | 456 (100%) | 0 | 456 (100%) |
+| uom | 60 | 35 | 25 | 9 (36%) | 25 (100%) | 22 (88%) | 25 (100%) | 14 (56%) | 14 (56%) | 14 (56%) | 25 (100%) | 0 | 25 (100%) |
+| **total** | **519** | **63** | **456** | 55 (12%) | 449 (98%) +2 b | 452 (99%) +1 b | 446 (98%) +2 b | 209 (46%) +2 b | 195 (43%) | 195 (43%) | 456 (100%) | 0 | 456 (100%) |
 
 ## Verified live
 
@@ -32,16 +32,16 @@ eligible operations such an executor sent in a live run whose latest result pass
 `catalog/verified-behavior.yaml`), as `verified / planned`. Recorded with `rtpe-qa verified --record` into
 `catalog/verified-live.yaml`.
 
-Runs: 46 (qa1s1, staging; 2026-11-27 to 2026-11-28; accounts: company-p 17, control-developers 25, rtpe-ec 4).
+Runs: 47 (qa1s1, staging; 2026-11-27 to 2026-11-28; accounts: company-p 16, control-developers 24, rtpe-ec 5, rtpe-ec2 1, rtpe-ec3 1).
 
 | service | eligible | smoke | functional | contract | e2e | load | soak/spike/stress | performance | security | ui | any type |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| conversion | 28 | 7 / 11 | 26 / 26 | 26 / 27 | 26 / 26 | 0 / 18 | 0 / 15 | 0 / 15 | 28 / 28 | - | 28 / 28 |
+| conversion | 28 | 8 / 12 | 26 / 26 | 26 / 27 | 26 / 26 | 0 / 18 | 0 / 15 | 0 / 15 | 28 / 28 | - | 28 / 28 |
 | dimension | 301 | 3 / 11 | 281 / 301 | 281 / 301 | 281 / 301 | 0 / 107 | 0 / 101 | 0 / 101 | 278 / 301 | - | 301 / 301 |
 | evaluation | 42 | 9 / 12 | 41 / 41 | 42 / 42 | 41 / 41 | 0 / 32 | 0 / 30 | 0 / 30 | 42 / 42 | - | 42 / 42 |
 | lookup | 36 | 1 / 6 | 35 / 36 | 36 / 36 | 35 / 35 | 0 / 16 | 0 / 13 | 0 / 13 | 36 / 36 | - | 36 / 36 |
 | prontoui | 24 | 5 / 5 | 18 / 20 | 24 / 24 | 18 / 18 | 0 / 22 | 0 / 22 | 0 / 22 | 24 / 24 | - | 24 / 24 |
-| uom | 25 | 5 / 5 | 18 / 22 | 19 / 22 | 18 / 22 | 0 / 14 | 0 / 14 | 0 / 14 | 25 / 25 | - | 25 / 25 |
+| uom | 25 | 9 / 9 | 24 / 25 | 20 / 22 | 24 / 25 | 0 / 14 | 0 / 14 | 0 / 14 | 25 / 25 | - | 25 / 25 |
 
 Latest live result is not a pass (51; details in the run reports):
 
@@ -93,9 +93,9 @@ Latest live result is not a pass (51; details in the run reports):
 - `dimension.updateAttributeValue_9` security-operations: **warn**
 - `lookup.deleteTableMetadataByName` recipe:lifecycle-prontoui-gateway: **fail**
 - `uom.BatchDeleteUom` recipe:lifecycle-uom-units: **fail**
-- `uom.CreateUomCategory` recipe:lifecycle-uom-units: **fail**
+- `uom.BatchDeleteUom` tool:delete_uom_units: **fail**
+- `uom.CreateUomCategory` tool:create_uom_category: **fail**
 - `uom.GetUomById` recipe:lifecycle-uom-units: **fail**
-- `uom.SearchProduct` recipe:lifecycle-uom-units: **fail**
 
 ## Accounts
 
@@ -116,7 +116,6 @@ chosen account's dataset; an account gap names accounts that lack a permission a
 ## Main gaps
 
 - ui: no executor covers any operation (no browser test suite for the Pronto UI exists yet).
-- eligible write/delete operations without e2e coverage: uom 2.
 - eligible read operations without load, soak/spike/stress, performance coverage: 0 of 195.
 - write/delete operations under load: by design only the k6 suites with mass writes on an EC account (rule 7): 14 of 261 eligible.
 - 4 routes called by the suites are not in specs/ (spec drift candidates, see the end).
@@ -140,9 +139,9 @@ send them on their own data.
 
 <details><summary>conversion: 6 excluded</summary>
 
-- `DELETE /configure/cache` (deleteVersion): **forbidden**, bulk or tenant-wide delete (matches '/cache($|/)' in catalog/generic-client.yaml). Sent by: `legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js`, `legacy:evaluation/event-based-cache-eviction/rename-dim.js`, `legacy:evaluation/event-based-cache-eviction/update-lookup-items.js`.
-- `PUT /configure/unit/product-dimension` (putProductDim): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths). Sent by: `legacy:UOM-E2E/create-prod-uoms-data.js`, `legacy:conversion/unit/dataSetup.js`, `pw:excluded-specs`.
-- `DELETE /configure/unit/product-dimension` (deleteProductDim): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths). Sent by: `legacy:UOM-E2E/create-prod-uoms-data.js`, `pw:excluded-specs`.
+- `DELETE /configure/cache` (deleteVersion): **forbidden**, bulk or tenant-wide delete (matches '/cache($|/)' in catalog/generic-client.yaml). Sent by: `legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js`, `legacy:evaluation/event-based-cache-eviction/rename-dim.js`, `legacy:evaluation/event-based-cache-eviction/update-lookup-items.js`, `tool:invalidate_cache`.
+- `PUT /configure/unit/product-dimension` (putProductDim): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths). Sent by: `legacy:UOM-E2E/create-prod-uoms-data.js`, `legacy:conversion/unit/dataSetup.js`, `pw:excluded-specs`, `tool:configure_product_dimension`, `tool:restore_product_dimension`.
+- `DELETE /configure/unit/product-dimension` (deleteProductDim): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths). Sent by: `legacy:UOM-E2E/create-prod-uoms-data.js`, `pw:excluded-specs`, `tool:restore_product_dimension`.
 - `POST /unit/version/id/{id}/activate` (activateVersion): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths).
 - `POST /unit/version` (createVersion): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths).
 - `DELETE /unit/version/id/{id}` (deleteVersion_1): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths).
@@ -156,7 +155,7 @@ send them on their own data.
 - `PUT /user/data/{name}` (saveUserData): **not served**, documented but not served by dimension (catalog/verified-behavior.yaml user-endpoint-dimension-lookup).
 - `DELETE /user/data/{name}` (deleteUserData): **not served**, documented but not served by dimension (catalog/verified-behavior.yaml user-endpoint-dimension-lookup).
 - `GET /version` (getVersion): **not served**, documented but not served by dimension (catalog/verified-behavior.yaml version-endpoint-dimension-lookup).
-- `DELETE /dimensions/cache` (clearCache): **forbidden**, bulk or tenant-wide delete (matches '/cache($|/)' in catalog/generic-client.yaml). Sent by: `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js`, `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dimension.js`, `legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js`, `legacy:evaluation/event-based-cache-eviction/rename-dim.js`, `legacy:evaluation/event-based-cache-eviction/update-lookup-items.js`.
+- `DELETE /dimensions/cache` (clearCache): **forbidden**, bulk or tenant-wide delete (matches '/cache($|/)' in catalog/generic-client.yaml). Sent by: `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js`, `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dimension.js`, `legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js`, `legacy:evaluation/event-based-cache-eviction/rename-dim.js`, `legacy:evaluation/event-based-cache-eviction/update-lookup-items.js`, `tool:invalidate_cache`.
 - `POST /index` (upsertIndexv2): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths).
 - `DELETE /index` (deleteIndex): **tenant-wide**, changes configuration for the whole tenant (catalog/generic-client.yaml tenant_wide_paths).
 
@@ -310,25 +309,39 @@ send them on their own data.
 | `pw:load` | Playwright group | e2e | 9 | yes | e2e / - | runnable |
 | `pw:verify` | Playwright group | functional | 6 | no | smoke / - | runnable |
 | `tool:add_nodes` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
+| `tool:configure_product_dimension` | agent tool (in a session) | e2e, functional | 3 | yes | heavy / - | runnable |
 | `tool:create_dimension` | agent tool (in a session) | e2e, functional | 4 | yes | e2e / - | runnable |
 | `tool:create_hierarchy` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:create_lookup_table` | agent tool (in a session) | e2e, functional | 3 | yes | e2e / - | runnable |
 | `tool:create_pricing_method` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
+| `tool:create_product_uoms` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
+| `tool:create_uom_category` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
+| `tool:create_uom_units` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:delete_conversion` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:delete_currency` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:delete_dimension` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:delete_hierarchy` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:delete_lookup_table` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:delete_pricing_method` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
+| `tool:delete_product_uoms` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
+| `tool:delete_uom_category` | agent tool (in a session) | e2e, functional | 3 | yes | e2e / - | runnable |
+| `tool:delete_uom_units` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:evaluate_price_items` | agent tool (in a session) | functional, e2e, smoke | 2 | no | smoke / - | runnable |
 | `tool:fetch_conversions` | agent tool (in a session) | functional, smoke, e2e | 2 | no | smoke / - | runnable |
 | `tool:health_check` | agent tool (in a session) | smoke | 22 | no | smoke / - | runnable |
+| `tool:invalidate_cache` | agent tool (in a session) | functional | 2 | yes | heavy / - | runnable |
 | `tool:load_lookup_records` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:read_currency` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
 | `tool:read_dimension` | agent tool (in a session) | functional, smoke, e2e | 2 | no | smoke / - | runnable |
 | `tool:read_pricing_method` | agent tool (in a session) | functional, smoke, e2e | 2 | no | smoke / - | runnable |
+| `tool:read_product_dimension` | agent tool (in a session) | functional, smoke | 1 | no | smoke / - | runnable |
+| `tool:read_uom` | agent tool (in a session) | functional, smoke, e2e | 2 | no | smoke / - | runnable |
+| `tool:resolve_product_uoms` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
+| `tool:restore_product_dimension` | agent tool (in a session) | e2e, functional | 4 | yes | heavy / - | runnable |
 | `tool:retrieve_lookup_records` | agent tool (in a session) | functional, e2e | 1 | no | smoke / - | runnable |
 | `tool:search_nodes` | agent tool (in a session) | functional, e2e | 1 | no | smoke / - | runnable |
+| `tool:search_products` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
+| `tool:update_product_uom` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:upsert_currency` | agent tool (in a session) | e2e, functional | 3 | yes | e2e / - | runnable |
 | `tool:upsert_currency_pair` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
 | `tool:whoami` | agent tool (in a session) | smoke | 1 | no | smoke / - | runnable |
@@ -408,7 +421,7 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | currencyOne | `GET /currency/id/{id}` | 2 | 6 | 2 | 5 | 4 | 2 | 2 | 2 |  | `security`, `security-operations`, `sweep`, `recipe:dataset1-functional`, `recipe:lifecycle-conversion-currencies`, `recipe:negative-reads`, `load:reads-conversion-companyp-default`, `load:reads-conversion-dataset1`, `k6:heavy-delete`, `k6:high-delete`, `k6:smoke`, `tool:delete_currency`, `tool:read_currency`, `tool:upsert_currency`, `k6:smoke-cleanup` (blocked) | recipe:dataset1-functional: pass, recipe:lifecycle-conversion-currencies: pass, recipe:negative-reads: pass, security: pass, security-operations: pass, sweep: pass, tool:read_currency: pass |
 | deleteCurrency | `DELETE /currency/id/{id}` | 1 | 2 | 1 | 7 | 2 |  |  | 1 |  | `security-operations`, `recipe:e2e-mini`, `recipe:lifecycle-conversion-currencies`, `k6:heavy-delete`, `k6:high-delete`, `k6:smoke`, `legacy:RTPE-E2E/delete-rtpe-data.js`, `legacy:RTPE/delete-rtpe-data.js`, `pw:delete`, `tool:delete_currency`, `recipe:lifecycle-conversion-currency-codes` (blocked), `k6:smoke-cleanup` (blocked), `legacy:RTPE/delete-conversion-data.js` (blocked), `legacy:conversion/bridge-currency-conversions/delete-all-currencies.js` (blocked) | approved-cleanup: fail, recipe:e2e-mini: pass, recipe:lifecycle-conversion-currencies: fail, security-operations: pass, tool:delete_currency: pass |
 | upsertCurrency | `POST /currency/upsert` | 1 | 2 | 1 | 8 | 3 |  |  | 1 |  | `security-operations`, `recipe:lifecycle-conversion-currencies`, `k6:heavy-create`, `k6:high-create`, `k6:smoke`, `legacy:RTPE-E2E/create-currency-data.js`, `legacy:RTPE-E2E/create-rtpe-data.js`, `legacy:RTPE-E2E/create-uom-data.js`, `legacy:RTPE/create-rtpe-data.js`, `pw:load`, `tool:upsert_currency`, `legacy:RTPE/create-conversion-data.js` (blocked), `legacy:conversion/bridge-currency-conversions/load-bridge-currency-conversions.js` (blocked), `legacy:conversion/bridge-currency-conversions/load-direct-currency-conversions.js` (blocked) | recipe:lifecycle-conversion-currencies: pass, security-operations: pass, tool:upsert_currency: pass |
-| getProductDim | `GET /configure/unit/product-dimension` |  | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-conversion-units`, `load:reads-conversion-companyp-default`, `load:reads-conversion-dataset1` | recipe:lifecycle-conversion-units: pass, security-operations: pass, sweep: pass |
+| getProductDim | `GET /configure/unit/product-dimension` | 1 | 4 | 2 | 3 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-conversion-units`, `load:reads-conversion-companyp-default`, `load:reads-conversion-dataset1`, `tool:configure_product_dimension`, `tool:read_product_dimension`, `tool:restore_product_dimension` | recipe:lifecycle-conversion-units: pass, security-operations: pass, sweep: pass, tool:configure_product_dimension: pass, tool:read_product_dimension: pass |
 | delete | `POST /unit/conversion/delete` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-conversion-units` | recipe:lifecycle-conversion-units: pass, security-operations: pass |
 | fetch | `POST /unit/conversion/fetch` |  | 1 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-conversion-units`, `load:reads-conversion-companyp-default`, `load:reads-conversion-dataset1` | recipe:lifecycle-conversion-units: pass, security-operations: pass |
 | upsert | `POST /unit/conversion/upsert` |  | 1 | 1 | 1 | b |  |  | 1 |  | `security-operations`, `recipe:lifecycle-conversion-units`, `legacy:conversion/unit/upsertTest.js` (blocked) | recipe:lifecycle-conversion-units: pass, security-operations: pass |
@@ -863,20 +876,20 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | getUser | `GET /user` |  | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-user-data`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1` | recipe:lifecycle-user-data: pass, security-operations: pass, sweep: pass |
 | getStandardUom_1 | `GET /pop/uom/standard/unit` | 3 | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `k6:health`, `tool:health_check` | health: pass, recipe:lifecycle-uom-units: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
 | getStandardUomCategory_1 | `GET /pop/uom/standard/category` | 3 | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `k6:health`, `tool:health_check` | health: pass, recipe:lifecycle-uom-units: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
-| CreateProductUom | `POST /pop/uom/product/unit` |  |  |  | b |  |  |  | 1 |  | `security-operations`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked), `pw:excluded-specs` (blocked) | security-operations: pass |
-| UpdateProductUom | `PATCH /pop/uom/product/unit` |  |  |  |  |  |  |  | 1 |  | `security-operations` | security-operations: pass |
-| BatchDeleteProductUom | `POST /pop/uom/product/unit/delete` |  |  |  |  |  |  |  | 1 |  | `security-operations` | security-operations: pass |
-| ResolveProductUom | `POST /pop/uom/product/unit/resolve` |  | 2 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `pw:verify`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass |
-| SearchProduct | `GET /pop/uom/product/unit/search` |  | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1` | recipe:lifecycle-uom-units: fail, security-operations: pass, sweep: pass |
+| CreateProductUom | `POST /pop/uom/product/unit` |  | 1 |  | 1 |  |  |  | 1 |  | `security-operations`, `tool:create_product_uoms`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked), `pw:excluded-specs` (blocked) | security-operations: pass, tool:create_product_uoms: pass |
+| UpdateProductUom | `PATCH /pop/uom/product/unit` |  | 1 |  | 1 |  |  |  | 1 |  | `security-operations`, `tool:update_product_uom` | security-operations: pass, tool:update_product_uom: pass |
+| BatchDeleteProductUom | `POST /pop/uom/product/unit/delete` |  | 1 |  | 1 |  |  |  | 1 |  | `security-operations`, `tool:delete_product_uoms` | security-operations: pass, tool:delete_product_uoms: pass |
+| ResolveProductUom | `POST /pop/uom/product/unit/resolve` | 1 | 6 | 1 | 5 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `pw:verify`, `tool:create_product_uoms`, `tool:delete_product_uoms`, `tool:resolve_product_uoms`, `tool:update_product_uom`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass, tool:resolve_product_uoms: pass |
+| SearchProduct | `GET /pop/uom/product/unit/search` | 1 | 4 | 2 | 4 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `tool:configure_product_dimension`, `tool:restore_product_dimension`, `tool:search_products` | recipe:lifecycle-uom-units: pass, security-operations: pass, sweep: pass, tool:search_products: pass |
 | GetUomCategory | `GET /pop/uom/category` | 3 | 1 | 2 | 1 | 2 | 2 | 2 | 2 |  | `health`, `security`, `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `k6:health`, `tool:health_check` | health: pass, recipe:lifecycle-uom-units: pass, security: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
-| CreateUomCategory | `POST /pop/uom/category` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `legacy:UOM-E2E/create-uom-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: fail, security-operations: pass |
-| GetUomCategoryById | `GET /pop/uom/category/id/{categoryId}` |  | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `recipe:negative-reads`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1` | recipe:lifecycle-uom-units: pass, recipe:negative-reads: pass, security-operations: pass |
+| CreateUomCategory | `POST /pop/uom/category` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:create_uom_category`, `legacy:UOM-E2E/create-uom-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass, tool:create_uom_category: fail |
+| GetUomCategoryById | `GET /pop/uom/category/id/{categoryId}` | 1 | 5 | 2 | 4 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `recipe:negative-reads`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `tool:create_uom_category`, `tool:delete_uom_category`, `tool:read_uom` | recipe:lifecycle-uom-units: pass, recipe:negative-reads: pass, security-operations: pass, tool:read_uom: pass |
 | UpdateUomCategory | `PATCH /pop/uom/category/id/{categoryId}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units` | recipe:lifecycle-uom-units: pass, security-operations: pass |
-| DeleteCategory | `DELETE /pop/uom/category/id/{categoryId}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass |
+| DeleteCategory | `DELETE /pop/uom/category/id/{categoryId}` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:delete_uom_category`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass, tool:delete_uom_category: pass |
 | GetUom | `GET /pop/uom/unit` | 3 | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `k6:health`, `tool:health_check` | health: pass, recipe:lifecycle-uom-units: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
-| CreateUom | `POST /pop/uom/unit` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `legacy:UOM-E2E/create-uom-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass |
-| BatchDeleteUom | `POST /pop/uom/unit/delete` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units` | recipe:lifecycle-uom-units: fail, security-operations: pass |
-| GetUomById | `GET /pop/uom/unit/id/{uomCode}` |  | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1` | recipe:lifecycle-uom-units: fail, security-operations: pass |
+| CreateUom | `POST /pop/uom/unit` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:create_uom_units`, `legacy:UOM-E2E/create-uom-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass, tool:create_uom_units: pass |
+| BatchDeleteUom | `POST /pop/uom/unit/delete` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:delete_uom_units` | recipe:lifecycle-uom-units: fail, security-operations: pass, tool:delete_uom_units: fail |
+| GetUomById | `GET /pop/uom/unit/id/{uomCode}` | 1 | 5 | 2 | 5 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `tool:create_uom_units`, `tool:delete_uom_category`, `tool:delete_uom_units`, `tool:read_uom` | recipe:lifecycle-uom-units: fail, security-operations: pass, tool:read_uom: pass |
 | UpdateUom | `PATCH /pop/uom/unit/id/{uomCode}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units` | recipe:lifecycle-uom-units: pass, security-operations: pass |
 | getLoginInformation | `GET /user-details` | 1 | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-user-data`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `tool:whoami` | recipe:lifecycle-user-data: pass, security-operations: pass, sweep: pass, tool:whoami: pass |
 | getMenus | `GET /menus` |  | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1` | recipe:lifecycle-uom-units: pass, security-operations: pass, sweep: pass |

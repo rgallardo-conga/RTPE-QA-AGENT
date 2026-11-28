@@ -111,15 +111,15 @@ def close(session: Session, *, live: bool, env: Mapping[str, str] | None = None,
         first = sorted(check.outputs["found"])
         deleted = {r["name"] for r in session.ledger().deletes() if r.get("gone") and isinstance(r.get("status"), int)
                    and 200 <= r["status"] < 300}
-        if set(first) <= deleted:
+        if set(first) & deleted:  # wait only for what this session deleted; anything else stays a leftover
             waited, delay = 0.0, 30.0
-            while check.outputs.get("found") and waited + delay <= settle_s:
+            while set(check.outputs.get("found") or []) & deleted and waited + delay <= settle_s:
                 sleep(delay)
                 waited += delay
                 check = execute("leftovers", {}, session=session, live=live, env=env, http=http, sleep=sleep)
                 delay = min(delay * 2, 120.0)
-            settle = {"seen_after_delete": first, "waited_s": waited,
-                      "converged": not check.outputs.get("found")}
+            settle = {"seen_after_delete": sorted(set(first) & deleted), "waited_s": waited,
+                      "converged": not set(check.outputs.get("found") or []) & deleted}
     if not live:
         return {"session": session.tag, "live": False, "planned_cleanups": [c.as_dict() for c in cleanups],
                 "leftovers": check.as_dict() if check else None}

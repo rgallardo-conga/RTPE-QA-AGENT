@@ -1351,6 +1351,22 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (dimension)"
   },
+  "tool:configure_product_dimension": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 3,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
   "tool:create_dimension": {
    "kind": "tool",
    "types": [
@@ -1414,6 +1430,54 @@
    "role": null,
    "account_gap": null,
    "source": "rtpe_qa.tools (evaluation)"
+  },
+  "tool:create_product_uoms": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
+  "tool:create_uom_category": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
+  "tool:create_uom_units": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
   },
   "tool:delete_conversion": {
    "kind": "tool",
@@ -1511,6 +1575,54 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (evaluation)"
   },
+  "tool:delete_product_uoms": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
+  "tool:delete_uom_category": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 3,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
+  "tool:delete_uom_units": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
   "tool:evaluate_price_items": {
    "kind": "tool",
    "types": [
@@ -1553,6 +1665,21 @@
    "operations": 22,
    "writes": false,
    "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (all)"
+  },
+  "tool:invalidate_cache": {
+   "kind": "tool",
+   "types": [
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "heavy",
    "dataset": null,
    "datasets": [],
    "blocked": null,
@@ -1627,6 +1754,72 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (evaluation)"
   },
+  "tool:read_product_dimension": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:read_uom": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 2,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
+  "tool:resolve_product_uoms": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
+  "tool:restore_product_dimension": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 4,
+   "writes": true,
+   "suite": "heavy",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
   "tool:retrieve_lookup_records": {
    "kind": "tool",
    "types": [
@@ -1658,6 +1851,39 @@
    "role": null,
    "account_gap": null,
    "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:search_products": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
+  "tool:update_product_uom": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
   },
   "tool:upsert_currency": {
    "kind": "tool",
@@ -2365,9 +2591,9 @@
    "verified_any": 28,
    "columns": {
     "smoke": {
-     "covered": 11,
+     "covered": 12,
      "blocked_only": 0,
-     "verified": 7
+     "verified": 8
     },
     "functional": {
      "covered": 26,
@@ -2640,24 +2866,24 @@
    "verified_any": 25,
    "columns": {
     "smoke": {
-     "covered": 5,
+     "covered": 9,
      "blocked_only": 0,
-     "verified": 5
+     "verified": 9
     },
     "functional": {
-     "covered": 22,
+     "covered": 25,
      "blocked_only": 0,
-     "verified": 18
+     "verified": 24
     },
     "contract": {
      "covered": 22,
      "blocked_only": 0,
-     "verified": 19
+     "verified": 20
     },
     "e2e": {
-     "covered": 22,
-     "blocked_only": 1,
-     "verified": 18
+     "covered": 25,
+     "blocked_only": 0,
+     "verified": 24
     },
     "load": {
      "covered": 14,
@@ -3543,6 +3769,7 @@
    ],
    "cells": {
     "functional": [
+     "tool:invalidate_cache",
      "legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js",
      "legacy:evaluation/event-based-cache-eviction/rename-dim.js",
      "legacy:evaluation/event-based-cache-eviction/update-lookup-items.js"
@@ -3562,15 +3789,23 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_product_dimension"
+    ],
     "functional": [
-     "recipe:lifecycle-conversion-units"
+     "recipe:lifecycle-conversion-units",
+     "tool:configure_product_dimension",
+     "tool:read_product_dimension",
+     "tool:restore_product_dimension"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-conversion-units"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-units"
+     "recipe:lifecycle-conversion-units",
+     "tool:configure_product_dimension",
+     "tool:restore_product_dimension"
     ],
     "load": [
      "load:reads-conversion-companyp-default",
@@ -3591,7 +3826,9 @@
    "live": {
     "recipe:lifecycle-conversion-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:configure_product_dimension": "pass",
+    "tool:read_product_dimension": "pass"
    }
   },
   "conversion.putProductDim": {
@@ -3612,14 +3849,20 @@
    ],
    "cells": {
     "functional": [
+     "tool:configure_product_dimension",
+     "tool:restore_product_dimension",
      "legacy:conversion/unit/dataSetup.js"
     ],
     "e2e": [
+     "tool:configure_product_dimension",
+     "tool:restore_product_dimension",
      "legacy:UOM-E2E/create-prod-uoms-data.js",
      "pw:excluded-specs"
     ]
    },
-   "live": {}
+   "live": {
+    "tool:configure_product_dimension": "pass"
+   }
   },
   "conversion.deleteProductDim": {
    "service": "conversion",
@@ -3638,12 +3881,18 @@
     "delete_uom_category"
    ],
    "cells": {
+    "functional": [
+     "tool:restore_product_dimension"
+    ],
     "e2e": [
+     "tool:restore_product_dimension",
      "legacy:UOM-E2E/create-prod-uoms-data.js",
      "pw:excluded-specs"
     ]
    },
-   "live": {}
+   "live": {
+    "tool:restore_product_dimension": "pass"
+   }
   },
   "conversion.delete": {
    "service": "conversion",
@@ -4333,6 +4582,7 @@
    ],
    "cells": {
     "functional": [
+     "tool:invalidate_cache",
      "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js",
      "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dimension.js",
      "legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js",
@@ -20275,7 +20525,9 @@
    "deprecated": false,
    "components": [],
    "cells": {},
-   "live": {}
+   "live": {
+    "tool:invalidate_cache": "fail"
+   }
   },
   "uom.getProductDim": {
    "service": "uom",
@@ -20678,7 +20930,11 @@
     "create_product_uom"
    ],
    "cells": {
+    "functional": [
+     "tool:create_product_uoms"
+    ],
     "e2e": [
+     "tool:create_product_uoms",
      "legacy:UOM-E2E/create-prod-uoms-data.js",
      "pw:excluded-specs"
     ],
@@ -20687,7 +20943,8 @@
     ]
    },
    "live": {
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_product_uoms": "pass"
    }
   },
   "uom.UpdateProductUom": {
@@ -20702,12 +20959,19 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "functional": [
+     "tool:update_product_uom"
+    ],
+    "e2e": [
+     "tool:update_product_uom"
+    ],
     "security": [
      "security-operations"
     ]
    },
    "live": {
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_product_uom": "pass"
    }
   },
   "uom.BatchDeleteProductUom": {
@@ -20722,12 +20986,19 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "functional": [
+     "tool:delete_product_uoms"
+    ],
+    "e2e": [
+     "tool:delete_product_uoms"
+    ],
     "security": [
      "security-operations"
     ]
    },
    "live": {
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_product_uoms": "pass"
    }
   },
   "uom.ResolveProductUom": {
@@ -20744,15 +21015,26 @@
     "resolve_product_uom"
    ],
    "cells": {
+    "smoke": [
+     "tool:resolve_product_uoms"
+    ],
     "functional": [
      "recipe:lifecycle-uom-units",
-     "pw:verify"
+     "pw:verify",
+     "tool:create_product_uoms",
+     "tool:delete_product_uoms",
+     "tool:resolve_product_uoms",
+     "tool:update_product_uom"
     ],
     "contract": [
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
      "recipe:lifecycle-uom-units",
+     "tool:create_product_uoms",
+     "tool:delete_product_uoms",
+     "tool:resolve_product_uoms",
+     "tool:update_product_uom",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
     "load": [
@@ -20773,7 +21055,8 @@
    },
    "live": {
     "recipe:lifecycle-uom-units": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:resolve_product_uoms": "pass"
    }
   },
   "uom.SearchProduct": {
@@ -20788,15 +21071,24 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:search_products"
+    ],
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:configure_product_dimension",
+     "tool:restore_product_dimension",
+     "tool:search_products"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:configure_product_dimension",
+     "tool:restore_product_dimension",
+     "tool:search_products"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -20815,9 +21107,10 @@
     ]
    },
    "live": {
-    "recipe:lifecycle-uom-units": "fail",
+    "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:search_products": "pass"
    }
   },
   "uom.GetUomCategory": {
@@ -20891,13 +21184,15 @@
    ],
    "cells": {
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:create_uom_category"
     ],
     "contract": [
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
      "recipe:lifecycle-uom-units",
+     "tool:create_uom_category",
      "legacy:UOM-E2E/create-uom-data.js",
      "pw:excluded-specs"
     ],
@@ -20906,8 +21201,9 @@
     ]
    },
    "live": {
-    "recipe:lifecycle-uom-units": "fail",
-    "security-operations": "pass"
+    "recipe:lifecycle-uom-units": "pass",
+    "security-operations": "pass",
+    "tool:create_uom_category": "fail"
    }
   },
   "uom.GetUomCategoryById": {
@@ -20924,16 +21220,25 @@
     "read_uom"
    ],
    "cells": {
+    "smoke": [
+     "tool:read_uom"
+    ],
     "functional": [
      "recipe:lifecycle-uom-units",
-     "recipe:negative-reads"
+     "recipe:negative-reads",
+     "tool:create_uom_category",
+     "tool:delete_uom_category",
+     "tool:read_uom"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:create_uom_category",
+     "tool:delete_uom_category",
+     "tool:read_uom"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -20954,7 +21259,8 @@
    "live": {
     "recipe:lifecycle-uom-units": "pass",
     "recipe:negative-reads": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:read_uom": "pass"
    }
   },
   "uom.UpdateUomCategory": {
@@ -21002,13 +21308,15 @@
    ],
    "cells": {
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:delete_uom_category"
     ],
     "contract": [
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
      "recipe:lifecycle-uom-units",
+     "tool:delete_uom_category",
      "legacy:UOM-E2E/create-prod-uoms-data.js",
      "pw:excluded-specs"
     ],
@@ -21018,7 +21326,8 @@
    },
    "live": {
     "recipe:lifecycle-uom-units": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_uom_category": "pass"
    }
   },
   "uom.GetUom": {
@@ -21090,13 +21399,15 @@
    ],
    "cells": {
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:create_uom_units"
     ],
     "contract": [
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
      "recipe:lifecycle-uom-units",
+     "tool:create_uom_units",
      "legacy:UOM-E2E/create-uom-data.js",
      "pw:excluded-specs"
     ],
@@ -21106,7 +21417,8 @@
    },
    "live": {
     "recipe:lifecycle-uom-units": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_uom_units": "pass"
    }
   },
   "uom.BatchDeleteUom": {
@@ -21122,13 +21434,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:delete_uom_units"
     ],
     "contract": [
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:delete_uom_units"
     ],
     "security": [
      "security-operations"
@@ -21136,7 +21450,8 @@
    },
    "live": {
     "recipe:lifecycle-uom-units": "fail",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_uom_units": "fail"
    }
   },
   "uom.GetUomById": {
@@ -21151,15 +21466,26 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_uom"
+    ],
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:create_uom_units",
+     "tool:delete_uom_category",
+     "tool:delete_uom_units",
+     "tool:read_uom"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:create_uom_units",
+     "tool:delete_uom_category",
+     "tool:delete_uom_units",
+     "tool:read_uom"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -21179,7 +21505,8 @@
    },
    "live": {
     "recipe:lifecycle-uom-units": "fail",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:read_uom": "pass"
    }
   },
   "uom.UpdateUom": {
@@ -21410,12 +21737,6 @@
    "realm": "staging",
    "account": "control-developers"
   },
-  "QA202611280322VAHH": {
-   "kind": "recipe-lifecycle-uom-units",
-   "when_utc": "2026-11-28T03:22:42+00:00",
-   "realm": "staging",
-   "account": "control-developers"
-  },
   "QA202611280338RVQX": {
    "kind": "recipe-lifecycle-prontoui-gateway",
    "when_utc": "2026-11-28T03:38:24+00:00",
@@ -21554,12 +21875,6 @@
    "realm": "staging",
    "account": "company-p"
   },
-  "QA202611280559C1TV": {
-   "kind": "recipe-lifecycle-uom-units",
-   "when_utc": "2026-11-28T05:59:54+00:00",
-   "realm": "staging",
-   "account": "company-p"
-  },
   "QA202611280600G93R": {
    "kind": "recipe-lifecycle-conversion-units",
    "when_utc": "2026-11-28T06:00:43+00:00",
@@ -21625,6 +21940,24 @@
    "when_utc": "2026-11-28T16:28:14+00:00",
    "realm": "qa1s1",
    "account": "control-developers"
+  },
+  "QA202611281713FBIR": {
+   "kind": "recipe-lifecycle-uom-units",
+   "when_utc": "2026-11-28T17:13:36+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec3"
+  },
+  "QA202611281731AMSE": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T17:37:36.681+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec"
+  },
+  "QA202611281739VPD5": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T17:45:07.658+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec2"
   }
  },
  "unmatched_routes": [
@@ -21635,7 +21968,6 @@
  ],
  "gaps": [
   "ui: no executor covers any operation (no browser test suite for the Pronto UI exists yet).",
-  "eligible write/delete operations without e2e coverage: uom 2.",
   "eligible read operations without load, soak/spike/stress, performance coverage: 0 of 195.",
   "write/delete operations under load: by design only the k6 suites with mass writes on an EC account (rule 7): 14 of 261 eligible.",
   "4 routes called by the suites are not in specs/ (spec drift candidates, see the end)."

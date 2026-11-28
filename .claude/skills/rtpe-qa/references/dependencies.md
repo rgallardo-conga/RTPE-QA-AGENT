@@ -15,27 +15,39 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | currency | `upsert_currency` | `delete_currency` |
 | conversion | `upsert_currency_pair` | `delete_conversion` |
 | pricing_method | `create_pricing_method` | `delete_pricing_method` |
+| product_dimension_setting | `configure_product_dimension` | `restore_product_dimension` |
+| uom_category | `create_uom_category` | `delete_uom_category` |
+| uom_unit | `create_uom_units` | `delete_uom_category` |
+| product_uom | `create_product_uoms` | `delete_product_uoms` |
 
 | tool | requires |
 |---|---|
 | `add_nodes` | dimension, level |
+| `configure_product_dimension` | dimension, nodes |
 | `create_hierarchy` | dimension, level, nodes |
 | `create_lookup_table` | dimension, level |
 | `create_pricing_method` | lookup_table |
+| `create_product_uoms` | product_dimension_setting, uom_unit |
+| `create_uom_units` | uom_category |
 | `delete_conversion` | conversion |
 | `delete_currency` | currency |
 | `delete_dimension` | dimension |
 | `delete_hierarchy` | hierarchy |
 | `delete_lookup_table` | lookup_table |
 | `delete_pricing_method` | pricing_method |
+| `delete_product_uoms` | product_uom |
+| `delete_uom_category` | uom_category |
+| `delete_uom_units` | uom_unit |
 | `evaluate_price_items` | nodes, records, pricing_method |
 | `fetch_conversions` | conversion |
 | `load_lookup_records` | lookup_table, nodes, currency |
 | `read_currency` | currency |
 | `read_dimension` | dimension |
 | `read_pricing_method` | pricing_method |
+| `restore_product_dimension` | product_dimension_setting |
 | `retrieve_lookup_records` | records |
 | `search_nodes` | hierarchy |
+| `update_product_uom` | product_uom |
 | `upsert_currency_pair` | currency |
 
 ## Chains (write mode, run-tagged mini fixture)

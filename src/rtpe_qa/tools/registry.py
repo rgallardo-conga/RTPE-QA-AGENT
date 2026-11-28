@@ -7,7 +7,7 @@ from functools import lru_cache
 from .. import openapi
 from .core import SERVICES, SIDE_EFFECTS, ToolError, ToolSpec
 
-MODULES = ("dimension", "lookup", "evaluation", "conversion", "cross")
+MODULES = ("dimension", "lookup", "evaluation", "conversion", "uom", "cross")
 
 
 @lru_cache(maxsize=None)

@@ -8,7 +8,8 @@ order is the reverse of the creation order. Rules that shape the chain:
 - a lookup table needs a dimension and a level per access-sequence entry; records need the nodes of their keys and a
   currency (an own currency where creating currencies is allowed, else the account dataset's, used only as a value);
 - a pricing method needs every table its formulas read; an evaluation needs the method and keys that exist;
-- product UoM needs the product dimension configured (tenant-wide: EC accounts only) and its units.
+- product UoM needs the product dimension configured (tenant-wide: EC accounts only) and its units; on an EC account the
+  configuration comes before the UoM category (RTPE-EC-2: without one the category create hangs).
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ PRODUCER = {
     "dimension": "create_dimension", "level": "create_dimension", "nodes": "add_nodes", "hierarchy": "create_hierarchy",
     "lookup_table": "create_lookup_table", "records": "load_lookup_records", "currency": "upsert_currency",
     "conversion": "upsert_currency_pair", "pricing_method": "create_pricing_method",
+    "product_dimension_setting": "configure_product_dimension", "uom_category": "create_uom_category",
+    "uom_unit": "create_uom_units", "product_uom": "create_product_uoms",
 }
 
 # parameters of a run-tagged mini fixture, per tool (${tag} is the session's run tag)
@@ -45,6 +48,19 @@ FIXTURE = {
     "delete_dimension": {"name": "${tag}_D"}, "delete_lookup_table": {"name": "${tag}_L"},
     "delete_pricing_method": {"name": "${tag}_PM"}, "delete_hierarchy": {"dimension": "${tag}_D", "name": "${tag}_H"},
     "delete_currency": {"code": "${tag}_C1"}, "delete_conversion": {"base": "${tag}_C1", "quote": "${tag}_C2"},
+    # product UoMs (EC accounts in qa2: the product dimension is tenant-wide, D2); node names are the product ids
+    "configure_product_dimension": {"dimension": "${tag}_D", "probe_product": "1"},
+    "create_uom_category": {"category": "${tag}_CAT", "base_uom": "${tag}_BASE"},
+    "create_uom_units": {"category": "${tag}_CAT", "count": 2},
+    "create_product_uoms": {"products": ["1", "2"], "source_uom": "${tag}_BASE", "target_uoms": ["${tag}_U1", "${tag}_U2"]},
+    "update_product_uom": {"item": "1|${tag}_BASE|${tag}_U1", "factor": 5},
+    "resolve_product_uoms": {"products": ["1", "2"], "expected": {"1|${tag}_BASE|${tag}_U1": 2, "2|${tag}_BASE|${tag}_U2": 3}},
+    "search_products": {"q": "1", "expect_min": 1},
+    "delete_product_uoms": {"items": ["1|${tag}_BASE|${tag}_U1", "1|${tag}_BASE|${tag}_U2", "2|${tag}_BASE|${tag}_U1",
+                                      "2|${tag}_BASE|${tag}_U2"]},
+    "delete_uom_units": {"codes": ["${tag}_U2"]},
+    "delete_uom_category": {"category": "${tag}_CAT"},
+    "restore_product_dimension": {"dimension": "${tag}_D", "previous": None},
 }
 
 # read-only goals against a cataloged dataset (catalog/datasets.yaml): never written
@@ -133,9 +149,11 @@ def plan_prerequisites(goal: str, *, mode: str = "write", dataset: str | None = 
         if undo and undo != step["tool"] and get(step["tool"]).side_effect != "read":
             entry = {"tool": undo, "params": FIXTURE.get(undo, {})}
             if entry not in cleanup and undo in ("delete_pricing_method", "delete_lookup_table", "delete_hierarchy",
-                                                 "delete_dimension", "delete_conversion", "delete_currency") \
+                                                 "delete_dimension", "delete_conversion", "delete_currency",
+                                                 "delete_product_uoms", "delete_uom_category", "restore_product_dimension") \
                     and step["tool"] in ("create_pricing_method", "create_lookup_table", "create_hierarchy", "create_dimension",
-                                         "upsert_currency_pair", "upsert_currency"):
+                                         "upsert_currency_pair", "upsert_currency", "create_product_uoms",
+                                         "create_uom_category", "configure_product_dimension"):
                 cleanup.append(entry)
     return {"goal": goal_name, "mode": "write", "steps": steps, "cleanup": cleanup,
             "note": "session close runs the cleanup from the ledger in this order (reverse creation order)"}

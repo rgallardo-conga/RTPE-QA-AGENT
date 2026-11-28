@@ -192,6 +192,19 @@ Read the records of some keys (optionally until they hold the expected values).
 
 ## conversion
 
+### `configure_product_dimension` (tenant-wide, EC only)
+
+Tenant-wide (EC accounts in qa2): snapshot, then make a dimension of this session the product dimension; the restore is the session's cleanup. Refused when one is configured.
+
+- requires: dimension, nodes; produces: product_dimension_setting; cleanup: `restore_product_dimension`; manifest: - (new)
+- sends: `conversion.getProductDim`, `conversion.putProductDim`, `uom.SearchProduct`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | dimension of this session (its node names are the product ids) |
+| `probe_product` | string | `None` | a product (node name) to wait for in the uom product search |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `delete_conversion` (write-own)
 
 Delete one currency pair this session created (sent once).
@@ -248,6 +261,29 @@ Read one currency (any: reading datasets is fine).
 | `code` | string | **required** | currency code |
 | `consistency` | string | `None` | pros-conv-consistency header (default: none sent = NORMAL) |
 | `expect_status` | array | `[200]` | accepted statuses |
+
+### `read_product_dimension` (read)
+
+Read-only: is a product dimension configured for the tenant (200) or not (404 CONV-001400)? The name itself is withheld (text body).
+
+- manifest: - (new)
+- sends: `conversion.getProductDim`
+
+| parameter | type | default | description |
+|---|---|---|---|
+
+### `restore_product_dimension` (tenant-wide, EC only)
+
+Tenant-wide (EC accounts in qa2): restore the snapshot of configure_product_dimension (DELETE when there was none), then read until restored.
+
+- requires: product_dimension_setting; manifest: - (new)
+- sends: `conversion.deleteProductDim`, `conversion.putProductDim`, `conversion.getProductDim`, `uom.SearchProduct`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | the dimension this session configured (ledger) |
+| `previous` | string | `None` | the snapshot value (none: delete the setting) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `upsert_currency` (write-own)
 
@@ -352,6 +388,145 @@ Read a pricing method (and its versions).
 
 ## uom
 
+### `create_product_uoms` (write-own)
+
+Create product UoMs (product x target unit, from one source unit) for products of the product dimension this session configured, then resolve until visible.
+
+- requires: product_dimension_setting, uom_unit; produces: product_uom; cleanup: `delete_product_uoms`; manifest: - (new)
+- sends: `uom.CreateProductUom`, `uom.ResolveProductUom`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `products` | array | **required** | product ids = node names this session added |
+| `source_uom` | string | **required** | source unit (ledger) |
+| `target_uoms` | array | **required** | target units (ledger) |
+| `factors` | array | `None` | factor per target unit (default 2, 3, ...) |
+| `rounding` | string | `'HALF_UP'` | rounding mode |
+| `precision` | number | `1.0` | precision |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `create_uom_category` (write-own)
+
+Create a UoM category with its base unit, named with the run tag (fails in some tenants: 500 in RTPE-EC and CompanyP; in RTPE-EC-2 it hangs without a product dimension).
+
+- produces: uom_category, uom_unit; cleanup: `delete_uom_category`; manifest: - (new)
+- sends: `uom.CreateUomCategory`, `uom.GetUomCategoryById`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `category` | string | `'${tag}_CAT'` | category id (must carry the run tag) |
+| `base_uom` | string | `'${tag}_BASE'` | base unit code (must carry the run tag) |
+| `description` | string | `None` | description (default: the id) |
+| `precision` | integer | `1` | precision |
+| `rounding` | string | `'HALF_UP'` | rounding mode |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `create_uom_units` (write-own)
+
+Create n units in a category of this session (named <prefix><n>).
+
+- requires: uom_category; produces: uom_unit; cleanup: `delete_uom_category`; manifest: - (new)
+- sends: `uom.CreateUom`, `uom.GetUomById`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `category` | string | **required** | category id (ledger) |
+| `codes` | array | `None` | explicit unit codes (must carry the run tag) |
+| `count` | integer | `None` | or: how many |
+| `prefix` | string | `'${tag}_U'` | unit code prefix |
+| `start` | integer | `1` | first number |
+| `factors` | array | `None` | conversion factor per unit (default 2, 3, ...) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_product_uoms` (write-own)
+
+Batch-delete product UoMs of this session (sent once), then resolve until gone.
+
+- requires: product_uom; manifest: - (new)
+- sends: `uom.BatchDeleteProductUom`, `uom.ResolveProductUom`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `items` | array | **required** | PRODUCT|SOURCE|TARGET entries (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_uom_category` (write-own)
+
+Delete a category of this session (sent once); its units go with it.
+
+- requires: uom_category; manifest: - (new)
+- sends: `uom.DeleteCategory`, `uom.GetUomCategoryById`, `uom.GetUomById`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `category` | string | **required** | category id (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_uom_units` (write-own)
+
+Batch-delete units of this session (one request with the documented body, sent once) and read each until 404.
+
+- requires: uom_unit; manifest: - (new)
+- sends: `uom.BatchDeleteUom`, `uom.GetUomById`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `codes` | array | **required** | unit codes (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `read_uom` (read)
+
+Read one unit or one category (any: reading is fine).
+
+- manifest: - (new)
+- sends: `uom.GetUomById`, `uom.GetUomCategoryById`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `unit` | string | `None` | unit code |
+| `category` | string | `None` | category id |
+| `expect_status` | array | `[200]` | accepted statuses |
+
+### `resolve_product_uoms` (read)
+
+Read-only: the product UoMs of products, optionally checking factors.
+
+- manifest: - (new)
+- sends: `uom.ResolveProductUom`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `products` | array | **required** | product ids |
+| `expected` | object | `None` | expected factor per 'PRODUCT|SOURCE|TARGET' (null = absent) |
+
+### `search_products` (read)
+
+Read-only: search the products of the tenant's product dimension (400 when none is configured).
+
+- manifest: - (new)
+- sends: `uom.SearchProduct`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `q` | string | `None` | search term |
+| `expect_min` | integer | `None` | minimum hits |
+| `expect_status` | array | `[200]` | accepted statuses |
+
+### `update_product_uom` (write-own)
+
+Change the factor of a product UoM of this session (PATCH) and resolve until visible.
+
+- requires: product_uom; manifest: - (new)
+- sends: `uom.UpdateProductUom`, `uom.ResolveProductUom`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `item` | string | **required** | PRODUCT|SOURCE|TARGET (ledger) |
+| `factor` | number | **required** | new factor |
+| `rounding` | string | `'HALF_UP'` | rounding mode |
+| `precision` | number | `1.0` | precision |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `whoami` (read)
 
 Read-only: tenant and environment the services resolve for the session's account (uom GET /user-details; the token is never shown).
@@ -374,6 +549,17 @@ Read-only health check of the six services (22 GETs; known failures and account 
 | parameter | type | default | description |
 |---|---|---|---|
 | `services` | array | `None` | limit to these services |
+
+### `invalidate_cache` (tenant-wide, EC only)
+
+Tenant-wide (EC accounts in qa2): clear the conversion cache (DELETE /configure/cache) or the dimension cache (DELETE /dimensions/cache) when a change does not propagate. uom has no cache route (its /configure/cache answers 404: uom-spec-lists-conversion-endpoints).
+
+- manifest: - (new)
+- sends: `conversion.deleteVersion`, `dimension.clearCache`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `service` | string | **required** | service |
 
 ### `leftovers` (read)
 

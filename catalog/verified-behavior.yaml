@@ -371,6 +371,12 @@
     (UOM-1f87a5a64dbf1baf). Deleting the unit's category (DELETE /pop/uom/category/id/{id}, 204) removed the category
     and its units (GET 404 for the category, the unit and the base unit), so the run left nothing.
   verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-uom-units --live (QA202611280322VAHH)"}
+  reproduced_2026_11_28: >
+    Control Developers QA202611281712N1LJ (UOM-f39a7e904805fcc3, cleanup UOM-899fa178eac5e01a) and RTPE-EC-3
+    QA202611281713FBIR (UOM-6d2a413e164952e9, UOM-56229eed689bacdc), both with their own product dimension; RTPE-EC-2
+    tool session QA202611281739VPD5 with an own one-level product dimension and its product UoMs already deleted (204):
+    500 after 580 ms (UOM-e57a39c26ccdc51a). The planned request is application/json with the documented body.
+  classification: "Product bug: 5xx on a documented request in three tenants. Category delete removes the units (the cleanups rely on it)."
   status: "open product finding (5xx on a documented request). Needs the uom team (request ids above). Not worked around."
 
 - id: uom-search-product-500
@@ -380,7 +386,12 @@
     after 1.1 s (requestID UOM-c60ee2b9ece0d1bc). Without q it answers 200 with products (sweep QA202611272233V0GA).
   hypothesis: "Not confirmed: the term search may read the product dimension's search index, which this tenant may not have."
   verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-uom-units --live (QA202611280322VAHH)"}
-  status: "open product finding. Needs the uom team (request id above)."
+  not_reproduced_2026_11_28: >
+    Read-only, Control Developers and RTPE-EC-3 (both with a product dimension): q=1 answers 200 with hits; q=99999999,
+    zzz, QA2026112817NOPE and a answer 200 with empty data (0.4-1.0 s). lifecycle-uom-units again (q=<run tag>, after the
+    run created its units): 200 in Control Developers (QA202611281712N1LJ) and RTPE-EC-3 (QA202611281713FBIR). Without a
+    product dimension (RTPE-EC, RTPE-EC-2) the search answers 400 PRODUCT_DIMENSION_NOT_CONFIGURED, a documented 4xx.
+  status: "not reproducible since 03:22 UTC (one 500, request id above): transient or fixed. Watch it in the lifecycle runs."
 
 - id: evaluation-method-update-response
   services: [evaluation]
@@ -512,6 +523,17 @@
   contract:
     - {service: evaluation, ops: [getValues, getValuesV2], error: "^\\$\\.itemResults\\[\\d+\\]\\.elements\\[\\d+\\]\\.value: null where string is documented$"}
 
+- id: uom-product-dimension-propagation
+  services: [uom, conversion]
+  observed: >
+    PUT /configure/unit/product-dimension (conversion, 204) is read back by conversion at once (125-157 ms) and reaches
+    the uom product search after 4.0 s in RTPE-EC (QA202611281731AMSE) and 33.8 s in RTPE-EC-2 (QA202611281739VPD5).
+    The restore (DELETE, 204) reaches uom in 0.36-0.49 s (search 400 again). With an own one-level product dimension
+    the whole product UoM flow passes in RTPE-EC-2: CreateProductUom 200 (x4), UpdateProductUom 200, ResolveProductUom
+    with the expected factors, BatchDeleteProductUom 204 (gone after 141 ms). uom DELETE /configure/cache answers 404
+    (not served; UOM-3783a264177c0236), so there is no uom cache to clear: the tools wait (configure_product_dimension
+    polls the product search, up to timeout_s).
+  verified: {date: 2026-11-28, realm: staging (RTPE-EC, RTPE-EC-2), tool: "rtpe-qa tool configure_product_dimension / create_product_uoms ... (sessions QA202611281731AMSE, QA202611281739VPD5)"}
 - id: uom-create-category-500-companyp
   services: [uom]
   observed: >
@@ -522,4 +544,16 @@
     (QA202611280322VAHH). uom reads answer 200 for CompanyP (health QA202611280530FX4P, sweep QA202611280531SY8U).
   hypothesis: "Not verified: CompanyP has no product dimension configured (uom SearchProduct 400 PRODUCT_DIMENSION_NOT_CONFIGURED, conversion getProductDim 404 CONV-001400); a missing tenant setting should answer 4xx, not 500."
   verified: {date: 2026-11-28, realm: staging (CompanyP), tool: "rtpe-qa recipe run lifecycle-uom-units --service-account company-p --live"}
-  status: "open product finding (reproducible 5xx). Needs the uom team (request ids above). Not worked around; lifecycle-uom-units stays as is."
+  reproduction_2026_11_28: >
+    One factor at a time on the EC environments (qa2). RTPE-EC (no product dimension; it holds UoM categories since
+    2026-07 and conversion categories such as Energy): 500 in QA2026112817133KFK (1.0 s, UOM-77f6f0f2d7264591), and still
+    500 with an own product dimension configured and visible to the uom product search (tool session
+    QA202611281731AMSE: UOM-4a92d1e18005c912, UOM-e05f7a453fb9fc94). RTPE-EC-2 (no product dimension, no UoM data):
+    the category was created (17:39:20 UTC) but the request got no answer within 30 s (QA202611281739VPD5_CAT0, a
+    leftover: see the session report); with an own product dimension the same request answered 201 in 0.8 s.
+    Control Developers and RTPE-EC-3 (each with a product dimension): 201 in about 0.5 s.
+  classification: >
+    Product finding, tenant-data dependent. Not explained by a missing product dimension alone: RTPE-EC answers 500 with
+    and without one; RTPE-EC-2 hangs without one and works with one. The uom team has the request ids. The uom tools
+    configure an own product dimension first on EC accounts (configure_product_dimension, D2).
+  status: "open product finding (reproducible 5xx and a hang). Needs the uom team (request ids above). Not worked around; lifecycle-uom-units stays as is."

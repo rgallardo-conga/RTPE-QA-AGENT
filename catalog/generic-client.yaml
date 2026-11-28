@@ -48,4 +48,4 @@ ec_tenant_wide:
   conversion.deleteProductDim: product-dimension
   conversion.deleteVersion: cache       # DELETE /configure/cache (conversion)
   dimension.clearCache: cache           # DELETE /dimensions/cache
-  uom.deleteVersion: cache              # DELETE /configure/cache (uom)
+  # uom.deleteVersion (DELETE /configure/cache on uom) is not served: 404 (qa2 2026-11-28, UOM-3783a264177c0236)
