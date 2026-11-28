@@ -10,8 +10,8 @@ common:                       # dataset-independent; valid for every account
     unit:            {service: conversion, op: listUom,          extract: "first.name"}
     categoryId:      {service: uom,        op: GetUomCategory,   extract: "first.id"}
     uomCode:         {service: uom,        op: GetUom,           extract: "first.code"}
-    function_name:   {service: evaluation, op: getFunctions,     extract: "first.name", for_param: name, for_ops: [getFunctionByName]}
-    operator_name:   {service: evaluation, op: getOperators,     extract: "first.name", for_param: name, for_ops: [getOperatorByName]}
+    function_name:   {service: evaluation, op: getFunctions,     extract: "functions[0]", for_param: name, for_ops: [getFunctionByName]}
+    operator_name:   {service: evaluation, op: getOperators,     extract: "operators[0]", for_param: name, for_ops: [getOperatorByName]}
 
 datasets:
   dataset1:                   # DIM1..5 (LEVEL1..5), LOOKUP1..5, PM1..5, CUR currencies
@@ -38,7 +38,7 @@ datasets:
       nodeId:      {service: dimension,  op: getNodeMetadata_9, path: {dimName: DIM1, aspectName: LEVEL5, nodeName: "7"}, extract: "id"}
       table-id:    {service: lookup,     op: getTableMetadataByName, path: {table-name: LOOKUP1}, extract: "id"}
       method-id:   {service: evaluation, op: getByName, path: {method-name: PM1}, extract: "id"}
-      version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: PM1}, extract: "first.id"}
+      version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: PM1}, extract: "history[0].version"}
 
   companyp-default:           # CompanyP tenant (company-p): names read in qa2 2026-11-28 (datasets.yaml names_in_tenant)
     static:
@@ -65,7 +65,7 @@ datasets:
       nodeId:      {service: dimension,  op: getNodeMetadata_9, path: {dimName: Product, aspectName: SKU, nodeName: PID10000}, extract: "id"}
       table-id:    {service: lookup,     op: getTableMetadataByName, path: {table-name: Lookup-1}, extract: "id"}
       method-id:   {service: evaluation, op: getByName, path: {method-name: EvaluationService-HighTraffic}, extract: "id"}
-      version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: EvaluationService-HighTraffic}, extract: "first.id"}
+      version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: EvaluationService-HighTraffic}, extract: "history[0].version"}
 
 # Operations the sweep never sends even though they are GETs (they leak nothing but are not meaningful, or the
 # path parameter format is unknown). Add the reason.
@@ -82,3 +82,4 @@ expect:
   - {service: evaluation, op: get_3,                    status: 404, error: EVAL-017002, reason: "PM1 has no preprocessor"}
   # CompanyP (company-p), qa2 2026-11-28, run QA202611280456272F: Control Developers answers 200
   - {service: conversion, op: getProductDim,            status: 404, error: CONV-001400, reason: "the tenant has no product dimension configured (CompanyP)"}
+  - {service: uom,        op: SearchProduct,            status: 400, error: PRODUCT_DIMENSION_NOT_CONFIGURED, reason: "the tenant has no product dimension configured (CompanyP, sweep QA202611280531SY8U)"}

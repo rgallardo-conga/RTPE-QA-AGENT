@@ -115,18 +115,24 @@ def _strings(data: Any) -> list[str]:
 
 
 def plan(client: GenericClient, tag: str | None, services: list[str] | None = None) -> list[tuple[PlannedCall, str]]:
-    """[(planned GET, kind)] kind = list | name. tag None = any run tag (lists only: names need a tag)."""
+    """[(planned GET, kind)] kind = list | name. tag None = any run tag (lists only: names need a tag). Services the
+    account may not call here (account gap, catalog/service-accounts.yaml) are skipped: they cannot hold its objects."""
     out: list[tuple[PlannedCall, str]] = []
+    sa = client.target.service_account
+
+    def selected(service: str) -> bool:
+        return (not services or service in services) and not sa.denied_reason(service)
+
     for entry in config()["lists"]:
         service, _, op_id = entry["call"].partition(".")
-        if services and service not in services:
+        if not selected(service):
             continue
         out.append((client.plan(service, op_id), "list"))
     if tag:
         names = candidate_names(tag)
         for entry in config()["by_name"]:
             service, _, op_id = entry["call"].partition(".")
-            if services and service not in services:
+            if not selected(service):
                 continue
             for name in sorted(names[entry["call"]]):
                 out.append((client.plan(service, op_id, path={entry["param"]: name}, headers=entry.get("headers")), "name"))

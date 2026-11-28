@@ -49,6 +49,10 @@
     (dataset1) answer 404. Hypothesis: the listing hits table metadata that is broken or half deleted (possibly the
     remains of LOOKUP6..10, or another table outside the catalog).
   user_note_2026_11_19: "LOOKUP6..LOOKUP10 not existing is expected (dataset1 is used only up to LOOKUP5 / PM5)."
+  companyp_2026_11_28: >
+    CompanyP (company-p, about 400+ lookup tables) gets 200 on GET /table in staging PODPPS, but it took 16.3 s
+    (health QA202611280530FX4P; the other 16 health reads took 0.1-1.6 s). The listing is slow in a tenant with many
+    tables; whether the Control Developers 500 is the same path failing (for example a timeout) is not verified.
   known_failures:   # health check reports these as KNOWN (not FAIL) while the issue is open
     - {tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d, service: lookup, path: /table}
     - {tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d, service: prontoui, path: /gateway/lookup}
@@ -148,13 +152,16 @@
     - {service: dimension, error: "required property '(labelDataset|nodeDataset)' missing$"}
 
 - id: list-shapes-differ
-  services: [conversion, evaluation]
-  spec_says: "conversion currencyCodeList and listUom answer an object; evaluation getAll (credential names) answers an array"
-  observed: "conversion currencyCodeList and listUom answer a JSON array; evaluation getAll answers a JSON object."
-  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live"}
+  services: [conversion, evaluation, lookup]
+  spec_says: "conversion currencyCodeList and listUom and lookup getAllIdAndNames (GET /table) answer an object; evaluation getAll (credential names) answers an array"
+  observed: >
+    conversion currencyCodeList and listUom answer a JSON array; evaluation getAll answers a JSON object. lookup GET
+    /table answers a JSON array (CompanyP, sweep QA202611280531SY8U; Control Developers gets the known 500 there).
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa sweep --live (QA202611272233V0GA, QA202611280531SY8U)"}
   contract:
     - {service: conversion, ops: [currencyCodeList, listUom], error: '^\$: expected object, got list$'}
     - {service: evaluation, ops: [getAll], error: '^\$: expected array, got dict$'}
+    - {service: lookup, ops: [getAllIdAndNames], error: '^\$: expected object, got list$'}
 
 - id: lookup-cache-config-no-version
   services: [lookup]
@@ -389,3 +396,14 @@
     catalog/service-accounts.yaml company-p.by_realm.staging.denied_services: no token is requested for prontoui,
     health and sweep skip it, recipes that call it are refused for company-p (prontoui-gateway runs with the default
     account).
+
+- id: evaluation-element-value-null
+  services: [evaluation]
+  spec_says: "getValues itemResults[].elements[].value is a string"
+  observed: >
+    One-item batches on CompanyP's EvaluationService-HighTraffic, -DefaultTraffic and -LowTraffic answer 200 (211-269
+    ms) with value null for some elements (from index 21 on). Hypothesis, not verified: those elements read lookups
+    that hold no record for the key (Lookup-1 answers 204 for it).
+  verified: {date: 2026-11-28, realm: staging (CompanyP, company-p), tool: "rtpe-qa recipe run companyp-smoke --live (QA202611280535EZUQ)"}
+  contract:
+    - {service: evaluation, ops: [getValues, getValuesV2], error: "^\\$\\.itemResults\\[\\d+\\]\\.elements\\[\\d+\\]\\.value: null where string is documented$"}

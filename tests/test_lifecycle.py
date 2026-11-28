@@ -151,6 +151,10 @@ def test_companyp_tests_read_only_protected_objects_and_never_evaluate_in_the_sw
     data = recipe.load_recipe("lifecycle-prontoui-gateway")
     assert "may not call prontoui" in recipe.account_gap(data, client.target.service_account)
     assert recipe.account_gap(data, resolve_target("qa1", suite="functional", service_account="company-p", env={}).service_account) is None
+    from rtpe_qa import leftovers
+
+    assert not [p for p, _ in leftovers.plan(client, TAG) if p.operation.service == "prontoui"]  # nothing it cannot call
+    assert [p for p, _ in leftovers.plan(_dry_client("health"), TAG) if p.operation.service == "prontoui"]
 
 
 def test_recipes_blocked_by_a_finding_are_counted_but_never_sent_live(capsys):
