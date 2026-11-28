@@ -616,6 +616,7 @@ steps:
   body: ${D}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameDimension_1
   call: dimension.renameDimension_1
   path: {dimName: '${D}'}
@@ -642,6 +643,7 @@ steps:
   body: ${D}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: listDimensions
   call: dimension.listDimensions
   headers: {pros-dimension-consistency: HIGHEST}

@@ -127,9 +127,9 @@ steps:
   capture: {n2_id: id}
   retry: {attempts: 5, delay_s: 2}
   critical: true
-- id: createDimensionNode
-  call: dimension.createDimensionNode
-  path: {dimID: '${dim_id}', aspectID: '${l2_id}'}
+- id: createDimensionNode_2
+  call: dimension.createDimensionNode_2
+  path: {dimID: '${dim_id}'}
   body:
     name: C1
     labels:
@@ -137,19 +137,12 @@ steps:
     ancestors:
     - {aspectName: '${L1}', nodeName: '${P1}'}
   expect:
-    status: [201]
-- id: read_C1
-  call: dimension.getNodeMetadata_11
-  path: {dimName: '${D}', nodeName: C1}
-  headers: {pros-dimension-consistency: HIGHEST}
-  expect:
-    status: [200]
+    status: [400]
     json:
-    - {path: name, equals: C1}
-  retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNode_1
-  call: dimension.createDimensionNode_1
-  path: {dimID: '${dim_id}', aspectName: '${L2}'}
+    - {path: errorID, equals: DIM-001207}
+- id: createDimensionNode_5
+  call: dimension.createDimensionNode_5
+  path: {dimName: '${D}'}
   body:
     name: C2
     labels:
@@ -157,59 +150,40 @@ steps:
     ancestors:
     - {aspectName: '${L1}', nodeName: '${P1}'}
   expect:
-    status: [201]
-- id: read_C2
-  call: dimension.getNodeMetadata_11
-  path: {dimName: '${D}', nodeName: C2}
-  headers: {pros-dimension-consistency: HIGHEST}
-  expect:
-    status: [200]
+    status: [400]
     json:
-    - {path: name, equals: C2}
-  retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNode_2
-  call: dimension.createDimensionNode_2
+    - {path: errorID, equals: DIM-001207}
+- id: createDimensionNodesBatch_2
+  call: dimension.createDimensionNodesBatch_2
   path: {dimID: '${dim_id}'}
   body:
-    name: C3
-    labels:
-    - {locale: en, value: C3}
-    ancestors:
-    - {aspectName: '${L1}', nodeName: '${P1}'}
+    nodes:
+    - name: B3a
+      labels:
+      - {locale: en, value: B3a}
+      ancestors:
+      - {aspectName: '${L1}', nodeName: '${P1}'}
   expect:
-    status: [201]
-- id: read_C3
-  call: dimension.getNodeMetadata_11
-  path: {dimName: '${D}', nodeName: C3}
-  headers: {pros-dimension-consistency: HIGHEST}
-  expect:
-    status: [200]
+    status: [400]
     json:
-    - {path: name, equals: C3}
-  retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNode_3
-  call: dimension.createDimensionNode_3
-  path: {dimName: '${D}', aspectID: '${l2_id}'}
+    - {path: errorID, equals: DIM-001207}
+- id: createDimensionNodesBatch_5
+  call: dimension.createDimensionNodesBatch_5
+  path: {dimName: '${D}'}
   body:
-    name: C4
-    labels:
-    - {locale: en, value: C4}
-    ancestors:
-    - {aspectName: '${L1}', nodeName: '${P1}'}
+    nodes:
+    - name: B4a
+      labels:
+      - {locale: en, value: B4a}
+      ancestors:
+      - {aspectName: '${L1}', nodeName: '${P1}'}
   expect:
-    status: [201]
-- id: read_C4
-  call: dimension.getNodeMetadata_11
-  path: {dimName: '${D}', nodeName: C4}
-  headers: {pros-dimension-consistency: HIGHEST}
-  expect:
-    status: [200]
+    status: [400]
     json:
-    - {path: name, equals: C4}
-  retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNode_4
-  call: dimension.createDimensionNode_4
-  path: {dimName: '${D}', aspectName: '${L2}'}
+    - {path: errorID, equals: DIM-001207}
+- id: createDimensionNode
+  call: dimension.createDimensionNode
+  path: {dimID: '${dim_id}', aspectID: '${l2_id}'}
   body:
     name: C5
     labels:
@@ -227,9 +201,9 @@ steps:
     json:
     - {path: name, equals: C5}
   retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNode_5
-  call: dimension.createDimensionNode_5
-  path: {dimName: '${D}'}
+- id: createDimensionNode_1
+  call: dimension.createDimensionNode_1
+  path: {dimID: '${dim_id}', aspectName: '${L2}'}
   body:
     name: C6
     labels:
@@ -247,61 +221,49 @@ steps:
     json:
     - {path: name, equals: C6}
   retry: {attempts: 5, delay_s: 2}
+- id: createDimensionNode_3
+  call: dimension.createDimensionNode_3
+  path: {dimName: '${D}', aspectID: '${l2_id}'}
+  body:
+    name: C7
+    labels:
+    - {locale: en, value: C7}
+    ancestors:
+    - {aspectName: '${L1}', nodeName: '${P1}'}
+  expect:
+    status: [201]
+- id: read_C7
+  call: dimension.getNodeMetadata_11
+  path: {dimName: '${D}', nodeName: C7}
+  headers: {pros-dimension-consistency: HIGHEST}
+  expect:
+    status: [200]
+    json:
+    - {path: name, equals: C7}
+  retry: {attempts: 5, delay_s: 2}
+- id: createDimensionNode_4
+  call: dimension.createDimensionNode_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
+  body:
+    name: C8
+    labels:
+    - {locale: en, value: C8}
+    ancestors:
+    - {aspectName: '${L1}', nodeName: '${P1}'}
+  expect:
+    status: [201]
+- id: read_C8
+  call: dimension.getNodeMetadata_11
+  path: {dimName: '${D}', nodeName: C8}
+  headers: {pros-dimension-consistency: HIGHEST}
+  expect:
+    status: [200]
+    json:
+    - {path: name, equals: C8}
+  retry: {attempts: 5, delay_s: 2}
 - id: createDimensionNodesBatch
   call: dimension.createDimensionNodesBatch
   path: {dimID: '${dim_id}', aspectID: '${l2_id}'}
-  body:
-    nodes:
-    - name: B7a
-      labels:
-      - {locale: en, value: B7a}
-      ancestors:
-      - {aspectName: '${L1}', nodeName: '${P1}'}
-    - name: B7b
-      labels:
-      - {locale: en, value: B7b}
-      ancestors:
-      - {aspectName: '${L1}', nodeName: '${P2}'}
-  expect:
-    status: [200]
-- id: read_B7b
-  call: dimension.getNodeMetadata_11
-  path: {dimName: '${D}', nodeName: B7b}
-  headers: {pros-dimension-consistency: HIGHEST}
-  expect:
-    status: [200]
-    json:
-    - {path: name, equals: B7b}
-  retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNodesBatch_1
-  call: dimension.createDimensionNodesBatch_1
-  path: {dimID: '${dim_id}', aspectName: '${L2}'}
-  body:
-    nodes:
-    - name: B8a
-      labels:
-      - {locale: en, value: B8a}
-      ancestors:
-      - {aspectName: '${L1}', nodeName: '${P1}'}
-    - name: B8b
-      labels:
-      - {locale: en, value: B8b}
-      ancestors:
-      - {aspectName: '${L1}', nodeName: '${P2}'}
-  expect:
-    status: [200]
-- id: read_B8b
-  call: dimension.getNodeMetadata_11
-  path: {dimName: '${D}', nodeName: B8b}
-  headers: {pros-dimension-consistency: HIGHEST}
-  expect:
-    status: [200]
-    json:
-    - {path: name, equals: B8b}
-  retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNodesBatch_2
-  call: dimension.createDimensionNodesBatch_2
-  path: {dimID: '${dim_id}'}
   body:
     nodes:
     - name: B9a
@@ -325,9 +287,9 @@ steps:
     json:
     - {path: name, equals: B9b}
   retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNodesBatch_3
-  call: dimension.createDimensionNodesBatch_3
-  path: {dimName: '${D}', aspectID: '${l2_id}'}
+- id: createDimensionNodesBatch_1
+  call: dimension.createDimensionNodesBatch_1
+  path: {dimID: '${dim_id}', aspectName: '${L2}'}
   body:
     nodes:
     - name: B10a
@@ -351,9 +313,9 @@ steps:
     json:
     - {path: name, equals: B10b}
   retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNodesBatch_4
-  call: dimension.createDimensionNodesBatch_4
-  path: {dimName: '${D}', aspectName: '${L2}'}
+- id: createDimensionNodesBatch_3
+  call: dimension.createDimensionNodesBatch_3
+  path: {dimName: '${D}', aspectID: '${l2_id}'}
   body:
     nodes:
     - name: B11a
@@ -377,9 +339,9 @@ steps:
     json:
     - {path: name, equals: B11b}
   retry: {attempts: 5, delay_s: 2}
-- id: createDimensionNodesBatch_5
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+- id: createDimensionNodesBatch_4
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: B12a
@@ -808,6 +770,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_1
   call: dimension.renameNode_1
   path: {dimID: '${dim_id}', aspectID: '${l2_id}', nodeName: '${N2}'}
@@ -829,6 +792,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_2
   call: dimension.renameNode_2
   path: {dimID: '${dim_id}', aspectName: '${L2}', nodeID: '${n2_id}'}
@@ -850,6 +814,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_3
   call: dimension.renameNode_3
   path: {dimID: '${dim_id}', aspectName: '${L2}', nodeName: '${N2}'}
@@ -871,6 +836,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_4
   call: dimension.renameNode_4
   path: {dimID: '${dim_id}', nodeID: '${n2_id}'}
@@ -892,6 +858,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_5
   call: dimension.renameNode_5
   path: {dimID: '${dim_id}', nodeName: '${N2}'}
@@ -913,6 +880,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_6
   call: dimension.renameNode_6
   path: {dimName: '${D}', aspectID: '${l2_id}', nodeID: '${n2_id}'}
@@ -934,6 +902,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_7
   call: dimension.renameNode_7
   path: {dimName: '${D}', aspectID: '${l2_id}', nodeName: '${N2}'}
@@ -955,6 +924,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_8
   call: dimension.renameNode_8
   path: {dimName: '${D}', aspectName: '${L2}', nodeID: '${n2_id}'}
@@ -976,6 +946,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_9
   call: dimension.renameNode_9
   path: {dimName: '${D}', aspectName: '${L2}', nodeName: '${N2}'}
@@ -997,6 +968,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_10
   call: dimension.renameNode_10
   path: {dimName: '${D}', nodeID: '${n2_id}'}
@@ -1018,6 +990,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: renameNode_11
   call: dimension.renameNode_11
   path: {dimName: '${D}', nodeName: '${N2}'}
@@ -1039,6 +1012,7 @@ steps:
   body: ${N2}
   expect:
     status: [204]
+  retry: {attempts: 10, delay_s: 3}
 - id: updateNodeAncestor
   call: dimension.updateNodeAncestor
   path: {dimID: '${dim_id}', aspectID: '${l2_id}', nodeID: '${n2_id}'}
@@ -1184,8 +1158,8 @@ steps:
   expect:
     status: [204]
 - id: new_node_X73
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X73
@@ -1216,8 +1190,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X74
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X74
@@ -1248,8 +1222,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X75
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X75
@@ -1280,8 +1254,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X76
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X76
@@ -1312,8 +1286,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X77
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X77
@@ -1344,8 +1318,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X78
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X78
@@ -1376,8 +1350,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X79
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X79
@@ -1408,8 +1382,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X80
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X80
@@ -1440,8 +1414,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X81
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X81
@@ -1472,8 +1446,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X82
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X82
@@ -1504,8 +1478,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X83
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X83
@@ -1536,8 +1510,8 @@ steps:
     status: [404]
   retry: {attempts: 5, delay_s: 2}
 - id: new_node_X84
-  call: dimension.createDimensionNodesBatch_5
-  path: {dimName: '${D}'}
+  call: dimension.createDimensionNodesBatch_4
+  path: {dimName: '${D}', aspectName: '${L2}'}
   body:
     nodes:
     - name: X84

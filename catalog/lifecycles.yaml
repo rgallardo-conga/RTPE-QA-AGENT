@@ -205,7 +205,8 @@ lifecycles:
           - {}
           - {id: "read_renamed_D_R{n}", call: dimension.getDimensionMetadata_1, path: {dimName: "${D}_R{n}"}, <<: *read,
              expect: {status: [200], json: [{path: id, equals: "${dim_id}"}]}}
-          - {id: "rename_back_{n}", call: dimension.renameDimension, path: {dimID: "${dim_id}"}, body: "${D}", expect: {status: [204]}}
+          - {id: "rename_back_{n}", call: dimension.renameDimension, path: {dimID: "${dim_id}"}, body: "${D}", expect: {status: [204]},
+             retry: {attempts: 10, delay_s: 3}}   # the old name stays reserved a few seconds (409 DIM-001012, qa2 2026-11-28)
     reads: true
     scope: '^/dimensions'
     scope_exclude: '/(nodes|node-attributes|index|dataset)(/|$)'
@@ -222,6 +223,14 @@ lifecycles:
     bind: {dimName: "${D}", dimID: "${dim_id}", aspectName: "${L2}", aspectID: "${l2_id}", nodeName: "${N1}", nodeID: "${n1_id}", language: es}
     read_defaults: *read
     families:
+      - match: '^createDimensionNode(_\d+)?$'   # dimension-level route: node creation needs the level in the URI
+        path: '^/dimensions/(id|name)/\{[^}]+\}/nodes$'
+        body: {name: "C{n}", labels: [{locale: en, value: "C{n}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}
+        expect: {status: [400], json: [{path: errorID, equals: DIM-001207}]}   # verified-behavior dimension-node-create-needs-level
+      - match: '^createDimensionNodesBatch(_\d+)?$'
+        path: '^/dimensions/(id|name)/\{[^}]+\}/nodes/batch$'
+        body: {nodes: [{name: "B{n}a", labels: [{locale: en, value: "B{n}a"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}]}
+        expect: {status: [400], json: [{path: errorID, equals: DIM-001207}]}
       - match: '^createDimensionNode(_\d+)?$'
         body: {name: "C{n}", labels: [{locale: en, value: "C{n}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}
         expect: {status: [201]}
@@ -262,7 +271,7 @@ lifecycles:
           - {id: "read_renamed_N2_{n}", call: dimension.getNodeMetadata_10, path: {dimName: "${D}", nodeID: "${n2_id}"}, <<: *read,
              expect: {status: [200], json: [{path: name, equals: "${N2}R{n}"}]}}
           - {id: "rename_back_N2_{n}", call: dimension.renameNode_4, path: {dimID: "${dim_id}", nodeID: "${n2_id}"}, body: "${N2}",
-             expect: {status: [204]}}
+             expect: {status: [204]}, retry: {attempts: 10, delay_s: 3}}   # the old name may stay reserved a few seconds
       - match: '^updateNodeAncestor'
         bind: {nodeName: "${N2}", nodeID: "${n2_id}"}
         body: {nodeName: "${P2}", aspectName: "${L1}"}
@@ -275,7 +284,7 @@ lifecycles:
         bind: {nodeName: "X{n}", nodeID: "${x{n}_id}"}
         expect: {status: [204]}
         steps:
-          - {id: "new_node_X{n}", call: dimension.createDimensionNodesBatch_5, path: {dimName: "${D}"},
+          - {id: "new_node_X{n}", call: dimension.createDimensionNodesBatch_4, path: {dimName: "${D}", aspectName: "${L2}"},
              body: {nodes: [{name: "X{n}", labels: [{locale: en, value: "X{n}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}]},
              expect: {status: [200]}}
           - {id: "read_X{n}", call: dimension.getNodeMetadata_11, path: {dimName: "${D}", nodeName: "X{n}"}, <<: *read,

@@ -216,3 +216,47 @@
     dataset1's CURR1 (read-only). QA202611272317CRRZ_C stays: its approved cleanup was used
     (catalog/approved-cleanups.yaml).
   status: "open. Needs the conversion team (error ids above) and a reproduction."
+
+- id: dimension-node-create-needs-level
+  services: [dimension]
+  spec_says: "POST /dimensions/(id|name)/{dim}/nodes and .../nodes/batch create nodes (createDimensionNode_2/_5, createDimensionNodesBatch_2/_5)"
+  observed: >
+    Both answer 400 DIM-001207 "when creating dimension nodes the URI must include the parent aspect" to a valid node
+    (with its ancestors). Nodes are created only through the level routes (.../aspects/(id|name)/{aspect}/nodes).
+    The lifecycle recipes send these four as negative checks (expect 400 DIM-001207).
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-dimension-nodes --live (QA202611280256UA2T)"}
+
+- id: dimension-create-node-returns-object
+  services: [dimension]
+  spec_says: "createDimensionNode (level routes) answers 201 with an array of nodes; getAttributeDefinitionMetadata* answers an array"
+  observed: "Both answer one object (the created node; the attribute definition), not an array."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-dimension-nodes / lifecycle-dimension-attributes --live (QA202611280256UA2T, QA2026112803046W5J)"}
+  contract:
+    - {service: dimension, ops: [createDimensionNode, createDimensionNode_1, createDimensionNode_3, createDimensionNode_4], error: '^\$: expected array, got dict$'}
+    - {service: dimension, ops: [getAttributeDefinitionMetadata, getAttributeDefinitionMetadata_1, getAttributeDefinitionMetadata_2,
+                                 getAttributeDefinitionMetadata_3], error: '^\$: expected array, got dict$'}
+
+- id: dimension-rename-old-name-reserved
+  services: [dimension]
+  observed: >
+    Right after a rename (204), renaming back to the old name answers 409 DIM-001012 "that name is already used" for a
+    few seconds, while a GET by the new name already answers 200. The lifecycle recipes retry the rename back.
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-dimension-structure --live (QA202611280249N9OG)"}
+
+- id: dimension-delete-label-500
+  services: [dimension]
+  observed: >
+    DELETE .../labels/{language} answers 500 ("error processing your request ... logged (ID ...)") in about 120 ms for
+    dimensions, levels, nodes and node attributes, through every addressing variant, right after POST .../labels set
+    [en, es] (204) and a GET with pros-dimension-consistency HIGHEST showed them (200). language = es, a locale the same
+    API accepted. 32 of 33 deletes failed across four lifecycle runs; one (the first level variant of a run) answered
+    204. Error ids:
+    0907bcee90fb66d3, ccf2bdcc0fa36a07, 80bd8d9b8ab8a48f, bbb1d48959181118, 47966513336dce30, 7769d3a218a001fe
+    (QA202611280249N9OG); 700e4ba99c8c294a, 2ebd6f7525ef52ba, 2b0b9642c3f4700f, 3c85fcf2665e544e, 12e664b9b9a22b03
+    (QA202611280254PHHS); node labels: 334dfa79faa4a8c4, 2a9382de31a93948, 13f902054697ed25, 3046f2dfccb752fe,
+    96749a313adf9419, b8e77dbf5592cbb1, 295831e658f7fcf1, cab29d9e76d824eb, fa47561282a3cba9, dc52726727988382,
+    349508e4bfe6e3a8 (QA202611280256UA2T; 12 more in QA202611280302LRDT); node attribute labels: 6d2f1ae6206026cc,
+    461f72757116dcd0, 1a230d08ba57edd1, e59f426320d69b01 (QA2026112803046W5J).
+  hypothesis: "Not confirmed: the delete path may read the labels at a lower consistency and fail on a stale read instead of answering 404."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-dimension-structure / lifecycle-dimension-nodes --live"}
+  status: "open product finding (reproducible 5xx). Needs the dimension team (error ids above). Not worked around: the recipes keep expecting 204."

@@ -148,24 +148,30 @@ def known_issue(target: Target, service: str, path: str) -> str | None:
 
 def documented_drift(op: openapi.Operation, errors: list[str]) -> str | None:
     """Ids of the verified-behavior entries whose `contract` rules explain every schema difference, or None."""
-    import re
-
     ids: list[str] = []
     for error in errors:
-        hit = None
-        for entry in catalog.load("verified-behavior"):
-            for rule in entry.get("contract") or []:
-                if rule["service"] == op.service and op.operation_id in rule.get("ops", [op.operation_id]) \
-                        and re.search(rule["error"], error):
-                    hit = entry["id"]
-                    break
-            if hit:
-                break
+        hit = _contract_rule(op, error)
         if hit is None:
             return None
         if hit not in ids:
             ids.append(hit)
     return ", ".join(ids) if ids else None
+
+
+def undocumented(op: openapi.Operation, errors: list[str]) -> list[str]:
+    """The schema differences no `contract` rule of catalog/verified-behavior.yaml explains."""
+    return [e for e in errors if _contract_rule(op, e) is None]
+
+
+def _contract_rule(op: openapi.Operation, error: str) -> str | None:
+    import re
+
+    for entry in catalog.load("verified-behavior"):
+        for rule in entry.get("contract") or []:
+            if rule["service"] == op.service and op.operation_id in rule.get("ops", [op.operation_id]) \
+                    and re.search(rule["error"], error):
+                return entry["id"]
+    return None
 
 
 def expected_answer(op: openapi.Operation, status: int, body: str) -> str | None:

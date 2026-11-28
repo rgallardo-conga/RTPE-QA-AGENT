@@ -250,12 +250,14 @@ def _default_status(planned: PlannedCall) -> tuple[int, ...]:
 
 
 def check_response_contract(planned: PlannedCall, res: Any) -> list[str]:
-    """Differences between a 2xx JSON response and the spec (reported as warnings, never as failures)."""
+    """Differences between a 2xx JSON response and the spec (reported as warnings, never as failures), minus the ones
+    catalog/verified-behavior.yaml documents (`contract` rules)."""
     from .schema import check_response
+    from .sweep import undocumented
 
     if not 200 <= res.status < 300 or res.data is None:
         return []
-    return check_response(planned.operation, res.status, res.data)
+    return undocumented(planned.operation, check_response(planned.operation, res.status, res.data))
 
 
 def check_expect(expect: dict[str, Any], res: Any, *, default_status: tuple[int, ...]) -> list[str]:
