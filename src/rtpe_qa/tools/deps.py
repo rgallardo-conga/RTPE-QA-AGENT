@@ -39,7 +39,7 @@ FIXTURE = {
     "retrieve_lookup_records": {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "expected": [10, 20, 30]},
     "fetch_conversions": {"pairs": ["${tag}_C1/${tag}_C2"], "expected": {"${tag}_C1/${tag}_C2": "1/2"}},
     "read_dimension": {"name": "${tag}_D", "level": "L1", "node": "1"},
-    "search_nodes": {"dimension": "${tag}_D", "level": "L1", "query": "1"},
+    "search_nodes": {"dimension": "${tag}_H", "level": "L1", "query": "1"},
     "read_pricing_method": {"name": "${tag}_PM"},
     "read_currency": {"code": "${tag}_C1"},
     "delete_dimension": {"name": "${tag}_D"}, "delete_lookup_table": {"name": "${tag}_L"},
@@ -57,7 +57,6 @@ DATASET_READS = {
         "read_pricing_method": {"name": "PM1"},
         "read_currency": {"code": "CURR1"},
         "fetch_conversions": {"pairs": ["CURR1/CURR2"]},
-        "search_nodes": {"dimension": "DIM1", "level": "LEVEL5", "query": "7"},
     },
     "companyp-default": {
         "read_dimension": {"name": "Product", "level": "SKU", "node": "PID10000"},

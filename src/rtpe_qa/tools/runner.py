@@ -87,6 +87,9 @@ def close(session: Session, *, live: bool, env: Mapping[str, str] | None = None,
             continue
         cleanups.append(execute(rec["cleanup"]["tool"], rec["cleanup"]["params"], session=session, live=live, env=env,
                                 http=http, sleep=sleep))
+    # a session that created nothing has nothing to leave over: no read is sent for it (an approval that covers only
+    # some reads stays exact)
+    leftovers = leftovers and bool(ledger.creates())
     check = execute("leftovers", {}, session=session, live=live, env=env, http=http, sleep=sleep) if leftovers else None
     if not live:
         return {"session": session.tag, "live": False, "planned_cleanups": [c.as_dict() for c in cleanups],

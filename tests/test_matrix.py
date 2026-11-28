@@ -87,7 +87,7 @@ def test_matrix_separates_planned_from_verified_live():
 def test_matrix_shows_where_executors_run_companyp_and_the_account_gap():
     text = coverage.matrix_markdown(coverage.build_matrix())
     companyp = "bdd00000-0000-0000-0000-bdd000000000"
-    assert f"| company-p | CompanyP | {companyp} | staging: {companyp}; qa1s1: TODO |" in text
+    assert f"| company-p | CompanyP | {companyp} | staging: {companyp}; qa1s1: {companyp} |" in text
     assert "| control-developers |" in text and "(default)" in text and "EC pool" in text
     assert "functional / dataset1 or companyp-default" in text and "smoke / companyp-default" in text
     assert "account gap: control-developers, rtpe-ec answer 403 CONV-000403" in text

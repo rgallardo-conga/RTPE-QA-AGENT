@@ -2350,12 +2350,12 @@
     "smoke": {
      "covered": 11,
      "blocked_only": 0,
-     "verified": 5
+     "verified": 7
     },
     "functional": {
      "covered": 23,
      "blocked_only": 5,
-     "verified": 16
+     "verified": 17
     },
     "contract": {
      "covered": 19,
@@ -2365,7 +2365,7 @@
     "e2e": {
      "covered": 23,
      "blocked_only": 5,
-     "verified": 16
+     "verified": 18
     },
     "load": {
      "covered": 18,
@@ -2405,7 +2405,7 @@
     "smoke": {
      "covered": 11,
      "blocked_only": 0,
-     "verified": 1
+     "verified": 3
     },
     "functional": {
      "covered": 301,
@@ -2460,7 +2460,7 @@
     "smoke": {
      "covered": 12,
      "blocked_only": 0,
-     "verified": 8
+     "verified": 9
     },
     "functional": {
      "covered": 41,
@@ -2625,7 +2625,7 @@
     "smoke": {
      "covered": 5,
      "blocked_only": 0,
-     "verified": 4
+     "verified": 5
     },
     "functional": {
      "covered": 22,
@@ -2840,7 +2840,8 @@
     "health": "pass",
     "recipe:lifecycle-conversion-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "conversion.upsertCategory": {
@@ -2925,7 +2926,8 @@
    "live": {
     "health": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "conversion.currencyCodeOne": {
@@ -3059,7 +3061,8 @@
     ]
    },
    "live": {
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:fetch_conversions": "pass"
    }
   },
   "conversion.deleteConversion": {
@@ -3272,7 +3275,8 @@
    "live": {
     "health": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "conversion.upsertCurrencyOne": {
@@ -3375,7 +3379,8 @@
     "recipe:negative-reads": "pass",
     "security": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_currency": "pass"
    }
   },
   "conversion.deleteCurrency": {
@@ -3879,7 +3884,8 @@
     "health": "pass",
     "recipe:lifecycle-conversion-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "conversion.upsertUom": {
@@ -3981,7 +3987,8 @@
     "health": "pass",
     "recipe:lifecycle-conversion-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "conversion.createVersion": {
@@ -4166,7 +4173,8 @@
     "health": "pass",
     "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "dimension.createDimension": {
@@ -4262,7 +4270,8 @@
     "recipe:lifecycle-lookup-records": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_dimension": "pass"
    }
   },
   "dimension.clearCache": {
@@ -9474,7 +9483,8 @@
     "recipe:negative-reads": "pass",
     "security": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_dimension": "pass"
    }
   },
   "dimension.deleteDimension_1": {
@@ -9567,7 +9577,8 @@
     "recipe:lifecycle-lookup-records": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_dimension": "pass"
    }
   },
   "dimension.listAspects_1": {
@@ -9704,7 +9715,8 @@
     "recipe:lifecycle-lookup-records": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_dimension": "pass"
    }
   },
   "dimension.getAspectMetadata_2": {
@@ -11584,7 +11596,8 @@
     "recipe:lifecycle-lookup-records": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:add_nodes": "pass"
    }
   },
   "dimension.batchRetrieveNodesById_4": {
@@ -12236,7 +12249,8 @@
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_dimension": "pass"
    }
   },
   "dimension.deleteNode_9": {
@@ -12720,7 +12734,8 @@
    },
    "live": {
     "recipe:lifecycle-dimension-index": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:search_nodes": "fail"
    }
   },
   "dimension.getDimensionDatasets_1": {
@@ -12861,7 +12876,8 @@
    "live": {
     "recipe:lifecycle-dimension-index": "pass",
     "recipe:lifecycle-dimension-structure": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_hierarchy": "pass"
    }
   },
   "dimension.deleteHierarchyByName": {
@@ -12911,7 +12927,8 @@
    "live": {
     "recipe:lifecycle-dimension-index": "pass",
     "recipe:lifecycle-dimension-structure": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_hierarchy": "pass"
    }
   },
   "dimension.updateHierarchyLevels_1": {
@@ -15585,7 +15602,8 @@
     "health": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "evaluation.getFunctions": {
@@ -15638,7 +15656,8 @@
     "health": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "evaluation.getDetailedFunctions": {
@@ -15825,7 +15844,8 @@
     "health": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "evaluation.getTypes": {
@@ -15878,7 +15898,8 @@
     "health": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "evaluation.getAll_3": {
@@ -15931,7 +15952,8 @@
     "health": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "evaluation.add": {
@@ -15999,7 +16021,8 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_pricing_method": "pass"
    }
   },
   "evaluation.getById": {
@@ -16182,7 +16205,8 @@
     "recipe:negative-reads": "pass",
     "security": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_pricing_method": "pass"
    }
   },
   "evaluation.updateByName": {
@@ -16278,7 +16302,8 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_pricing_method": "pass"
    }
   },
   "evaluation.getVersionById": {
@@ -16461,7 +16486,8 @@
    "live": {
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_pricing_method": "pass"
    }
   },
   "evaluation.renameById": {
@@ -16535,7 +16561,8 @@
    "live": {
     "health": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "evaluation.debugMethod": {
@@ -17352,7 +17379,8 @@
    "live": {
     "health": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "known"
    }
   },
   "lookup.createTableMetadata": {
@@ -17422,7 +17450,8 @@
     "recipe:lifecycle-lookup-records": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_lookup_table": "pass"
    }
   },
   "lookup.getTableMetadataByID": {
@@ -17843,7 +17872,8 @@
     "recipe:lifecycle-lookup-records": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "pass"
    }
   },
   "lookup.upsertSingleScopeBatchRecords": {
@@ -18172,7 +18202,8 @@
     "recipe:lifecycle-lookup-records": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "recipe:lifecycle-prontoui-gateway": "fail",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_lookup_table": "pass"
    }
   },
   "lookup.updateTableMetadataAccessSequenceByName": {
@@ -18885,7 +18916,8 @@
     "health": "pass",
     "security": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "prontoui.getResources": {
@@ -18930,7 +18962,8 @@
    "live": {
     "health": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "prontoui.retrieveDimensionById": {
@@ -19264,7 +19297,8 @@
     "health": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "prontoui.searchSimpleQueryString": {
@@ -19359,7 +19393,8 @@
     "health": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "prontoui.methodEvaluateByIdDebug": {
@@ -19594,7 +19629,8 @@
    "live": {
     "health": "known",
     "security-operations": "pass",
-    "sweep": "known"
+    "sweep": "known",
+    "tool:health_check": "known"
    }
   },
   "prontoui.getRecordByNameKey": {
@@ -20505,7 +20541,8 @@
     "health": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "uom.importStandardUom_1": {
@@ -20582,7 +20619,8 @@
     "health": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "uom.CreateProductUom": {
@@ -20793,7 +20831,8 @@
     "recipe:lifecycle-uom-units": "pass",
     "security": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "uom.CreateUomCategory": {
@@ -20991,7 +21030,8 @@
     "health": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:health_check": "pass"
    }
   },
   "uom.CreateUom": {
@@ -21175,7 +21215,8 @@
    "live": {
     "recipe:lifecycle-user-data": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:whoami": "pass"
    }
   },
   "uom.getMenus": {
@@ -21501,6 +21542,24 @@
    "when_utc": "2026-11-28T06:05:24+00:00",
    "realm": "staging",
    "account": "company-p"
+  },
+  "QA202611281545PIT6": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T15:46:28.651+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers"
+  },
+  "QA2026112815469QSO": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T15:47:15.459+00:00",
+   "realm": "qa1s1",
+   "account": "company-p"
+  },
+  "QA202611281548K90Q": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T15:52:15.642+00:00",
+   "realm": "staging",
+   "account": "control-developers"
   }
  },
  "unmatched_routes": [

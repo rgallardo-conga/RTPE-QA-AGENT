@@ -34,7 +34,7 @@ tenants:
     tenant_id: bdd00000-0000-0000-0000-bdd000000000
     environment_id:   # per realm (catalog/service-accounts.yaml company-p.by_realm)
       staging: bdd00000-0000-0000-0000-bdd000000000   # qa2: read live 2026-11-28 (uom GET /api/user-details), same as the tenant id
-      qa1s1: null                                     # TODO: no live calls in qa1 yet (user 2026-11-27)
+      qa1s1: bdd00000-0000-0000-0000-bdd000000000     # qa1: read live 2026-11-28 (whoami, runs/QA2026112815469QSO), same id
     service_account:
       name: RTPE-Performance-Testing
       id: cd4afbd6-979d-48cc-98b3-6acb88293394

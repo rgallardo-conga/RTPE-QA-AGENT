@@ -101,14 +101,14 @@ Read a dimension (and optionally one node) at the chosen consistency.
 
 ### `search_nodes` (read)
 
-Search the nodes of one level (advanced search).
+Search the nodes of one level through a hierarchy (advanced search). Search reads the built search index: without indexing (index_dimension, EC accounts only) it answers 404 DIM-010006.
 
-- requires: nodes; manifest: `components/search_nodes.yaml`
+- requires: hierarchy; manifest: `components/search_nodes.yaml`
 - sends: `dimension.searchAdvanced_4`
 
 | parameter | type | default | description |
 |---|---|---|---|
-| `dimension` | string | **required** | dimension name |
+| `dimension` | string | **required** | hierarchy name (the search root; an indexed hierarchy) |
 | `level` | string | **required** | level name |
 | `query` | string | **required** | search term |
 | `page_size` | integer | `50` | page size |

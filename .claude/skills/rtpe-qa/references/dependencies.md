@@ -35,7 +35,7 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | `read_dimension` | dimension |
 | `read_pricing_method` | pricing_method |
 | `retrieve_lookup_records` | records |
-| `search_nodes` | nodes |
+| `search_nodes` | hierarchy |
 | `upsert_currency_pair` | currency |
 
 ## Chains (write mode, run-tagged mini fixture)

@@ -70,6 +70,22 @@
     environment d783b71e and works. The smoke tenant has no such environments and passes. NOT confirmed: needs the
     lookup team (stack trace of an error id, and whether those environments still exist).
   status: "open. Needs the lookup team; evidence above."
+  qa1_2026_11_28: >
+    Reproduced in the twin realm with the new tools: qa1s1 PODPPS, control-developers, health_check in session
+    QA202611281545PIT6 (first live calls in qa1, user decision 2026-11-28 D1): GET /table 500 in 1371 ms and the BFF
+    /gateway/lookup 500 in 711 ms; the other 20 health reads 200.
+
+- id: dimension-search-needs-index
+  services: [dimension]
+  spec_says: "POST /dimensions/name/{dimName}/aspects/name/{aspectName}/nodes/search (searchAdvanced_4) searches the nodes of a level"
+  observed: >
+    The route answers 404 DIM-010006 "Hierarchy for '<name>' not found or configured" for a run-owned dimension with
+    nodes (QA202611281548K90Q_D, requestID DIM-b1816937fd69a3d2) and for dataset1's DIM1 (DIM-e5c508adf66d81f3) in
+    Control Developers, qa2 2026-11-28 (rtpe-qa tool search_nodes, session QA202611281548K90Q). Search reads the built
+    search index, addressed through a hierarchy name: the RTPEPerformanceTestSuite smoke scenario indexes the dimension
+    (POST /dimensions/name/{dim}/index) before searching its hierarchy for the same reason.
+  classification: "our request (no index): not a product finding. Indexing is disruptive: EC accounts only (index_dimension)."
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa tool search_nodes --live (QA202611281548K90Q)"}
 
 - id: jetty-5xx-metric-misses-mapped-errors
   services: [lookup]

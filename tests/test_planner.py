@@ -110,7 +110,7 @@ def test_companyp_and_the_account_gap_in_plans():
     assert own.chosen.asset.id == table.chosen.asset.id and own.chosen.dataset == "companyp-default"
     assert own.chosen.argv[-2:] == ["--service-account", "company-p"]
     qa1 = plan(service="lookup", operation_id="createTableMetadata", test_type="e2e", realm="qa1", service_account="company-p")
-    assert qa1.chosen.target.service_account.environment_id is None  # TODO until read in qa1 (no live calls there yet)
+    assert qa1.chosen.target.service_account.environment_id == companyp  # read live in qa1 on 2026-11-28 (whoami)
     gap = plan(service="conversion", operation_id="upsertCategory", test_type="e2e")
     assert gap.chosen.asset.id == "recipe:lifecycle-conversion-units" and gap.chosen.target.service_account.name == "company-p"
     assert gap.chosen.argv[-2:] == ["--service-account", "company-p"] and any("account gap" in n for n in gap.chosen.notes)

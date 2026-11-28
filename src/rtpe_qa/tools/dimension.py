@@ -193,12 +193,16 @@ TOOLS = [
                       Param("expect_status", "array", "accepted statuses", [200], items="integer")),
              _read_dimension, requires=("dimension",), operations=("dimension.getDimensionMetadata_1", "dimension.getNodeMetadata_9"),
              component="read_dimension", types=("functional", "smoke", "e2e")),
-    ToolSpec("search_nodes", "dimension", "Search the nodes of one level (advanced search).",
-             "read", (Param("dimension", "string", "dimension name"), Param("level", "string", "level name"),
+    ToolSpec("search_nodes", "dimension", "Search the nodes of one level through a hierarchy (advanced search). Search reads "
+             "the built search index: without indexing (index_dimension, EC accounts only) it answers 404 DIM-010006.",
+             "read", (Param("dimension", "string", "hierarchy name (the search root; an indexed hierarchy)"),
+                      Param("level", "string", "level name"),
                       Param("query", "string", "search term"), Param("page_size", "integer", "page size", 50, minimum=1, maximum=500),
                       Param("expect_min", "integer", "minimum hits expected", None, minimum=0)),
-             _search_nodes, requires=("nodes",), operations=("dimension.searchAdvanced_4",),
-             component="search_nodes", types=("functional", "e2e")),
+             _search_nodes, requires=("hierarchy",), operations=("dimension.searchAdvanced_4",),
+             component="search_nodes", types=("functional", "e2e"),
+             notes="verified-behavior dimension-search-needs-index: DIM-010006 'Hierarchy for X not found or configured' "
+                   "until the hierarchy is indexed (qa2 2026-11-28, own dimension and dataset1 DIM1)"),
     ToolSpec("delete_dimension", "dimension", "Delete a dimension this session created (its levels and nodes go with it) "
              "and check it is gone at HIGHEST.",
              "write-own", (Param("name", "string", "dimension name (ledger)"), TIMEOUT),

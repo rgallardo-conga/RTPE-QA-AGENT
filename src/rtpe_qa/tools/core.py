@@ -460,6 +460,7 @@ class ToolContext:
             self.result.requests.append({"label": label, "request": planned.describe(),
                                          "until": f"consistent within {timeout_s:.0f} s (backoff 1, 2, 4... s)"})
             return None
+        self.client.tokens.token(planned.operation.service)  # the token request is not part of the time to consistency
         started = self.clock()
         delay = 1.0
         waited = 0.0
