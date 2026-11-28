@@ -34,7 +34,21 @@ uv run rtpe-qa matrix --executors                      # executor ids (for rtpe-
 uv run rtpe-qa matrix --write                          # regenerate docs/test-matrix.md and docs/test-matrix.json
 uv run rtpe-qa inventory --check                       # did the external suites change since catalog/suite-routes.yaml?
 uv run rtpe-qa inventory --refresh                     # rescan them (static analysis, nothing is executed)
+uv run rtpe-qa inventory --local-k6                    # the local scripts of C:\RAFA\SCRIPTS\K6 -> catalog/local-k6.yaml (token files never read)
 uv run rtpe-qa components --validate                   # component manifests (components/*.yaml)
+
+# Small tools in a test session (ledger, guards, metrics, cleanup); the same tools over MCP (rtpe-qa mcp, .mcp.json)
+uv run rtpe-qa tools list                                                  # 59 tools; rtpe-qa tools describe <name>
+uv run rtpe-qa plan-prerequisites create_product_uoms                      # the ordered chain and the cleanup order
+uv run rtpe-qa session open --realm qa2 --service-account rtpe-ec --live   # run tag, target, ledger
+uv run rtpe-qa tool create_dimension --session <TAG> --set 'name=${tag}_D' --set levels=L1 --live
+uv run rtpe-qa tool add_nodes --session <TAG> --set 'dimension=${tag}_D' --set level=L1 --set names=1,2,3 --live
+uv run rtpe-qa session close <TAG> --live                                  # cleanups (reverse order), leftovers, report
+uv run rtpe-qa skill install --personal                                    # shows what would be copied; you run it with --yes
+
+# Pronto UI (extra: uv sync --extra ui; Microsoft Edge through Python Playwright)
+uv run rtpe-qa ui login --realm qa2                    # a headed Edge opens on the Lookup page: you sign in once (.tmp/ui-auth)
+uv run rtpe-qa ui run --realm qa2 --live               # headless checks of the Lookup page, report and screenshot under runs/
 
 uv run rtpe-qa realms                                  # enabled realms: qa1 (= qa1s1, congacloud), qa2 (= staging, proscloud)
 uv run rtpe-qa accounts --realm qa2 --suite load --dataset dataset1

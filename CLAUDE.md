@@ -106,7 +106,9 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
 - Intent -> `rtpe-qa test --service <svc> [--operation <id>] --type <type> --realm <realm>` (dry run: realm, account,
   dataset, executor, exact command) -> check dataset exists (read-only) -> run with --live -> collect ->
   compare with Prometheus baseline -> report (what ran, where, result, evidence, next step).
-- Nothing covers it: the planner says so; use `rtpe-qa call` or a new recipe step (`rtpe-qa example`). UI has no suite yet.
+- Nothing covers it: the planner says so; use `rtpe-qa call` or a new recipe step (`rtpe-qa example`), or compose the
+  small tools in a session (`rtpe-qa session open`, `rtpe-qa tool ...`, `rtpe-qa plan-prerequisites <goal>`). UI: the
+  Lookup page suite (`rtpe-qa ui login` once, the user signs in; then `rtpe-qa ui run --live`); other pages have none.
   New per-endpoint e2e/functional coverage goes into `catalog/lifecycles.yaml` (then `rtpe-qa recipe generate`), never
   into the generated `recipes/lifecycle-*.yaml`.
 - After changing catalogs, recipes, components or the external suites: `rtpe-qa inventory --refresh` (suites),

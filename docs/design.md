@@ -277,3 +277,22 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
     (`conversion-currency-code-undeletable`): sus pasos quedan en el ciclo bloqueado `conversion-currency-codes`.
   - Métricas de herramientas: `wall_ms` = servicio + token + esperas de propagación + trabajo local; las specs se
     parsean con CSafeLoader y quedan en caché en `.tmp/spec-cache` (de 3,6 s a 0,6 s por proceso).
+- Misión uom (2026-11-28, cuentas EC en qa2): herramientas de categorías, unidades, dimensión de producto (D2: snapshot,
+  configuración propia y restauración al cerrar; si el tenant ya tiene una, se rechaza porque su valor no se puede leer)
+  y UoM de producto. Con una dimensión de producto propia el flujo completo pasa en RTPE-EC-2 (crear, actualizar,
+  resolver y borrar UoM de producto). Hallazgos: el borrado por lotes de unidades responde 500 en tres tenants (bug de
+  producto); crear categorías responde 500 en RTPE-EC con y sin dimensión de producto y se cuelga en RTPE-EC-2 sin ella
+  (depende de los datos del tenant); la búsqueda de productos con 500 no se reproduce. uom ve una dimensión de producto
+  nueva a los 4-34 s y no tiene ruta de caché.
+- Misión prontoui: herramientas bff_* con comprobación de contenido (versión, analítica, menús, recursos, lista de
+  tablas, búsqueda y evaluación por el gateway, dimensión). /gateway/lookup da 500 solo en Control Developers. La
+  búsqueda por el gateway entra en el ciclo dimension-index (EC). Hallazgo menor: la clave de recursos
+  "Pillar.HeaderBar." vacía. Suite de UI (`rtpe_qa.ui`, Edge con Python Playwright, extra `ui`): `rtpe-qa ui login`
+  abre Edge para que el usuario inicie sesión una vez; `rtpe-qa ui run --live` revisa la página Lookup. Pendiente: el
+  inicio de sesión del usuario.
+- Más herramientas (59 en total): renombrar y borrar nodos, atributos, índice (EC), actualizar y borrar registros,
+  vínculos, actualizar métodos, catálogo de fórmulas, datos de usuario. `ToolContext.claim` permite que un upsert por
+  ruta cree un nombre con la etiqueta exacta de la sesión.
+- Inventario de los scripts locales de `C:\RAFA\SCRIPTS\K6` (`rtpe-qa inventory --local-k6`,
+  `catalog/local-k6.yaml`): 266 scripts; los archivos con tokens no se leen. Casi todas sus operaciones ya las envía
+  alguna herramienta.

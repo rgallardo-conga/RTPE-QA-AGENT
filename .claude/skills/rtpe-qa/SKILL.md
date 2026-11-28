@@ -29,14 +29,16 @@ How to call the tools:
   they already cover the goal (`rtpe-qa test --service <svc> --type <type> --realm <realm>`).
 
 ## 2. Scope and sources
-- **Realms:** qa1 (= qa1s1, congacloud) and qa2 (= staging, proscloud), both live. Preview and prod are out of scope:
-  refuse.
+- **Realms:** qa2 (= staging, proscloud) live; qa1 (= qa1s1, congacloud) reads only until the user decides how to use it
+  (it shares qa2's data; `paused` in `catalog/realms.yaml`, the code refuses writes and load there). Preview and prod
+  are out of scope: refuse.
 - **API contract:** `API-Documentation/` and `specs/` are the guide; `catalog/verified-behavior.yaml` wins when they
   disagree. Record every new difference there (date, realm, tenant, evidence).
 - **Existing flows** (read-only: learn dependencies, payloads and order from them; never edit, install or write there):
   `C:\Projects\Projects\tools\k6`, `...\tools\playwright\RTPE-API-Test-Suite`, `...\tools\testing\RTPEPerformanceTestSuite`
   (production pipelines), `C:\RAFA\SCRIPTS\K6` (local only; never open or print `auth.json`, `token*.txt`,
-  `tokenData.json` or any file holding tokens or keys) and
+  `tokenData.json` or any file holding tokens or keys; its static inventory with the tools that send the same
+  operations is `catalog/local-k6.yaml`, `rtpe-qa inventory --local-k6`) and
   `C:\Projects\Projects\pronto-azure-devops\azure-devops\pipelines\load-testing\qa2usc` (which account each scheduled
   test uses, so when a tenant is busy).
 
@@ -102,7 +104,11 @@ ordered chain with suggested parameters (write mode: a run-tagged mini fixture; 
   currency and unit of their values (without an approved currency: the dataset currency CURR1/USD as a value only).
 - A pricing method needs every table its formulas read; an evaluation needs the method and keys that exist, and records
   when you assert values.
-- Product UoM needs the product dimension configured (tenant-wide: EC only) and its source and target units.
+- Product UoM (EC accounts): dimension whose node names are the product ids -> `configure_product_dimension` (snapshot
+  first; refused when the tenant already has one: its value cannot be read back) -> `create_uom_category` ->
+  `create_uom_units` -> `create_product_uoms` -> `resolve_product_uoms`; `session_close` restores the setting before it
+  deletes the dimension. uom sees a new product dimension after 4-34 s. Unit batch delete answers 500 (finding):
+  deleting the category removes its units.
 - Cleanup runs in reverse: method -> records -> table -> hierarchy -> nodes -> dimension; conversions -> currencies.
 
 ## 7. Propagation and caches
@@ -110,7 +116,9 @@ ordered chain with suggested parameters (write mode: a run-tagged mini fixture; 
   `time_to_consistency_ms` per consumer service. Passing the limit is a `propagation timeout` check (a finding when it
   reproduces).
 - Read-after-write on Dimension: `pros-dimension-consistency: HIGHEST`; Conversion: `pros-conv-consistency: HIGHEST`.
-- Tenant-wide cache invalidation only on the RTPE-EC tenants (qa2); elsewhere use retries and consistency headers.
+- Tenant-wide cache invalidation only on the RTPE-EC tenants (qa2): `invalidate_cache` (conversion, dimension; uom has
+  no cache route); elsewhere use retries and consistency headers.
+- Searches read the index: `index_dimension` (EC) and then `search_nodes` / `bff_search_nodes` with `wait_s`.
 - After a delete, verify gone at HIGHEST. Versioned dimensions converge slowly (verified-behavior
   `dimension-hierarchy-outlives-dimension`).
 
@@ -127,7 +135,9 @@ prerequisite, wrong types, unknown ids, boundary sizes, invalid dates); **contra
 **security** (no/invalid/foreign tokens, cross-tenant isolation with two tenants, injection in names, paths and queries,
 error leakage; `rtpe-qa security`); **concurrency/race** (update records or rename nodes while evaluating);
 **propagation** (time from a write to its visibility per consumer); **data scale** (n nodes, n records, batch size);
-**short load/performance** (k6 within `catalog/capacity.yaml`, `rtpe-qa load-plan` then `rtpe-qa load`).
+**short load/performance** (k6 within `catalog/capacity.yaml`, `rtpe-qa load-plan` then `rtpe-qa load`); **UI** (the
+Lookup page in Edge: the user signs in once with `rtpe-qa ui login --realm qa2`, then `rtpe-qa ui run --realm qa2
+--live`; the saved sign-in in `.tmp/ui-auth` is a credential: never print, copy or attach it).
 
 ## 9. Metrics (always)
 - Per call: operation, status, latency (ms), retries, bytes, request id or error id.
@@ -139,7 +149,8 @@ error leakage; `rtpe-qa security`); **concurrency/race** (update records or rena
 In chat: a short table or chart.
 
 ## 10. Findings and reporting
-- Reproduce, minimize the payload, change one factor at a time, confirm in a second tenant or realm, then record it in
+- Reproduce, minimize the payload, change one factor at a time, confirm in a second tenant (the twin realm shares the
+  data, so it is no confirmation), then record it in
   `catalog/verified-behavior.yaml` (date, realm, tenant, evidence, request and error ids, hypothesis, status).
 - After live runs: `rtpe-qa leftovers --run-tag <tag> --live` (must be 0), `rtpe-qa verified --record`,
   `rtpe-qa matrix --write`.
