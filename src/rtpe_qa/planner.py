@@ -174,6 +174,9 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             suite = "smoke" if asset.id == "eval-smoke" else "health"
             ds = asset.dataset
             choice.argv = [asset.id]
+            if asset.id == "ui:lookup-page":
+                choice.argv = ["ui", "run"]
+                choice.notes.append("needs the one-time sign-in: rtpe-qa ui login --realm <realm> (a headed Edge; you sign in)")
             if asset.id == "sweep":
                 choice.argv += ["--service", ctx["service"]] + (["--operation", ctx["operation"]] if ctx.get("operation") else [])
             if asset.id == "security-operations":
@@ -456,8 +459,8 @@ def _rule7_exception(asset: Asset) -> dict | None:
 def _suggestions(plan: TestPlan, ctx: dict) -> list[str]:
     out = []
     if plan.test_type == "ui":
-        out.append("ui: no UI suite yet. Browser tests of the Pronto UI do not exist; the matrix keeps the ui column so the gap "
-                   "stays visible (docs/test-matrix.md).")
+        out.append("ui: the browser suite covers the Lookup page and the BFF reads it makes (rtpe-qa ui run); it needs one "
+                   "interactive sign-in first (rtpe-qa ui login). Other pages have no browser test yet.")
     if plan.chosen is not None:
         return out
     if not plan.service_wide:

@@ -537,6 +537,81 @@ Read-only: tenant and environment the services resolve for the session's account
 | parameter | type | default | description |
 |---|---|---|---|
 
+## prontoui
+
+### `bff_analytics_config` (read)
+
+Read-only: the web analytics configuration (tracking flag, trackingIds).
+
+- manifest: - (new)
+- sends: `prontoui.getAnalyticsConfiguration`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `expect_tracking` | boolean | `None` | expected tracking flag |
+
+### `bff_lookups` (read)
+
+Read-only: the gateway lookup table list; with expect_names (tables of this session) read until they are listed. Known 500 for Control Developers: use an EC account.
+
+- manifest: - (new)
+- sends: `prontoui.getLookups`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `expect_names` | array | `None` | table names that must be listed |
+| `timeout_s` | number | `60.0` | max seconds to wait until the objects are listed (backoff 1, 2, 4... s) |
+
+### `bff_menus` (read)
+
+Read-only: the UI menus; checks the expected menu ids (the Lookup page is 'lookups').
+
+- manifest: - (new)
+- sends: `prontoui.getMenus`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `expect_ids` | array | `['lookups']` | menu ids that must be there |
+
+### `bff_resources` (read)
+
+Read-only: the UI text resources (count, no empty value, expected keys).
+
+- manifest: - (new)
+- sends: `prontoui.getResources`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `min_keys` | integer | `100` | minimum number of keys |
+| `expect_keys` | array | `['LookupManagement.lookupsGrid.filterPlaceholder']` | keys that must be there |
+| `ignore_empty` | array | `['Pillar.HeaderBar.']` | keys whose empty value is a known finding (prontoui-resources-empty-key) |
+
+### `bff_search_nodes` (read)
+
+Read-only: gateway node search (q) through an indexed hierarchy; wait_s reads until expect_min hits (after indexing).
+
+- manifest: - (new)
+- sends: `prontoui.searchSimpleQueryString`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | hierarchy (or dimension) name |
+| `q` | string | **required** | search term |
+| `expect_min` | integer | `None` | minimum hits |
+| `wait_s` | number | `0.0` | read until expect_min hits, up to this many seconds (0: one read) |
+| `expect_status` | array | `[200]` | accepted statuses for a single read |
+
+### `bff_version` (read)
+
+Read-only: the BFF version (application, version, 40-hex gitCommit); optionally the expected build (compare realms).
+
+- manifest: - (new)
+- sends: `prontoui.getVersion`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `expect_commit` | string | `None` | expected gitCommit |
+
 ## all
 
 ### `health_check` (read)

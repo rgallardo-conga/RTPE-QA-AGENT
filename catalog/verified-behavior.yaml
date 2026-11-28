@@ -53,6 +53,10 @@
     CompanyP (company-p, about 400+ lookup tables) gets 200 on GET /table in staging PODPPS, but it took 16.3 s
     (health QA202611280530FX4P; the other 16 health reads took 0.1-1.6 s). The listing is slow in a tenant with many
     tables; whether the Control Developers 500 is the same path failing (for example a timeout) is not verified.
+  ec_2026_11_28: >
+    prontoui GET /gateway/lookup answers 200 for RTPE-EC (1.1 s) and RTPE-EC-3 (0.5 s) and 500 for Control Developers in
+    qa2 and qa1 (bff_lookups, sessions QA202611281800RR8W and QA202611281801HRVF; error id 8b99755536be838e): still
+    tenant-specific. The gateway list e2e (own table listed) runs on an EC account.
   known_failures:   # health check reports these as KNOWN (not FAIL) while the issue is open
     - {tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d, service: lookup, path: /table}
     - {tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d, service: prontoui, path: /gateway/lookup}
@@ -523,6 +527,14 @@
   contract:
     - {service: evaluation, ops: [getValues, getValuesV2], error: "^\\$\\.itemResults\\[\\d+\\]\\.elements\\[\\d+\\]\\.value: null where string is documented$"}
 
+- id: prontoui-resources-empty-key
+  services: [prontoui]
+  observed: >
+    GET /resources (1015 keys, 72,648 bytes) holds the key "Pillar.HeaderBar." with an empty value, next to the real
+    Pillar.HeaderBar.* keys (HelpItem.about, prosHome, retry...): a malformed entry of the UI text bundle (a line such as
+    "Pillar.HeaderBar.="). Same build (gitCommit ba97b66c) and same answer in qa2 and qa1.
+  classification: "Minor product finding (UI text bundle), cosmetic. Reported; bff_resources lists it in ignore_empty so the check stays strict for every other key."
+  verified: {date: 2026-11-28, realm: "staging and qa1s1", tool: "rtpe-qa tool bff_resources (sessions QA202611281800RR8W, QA202611281801HRVF)"}
 - id: uom-product-dimension-propagation
   services: [uom, conversion]
   observed: >

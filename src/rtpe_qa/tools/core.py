@@ -305,6 +305,7 @@ class ToolContext:
         self._sleep = sleep
         self.clock = clock
         self.waited_ms = 0.0  # backoff and retry waits (not service time, not local work)
+        self._known: str | None = None  # verified-behavior id of a known 5xx for the call in flight (ToolContext.call)
         self.params = {k: self.render(v) for k, v in params.items()}
         self.result = ToolResult(spec.name, session.tag, live, params=self.params, where=session.where())
         self.ttc: dict[str, float] = {}
@@ -370,11 +371,12 @@ class ToolContext:
     def call(self, key: str, *, path: dict | None = None, query: dict | None = None, body: Any = None,
              headers: dict | None = None, expect: tuple[int, ...] | list[int] | None = None, retry_on: tuple[int, ...] = (),
              attempts: int = 1, delay_s: float = 2.0, once: bool = False, label: str | None = None,
-             max_chars: int = 600) -> Outcome:
+             max_chars: int = 600, known: str | None = None) -> Outcome:
         """Send one operation (live) or plan it (dry run). retry_on: statuses that mean 'not yet' (propagation, a level
         created a moment ago); the call is repeated up to `attempts` times with `delay_s`. once=True (deletes): sent
         exactly once, never retried on an answer; only a request that got no HTTP answer is sent again once on a new
-        connection (the object is still this session's own)."""
+        connection (the object is still this session's own). known: the verified-behavior id of a known 5xx of this
+        tenant for this route; such an answer is recorded as known, not as a failure."""
         planned = self.plan(key, path=path, query=query, body=body, headers=headers)
         label = label or planned.operation.operation_id
         statuses = tuple(expect or openapi.success_statuses(planned.operation))
@@ -388,20 +390,24 @@ class ToolContext:
             return Outcome(planned.operation.key, None, True, dry=True, planned=planned)
         attempts = 1 if once else max(1, attempts)
         outcome = Outcome(planned.operation.key, None, False, planned=planned)
-        for attempt in range(1, attempts + 1):
-            res, note = self._send(planned, label, attempt, once, max_chars, statuses)
-            if res is None:
-                outcome = Outcome(planned.operation.key, None, False, attempts=attempt, note=note, planned=planned)
-                if not once and attempt < attempts:
-                    self.sleep(delay_s)
-                    continue
-                break
-            rid, eid = evidence_ids(res)
-            outcome = Outcome(planned.operation.key, res.status, res.status in statuses, res.elapsed_ms, attempt, res.data,
-                              res.body, rid, eid, note=note, planned=planned, size=res.size)
-            if outcome.ok or res.status not in retry_on or attempt == attempts:
-                break
-            self.sleep(delay_s)
+        self._known = known
+        try:
+            for attempt in range(1, attempts + 1):
+                res, note = self._send(planned, label, attempt, once, max_chars, statuses)
+                if res is None:
+                    outcome = Outcome(planned.operation.key, None, False, attempts=attempt, note=note, planned=planned)
+                    if not once and attempt < attempts:
+                        self.sleep(delay_s)
+                        continue
+                    break
+                rid, eid = evidence_ids(res)
+                outcome = Outcome(planned.operation.key, res.status, res.status in statuses, res.elapsed_ms, attempt, res.data,
+                                  res.body, rid, eid, note=note, planned=planned, size=res.size)
+                if outcome.ok or res.status not in retry_on or attempt == attempts:
+                    break
+                self.sleep(delay_s)
+        finally:
+            self._known = None
         return outcome
 
     def _send(self, planned: PlannedCall, label: str, attempt: int, once: bool, max_chars: int,
@@ -444,6 +450,9 @@ class ToolContext:
             "request_id": rid, "error_id": eid, "note": note,
             "ok": None if statuses is None else (res is not None and res.status in statuses),
         }
+        known = self._known
+        if known and statuses is not None and not metric["ok"] and res is not None and res.status >= 500:
+            metric["known"], metric["note"] = True, f"KNOWN {known}"
         self.result.calls.append(metric)
         unexpected = res is None or res.status >= 500 or (statuses is not None and res.status not in statuses)
         if unexpected:  # evidence = ids of answers the tool did not expect (an expected 404 is not an error)

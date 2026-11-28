@@ -74,8 +74,10 @@ def test_service_wide_plan_lists_a_cover_set():
 
 
 def test_nothing_covers_ui_and_forbidden_operations(capsys):
-    assert cli.main(["test", "--service", "prontoui", "--type", "ui", "--realm", "qa2"], env={}) == 2
-    assert "no UI suite yet" in capsys.readouterr().out
+    assert cli.main(["test", "--service", "prontoui", "--type", "ui", "--realm", "qa2"], env={}) == 0  # dry run plans it
+    out = capsys.readouterr().out
+    assert "ui:lookup-page" in out and "ui run --realm qa2" in out and "rtpe-qa ui login" in out
+    assert cli.main(["test", "--service", "uom", "--type", "ui", "--realm", "qa2"], env={}) == 2  # no page for uom
     p = plan(service="lookup", operation_id="truncateTable", test_type="e2e")
     assert p.chosen is None and "excluded by rule (forbidden)" in p.suggestions[0] and "never sends it" in p.suggestions[0]
     p = plan(service="uom", operation_id="UpdateProductUom", test_type="functional")

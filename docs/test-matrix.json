@@ -102,6 +102,21 @@
    "account_gap": null,
    "source": "rtpe_qa.sweep + catalog/sweep.yaml"
   },
+  "ui:lookup-page": {
+   "kind": "agent",
+   "types": [
+    "ui"
+   ],
+   "operations": 4,
+   "writes": false,
+   "suite": "health",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.ui (Edge via Python Playwright; one sign-in: rtpe-qa ui login)"
+  },
   "recipe:companyp-smoke": {
    "kind": "recipe",
    "types": [
@@ -224,7 +239,7 @@
     "functional",
     "contract"
    ],
-   "operations": 50,
+   "operations": 51,
    "writes": true,
    "suite": "heavy",
    "dataset": null,
@@ -1350,6 +1365,107 @@
    "role": null,
    "account_gap": null,
    "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:bff_analytics_config": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (prontoui)"
+  },
+  "tool:bff_lookups": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (prontoui)"
+  },
+  "tool:bff_menus": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (prontoui)"
+  },
+  "tool:bff_resources": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (prontoui)"
+  },
+  "tool:bff_search_nodes": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (prontoui)"
+  },
+  "tool:bff_version": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (prontoui)"
   },
   "tool:configure_product_dimension": {
    "kind": "tool",
@@ -2811,14 +2927,14 @@
    "verified_any": 24,
    "columns": {
     "smoke": {
-     "covered": 5,
+     "covered": 7,
      "blocked_only": 0,
-     "verified": 5
+     "verified": 7
     },
     "functional": {
-     "covered": 20,
+     "covered": 24,
      "blocked_only": 0,
-     "verified": 18
+     "verified": 24
     },
     "contract": {
      "covered": 24,
@@ -2826,9 +2942,9 @@
      "verified": 24
     },
     "e2e": {
-     "covered": 18,
+     "covered": 24,
      "blocked_only": 0,
-     "verified": 18
+     "verified": 24
     },
     "load": {
      "covered": 22,
@@ -2851,7 +2967,7 @@
      "verified": 24
     },
     "ui": {
-     "covered": 0,
+     "covered": 4,
      "blocked_only": 0,
      "verified": 0
     }
@@ -19059,8 +19175,17 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_version"
+    ],
+    "functional": [
+     "tool:bff_version"
+    ],
     "contract": [
      "sweep"
+    ],
+    "e2e": [
+     "tool:bff_version"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -19076,11 +19201,15 @@
     ],
     "security": [
      "security-operations"
+    ],
+    "ui": [
+     "ui:lookup-page"
     ]
    },
    "live": {
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_version": "pass"
    }
   },
   "prontoui.getUser": {
@@ -19119,6 +19248,9 @@
     ],
     "security": [
      "security-operations"
+    ],
+    "ui": [
+     "ui:lookup-page"
     ]
    },
    "live": {
@@ -19139,8 +19271,17 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_analytics_config"
+    ],
+    "functional": [
+     "tool:bff_analytics_config"
+    ],
     "contract": [
      "sweep"
+    ],
+    "e2e": [
+     "tool:bff_analytics_config"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -19160,7 +19301,8 @@
    },
    "live": {
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_analytics_config": "pass"
    }
   },
   "prontoui.getMenus": {
@@ -19181,10 +19323,17 @@
     "smoke": [
      "health",
      "k6:health",
+     "tool:bff_menus",
      "tool:health_check"
+    ],
+    "functional": [
+     "tool:bff_menus"
     ],
     "contract": [
      "sweep"
+    ],
+    "e2e": [
+     "tool:bff_menus"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -19201,6 +19350,9 @@
     "security": [
      "security",
      "security-operations"
+    ],
+    "ui": [
+     "ui:lookup-page"
     ]
    },
    "live": {
@@ -19208,6 +19360,7 @@
     "security": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "tool:bff_menus": "pass",
     "tool:health_check": "pass"
    }
   },
@@ -19229,10 +19382,17 @@
     "smoke": [
      "health",
      "k6:health",
+     "tool:bff_resources",
      "tool:health_check"
+    ],
+    "functional": [
+     "tool:bff_resources"
     ],
     "contract": [
      "sweep"
+    ],
+    "e2e": [
+     "tool:bff_resources"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -19254,6 +19414,7 @@
     "health": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "tool:bff_resources": "pass",
     "tool:health_check": "pass"
    }
   },
@@ -19607,10 +19768,17 @@
    ],
    "cells": {
     "functional": [
-     "pw:gateway"
+     "recipe:lifecycle-dimension-index",
+     "pw:gateway",
+     "tool:bff_search_nodes"
     ],
     "contract": [
-     "sweep"
+     "sweep",
+     "recipe:lifecycle-dimension-index"
+    ],
+    "e2e": [
+     "recipe:lifecycle-dimension-index",
+     "tool:bff_search_nodes"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -19629,6 +19797,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -19896,13 +20065,18 @@
     "smoke": [
      "health",
      "k6:health",
+     "tool:bff_lookups",
      "tool:health_check"
     ],
     "functional": [
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_lookups"
     ],
     "contract": [
      "sweep"
+    ],
+    "e2e": [
+     "tool:bff_lookups"
     ],
     "load": [
      "load:reads-prontoui-companyp-default"
@@ -19915,12 +20089,16 @@
     ],
     "security": [
      "security-operations"
+    ],
+    "ui": [
+     "ui:lookup-page"
     ]
    },
    "live": {
     "health": "known",
     "security-operations": "pass",
     "sweep": "known",
+    "tool:bff_lookups": "known",
     "tool:health_check": "known"
    }
   },
@@ -21761,12 +21939,6 @@
    "realm": "staging",
    "account": "control-developers"
   },
-  "QA202611280439YDPD": {
-   "kind": "recipe-lifecycle-dimension-index",
-   "when_utc": "2026-11-28T04:39:29+00:00",
-   "realm": "staging",
-   "account": "rtpe-ec"
-  },
   "QA2026112804444HNA": {
    "kind": "recipe-lifecycle-evaluation-configuration",
    "when_utc": "2026-11-28T04:44:47+00:00",
@@ -21958,6 +22130,24 @@
    "when_utc": "2026-11-28T17:45:07.658+00:00",
    "realm": "staging",
    "account": "rtpe-ec2"
+  },
+  "QA202611281801HRVF": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T18:01:42.495+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers"
+  },
+  "QA202611281803MBB6": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T18:04:59.156+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec"
+  },
+  "QA2026112818055TPH": {
+   "kind": "recipe-lifecycle-dimension-index",
+   "when_utc": "2026-11-28T18:05:37+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec"
   }
  },
  "unmatched_routes": [
@@ -21967,7 +22157,6 @@
   "k6_modern:scenarios/high/get-rtpe-data.js: GET dimension /dimensions/name/X/hierarchies/name/X"
  ],
  "gaps": [
-  "ui: no executor covers any operation (no browser test suite for the Pronto UI exists yet).",
   "eligible read operations without load, soak/spike/stress, performance coverage: 0 of 195.",
   "write/delete operations under load: by design only the k6 suites with mass writes on an EC account (rule 7): 14 of 261 eligible.",
   "4 routes called by the suites are not in specs/ (spec drift candidates, see the end)."

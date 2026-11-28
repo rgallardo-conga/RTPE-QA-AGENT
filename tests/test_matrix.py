@@ -22,8 +22,9 @@ def test_matrix_shape_and_gaps():
     m = coverage.build_matrix()
     assert len(m["operations"]) == len(openapi.load_operations()) == 519
     assert m["columns"][-1] == "ui" and len(m["columns"]) == 9
-    assert all(row["columns"]["ui"]["covered"] == 0 for row in m["summary"].values())
-    assert any(g.startswith("ui: no executor") for g in m["gaps"])
+    ui = {svc: row["columns"]["ui"]["covered"] for svc, row in m["summary"].items()}
+    assert ui["prontoui"] == 4 and sum(ui.values()) == 4  # the Lookup page suite (rtpe_qa.ui) and its BFF reads
+    assert m["operations"]["prontoui.getMenus"]["cells"]["ui"] == ["ui:lookup-page"]
     get_values = m["operations"]["evaluation.getValues"]
     assert {"smoke", "functional", "load", "performance", "soak/spike/stress"} <= set(get_values["cells"])
     assert "evaluate_price_items" in get_values["components"]

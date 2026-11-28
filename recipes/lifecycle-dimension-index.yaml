@@ -362,6 +362,15 @@ steps:
   expect:
     status: [200]
   retry: {attempts: 15, delay_s: 3}
+- id: bff_search
+  call: prontoui.searchSimpleQueryString
+  path: {dimensionName: '${H}'}
+  query: {q: '${N1}'}
+  expect:
+    status: [200]
+    json:
+    - {path: 'data[0].name', contains: '${N1}'}
+  retry: {attempts: 15, delay_s: 3}
 - id: upsertDimensionIndexV2#2
   call: dimension.upsertDimensionIndexV2
   path: {dimID: '${dim_id}'}
@@ -401,7 +410,7 @@ steps:
   path: {dimID: '${dim_id}'}
   expect:
     status: [201]
-  capture: {v31: $}
+  capture: {v32: $}
 - id: getAllVersions
   call: dimension.getAllVersions
   path: {dimID: '${dim_id}'}
@@ -410,18 +419,18 @@ steps:
   retry: {attempts: 5, delay_s: 2}
 - id: activateVersion
   call: dimension.activateVersion
-  path: {dimID: '${dim_id}', versionID: '${v31}'}
+  path: {dimID: '${dim_id}', versionID: '${v32}'}
   expect:
     status: [200]
-- id: second_version_31
+- id: second_version_32
   call: dimension.createVersion
   path: {dimID: '${dim_id}'}
   expect:
     status: [201]
-  capture: {w31: $}
+  capture: {w32: $}
 - id: deleteDimensionVersion
   call: dimension.deleteDimensionVersion
-  path: {dimID: '${dim_id}', versionID: '${w31}'}
+  path: {dimID: '${dim_id}', versionID: '${w32}'}
   expect:
     status: [204]
 - id: createVersion_1
@@ -429,7 +438,7 @@ steps:
   path: {dimName: '${D}'}
   expect:
     status: [201]
-  capture: {v32: $}
+  capture: {v33: $}
 - id: getAllVersions_1
   call: dimension.getAllVersions_1
   path: {dimName: '${D}'}
@@ -438,18 +447,18 @@ steps:
   retry: {attempts: 5, delay_s: 2}
 - id: activateVersion_1
   call: dimension.activateVersion_1
-  path: {dimName: '${D}', versionID: '${v32}'}
+  path: {dimName: '${D}', versionID: '${v33}'}
   expect:
     status: [200]
-- id: second_version_32
+- id: second_version_33
   call: dimension.createVersion_1
   path: {dimName: '${D}'}
   expect:
     status: [201]
-  capture: {w32: $}
+  capture: {w33: $}
 - id: deleteDimensionVersion_1
   call: dimension.deleteDimensionVersion_1
-  path: {dimName: '${D}', versionID: '${w32}'}
+  path: {dimName: '${D}', versionID: '${w33}'}
   expect:
     status: [204]
 - id: getIndex

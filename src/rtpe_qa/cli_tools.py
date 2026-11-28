@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 from .target import GuardError
 
-COMMANDS = ("tools", "tool", "session", "plan-prerequisites", "mcp", "skill")
+COMMANDS = ("tools", "tool", "session", "plan-prerequisites", "mcp", "skill", "ui")
 
 
 def add_parsers(sub: Any) -> None:
@@ -74,6 +74,22 @@ def add_parsers(sub: Any) -> None:
     si.add_argument("--personal", action="store_true", required=True)
     si.add_argument("--yes", action="store_true", help="really copy (without it: show what would be copied)")
 
+    ui = sub.add_parser("ui", help="Pronto UI browser suite (Edge, Python Playwright; extra: uv sync --extra ui)")
+    uisub = ui.add_subparsers(dest="ui_cmd", required=True)
+    ul = uisub.add_parser("login", help="open a headed Edge on the Lookup page; you sign in once (saved in .tmp/ui-auth)")
+    ul.add_argument("--realm", required=True)
+    ul.add_argument("--timeout", type=float, default=300.0, help="seconds to wait for the sign-in")
+    us = uisub.add_parser("status", help="is there a saved sign-in, and how old (never its content)")
+    us.add_argument("--realm", required=True)
+    ur = uisub.add_parser("run", help="headless checks of the Lookup page with the saved sign-in (report under runs/)")
+    ur.add_argument("--realm", required=True)
+    ur.add_argument("--expect-table", action="append", help="a table name that must be shown on the page (repeatable)")
+    ur.add_argument("--headed", action="store_true", help="show the browser")
+    ur.add_argument("--namespace", default="PODPPS", type=str.upper, choices=NAMESPACES, help="ignored: the UI host has no -pps")
+    ur.add_argument("--service-account", help="the account whose tenant the signed-in user works in (known failures)")
+    ur.add_argument("--cloud", choices=("proscloud", "congacloud"))
+    ur.add_argument("--live", action="store_true", help="really open the page (default: show what would be checked)")
+
 
 def _params(args: argparse.Namespace) -> dict[str, Any]:
     out: dict[str, Any] = {}
@@ -125,7 +141,52 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _session(args, env)
     if args.cmd == "plan-prerequisites":
         return _plan(args)
+    if args.cmd == "ui":
+        return _ui(args, env)
     raise GuardError(f"Unknown command {args.cmd}")
+
+
+def _ui(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    from . import ui
+    from .protected import new_run_tag
+    from .report import runs_dir
+
+    if args.ui_cmd == "status":
+        print(json.dumps(ui.status(_realm(args.realm)), indent=2))
+        return 0
+    if args.ui_cmd == "login":
+        out = ui.login(args.realm, timeout_s=args.timeout, env=dict(env))
+        print(json.dumps(out, indent=2))
+        return 0 if out.get("signed_in") else 1
+    tag = new_run_tag()
+    if not args.live:
+        from .target import resolve_target
+
+        target = resolve_target(args.realm, suite="health", service_account=args.service_account, cloud=args.cloud, env=dict(env))
+        state = ui.status(target.realm)
+        print(f"page        : {ui.base_url(target)}{ui.PAGE} (Edge, headless{'; headed' if args.headed else ''})")
+        print(f"signed in   : {'yes, ' + str(state.get('age_hours')) + ' h old' if state['signed_in'] else 'no: run rtpe-qa ui login --realm ' + args.realm}")
+        print("checks      : page stays on the app, /api/version, /api/menus has 'lookups', /api/gateway/lookup (known 5xx of "
+              "the tenant reported as known), console errors" + (f", tables {', '.join(args.expect_table)}" if args.expect_table else ""))
+        print(f"outputs     : runs/{tag}/ui (report.json, screenshot)\n\nDRY_RUN: nothing was opened. Re-run with --live.")
+        return 0
+    result = ui.run(args.realm, out_dir=runs_dir() / tag / "ui", expect_tables=args.expect_table, headed=args.headed,
+                    env=dict(env), service_account=args.service_account, cloud=args.cloud)
+    for c in result.checks:
+        mark = "ok  " if c["ok"] else "FAIL"
+        print(f"  {mark} {c['check']:<28} {c['detail']}" + (f" (known: {c['known']})" if c.get("known") else ""))
+    print(f"\nmetrics: {json.dumps({k: v for k, v in result.metrics.items() if k != 'slowest_api'})}")
+    print(f"slowest API calls: {json.dumps(result.metrics.get('slowest_api'))}")
+    for note in result.notes:
+        print(f"note: {note}")
+    print(f"\n{'PASS' if result.passed else 'FAIL'}  report: runs/{tag}/ui/report.json, screenshots: {', '.join(result.screenshots)}")
+    return 0 if result.passed else 1
+
+
+def _realm(name: str) -> str:
+    from . import catalog
+
+    return (catalog.load("realms").get("aliases") or {}).get(name, name)
 
 
 def _tools(args: argparse.Namespace) -> int:

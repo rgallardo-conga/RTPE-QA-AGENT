@@ -292,6 +292,10 @@ def assets() -> tuple[Asset, ...]:
     out.append(Asset("security-operations", "agent", tuple(agent["security-operations"]["types"]),
                      frozenset(op.key for op in security.probe_operations()), suite="health", role="probe",
                      source="rtpe_qa.security (S1-S4 per operation, run-tagged)"))
+    # the Pronto UI browser suite (rtpe_qa.ui): the Lookup page and the BFF reads it makes from the page
+    out.append(Asset("ui:lookup-page", "agent", ("ui",), frozenset({"prontoui.getVersion", "prontoui.getMenus",
+                                                                  "prontoui.getLookups", "prontoui.getUser"}),
+                     suite="health", source="rtpe_qa.ui (Edge via Python Playwright; one sign-in: rtpe-qa ui login)"))
     folder = catalog.root() / "recipes"
     from .recipe import unblocked_note
 

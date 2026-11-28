@@ -443,6 +443,9 @@ lifecycles:
         query: {q: "${N1}"}
         expect: {status: [200]}
         retry: {attempts: 15, delay_s: 3}
+      - steps:   # the same search through the Pronto UI gateway (prontoui searchSimpleQueryString, e2e)
+          - {id: bff_search, call: prontoui.searchSimpleQueryString, path: {dimensionName: "${H}"}, query: {q: "${N1}"},
+             retry: {attempts: 15, delay_s: 3}, expect: {status: [200], json: [{path: "data[0].name", contains: "${N1}"}]}}
       - match: '^deleteDimensionIndex'
         expect: {status: [204]}
         steps:

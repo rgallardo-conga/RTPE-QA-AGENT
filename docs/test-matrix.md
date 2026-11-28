@@ -21,9 +21,9 @@ coverage the agent refuses to run, see the executor list). Plan any cell with
 | dimension | 309 | 8 | 301 | 11 (4%) | 301 (100%) | 301 (100%) | 301 (100%) | 107 (36%) | 101 (34%) | 101 (34%) | 301 (100%) | 0 | 301 (100%) |
 | evaluation | 45 | 3 | 42 | 12 (29%) | 41 (98%) | 42 (100%) | 41 (98%) | 32 (76%) | 30 (71%) | 30 (71%) | 42 (100%) | 0 | 42 (100%) |
 | lookup | 47 | 11 | 36 | 6 (17%) | 36 (100%) | 36 (100%) | 35 (97%) | 16 (44%) | 13 (36%) | 13 (36%) | 36 (100%) | 0 | 36 (100%) |
-| prontoui | 24 | 0 | 24 | 5 (21%) | 20 (83%) | 24 (100%) | 18 (75%) | 22 (92%) | 22 (92%) | 22 (92%) | 24 (100%) | 0 | 24 (100%) |
+| prontoui | 24 | 0 | 24 | 7 (29%) | 24 (100%) | 24 (100%) | 24 (100%) | 22 (92%) | 22 (92%) | 22 (92%) | 24 (100%) | 4 (17%) | 24 (100%) |
 | uom | 60 | 35 | 25 | 9 (36%) | 25 (100%) | 22 (88%) | 25 (100%) | 14 (56%) | 14 (56%) | 14 (56%) | 25 (100%) | 0 | 25 (100%) |
-| **total** | **519** | **63** | **456** | 55 (12%) | 449 (98%) +2 b | 452 (99%) +1 b | 446 (98%) +2 b | 209 (46%) +2 b | 195 (43%) | 195 (43%) | 456 (100%) | 0 | 456 (100%) |
+| **total** | **519** | **63** | **456** | 57 (12%) | 453 (99%) +2 b | 452 (99%) +1 b | 452 (99%) +2 b | 209 (46%) +2 b | 195 (43%) | 195 (43%) | 456 (100%) | 4 (1%) | 456 (100%) |
 
 ## Verified live
 
@@ -32,7 +32,7 @@ eligible operations such an executor sent in a live run whose latest result pass
 `catalog/verified-behavior.yaml`), as `verified / planned`. Recorded with `rtpe-qa verified --record` into
 `catalog/verified-live.yaml`.
 
-Runs: 47 (qa1s1, staging; 2026-11-27 to 2026-11-28; accounts: company-p 16, control-developers 24, rtpe-ec 5, rtpe-ec2 1, rtpe-ec3 1).
+Runs: 49 (qa1s1, staging; 2026-11-27 to 2026-11-28; accounts: company-p 16, control-developers 25, rtpe-ec 6, rtpe-ec2 1, rtpe-ec3 1).
 
 | service | eligible | smoke | functional | contract | e2e | load | soak/spike/stress | performance | security | ui | any type |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -40,7 +40,7 @@ Runs: 47 (qa1s1, staging; 2026-11-27 to 2026-11-28; accounts: company-p 16, cont
 | dimension | 301 | 3 / 11 | 281 / 301 | 281 / 301 | 281 / 301 | 0 / 107 | 0 / 101 | 0 / 101 | 278 / 301 | - | 301 / 301 |
 | evaluation | 42 | 9 / 12 | 41 / 41 | 42 / 42 | 41 / 41 | 0 / 32 | 0 / 30 | 0 / 30 | 42 / 42 | - | 42 / 42 |
 | lookup | 36 | 1 / 6 | 35 / 36 | 36 / 36 | 35 / 35 | 0 / 16 | 0 / 13 | 0 / 13 | 36 / 36 | - | 36 / 36 |
-| prontoui | 24 | 5 / 5 | 18 / 20 | 24 / 24 | 18 / 18 | 0 / 22 | 0 / 22 | 0 / 22 | 24 / 24 | - | 24 / 24 |
+| prontoui | 24 | 7 / 7 | 24 / 24 | 24 / 24 | 24 / 24 | 0 / 22 | 0 / 22 | 0 / 22 | 24 / 24 | 0 / 4 | 24 / 24 |
 | uom | 25 | 9 / 9 | 24 / 25 | 20 / 22 | 24 / 25 | 0 / 14 | 0 / 14 | 0 / 14 | 25 / 25 | - | 25 / 25 |
 
 Latest live result is not a pass (51; details in the run reports):
@@ -115,7 +115,6 @@ chosen account's dataset; an account gap names accounts that lack a permission a
 
 ## Main gaps
 
-- ui: no executor covers any operation (no browser test suite for the Pronto UI exists yet).
 - eligible read operations without load, soak/spike/stress, performance coverage: 0 of 195.
 - write/delete operations under load: by design only the k6 suites with mass writes on an EC account (rule 7): 14 of 261 eligible.
 - 4 routes called by the suites are not in specs/ (spec drift candidates, see the end).
@@ -235,6 +234,7 @@ send them on their own data.
 | `security` | agent command | security | 6 | no | health / - | runnable |
 | `security-operations` | agent command | security | 456 | no | health / - | runnable |
 | `sweep` | agent command | contract | 124 | no | health / dataset1 | runnable |
+| `ui:lookup-page` | agent command | ui | 4 | no | health / - | runnable |
 | `recipe:companyp-smoke` | agent recipe | smoke, functional, contract | 2 | no | smoke / companyp-default | runnable |
 | `recipe:dataset1-functional` | agent recipe | functional | 10 | no | functional / dataset1 | runnable |
 | `recipe:e2e-mini` | agent recipe | e2e | 15 | yes | e2e / - | runnable (account gap: runs only with rtpe-ec (staging) (blocked elsewhere by a finding)) |
@@ -242,7 +242,7 @@ send them on their own data.
 | `recipe:lifecycle-conversion-units` | agent recipe | e2e, functional, contract | 15 | yes | functional / - | runnable (account gap: control-developers, rtpe-ec answer 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert; runs with company-p) |
 | `recipe:lifecycle-dimension-attributes` | agent recipe | e2e, functional, contract | 115 | yes | functional / - | runnable |
 | `recipe:lifecycle-dimension-datasets` | agent recipe | e2e, functional, contract | 21 | yes | functional / - | runnable |
-| `recipe:lifecycle-dimension-index` | agent recipe | e2e, functional, contract | 50 | yes | heavy / - | runnable |
+| `recipe:lifecycle-dimension-index` | agent recipe | e2e, functional, contract | 51 | yes | heavy / - | runnable |
 | `recipe:lifecycle-dimension-nodes` | agent recipe | e2e, functional, contract | 100 | yes | functional / - | runnable |
 | `recipe:lifecycle-dimension-structure` | agent recipe | e2e, functional, contract | 49 | yes | functional / - | runnable |
 | `recipe:lifecycle-evaluation-configuration` | agent recipe | e2e, functional, contract | 15 | yes | heavy / - | runnable |
@@ -309,6 +309,12 @@ send them on their own data.
 | `pw:load` | Playwright group | e2e | 9 | yes | e2e / - | runnable |
 | `pw:verify` | Playwright group | functional | 6 | no | smoke / - | runnable |
 | `tool:add_nodes` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
+| `tool:bff_analytics_config` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
+| `tool:bff_lookups` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
+| `tool:bff_menus` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
+| `tool:bff_resources` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
+| `tool:bff_search_nodes` | agent tool (in a session) | functional, e2e | 1 | no | smoke / - | runnable |
+| `tool:bff_version` | agent tool (in a session) | functional, smoke, e2e | 1 | no | smoke / - | runnable |
 | `tool:configure_product_dimension` | agent tool (in a session) | e2e, functional | 3 | yes | heavy / - | runnable |
 | `tool:create_dimension` | agent tool (in a session) | e2e, functional | 4 | yes | e2e / - | runnable |
 | `tool:create_hierarchy` | agent tool (in a session) | e2e, functional | 2 | yes | e2e / - | runnable |
@@ -841,11 +847,11 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | getUserData | `GET /user/data/{name}` |  | 1 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-user-data`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1` | recipe:lifecycle-user-data: pass, security-operations: pass |
 | saveUserData | `PUT /user/data/{name}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-user-data` | recipe:lifecycle-user-data: pass, security-operations: pass |
 | deleteUserData | `DELETE /user/data/{name}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-user-data` | recipe:lifecycle-user-data: pass, security-operations: pass |
-| getVersion | `GET /version` |  |  | 1 |  | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1` | security-operations: pass, sweep: pass |
-| getUser | `GET /user` |  | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-user-data`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1` | recipe:lifecycle-user-data: pass, security-operations: pass, sweep: pass |
-| getAnalyticsConfiguration | `GET /webanalytics/config` |  |  | 1 |  | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1` | security-operations: pass, sweep: pass |
-| getMenus | `GET /menus` | 3 |  | 1 |  | 2 | 2 | 2 | 2 |  | `health`, `security`, `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `k6:health`, `tool:health_check` | health: pass, security: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
-| getResources | `GET /resources` | 3 |  | 1 |  | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `k6:health`, `tool:health_check` | health: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
+| getVersion | `GET /version` | 1 | 1 | 1 | 1 | 2 | 2 | 2 | 1 | 1 | `security-operations`, `sweep`, `ui:lookup-page`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `tool:bff_version` | security-operations: pass, sweep: pass, tool:bff_version: pass |
+| getUser | `GET /user` |  | 1 | 2 | 1 | 2 | 2 | 2 | 1 | 1 | `security-operations`, `sweep`, `ui:lookup-page`, `recipe:lifecycle-user-data`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1` | recipe:lifecycle-user-data: pass, security-operations: pass, sweep: pass |
+| getAnalyticsConfiguration | `GET /webanalytics/config` | 1 | 1 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `tool:bff_analytics_config` | security-operations: pass, sweep: pass, tool:bff_analytics_config: pass |
+| getMenus | `GET /menus` | 4 | 1 | 1 | 1 | 2 | 2 | 2 | 2 | 1 | `health`, `security`, `security-operations`, `sweep`, `ui:lookup-page`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `k6:health`, `tool:bff_menus`, `tool:health_check` | health: pass, security: pass, security-operations: pass, sweep: pass, tool:bff_menus: pass, tool:health_check: pass |
+| getResources | `GET /resources` | 4 | 1 | 1 | 1 | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `k6:health`, `tool:bff_resources`, `tool:health_check` | health: pass, security-operations: pass, sweep: pass, tool:bff_resources: pass, tool:health_check: pass |
 | retrieveDimensionById | `GET /gateway/dimensions/id/{dimensionId}` |  | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass |
 | retrieveDimensionByIdAndNodeById | `GET /gateway/dimensions/id/{dimensionId}/nodes/id/{nodeId}` |  | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass |
 | retrieveDimensionByIdAndNodeByName | `GET /gateway/dimensions/id/{dimensionId}/nodes/name/{nodeName}` |  | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass |
@@ -853,13 +859,13 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | retrieveDimensionByNameAndNodeById | `GET /gateway/dimensions/name/{dimensionName}/nodes/id/{nodeId}` |  | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass |
 | retrieveDimensionByNameAndNodeByName | `GET /gateway/dimensions/name/{dimensionName}/nodes/name/{nodeName}` |  | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass |
 | retrieveDimensions | `GET /gateway/dimensions` | 3 | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `k6:health`, `pw:gateway`, `tool:health_check` | health: pass, recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
-| searchSimpleQueryString | `GET /gateway/dimensions/name/{dimensionName}/search` |  | 1 | 1 |  | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | security-operations: pass, sweep: pass |
+| searchSimpleQueryString | `GET /gateway/dimensions/name/{dimensionName}/search` |  | 3 | 2 | 2 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-dimension-index`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway`, `tool:bff_search_nodes` | recipe:lifecycle-dimension-index: pass, security-operations: pass, sweep: pass |
 | getAllMethods | `GET /gateway/method` | 3 | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `k6:health`, `pw:gateway`, `tool:health_check` | health: pass, recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
 | methodEvaluateByIdDebug | `POST /gateway/method/id/{method-id}/values/debug` |  | 2 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass |
 | methodEvaluateByNameDebug | `POST /gateway/method/name/{method-name}/values/debug` |  | 2 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass |
 | getLookupById | `GET /gateway/lookup/id/{table-id}` |  | 2 | 2 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass, sweep: pass |
 | getLookupByName | `GET /gateway/lookup/name/{table-name}` |  | 5 | 2 | 2 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:dataset1-functional`, `recipe:lifecycle-prontoui-gateway`, `recipe:negative-reads`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway`, `tool:create_lookup_table` | recipe:dataset1-functional: pass, recipe:lifecycle-prontoui-gateway: pass, recipe:negative-reads: pass, security-operations: pass, sweep: pass |
-| getLookups | `GET /gateway/lookup` | 3 | 1 | 1 |  | 1 | 1 | 1 | 1 |  | `health`, `security-operations`, `sweep`, `load:reads-prontoui-companyp-default`, `k6:health`, `pw:gateway`, `tool:health_check` | health: known, security-operations: pass, sweep: known, tool:health_check: known |
+| getLookups | `GET /gateway/lookup` | 4 | 2 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | `health`, `security-operations`, `sweep`, `ui:lookup-page`, `load:reads-prontoui-companyp-default`, `k6:health`, `pw:gateway`, `tool:bff_lookups`, `tool:health_check` | health: known, security-operations: pass, sweep: known, tool:bff_lookups: known, tool:health_check: known |
 | getRecordByNameKey | `GET /gateway/lookup/name/{table-name}/data/{columnSpec}` |  | 2 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass |
 | getRecordByNameKeyWithId | `GET /gateway/lookup/id/{table-id}/data/{columnSpec}` |  | 2 | 1 | 1 | 2 | 2 | 2 | 1 |  | `security-operations`, `recipe:lifecycle-prontoui-gateway`, `load:reads-prontoui-companyp-default`, `load:reads-prontoui-dataset1`, `pw:gateway` | recipe:lifecycle-prontoui-gateway: pass, security-operations: pass |
 
