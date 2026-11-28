@@ -8,7 +8,7 @@ route match the operation's template. `--scan` greps URL path literals in k6/Pla
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -221,6 +221,17 @@ class Asset:
     blocked: str | None = None
     role: str | None = None
     source: str = ""
+    datasets: tuple[str, ...] = ()  # recipes: the datasets it can read (first = default)
+    account_gap: str | None = None  # recipes: accounts that lack a permission it needs (catalog/lifecycles.yaml)
+
+    def reads_dataset(self, dataset: str) -> bool:
+        return dataset in (self.datasets or ((self.dataset,) if self.dataset else ()))
+
+
+def _gap_text(gap: dict | None) -> str | None:
+    if not gap:
+        return None
+    return f"{', '.join(gap['accounts'])} answer {gap['answer']}; runs with {', '.join(gap['use'])}"
 
 
 def type_catalog() -> dict:
@@ -287,7 +298,8 @@ def assets() -> tuple[Asset, ...]:
         types = tuple(data.get("types") or agent["recipe_suite"].get(data["suite"], ()))
         out.append(Asset(f"recipe:{data['name']}", "recipe", types, frozenset(_calls_in(data)), suite=data["suite"],
                          dataset=data.get("dataset"), writes=bool(data.get("writes")), blocked=data.get("blocked"),
-                         source=f"recipes/{path.name}"))
+                         source=f"recipes/{path.name}", datasets=tuple(data.get("datasets") or ()),
+                         account_gap=_gap_text(data.get("account_gap"))))
     for name, wl in (catalog.load("load-profiles").get("workloads") or {}).items():
         out.append(Asset(f"load:{name}", "load", tuple(agent["load"]["types"]), frozenset(_calls_in(wl)), suite="load",
                          dataset=wl.get("dataset"), source="catalog/load-profiles.yaml + k6/rtpe-load.js"))
@@ -396,7 +408,8 @@ def build_matrix(service: str | None = None) -> dict:
     data = {
         "columns": cols,
         "assets": {a.id: {"kind": a.kind, "types": list(a.types), "operations": len(a.ops), "writes": a.writes, "suite": a.suite,
-                          "dataset": a.dataset, "blocked": a.blocked, "role": a.role, "source": a.source} for a in all_assets},
+                          "dataset": a.dataset, "datasets": list(a.datasets), "blocked": a.blocked, "role": a.role,
+                          "account_gap": a.account_gap, "source": a.source} for a in all_assets},
         "summary": dict(sorted(summary.items())),
         "operations": operations,
         "live_runs": record["runs"],
@@ -498,6 +511,7 @@ def matrix_markdown(m: dict) -> str:
     out.append(f"| **total** | **{total}** | **{total - eligible}** | **{eligible}** | "
                + " | ".join(_summary_cell(*totals[c], eligible) for c in cols) + f" | {_summary_cell(*any_total, eligible)} |")
     out += _verified_section(m)
+    out += _accounts_section()
     out += ["", "## Main gaps", ""] + [f"- {g}" for g in m["gaps"]]
     out += ["", "## Excluded by rule", "",
             "Never sent by the agent (not even as a security probe). Categories: **forbidden** (bulk or tenant-wide deletes,",
@@ -524,7 +538,9 @@ def matrix_markdown(m: dict) -> str:
     out += ["## Executors", "", "| executor | kind | types | ops | writes | suite / dataset | status |", "|---|---|---|---:|---|---|---|"]
     for aid, a in assets_.items():
         status = f"blocked: {a['blocked']}" if a["blocked"] else ("cleanup" if a["role"] == "cleanup" else "runnable")
-        ds = f"{a['suite'] or '-'} / {a['dataset'] or '-'}"
+        if a.get("account_gap") and not a["blocked"]:
+            status += f" (account gap: {a['account_gap']})"
+        ds = f"{a['suite'] or '-'} / {' or '.join(a.get('datasets') or []) or a['dataset'] or '-'}"
         out.append(f"| `{aid}` | {KIND_LABELS[a['kind']]} | {', '.join(a['types']) or '-'} | {a['operations']} | "
                    f"{'yes' if a['writes'] else 'no'} | {ds} | {status} |")
     out += ["", "## Eligible operations with no executor", "",
@@ -568,6 +584,29 @@ def _summary_cell(covered: int, blocked_only: int, total: int) -> str:
     return text + (f" +{blocked_only} b" if blocked_only else "")
 
 
+def _accounts_section() -> list[str]:
+    """Where the executors run: the safe-realm accounts of catalog/service-accounts.yaml (generated, never edited)."""
+    data = catalog.load("service-accounts")
+    pool = set(data["ec_pool"]["members"])
+    default = (data.get("selection") or {}).get("default_in_safe_realms")
+    out = ["", "## Accounts", "",
+           "Safe-realm accounts (`catalog/service-accounts.yaml`). The planner resolves one per realm, suite and dataset;",
+           "`--service-account` chooses among the valid ones. Recipes with alternative datasets read the values of the",
+           "chosen account's dataset; an account gap names accounts that lack a permission a recipe needs.", "",
+           "| account | tenant | tenant id | environment id | realms | used for | datasets |", "|---|---|---|---|---|---|---|"]
+    for name, raw in data["service_accounts"].items():
+        envs = raw.get("environment_id") or "-"
+        if raw.get("by_realm"):
+            envs = "; ".join(f"{r}: {(v or {}).get('environment_id') or 'TODO'}" for r, v in raw["by_realm"].items())
+        if name in pool:
+            use = "heavy, destructive or disruptive suites (EC pool, one per concurrent run)"
+        else:
+            use = ", ".join(raw.get("purpose") or []) + (" (default)" if name == default else "")
+        out.append(f"| {name} | {raw.get('tenant') or '-'} | {raw.get('tenant_id') or '-'} | {envs} | "
+                   f"{', '.join(raw.get('realms') or [])} | {use} | {', '.join(raw.get('datasets') or []) or '-'} |")
+    return out
+
+
 def _verified_section(m: dict) -> list[str]:
     cols, summary, ops, runs = m["columns"], m["summary"], m["operations"], m.get("live_runs") or {}
     out = ["", "## Verified live", "",
@@ -579,7 +618,9 @@ def _verified_section(m: dict) -> list[str]:
         return out + ["", "No live run recorded yet."]
     realms = sorted({r["realm"] for r in runs.values()})
     days = sorted({r["when_utc"][:10] for r in runs.values()})
-    out += ["", f"Runs: {len(runs)} ({', '.join(realms)}; {days[0]}" + (f" to {days[-1]}" if days[-1] != days[0] else "") + ").", "",
+    accounts = Counter(r.get("account") or "?" for r in runs.values())
+    out += ["", f"Runs: {len(runs)} ({', '.join(realms)}; {days[0]}" + (f" to {days[-1]}" if days[-1] != days[0] else "")
+            + "; accounts: " + ", ".join(f"{a} {n}" for a, n in sorted(accounts.items())) + ").", "",
             "| service | eligible | " + " | ".join(cols) + " | any type |", "|---|---:|" + "---:|" * (len(cols) + 1)]
     for service, row in summary.items():
         cells = [f"{v['verified']} / {v['covered']}" if v["covered"] else "-" for v in (row["columns"][c] for c in cols)]

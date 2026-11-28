@@ -1,0 +1,36 @@
+name: companyp-smoke
+description: >
+  Read-only smoke on CompanyP's daily performance data (companyp-default, account company-p): the three pricing
+  methods exist, and one small batch (one item) evaluates on each of EvaluationService-HighTraffic, -DefaultTraffic
+  and -LowTraffic. They make about 100, 200 and 400 lookup calls per item, so one batch each and nothing more. Status
+  and contract only: their values are not cataloged. Changes no data.
+suite: smoke
+dataset: companyp-default
+types: [smoke, functional, contract]
+writes: false
+keep_going: true
+contract: true
+vars:
+  ITEM: [{dimName: Customer, nodeName: CID10000}, {dimName: Product, nodeName: PID10000}, {dimName: Plant, nodeName: PLID_8000},
+         {dimName: Sales_Person, nodeName: Person1}, {dimName: Store, nodeName: SID1}]   # nodes read in qa2 2026-11-28
+steps:
+  - id: method_exists
+    call: evaluation.getByName
+    path: {method-name: "EvaluationService-${m}Traffic"}
+    for_each: {m: [High, Default, Low]}
+    expect: {status: [200], json: [{path: name, equals: "EvaluationService-${m}Traffic"}]}
+  - id: evaluate_high_traffic
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: EvaluationService-HighTraffic, values: values}
+    body: {batchItems: [{key: "${ITEM}"}]}
+    expect: {status: [200], json: [{path: "itemResults[0].elements[0].name"}]}
+  - id: evaluate_default_traffic
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: EvaluationService-DefaultTraffic, values: values}
+    body: {batchItems: [{key: "${ITEM}"}]}
+    expect: {status: [200], json: [{path: "itemResults[0].elements[0].name"}]}
+  - id: evaluate_low_traffic
+    call: evaluation.getValues
+    path: {method-reference-type: name, method-reference: EvaluationService-LowTraffic, values: values}
+    body: {batchItems: [{key: "${ITEM}"}]}
+    expect: {status: [200], json: [{path: "itemResults[0].elements[0].name"}]}

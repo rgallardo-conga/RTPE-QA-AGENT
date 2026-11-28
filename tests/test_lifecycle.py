@@ -65,9 +65,11 @@ def test_every_lifecycle_recipe_passes_the_guards(name):
 LOOKUP_FIXTURE = ("lookup-tables", "lookup-records", "lookup-links", "prontoui-gateway", "evaluation-methods")
 
 
-def test_lookup_fixture_prices_in_dataset1_currency_and_writes_no_currency():
+def test_lookup_fixture_prices_in_an_existing_dataset_currency_and_writes_no_currency(capsys):
     """qa2 2026-11-27: DELETE /currency/id answers 500 and the currency stays (conversion-delete-currency-500). User
-    decision: create no more currencies; the lookup fixture uses dataset1's CURR1 as a value only (read-only)."""
+    decision: create no more currencies; the lookup fixture prices its records in an existing currency of the account's
+    dataset, as a value only (read-only): dataset1's CURR1 by default, USD with company-p (CompanyP lifecycles,
+    user 2026-11-27)."""
     from rtpe_qa.protected import ProtectedDataError
 
     users = sorted(n for n, s in lifecycle.model()["lifecycles"].items() if s.get("fixture") == "lookup")
@@ -77,15 +79,73 @@ def test_lookup_fixture_prices_in_dataset1_currency_and_writes_no_currency():
         calls = [c["call"] for c in lifecycle._all_calls(data["steps"])]
         currency_writes = [c for c in calls if c.startswith("conversion.") and openapi.classify(openapi.find(*c.split(".", 1))) != "read"]
         assert data["dataset"] == "dataset1" and not currency_writes, (name, currency_writes)
-        client = _dry_client(data["suite"])
-        run = recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=False)
-        run.start()
-        assert run.context["C"] == "CURR1"
-    client = _dry_client("functional")
-    with pytest.raises(ProtectedDataError, match="cataloged dataset"):
-        client.plan("conversion", "deleteCurrency", path={"id": "CURR1"})
-    with pytest.raises(ProtectedDataError):
-        client.plan("conversion", "upsertCurrencyOne", body={"id": "CURR1", "label": {"locale": "en-US", "value": "CURR1"}})
+        assert recipe.recipe_datasets(data) == ["dataset1", "companyp-default"]
+        assert recipe.dataset_for(data) == "dataset1" and recipe.dataset_for(data, "company-p") == "companyp-default"
+        for account, currency in ((None, "CURR1"), ("company-p", "USD")):
+            client = _dry_client(data["suite"], account)
+            run = recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=False)
+            run.start()
+            assert run.context["C"] == currency, (name, account)
+    for currency in ("CURR1", "USD"):
+        client = _dry_client("functional")
+        with pytest.raises(ProtectedDataError, match="cataloged dataset"):
+            client.plan("conversion", "deleteCurrency", path={"id": currency})
+        with pytest.raises(ProtectedDataError):
+            client.plan("conversion", "upsertCurrencyOne", body={"id": currency, "label": {"locale": "en-US", "value": currency}})
+    assert cli.main(["recipe", "run", "lifecycle-lookup-tables", "--realm", "qa2", "--service-account", "company-p"], env={}) == 0
+    assert "tenant           : bdd00000-0000-0000-0000-bdd000000000" in capsys.readouterr().out
+    assert cli.main(["recipe", "run", "lifecycle-lookup-tables", "--realm", "qa2", "--service-account", "smoke-test"], env={}) == 2
+    assert "not valid for this realm/suite/dataset" in capsys.readouterr().err  # holds neither dataset
+
+
+def test_account_gap_refuses_the_gap_accounts_live_before_sending_anything(key_path, monkeypatch, capsys):
+    """qa2 2026-11-28: control-developers and rtpe-ec answer 403 CONV-000403 on unit-category writes, company-p 200
+    (verified-behavior conversion-unit-category-account-gap): an account gap, not a product finding."""
+    def refuse(*args, **kwargs):
+        raise AssertionError("a refused run must not send anything")
+
+    monkeypatch.setattr(httpx.Client, "send", refuse)
+    data = recipe.load_recipe("lifecycle-conversion-units")
+    assert recipe.account_gap(data, "company-p") is None
+    for account in ("control-developers", "rtpe-ec"):
+        assert "403 CONV-000403" in recipe.account_gap(data, account) and "company-p" in recipe.account_gap(data, account)
+    env = {"PRIVATE_KEY_PATH": key_path}
+    for argv in ([], ["--service-account", "rtpe-ec"]):
+        assert cli.main(["recipe", "run", "lifecycle-conversion-units", "--realm", "qa2", "--live", *argv], env=env) == 2
+        assert "account gap" in capsys.readouterr().err
+    assert cli.main(["recipe", "run", "lifecycle-conversion-units", "--realm", "qa2"], env={}) == 0  # dry run: shown, not sent
+    assert "ACCOUNT GAP (refused live)" in capsys.readouterr().out
+    assert "runs with company-p" in coverage.asset("recipe:lifecycle-conversion-units").account_gap
+
+
+def test_companyp_tests_read_only_protected_objects_and_never_evaluate_in_the_sweep():
+    """User 2026-11-27: read-only tests on companyp-default; its protection covers every object they read."""
+    from rtpe_qa import catalog
+    from rtpe_qa.protected import ProtectedDataError, protected_match
+
+    static = catalog.load("sweep")["datasets"]["companyp-default"]["static"]
+    smoke = recipe.load_recipe("companyp-smoke")
+    names = {"dimension": {static["dimName"]} | {k["dimName"] for k in smoke["vars"]["ITEM"]},
+             "lookup": {static["table-name"]},
+             "pricing_method": {static["method-name"]} | {f"EvaluationService-{m}Traffic" for m in smoke["steps"][0]["for_each"]["m"]},
+             "currency": {static["currency"], static["id"]}}
+    guard = DataGuard(TAG)
+    for kind, values in names.items():
+        for name in values:
+            assert protected_match(kind, name), (kind, name)
+            with pytest.raises(ProtectedDataError, match="cataloged dataset"):
+                guard.check_write(kind, name)
+    client = _dry_client(smoke["suite"], "company-p")
+    run = recipe.RecipeRun(smoke, client, sweep.Resolver(client.target), live=False)
+    run.run()
+    assert not smoke["writes"] and recipe.passed(run) and all(r.url.endswith(", read]") for r in run.results)
+    assert sum(r.call == "evaluation.getValues" for r in run.results) == 3  # one batch per method, nothing more
+    planned = {op.operation_id: (call, why) for op, call, why in sweep.plan(client, sweep.Resolver(client.target),
+                                                                           ["dimension", "lookup", "evaluation"])}
+    assert planned["getDimensionMetadata_1"][0].url.endswith("/dimensions/name/Product")
+    assert planned["getTableMetadataByName"][0].url.endswith("/table/name/Lookup-1")
+    assert planned["getByName"][0].url.endswith("/method/name/EvaluationService-HighTraffic")
+    assert planned["getValue"][0] is None and "unresolved" in planned["getValue"][1]  # the sweep never evaluates them
 
 
 def test_recipes_blocked_by_a_finding_are_counted_but_never_sent_live(capsys):

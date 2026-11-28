@@ -21,8 +21,10 @@
    "writes": false,
    "suite": "smoke",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "rtpe_qa components: evaluation_smoke"
   },
   "health": {
@@ -34,8 +36,10 @@
    "writes": false,
    "suite": "health",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "rtpe_qa components: health_check"
   },
   "probe-lookup": {
@@ -47,8 +51,10 @@
    "writes": false,
    "suite": "health",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "rtpe_qa components: lookup_probe"
   },
   "security": {
@@ -60,8 +66,10 @@
    "writes": false,
    "suite": "health",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "rtpe_qa.security + catalog/security.yaml"
   },
   "security-operations": {
@@ -73,8 +81,10 @@
    "writes": false,
    "suite": "health",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": "probe",
+   "account_gap": null,
    "source": "rtpe_qa.security (S1-S4 per operation, run-tagged)"
   },
   "sweep": {
@@ -86,9 +96,28 @@
    "writes": false,
    "suite": "health",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "rtpe_qa.sweep + catalog/sweep.yaml"
+  },
+  "recipe:companyp-smoke": {
+   "kind": "recipe",
+   "types": [
+    "smoke",
+    "functional",
+    "contract"
+   ],
+   "operations": 2,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": "companyp-default",
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "recipes/companyp-smoke.yaml"
   },
   "recipe:dataset1-functional": {
    "kind": "recipe",
@@ -99,8 +128,10 @@
    "writes": false,
    "suite": "functional",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/dataset1-functional.yaml"
   },
   "recipe:lifecycle-conversion-units": {
@@ -114,8 +145,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": "control-developers, rtpe-ec answer 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert; runs with company-p",
    "source": "recipes/lifecycle-conversion-units.yaml"
   },
   "recipe:lifecycle-dimension-attributes": {
@@ -129,8 +162,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-dimension-attributes.yaml"
   },
   "recipe:lifecycle-dimension-datasets": {
@@ -144,8 +179,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-dimension-datasets.yaml"
   },
   "recipe:lifecycle-dimension-index": {
@@ -159,8 +196,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-dimension-index.yaml"
   },
   "recipe:lifecycle-dimension-nodes": {
@@ -174,8 +213,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-dimension-nodes.yaml"
   },
   "recipe:lifecycle-dimension-structure": {
@@ -189,8 +230,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-dimension-structure.yaml"
   },
   "recipe:lifecycle-evaluation-configuration": {
@@ -204,8 +247,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-evaluation-configuration.yaml"
   },
   "recipe:lifecycle-evaluation-methods": {
@@ -219,8 +264,13 @@
    "writes": true,
    "suite": "functional",
    "dataset": "dataset1",
+   "datasets": [
+    "dataset1",
+    "companyp-default"
+   ],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-evaluation-methods.yaml"
   },
   "recipe:lifecycle-lookup-links": {
@@ -234,8 +284,13 @@
    "writes": true,
    "suite": "functional",
    "dataset": "dataset1",
+   "datasets": [
+    "dataset1",
+    "companyp-default"
+   ],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-lookup-links.yaml"
   },
   "recipe:lifecycle-lookup-records": {
@@ -249,8 +304,13 @@
    "writes": true,
    "suite": "functional",
    "dataset": "dataset1",
+   "datasets": [
+    "dataset1",
+    "companyp-default"
+   ],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-lookup-records.yaml"
   },
   "recipe:lifecycle-lookup-tables": {
@@ -264,8 +324,13 @@
    "writes": true,
    "suite": "functional",
    "dataset": "dataset1",
+   "datasets": [
+    "dataset1",
+    "companyp-default"
+   ],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-lookup-tables.yaml"
   },
   "recipe:lifecycle-prontoui-gateway": {
@@ -279,8 +344,13 @@
    "writes": true,
    "suite": "functional",
    "dataset": "dataset1",
+   "datasets": [
+    "dataset1",
+    "companyp-default"
+   ],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-prontoui-gateway.yaml"
   },
   "recipe:lifecycle-uom-units": {
@@ -294,8 +364,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-uom-units.yaml"
   },
   "recipe:lifecycle-user-data": {
@@ -309,8 +381,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-user-data.yaml"
   },
   "recipe:negative-reads": {
@@ -322,8 +396,10 @@
    "writes": false,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "recipes/negative-reads.yaml"
   },
   "load:dimension-dataset1": {
@@ -339,8 +415,10 @@
    "writes": false,
    "suite": "load",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "catalog/load-profiles.yaml + k6/rtpe-load.js"
   },
   "load:evaluation-dataset1": {
@@ -356,8 +434,10 @@
    "writes": false,
    "suite": "load",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "catalog/load-profiles.yaml + k6/rtpe-load.js"
   },
   "load:evaluation-dataset1-v2": {
@@ -373,8 +453,10 @@
    "writes": false,
    "suite": "load",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "catalog/load-profiles.yaml + k6/rtpe-load.js"
   },
   "load:lookup-dataset1": {
@@ -390,8 +472,10 @@
    "writes": false,
    "suite": "load",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "catalog/load-profiles.yaml + k6/rtpe-load.js"
   },
   "load:metadata-reads": {
@@ -407,8 +491,10 @@
    "writes": false,
    "suite": "load",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "catalog/load-profiles.yaml + k6/rtpe-load.js"
   },
   "k6:get-data": {
@@ -420,8 +506,10 @@
    "writes": false,
    "suite": "health",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/high/get-rtpe-data.js"
   },
   "k6:health": {
@@ -433,8 +521,10 @@
    "writes": false,
    "suite": "health",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/read-only/service-health-check.js"
   },
   "k6:heavy-create": {
@@ -446,8 +536,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/heavy/create-rtpe-data.js"
   },
   "k6:heavy-delete": {
@@ -459,8 +551,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": "cleanup",
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/heavy/delete-rtpe-data.js"
   },
   "k6:heavy-evaluate": {
@@ -473,8 +567,10 @@
    "writes": false,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/heavy/evaluate-price-items.js"
   },
   "k6:high-create": {
@@ -486,8 +582,10 @@
    "writes": true,
    "suite": "performance",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/high/create-rtpe-data.js"
   },
   "k6:high-delete": {
@@ -499,8 +597,10 @@
    "writes": true,
    "suite": "performance",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": "cleanup",
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/high/delete-rtpe-data.js"
   },
   "k6:high-evaluate": {
@@ -513,8 +613,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/high/evaluate-price-items.js"
   },
   "k6:smoke": {
@@ -527,8 +629,10 @@
    "writes": true,
    "suite": "smoke",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/smoke/smoke-test.js"
   },
   "legacy:RTPE-E2E/create-currency-data.js": {
@@ -540,8 +644,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/create-currency-data.js"
   },
   "legacy:RTPE-E2E/create-dimension-data.js": {
@@ -553,8 +659,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/create-dimension-data.js"
   },
   "legacy:RTPE-E2E/create-lookup-data.js": {
@@ -566,8 +674,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/create-lookup-data.js"
   },
   "legacy:RTPE-E2E/create-rtpe-data.js": {
@@ -579,8 +689,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/create-rtpe-data.js"
   },
   "legacy:RTPE-E2E/create-uom-data.js": {
@@ -592,8 +704,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/create-uom-data.js"
   },
   "legacy:RTPE-E2E/currency-conversions.js": {
@@ -607,8 +721,10 @@
    "writes": false,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/currency-conversions.js"
   },
   "legacy:RTPE-E2E/delete-rtpe-data.js": {
@@ -620,8 +736,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/delete-rtpe-data.js"
   },
   "legacy:RTPE-E2E/dimension-nodes-search.js": {
@@ -634,8 +752,10 @@
    "writes": false,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/dimension-nodes-search.js"
   },
   "legacy:RTPE-E2E/evaluate-price-items.js": {
@@ -649,8 +769,10 @@
    "writes": false,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/evaluate-price-items.js"
   },
   "legacy:RTPE-E2E/retrieve-lookups.js": {
@@ -664,8 +786,10 @@
    "writes": false,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE-E2E/retrieve-lookups.js"
   },
   "legacy:RTPE/create-rtpe-data.js": {
@@ -678,8 +802,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/create-rtpe-data.js"
   },
   "legacy:RTPE/delete-rtpe-data.js": {
@@ -691,8 +817,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE/delete-rtpe-data.js"
   },
   "legacy:RTPE/evaluate-price-items.js": {
@@ -705,8 +833,10 @@
    "writes": false,
    "suite": "heavy",
    "dataset": "own",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/evaluate-price-items.js"
   },
   "legacy:conversion/bridge-currency-conversions/evaluate-items-bridge-conversions.js": {
@@ -719,8 +849,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset3",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/evaluate-items-bridge-conversions.js"
   },
   "legacy:conversion/bridge-currency-conversions/evaluate-items-direct-conversions.js": {
@@ -733,8 +865,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset3",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/evaluate-items-direct-conversions.js"
   },
   "legacy:conversion/currencies-conversions.js": {
@@ -747,8 +881,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/currencies-conversions.js"
   },
   "legacy:dimension/dimension-nodes-search.js": {
@@ -761,8 +897,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/dimension/dimension-nodes-search.js"
   },
   "legacy:evaluation/evaluate-price-items.js": {
@@ -775,8 +913,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/evaluate-price-items.js"
   },
   "legacy:evaluation/large-batch-size-QA.js": {
@@ -789,8 +929,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset2",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/large-batch-size-QA.js"
   },
   "legacy:evaluation/rtpe-300-QA-debug.js": {
@@ -803,8 +945,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset2",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/rtpe-300-QA-debug.js"
   },
   "legacy:evaluation/rtpe-300-QA.js": {
@@ -817,8 +961,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset2",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/rtpe-300-QA.js"
   },
   "legacy:evaluation/rtpe-guidance-integration.js": {
@@ -831,8 +977,10 @@
    "writes": false,
    "suite": "customer_like",
    "dataset": "none",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/rtpe-guidance-integration.js"
   },
   "legacy:evaluation/rtpe-scoring-integration.js": {
@@ -845,8 +993,10 @@
    "writes": false,
    "suite": "customer_like",
    "dataset": "none",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/rtpe-scoring-integration.js"
   },
   "legacy:lookup/retrieve-lookups.js": {
@@ -859,8 +1009,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset1",
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/lookup/retrieve-lookups.js"
   },
   "pw:delete": {
@@ -872,8 +1024,10 @@
    "writes": true,
    "suite": "e2e",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": "cleanup",
+   "account_gap": null,
    "source": "RTPE-API-Test-Suite/tests/api/e2e/delete-*.spec.ts"
   },
   "pw:gateway": {
@@ -885,8 +1039,10 @@
    "writes": false,
    "suite": "smoke",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPE-API-Test-Suite/tests/api/e2e/rtpe-*-gateway.spec.ts"
   },
   "pw:load": {
@@ -898,8 +1054,10 @@
    "writes": true,
    "suite": "e2e",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPE-API-Test-Suite/tests/api/e2e/load-*.spec.ts"
   },
   "pw:verify": {
@@ -911,8 +1069,10 @@
    "writes": false,
    "suite": "smoke",
    "dataset": null,
+   "datasets": [],
    "blocked": null,
    "role": null,
+   "account_gap": null,
    "source": "RTPE-API-Test-Suite/tests/api/e2e/verify-*.spec.ts"
   },
   "recipe:e2e-mini": {
@@ -924,8 +1084,10 @@
    "writes": true,
    "suite": "e2e",
    "dataset": null,
+   "datasets": [],
    "blocked": "creates a currency, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500, qa2 2026-11-27: this recipe's run QA202611272317CRRZ left QA202611272317CRRZ_C). User decision 2026-11-27: create no more currencies; do not re-run e2e-mini.",
    "role": null,
+   "account_gap": null,
    "source": "recipes/e2e-mini.yaml"
   },
   "recipe:lifecycle-conversion-currencies": {
@@ -939,8 +1101,10 @@
    "writes": true,
    "suite": "functional",
    "dataset": null,
+   "datasets": [],
    "blocked": "creates currencies, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500, qa2 2026-11-27). User decision 2026-11-27: create no more currencies.",
    "role": null,
+   "account_gap": null,
    "source": "recipes/lifecycle-conversion-currencies.yaml"
   },
   "k6:smoke-cleanup": {
@@ -952,8 +1116,10 @@
    "writes": true,
    "suite": "smoke",
    "dataset": null,
+   "datasets": [],
    "blocked": "deletes the smoke data of an earlier run (objects of earlier runs are existing data, user decision 2026-11-27); smoke cleans up in its own teardown",
    "role": "cleanup",
+   "account_gap": null,
    "source": "RTPEPerformanceTestSuite/k6/scenarios/smoke/delete-smoke-data.js"
   },
   "legacy:RTPE/create-conversion-data.js": {
@@ -966,8 +1132,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "names its currencies from NAME (default 'CUR': CUR1..CUR100, dataset names), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/create-conversion-data.js"
   },
   "legacy:RTPE/create-dimension-data.js": {
@@ -980,8 +1148,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "names its dimension from NAME (default 'DIM997'), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/create-dimension-data.js"
   },
   "legacy:RTPE/create-evaluation-data.js": {
@@ -993,8 +1163,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "names its pricing method from NAME (default 'PM1', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/create-evaluation-data.js"
   },
   "legacy:RTPE/create-hierarchy-data.js": {
@@ -1006,8 +1178,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "names its hierarchy from NAME (default 'H1'), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/create-hierarchy-data.js"
   },
   "legacy:RTPE/create-lookup-data.js": {
@@ -1020,8 +1194,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "names its lookup from NAME (default 'LOOKUP5', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/create-lookup-data.js"
   },
   "legacy:RTPE/create-pm-guidance.js": {
@@ -1033,8 +1209,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "names its pricing method from NAME (default 'RTPE-GUIDANCE-INTEGRATION', an existing method), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/RTPE/create-pm-guidance.js"
   },
   "legacy:RTPE/delete-conversion-data.js": {
@@ -1046,8 +1224,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "deletes currencies named from NAME (default 'CUR': CUR1..CUR100, dataset names), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE/delete-conversion-data.js"
   },
   "legacy:RTPE/delete-dimension-data.js": {
@@ -1059,8 +1239,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "deletes the dimension named by NAME (default 'DIM997'), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE/delete-dimension-data.js"
   },
   "legacy:RTPE/delete-evaluation-data.js": {
@@ -1072,8 +1254,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "deletes the pricing method named by NAME (default 'PM1', a dataset1 name), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE/delete-evaluation-data.js"
   },
   "legacy:RTPE/delete-hierarchy-data.js": {
@@ -1085,8 +1269,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "deletes the hierarchy named by NAME (default 'H1'), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE/delete-hierarchy-data.js"
   },
   "legacy:RTPE/delete-lookup-data.js": {
@@ -1098,8 +1284,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "deletes the lookup named by NAME (default 'LOOKUP111'), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE/delete-lookup-data.js"
   },
   "legacy:RTPE/delete-pm-guidance.js": {
@@ -1111,8 +1299,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": "none",
+   "datasets": [],
    "blocked": "deletes the pricing method named by NAME (default 'RTPE-GUIDANCE-INTEGRATION', an existing method), not from CODE (catalog/suite-routes.yaml name_env)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/RTPE/delete-pm-guidance.js"
   },
   "legacy:UOM-E2E/create-prod-uoms-data.js": {
@@ -1124,8 +1314,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "needs UOM-E2E/create-uom-data.js (blocked) with the same CODE; changes the tenant product-dimension configuration",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/UOM-E2E/create-prod-uoms-data.js"
   },
   "legacy:UOM-E2E/create-uom-data.js": {
@@ -1137,8 +1329,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "imports standard UoMs into the tenant (names without the run tag) and has no working cleanup (delete-uom-data-no.js is broken)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/UOM-E2E/create-uom-data.js"
   },
   "legacy:UOM-E2E/delete-uom-data-no.js": {
@@ -1150,8 +1344,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "broken imports (./dimension.js, ./evaluation.js, ./lookup.js do not exist in UOM-E2E)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/UOM-E2E/delete-uom-data-no.js"
   },
   "legacy:conversion/bridge-currency-conversions/auth.js": {
@@ -1161,8 +1357,10 @@
    "writes": false,
    "suite": null,
    "dataset": null,
+   "datasets": [],
    "blocked": "token helper with a default function: not a test",
    "role": "helper",
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/auth.js"
   },
   "legacy:conversion/bridge-currency-conversions/delete-all-currencies.js": {
@@ -1174,8 +1372,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "deletes every currency of the tenant (executors.yaml destructive_scripts.bulk_never)",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/delete-all-currencies.js"
   },
   "legacy:conversion/bridge-currency-conversions/get-bridge-conversions.js": {
@@ -1187,8 +1387,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset3",
+   "datasets": [],
    "blocked": "no credential from the environment (conversionToken is never set) and staging hosts hard-coded",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/get-bridge-conversions.js"
   },
   "legacy:conversion/bridge-currency-conversions/get-direct-conversions.js": {
@@ -1200,8 +1402,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": "dataset3",
+   "datasets": [],
    "blocked": "no credential from the environment (conversionToken is never set) and staging hosts hard-coded",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/get-direct-conversions.js"
   },
   "legacy:conversion/bridge-currency-conversions/load-bridge-currency-conversions.js": {
@@ -1213,8 +1417,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "upserts CURR_<CURRENCY_ID>_n currencies (dataset3 names) without a run tag; no credential from the environment; PUT /configure/currency/bridge is not in the spec",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/load-bridge-currency-conversions.js"
   },
   "legacy:conversion/bridge-currency-conversions/load-direct-currency-conversions.js": {
@@ -1226,8 +1432,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "upserts CURR_<CURRENCY_ID>_n currencies (dataset3 names) without a run tag; no credential from the environment",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/bridge-currency-conversions/load-direct-currency-conversions.js"
   },
   "legacy:conversion/unit/dataSetup.js": {
@@ -1239,8 +1447,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "token and hosts come from dataSetupConfig.json (not the environment); configures the tenant product dimension; fixed names",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/unit/dataSetup.js"
   },
   "legacy:conversion/unit/deleteTest.js": {
@@ -1252,8 +1462,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "token and hosts come from deleteConfig.json (not the environment); deletes units by fixed names",
    "role": "cleanup",
+   "account_gap": null,
    "source": "tools/k6/conversion/unit/deleteTest.js"
   },
   "legacy:conversion/unit/readTest.js": {
@@ -1266,8 +1478,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": null,
+   "datasets": [],
    "blocked": "token and hosts come from readConfig.json (not the environment)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/unit/readTest.js"
   },
   "legacy:conversion/unit/upsertTest.js": {
@@ -1280,8 +1494,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "token and hosts come from upsertConfig.json (not the environment); fixed unit names",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/conversion/unit/upsertTest.js"
   },
   "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js": {
@@ -1293,8 +1509,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js"
   },
   "legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js": {
@@ -1306,8 +1524,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE); clears tenant-wide caches",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/Dimension/delete-dimension.js"
   },
   "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js": {
@@ -1319,8 +1539,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js"
   },
   "legacy:evaluation/event-based-cache-eviction/Dimension/rename-dimension.js": {
@@ -1332,8 +1554,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE); clears tenant-wide caches",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/Dimension/rename-dimension.js"
   },
   "legacy:evaluation/event-based-cache-eviction/auth.js": {
@@ -1343,8 +1567,10 @@
    "writes": false,
    "suite": null,
    "dataset": null,
+   "datasets": [],
    "blocked": "token helper with a default function: not a test",
    "role": "helper",
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/auth.js"
   },
   "legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js": {
@@ -1356,8 +1582,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE); clears tenant-wide caches",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/rename-dim-nodes-x.js"
   },
   "legacy:evaluation/event-based-cache-eviction/rename-dim.js": {
@@ -1369,8 +1597,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE); clears tenant-wide caches",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/rename-dim.js"
   },
   "legacy:evaluation/event-based-cache-eviction/rename-lookup.js": {
@@ -1382,8 +1612,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE)",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/rename-lookup.js"
   },
   "legacy:evaluation/event-based-cache-eviction/update-lookup-items.js": {
@@ -1395,8 +1627,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "objects named with a timestamp, not the run tag (no CODE); clears tenant-wide caches",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/event-based-cache-eviction/update-lookup-items.js"
   },
   "legacy:evaluation/rtpe-300-L1-debug.js": {
@@ -1409,8 +1643,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": null,
+   "datasets": [],
    "blocked": "hard-coded host evaluation.l1.staging.proscloud.com: realm not in catalog/realms.yaml",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/rtpe-300-L1-debug.js"
   },
   "legacy:evaluation/rtpe-300-L1.js": {
@@ -1423,8 +1659,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": null,
+   "datasets": [],
    "blocked": "hard-coded host evaluation.l1.staging.proscloud.com: realm not in catalog/realms.yaml",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/evaluation/rtpe-300-L1.js"
   },
   "legacy:script.js": {
@@ -1436,8 +1674,10 @@
    "writes": false,
    "suite": "performance",
    "dataset": null,
+   "datasets": [],
    "blocked": "2022 POC: static bearer token in config.json (remove it from that file) and hard-coded staging host",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/script.js"
   },
   "legacy:uom/auth.js": {
@@ -1447,8 +1687,10 @@
    "writes": false,
    "suite": null,
    "dataset": null,
+   "datasets": [],
    "blocked": "token helper with a default function: not a test",
    "role": "helper",
+   "account_gap": null,
    "source": "tools/k6/uom/auth.js"
   },
   "legacy:uom/load-product-uoms.js": {
@@ -1460,8 +1702,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "broken import ./uoms.js; staging host and account hard-coded; no cleanup",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/uom/load-product-uoms.js"
   },
   "legacy:uom/load-uoms.js": {
@@ -1473,8 +1717,10 @@
    "writes": true,
    "suite": "heavy",
    "dataset": null,
+   "datasets": [],
    "blocked": "broken import ./uoms.js; staging host and account hard-coded; creates 52000 UoMs and never deletes them",
    "role": null,
+   "account_gap": null,
    "source": "tools/k6/uom/load-uoms.js"
   },
   "pw:excluded-specs": {
@@ -1486,8 +1732,10 @@
    "writes": true,
    "suite": "e2e",
    "dataset": null,
+   "datasets": [],
    "blocked": "tenant-wide UoM configuration and fixed names (playwright_runner.excluded_specs)",
    "role": null,
+   "account_gap": null,
    "source": "RTPE-API-Test-Suite/delete-uom-data.spec.ts, load-prod-uoms-data.spec.ts, load-uom-data.spec.ts"
   }
  },
@@ -13561,16 +13809,19 @@
    ],
    "cells": {
     "smoke": [
+     "recipe:companyp-smoke",
      "k6:smoke"
     ],
     "functional": [
      "probe-lookup",
+     "recipe:companyp-smoke",
      "recipe:dataset1-functional",
      "recipe:lifecycle-evaluation-methods",
      "recipe:negative-reads"
     ],
     "contract": [
      "sweep",
+     "recipe:companyp-smoke",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
@@ -13996,10 +14247,12 @@
    "cells": {
     "smoke": [
      "eval-smoke",
+     "recipe:companyp-smoke",
      "k6:smoke"
     ],
     "functional": [
      "eval-smoke",
+     "recipe:companyp-smoke",
      "recipe:dataset1-functional",
      "recipe:lifecycle-evaluation-methods",
      "recipe:negative-reads",
@@ -14014,6 +14267,7 @@
      "legacy:evaluation/event-based-cache-eviction/update-lookup-items.js"
     ],
     "contract": [
+     "recipe:companyp-smoke",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [

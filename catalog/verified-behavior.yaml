@@ -348,6 +348,30 @@
     (QA202611280432PQY4, 04:32): GET 200, DELETE 204, GET 404 (HIGHEST); a minute later D answered 200 again at HIGHEST
     and H 404; at 04:37 both answered 404 at HIGHEST and the list was clean. So for a versioned dimension with a
     hierarchy, deletes answer 204 while reads at HIGHEST keep returning (or bring back) the objects for minutes; it
-    converged within about 15 minutes of the first delete.
+    converged within about 15 minutes of the first delete. Run QA202611280439YDPD (hierarchy deleted before the
+    versions): 56/56 steps, cleanups 4/4, yet D answered 200 at HIGHEST at 04:40 and 04:44 UTC and 404 at 04:52 with no
+    further delete (leftovers check, read-only).
   verified: {date: 2026-11-28, realm: staging (RTPE-EC tenant, rtpe-ec), tool: "rtpe-qa recipe run lifecycle-dimension-index --live (QA202611280420OBIZ, QA2026112804187SHC); rtpe-qa approved-cleanup --standing (QA2026112804279MEW, QA202611280432PQY4); rtpe-qa call ... HIGHEST; rtpe-qa leftovers"}
   status: "open product finding: HIGHEST-consistency reads return deleted versioned dimensions and hierarchies for minutes, and the hierarchy delete through its dimension answers 404 after version activations. Needs the dimension team. No leftover remains."
+
+- id: conversion-unit-category-account-gap
+  services: [conversion]
+  observed: >
+    POST /unit/category/upsert (the first step of lifecycle-conversion-units) answers 403 CONV-000403 "Sorry, you do
+    not have sufficient privileges for this action." for control-developers (QA202611280336MFPY, requestID
+    CONV-cfd2243e05a9af3c) and rtpe-ec (QA2026112804459T10, requestID CONV-4a8574636a00e376); nothing was created.
+    The same recipe with company-p (CompanyP) answers 200 and runs 16/17 with cleanups 4/4 and no leftover
+    (QA202611280456272F).
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-conversion-units --live (three accounts)"}
+  status: >
+    account gap, not a product finding: those service accounts lack the privilege to write unit categories.
+    catalog/lifecycles.yaml conversion-units.account_gap makes the planner use company-p and the runner refuse the gap
+    accounts live; the matrix shows it.
+
+- id: conversion-unit-delete-response-no-operations
+  services: [conversion]
+  spec_says: "POST /unit/conversion/delete answers conversions[] items with a required operations array"
+  observed: "The answer's conversions[] items have no operations (200 for the run's own conversion)."
+  verified: {date: 2026-11-28, realm: staging (CompanyP, company-p), tool: "rtpe-qa recipe run lifecycle-conversion-units --live (QA202611280456272F)"}
+  contract:
+    - {service: conversion, ops: [delete], error: "^\\$\\.conversions\\[\\d+\\]: required property 'operations' missing$"}

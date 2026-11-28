@@ -94,6 +94,29 @@ def test_planner_never_offers_blocked_executors_or_writers_with_an_earlier_tag()
     assert reads.chosen is not None and not reads.chosen.asset.writes
 
 
+def test_companyp_and_the_account_gap_in_plans():
+    """User 2026-11-27: company-p for companyp-default tests and, chosen explicitly, for the run-tagged lifecycles;
+    control-developers stays the default. qa2 2026-11-28: unit categories need company-p (account gap)."""
+    companyp = "bdd00000-0000-0000-0000-bdd000000000"
+    p = plan(service="evaluation", operation_id="getValues", test_type="smoke", dataset="companyp-default")
+    assert p.chosen.asset.id == "recipe:companyp-smoke" and p.chosen.target.service_account.name == "company-p"
+    assert p.chosen.target.service_account.environment_id == companyp and f"tenant           : {companyp}" in planner.format_plan(p)
+    table = plan(service="lookup", operation_id="createTableMetadata", test_type="e2e")
+    assert table.chosen.asset.datasets == ("dataset1", "companyp-default") and table.chosen.dataset == "dataset1"
+    assert table.chosen.target.service_account.name == "control-developers"
+    assert any("also valid with --service-account" in n and "company-p (CompanyP)" in n for n in table.chosen.notes)
+    own = plan(service="lookup", operation_id="createTableMetadata", test_type="e2e", service_account="company-p")
+    assert own.chosen.asset.id == table.chosen.asset.id and own.chosen.dataset == "companyp-default"
+    assert own.chosen.argv[-2:] == ["--service-account", "company-p"]
+    qa1 = plan(service="lookup", operation_id="createTableMetadata", test_type="e2e", realm="qa1", service_account="company-p")
+    assert qa1.chosen.target.service_account.environment_id is None  # TODO until read in qa1 (no live calls there yet)
+    gap = plan(service="conversion", operation_id="upsertCategory", test_type="e2e")
+    assert gap.chosen.asset.id == "recipe:lifecycle-conversion-units" and gap.chosen.target.service_account.name == "company-p"
+    assert gap.chosen.argv[-2:] == ["--service-account", "company-p"] and any("account gap" in n for n in gap.chosen.notes)
+    refused = plan(service="conversion", operation_id="upsertCategory", test_type="e2e", service_account="control-developers")
+    assert any(c.asset.id == "recipe:lifecycle-conversion-units" and "account gap" in c.problem for c in refused.unusable)
+
+
 def test_live_runs_the_planned_command(monkeypatch):
     seen = []
     monkeypatch.setattr(cli, "main", lambda argv, env=None: seen.append(argv) or 0)

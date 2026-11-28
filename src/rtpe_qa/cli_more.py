@@ -535,11 +535,17 @@ def _recipe(args, env) -> int:
     if data.get("writes") and args.run_tag:
         raise GuardError(f"Recipe {data['name']} writes data: it always runs with the run tag it creates. --run-tag (an "
                          "earlier run's tag) is only for read-only recipes: objects of earlier runs are existing data.")
-    client, live, testid = _client(args, env, suite=data["suite"], dataset=data.get("dataset"), tag=args.run_tag)
+    client, live, testid = _client(args, env, suite=data["suite"], dataset=rec.dataset_for(data, args.service_account),
+                                   tag=args.run_tag)
     print(client.target.describe())
     print(f"run tag          : {client.guard.run_tag}\n")
     if data.get("blocked"):
         print(f"BLOCKED (never sent live): {data['blocked']}\n")
+    gap = rec.account_gap(data, client.target.service_account.name)
+    if gap:
+        if live:
+            raise GuardError(f"Recipe {data['name']}: {gap}.")
+        print(f"ACCOUNT GAP (refused live): {gap}\n")
     run_ = rec.RecipeRun(data, client, Resolver(client.target), live)
     try:
         run_.run()

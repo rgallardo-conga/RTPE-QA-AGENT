@@ -6,6 +6,7 @@ description: 'Own pricing method (run tag) reading the run''s lookup: single-ite
   details. Scale endpoints only get a negative check (no API creates a scale component).'
 suite: functional
 dataset: dataset1
+datasets: [dataset1, companyp-default]
 types: [e2e, functional, contract]
 writes: true
 keep_going: true

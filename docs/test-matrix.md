@@ -32,7 +32,7 @@ eligible operations such an executor sent in a live run whose latest result pass
 `catalog/verified-behavior.yaml`), as `verified / planned`. Recorded with `rtpe-qa verified --record` into
 `catalog/verified-live.yaml`.
 
-Runs: 25 (staging; 2026-11-27 to 2026-11-28).
+Runs: 25 (staging; 2026-11-27 to 2026-11-28; accounts: control-developers 25).
 
 | service | eligible | smoke | functional | contract | e2e | load | soak/spike/stress | performance | security | ui | any type |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -96,6 +96,22 @@ Latest live result is not a pass (51; details in the run reports):
 - `uom.BatchDeleteUom` recipe:lifecycle-uom-units: **fail**
 - `uom.GetUomById` recipe:lifecycle-uom-units: **fail**
 - `uom.SearchProduct` recipe:lifecycle-uom-units: **fail**
+
+## Accounts
+
+Safe-realm accounts (`catalog/service-accounts.yaml`). The planner resolves one per realm, suite and dataset;
+`--service-account` chooses among the valid ones. Recipes with alternative datasets read the values of the
+chosen account's dataset; an account gap names accounts that lack a permission a recipe needs.
+
+| account | tenant | tenant id | environment id | realms | used for | datasets |
+|---|---|---|---|---|---|---|
+| smoke-test | RTPE Smoke Tests | 40aa0d96-7f39-4bca-b7fc-e94b3271a2b9 | 40aa0d96-7f39-4bca-b7fc-e94b3271a2b9 | staging, qa1s1 | smoke, functional, e2e | - |
+| control-developers | Control Developers / Rafael Gallardo | 16ec632f-7bb3-4b3d-8af8-d332088b9f2d | d783b71e-5977-481e-8bd8-e7bb1e2c5384 | staging, qa1s1 | smoke, functional, e2e, load, performance, soak (default) | dataset1, dataset2, dataset3 |
+| global-platform-qe | Global_Platform_QE | f6cc9e37-3869-42a0-92ac-3720f7a73171 | f6cc9e37-3869-42a0-92ac-3720f7a73171 | staging, qa1s1 | smoke, functional, load, performance | dataset1 |
+| company-p | CompanyP | bdd00000-0000-0000-0000-bdd000000000 | staging: bdd00000-0000-0000-0000-bdd000000000; qa1s1: TODO | staging, qa1s1 | customer_like, smoke, functional, e2e | companyp-default |
+| rtpe-ec | RTPE-EC | d4b397ad-4a63-4dc7-83f3-af27853ffa53 | d4b397ad-4a63-4dc7-83f3-af27853ffa53 | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - |
+| rtpe-ec2 | - | - | - | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - |
+| rtpe-ec3 | - | - | - | staging | heavy, destructive or disruptive suites (EC pool, one per concurrent run) | - |
 
 ## Main gaps
 
@@ -222,19 +238,20 @@ send them on their own data.
 | `security` | agent command | security | 6 | no | health / - | runnable |
 | `security-operations` | agent command | security | 456 | no | health / - | runnable |
 | `sweep` | agent command | contract | 124 | no | health / dataset1 | runnable |
+| `recipe:companyp-smoke` | agent recipe | smoke, functional, contract | 2 | no | smoke / companyp-default | runnable |
 | `recipe:dataset1-functional` | agent recipe | functional | 10 | no | functional / dataset1 | runnable |
-| `recipe:lifecycle-conversion-units` | agent recipe | e2e, functional, contract | 15 | yes | functional / - | runnable |
+| `recipe:lifecycle-conversion-units` | agent recipe | e2e, functional, contract | 15 | yes | functional / - | runnable (account gap: control-developers, rtpe-ec answer 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert; runs with company-p) |
 | `recipe:lifecycle-dimension-attributes` | agent recipe | e2e, functional, contract | 115 | yes | functional / - | runnable |
 | `recipe:lifecycle-dimension-datasets` | agent recipe | e2e, functional, contract | 21 | yes | functional / - | runnable |
 | `recipe:lifecycle-dimension-index` | agent recipe | e2e, functional, contract | 50 | yes | heavy / - | runnable |
 | `recipe:lifecycle-dimension-nodes` | agent recipe | e2e, functional, contract | 100 | yes | functional / - | runnable |
 | `recipe:lifecycle-dimension-structure` | agent recipe | e2e, functional, contract | 49 | yes | functional / - | runnable |
 | `recipe:lifecycle-evaluation-configuration` | agent recipe | e2e, functional, contract | 15 | yes | heavy / - | runnable |
-| `recipe:lifecycle-evaluation-methods` | agent recipe | e2e, functional, contract | 42 | yes | functional / dataset1 | runnable |
-| `recipe:lifecycle-lookup-links` | agent recipe | e2e, functional, contract | 16 | yes | functional / dataset1 | runnable |
-| `recipe:lifecycle-lookup-records` | agent recipe | e2e, functional, contract | 21 | yes | functional / dataset1 | runnable |
-| `recipe:lifecycle-lookup-tables` | agent recipe | e2e, functional, contract | 21 | yes | functional / dataset1 | runnable |
-| `recipe:lifecycle-prontoui-gateway` | agent recipe | e2e, functional, contract | 25 | yes | functional / dataset1 | runnable |
+| `recipe:lifecycle-evaluation-methods` | agent recipe | e2e, functional, contract | 42 | yes | functional / dataset1 or companyp-default | runnable |
+| `recipe:lifecycle-lookup-links` | agent recipe | e2e, functional, contract | 16 | yes | functional / dataset1 or companyp-default | runnable |
+| `recipe:lifecycle-lookup-records` | agent recipe | e2e, functional, contract | 21 | yes | functional / dataset1 or companyp-default | runnable |
+| `recipe:lifecycle-lookup-tables` | agent recipe | e2e, functional, contract | 21 | yes | functional / dataset1 or companyp-default | runnable |
+| `recipe:lifecycle-prontoui-gateway` | agent recipe | e2e, functional, contract | 25 | yes | functional / dataset1 or companyp-default | runnable |
 | `recipe:lifecycle-uom-units` | agent recipe | e2e, functional, contract | 17 | yes | functional / - | runnable |
 | `recipe:lifecycle-user-data` | agent recipe | e2e, functional, contract | 9 | yes | functional / - | runnable |
 | `recipe:negative-reads` | agent recipe | functional | 7 | no | functional / - | runnable |
@@ -707,7 +724,7 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | getById | `GET /method/id/{method-id}` |  | 1 | 2 | 1 |  |  |  | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass, sweep: pass |
 | updateById | `POST /method/id/{method-id}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
 | deleteById | `DELETE /method/id/{method-id}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
-| getByName | `GET /method/name/{method-name}` | 1 | 4 | 2 | 2 | 6 | 1 | 3 | 2 |  | `probe-lookup`, `security`, `security-operations`, `sweep`, `recipe:dataset1-functional`, `recipe:lifecycle-evaluation-methods`, `recipe:negative-reads`, `load:metadata-reads`, `k6:get-data`, `k6:heavy-create`, `k6:heavy-evaluate`, `k6:high-create`, `k6:high-evaluate`, `k6:smoke` | recipe:dataset1-functional: pass, recipe:lifecycle-evaluation-methods: pass, recipe:negative-reads: pass, security: pass, security-operations: pass, sweep: pass |
+| getByName | `GET /method/name/{method-name}` | 2 | 5 | 3 | 2 | 6 | 1 | 3 | 2 |  | `probe-lookup`, `security`, `security-operations`, `sweep`, `recipe:companyp-smoke`, `recipe:dataset1-functional`, `recipe:lifecycle-evaluation-methods`, `recipe:negative-reads`, `load:metadata-reads`, `k6:get-data`, `k6:heavy-create`, `k6:heavy-evaluate`, `k6:high-create`, `k6:high-evaluate`, `k6:smoke` | recipe:dataset1-functional: pass, recipe:lifecycle-evaluation-methods: pass, recipe:negative-reads: pass, security: pass, security-operations: pass, sweep: pass |
 | updateByName | `POST /method/name/{method-name}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
 | deleteByName | `DELETE /method/name/{method-name}` | 1 | 3 | 3 | 7 | 2 |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-configuration`, `recipe:lifecycle-evaluation-methods`, `recipe:lifecycle-prontoui-gateway`, `k6:heavy-delete`, `k6:high-delete`, `k6:smoke`, `legacy:RTPE-E2E/delete-rtpe-data.js`, `legacy:RTPE/delete-rtpe-data.js`, `pw:delete`, `recipe:e2e-mini` (blocked), `k6:smoke-cleanup` (blocked), `legacy:RTPE/delete-evaluation-data.js` (blocked), `legacy:RTPE/delete-pm-guidance.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dimension.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-dim.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-lookup.js` (blocked), `legacy:evaluation/event-based-cache-eviction/update-lookup-items.js` (blocked) | recipe:e2e-mini: pass, recipe:lifecycle-evaluation-methods: pass, recipe:lifecycle-prontoui-gateway: pass, security-operations: pass |
 | getVersionById | `GET /method/id/{method-id}/version/{version-id}` |  | 1 | 2 | 1 |  |  |  | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
@@ -719,7 +736,7 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | debugMethod | `POST /method/{method-reference-type}/{method-reference}/{values}/debug` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
 | getGuidanceSupportInfo | `POST /method/{method-reference-type}/{method-reference}/values/supporting-info` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
 | getValue | `GET /method/{method-reference-type}/{method-reference}/{values}/{key}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
-| getValues | `POST /method/{method-reference-type}/{method-reference}/{values}/batch` | 2 | 5 | 1 | 3 | 13 | 1 | 13 | 1 |  | `eval-smoke`, `security-operations`, `recipe:dataset1-functional`, `recipe:lifecycle-evaluation-methods`, `recipe:negative-reads`, `load:evaluation-dataset1`, `k6:heavy-evaluate`, `k6:high-evaluate`, `k6:smoke`, `legacy:RTPE-E2E/evaluate-price-items.js`, `legacy:RTPE/evaluate-price-items.js`, `legacy:conversion/bridge-currency-conversions/evaluate-items-bridge-conversions.js`, `legacy:conversion/bridge-currency-conversions/evaluate-items-direct-conversions.js`, `legacy:evaluation/evaluate-price-items.js`, `legacy:evaluation/large-batch-size-QA.js`, `legacy:evaluation/rtpe-300-QA-debug.js`, `legacy:evaluation/rtpe-300-QA.js`, `legacy:evaluation/rtpe-guidance-integration.js`, `legacy:evaluation/rtpe-scoring-integration.js`, `pw:verify`, `recipe:e2e-mini` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dimension.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-dim.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-lookup.js` (blocked), `legacy:evaluation/event-based-cache-eviction/update-lookup-items.js` (blocked), `legacy:evaluation/rtpe-300-L1-debug.js` (blocked), `legacy:evaluation/rtpe-300-L1.js` (blocked), `legacy:script.js` (blocked) | eval-smoke: pass, recipe:dataset1-functional: pass, recipe:e2e-mini: pass, recipe:lifecycle-evaluation-methods: pass, recipe:negative-reads: pass, security-operations: pass |
+| getValues | `POST /method/{method-reference-type}/{method-reference}/{values}/batch` | 3 | 6 | 2 | 3 | 13 | 1 | 13 | 1 |  | `eval-smoke`, `security-operations`, `recipe:companyp-smoke`, `recipe:dataset1-functional`, `recipe:lifecycle-evaluation-methods`, `recipe:negative-reads`, `load:evaluation-dataset1`, `k6:heavy-evaluate`, `k6:high-evaluate`, `k6:smoke`, `legacy:RTPE-E2E/evaluate-price-items.js`, `legacy:RTPE/evaluate-price-items.js`, `legacy:conversion/bridge-currency-conversions/evaluate-items-bridge-conversions.js`, `legacy:conversion/bridge-currency-conversions/evaluate-items-direct-conversions.js`, `legacy:evaluation/evaluate-price-items.js`, `legacy:evaluation/large-batch-size-QA.js`, `legacy:evaluation/rtpe-300-QA-debug.js`, `legacy:evaluation/rtpe-300-QA.js`, `legacy:evaluation/rtpe-guidance-integration.js`, `legacy:evaluation/rtpe-scoring-integration.js`, `pw:verify`, `recipe:e2e-mini` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dim-nodes.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/delete-dimension.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dim-nodes.js` (blocked), `legacy:evaluation/event-based-cache-eviction/Dimension/rename-dimension.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-dim-nodes-x.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-dim.js` (blocked), `legacy:evaluation/event-based-cache-eviction/rename-lookup.js` (blocked), `legacy:evaluation/event-based-cache-eviction/update-lookup-items.js` (blocked), `legacy:evaluation/rtpe-300-L1-debug.js` (blocked), `legacy:evaluation/rtpe-300-L1.js` (blocked), `legacy:script.js` (blocked) | eval-smoke: pass, recipe:dataset1-functional: pass, recipe:e2e-mini: pass, recipe:lifecycle-evaluation-methods: pass, recipe:negative-reads: pass, security-operations: pass |
 | getValuesV2 | `POST /method/{method-reference-type}/{method-reference}/{values}/batch/v2` | 2 | 4 | 1 | 3 | 9 | 1 | 9 | 1 |  | `eval-smoke`, `security-operations`, `recipe:dataset1-functional`, `recipe:lifecycle-evaluation-methods`, `load:evaluation-dataset1-v2`, `k6:heavy-evaluate`, `k6:high-evaluate`, `k6:smoke`, `legacy:RTPE-E2E/evaluate-price-items.js`, `legacy:RTPE/evaluate-price-items.js`, `legacy:evaluation/evaluate-price-items.js`, `legacy:evaluation/large-batch-size-QA.js`, `legacy:evaluation/rtpe-guidance-integration.js`, `legacy:evaluation/rtpe-scoring-integration.js`, `pw:verify`, `recipe:e2e-mini` (blocked) | recipe:dataset1-functional: pass, recipe:e2e-mini: pass, recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
 | getScaleMetadata | `GET /scale/name/{component}/default` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |
 | request | `POST /scale/name/{component}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-evaluation-methods` | recipe:lifecycle-evaluation-methods: pass, security-operations: pass |

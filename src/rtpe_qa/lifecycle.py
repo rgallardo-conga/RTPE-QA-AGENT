@@ -269,13 +269,20 @@ def build(name: str) -> Generated:
         steps[at:at] = reads
     _unique_ids(steps)
     steps = [_ordered(s) for s in steps]
-    dataset = spec.get("dataset") or ((model().get("fixtures") or {}).get(spec.get("fixture") or "") or {}).get("dataset")
+    fixture = (model().get("fixtures") or {}).get(spec.get("fixture") or "") or {}
+    datasets = list(spec.get("datasets") or fixture.get("datasets") or [])
+    dataset = spec.get("dataset") or fixture.get("dataset") or (datasets[0] if datasets else None)
+    gap = spec.get("account_gap")
+    if gap and not (gap.get("accounts") and gap.get("use") and gap.get("answer")):
+        raise LifecycleError(f"{name}: account_gap needs accounts, answer and use")
     result.recipe = {
         "name": f"{PREFIX}{name}",
         "description": " ".join(str(spec["description"]).split()),
         **({"blocked": " ".join(str(spec["blocked"]).split())} if spec.get("blocked") else {}),
         "suite": spec["suite"],
         **({"dataset": dataset} if dataset else {}),
+        **({"datasets": datasets} if len(datasets) > 1 else {}),
+        **({"account_gap": {k: gap[k] for k in ("accounts", "answer", "evidence", "use") if k in gap}} if gap else {}),
         "types": list(spec.get("types") or ["e2e", "functional"]),
         "writes": True,
         "keep_going": True,

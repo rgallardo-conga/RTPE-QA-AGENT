@@ -5,6 +5,7 @@ description: 'End to end through the Pronto UI gateway on the run''s own data: d
   pricing method evaluation (debug) by name and by id. The method reads the run''s lookup.'
 suite: functional
 dataset: dataset1
+datasets: [dataset1, companyp-default]
 types: [e2e, functional, contract]
 writes: true
 keep_going: true

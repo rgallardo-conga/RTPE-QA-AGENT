@@ -5,6 +5,7 @@ description: 'Own lookup links (run tag): create a link to the run''s table, rea
   name) and back, delete throwaway links by id and name and check they are gone.'
 suite: functional
 dataset: dataset1
+datasets: [dataset1, companyp-default]
 types: [e2e, functional, contract]
 writes: true
 keep_going: true

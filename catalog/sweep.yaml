@@ -40,6 +40,33 @@ datasets:
       method-id:   {service: evaluation, op: getByName, path: {method-name: PM1}, extract: "id"}
       version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: PM1}, extract: "first.id"}
 
+  companyp-default:           # CompanyP tenant (company-p): names read in qa2 2026-11-28 (datasets.yaml names_in_tenant)
+    static:
+      dimName: Product
+      dimensionName: Product
+      aspectName: SKU
+      nodeName: PID10000
+      table-name: Lookup-1
+      method-name: EvaluationService-HighTraffic
+      methodName: EvaluationService-HighTraffic
+      method-reference-type: name
+      method-reference: EvaluationService-HighTraffic
+      values: values
+      id: USD                 # /currency/id/{id}
+      currency: USD           # CompanyP currency: only a value in the lookup fixture's records (read-only)
+      columnSpec: "data;col-1"
+      scope: "nameKey;Customer=CID10000;Product=PID10000;Plant=PLID_8000;Sales_Person=Person1"   # 204: no record for this key
+      # no `key`: the sweep never evaluates these methods (100-400 lookup calls each); recipes/companyp-smoke.yaml does, once
+    discover:
+      dimID:       {service: dimension,  op: getDimensionMetadata_1, path: {dimName: Product}, extract: "id"}
+      dimensionId: {service: dimension,  op: getDimensionMetadata_1, path: {dimName: Product}, extract: "id"}
+      aspectID:    {service: dimension,  op: getDimensionMetadata_1, path: {dimName: Product}, extract: "aspects[name=SKU].id"}
+      nodeID:      {service: dimension,  op: getNodeMetadata_9, path: {dimName: Product, aspectName: SKU, nodeName: PID10000}, extract: "id"}
+      nodeId:      {service: dimension,  op: getNodeMetadata_9, path: {dimName: Product, aspectName: SKU, nodeName: PID10000}, extract: "id"}
+      table-id:    {service: lookup,     op: getTableMetadataByName, path: {table-name: Lookup-1}, extract: "id"}
+      method-id:   {service: evaluation, op: getByName, path: {method-name: EvaluationService-HighTraffic}, extract: "id"}
+      version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: EvaluationService-HighTraffic}, extract: "first.id"}
+
 # Operations the sweep never sends even though they are GETs (they leak nothing but are not meaningful, or the
 # path parameter format is unknown). Add the reason.
 skip:
@@ -53,3 +80,5 @@ expect:
   - {service: dimension,  op: accessDefaultHierarchy_1, status: 404, error: DIM-010006,  reason: "DIM1 has no default hierarchy configured"}
   - {service: evaluation, op: get_1,                    status: 404, error: EVAL-016011, reason: "iteration limits are not configured for the tenant"}
   - {service: evaluation, op: get_3,                    status: 404, error: EVAL-017002, reason: "PM1 has no preprocessor"}
+  # CompanyP (company-p), qa2 2026-11-28, run QA202611280456272F: Control Developers answers 200
+  - {service: conversion, op: getProductDim,            status: 404, error: CONV-001400, reason: "the tenant has no product dimension configured (CompanyP)"}

@@ -4,6 +4,12 @@ name: lifecycle-conversion-units
 description: 'Own unit category and units (run tag): category and unit upserts, reads by name (current and legacy route), units of the category,
   unit conversion upsert, fetch and delete, unit and category deletes checked gone.'
 suite: functional
+account_gap:
+  accounts: [control-developers, rtpe-ec]
+  answer: 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert
+  evidence: 'QA202611280336MFPY (control-developers, CONV-cfd2243e05a9af3c), QA2026112804459T10 (rtpe-ec, CONV-4a8574636a00e376); company-p 200:
+    QA202611280456272F'
+  use: [company-p]
 types: [e2e, functional, contract]
 writes: true
 keep_going: true
@@ -119,9 +125,6 @@ steps:
 - id: listCategories
   call: conversion.listCategories
   retry: {attempts: 5, delay_s: 2}
-- id: getProductDim
-  call: conversion.getProductDim
-  retry: {attempts: 5, delay_s: 2}
 - id: getUomLegacy
   call: conversion.getUomLegacy
   path: {unit: '${UB}'}
@@ -154,3 +157,8 @@ steps:
   path: {category: '${UC}'}
   expect:
     status: [204]
+- id: getProductDim
+  call: conversion.getProductDim
+  expect:
+    status: [200, 404]
+  retry: {attempts: 3, delay_s: 2}

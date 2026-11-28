@@ -73,6 +73,35 @@ def load_recipe(name_or_path: str) -> dict[str, Any]:
     return data
 
 
+def recipe_datasets(recipe: dict[str, Any]) -> list[str]:
+    """The datasets a recipe can read (`datasets`: alternatives, the first is the default), or []."""
+    return list(recipe.get("datasets") or ([recipe["dataset"]] if recipe.get("dataset") else []))
+
+
+def dataset_for(recipe: dict[str, Any], service_account: str | None = None) -> str | None:
+    """The dataset the recipe reads for this account: the first alternative an explicitly chosen account holds, else
+    the default. An account holding none of them is then refused by the target resolution."""
+    options = recipe_datasets(recipe)
+    if not options:
+        return None
+    if service_account:
+        from .target import load_service_accounts
+
+        for account in load_service_accounts().values():
+            if service_account in (account.name, account.id):
+                return next((ds for ds in options if ds in account.datasets), options[0])
+    return options[0]
+
+
+def account_gap(recipe: dict[str, Any], account: str) -> str | None:
+    """Why the account cannot run the recipe (catalog/lifecycles.yaml account_gap), or None."""
+    gap = recipe.get("account_gap") or {}
+    if account not in (gap.get("accounts") or []):
+        return None
+    return (f"account gap: {account} answers {gap['answer']} ({gap.get('evidence', 'catalog/lifecycles.yaml')}); "
+            f"run it with --service-account {' or '.join(gap['use'])}")
+
+
 @dataclass
 class StepResult:
     step: str

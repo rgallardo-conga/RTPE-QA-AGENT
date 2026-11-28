@@ -16,7 +16,7 @@ from typing import Mapping
 
 from . import capacity, catalog, coverage, executors, legacy, manifests, openapi, policy
 from .coverage import Asset
-from .recipe import load_recipe
+from .recipe import account_gap, dataset_for, load_recipe, recipe_datasets
 from .target import GuardError, NeedsChoice, Target, resolve_target
 
 RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5}
@@ -152,8 +152,8 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
         choice.problem = ("writes or deletes data, so it always runs with the run tag it creates; --run-tag (an earlier "
                           "run's) only selects data to read (user decision 2026-11-27).")
         return choice
-    if dataset and asset.id not in DATASET_AGNOSTIC and asset.dataset != dataset:
-        choice.problem = f"does not read {dataset} (it uses {asset.dataset or 'its own data'})."
+    if dataset and asset.id not in DATASET_AGNOSTIC and not asset.reads_dataset(dataset):
+        choice.problem = f"does not read {dataset} (it uses {' or '.join(asset.datasets) or asset.dataset or 'its own data'})."
         return choice
     try:
         if kind == "agent":
@@ -170,12 +170,24 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             choice.dataset = dataset or ds
         elif kind == "recipe":
             data = load_recipe(name)
-            ds = data.get("dataset")
-            if dataset and ds and dataset != ds:
-                raise GuardError(f"recipe {name} runs on {ds}, not {dataset}.")
+            options = recipe_datasets(data)
+            if dataset and options and dataset not in options:
+                raise GuardError(f"recipe {name} runs on {' or '.join(options)}, not {dataset}.")
+            gap = data.get("account_gap") or {}
+            if gap and not ctx.get("service_account"):
+                ctx = {**ctx, "service_account": gap["use"][0]}
+                choice.notes.append(f"account gap: {', '.join(gap['accounts'])} answer {gap['answer']}; planned with "
+                                    f"{gap['use'][0]} (catalog/lifecycles.yaml)")
+            ds = dataset if dataset in options else dataset_for(data, ctx.get("service_account"))
             choice.argv = ["recipe", "run", name] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
             choice.target = _resolve(ctx, env, suite=data["suite"], dataset=ds)
+            problem = account_gap(data, choice.target.service_account.name)
+            if problem:
+                raise GuardError(problem)
             choice.dataset = ds
+            others = _other_accounts(choice.target, data["suite"], options)
+            if others and not ctx.get("service_account"):
+                choice.notes.append(f"also valid with --service-account: {', '.join(others)}")
         elif kind == "load":
             profile = LOAD_PROFILE.get(test_type, "stepped")
             suite = {"soak": "soak", "spike": "spike"}.get(profile, "load")
@@ -271,6 +283,18 @@ def _resolve(ctx: dict, env: Mapping[str, str], *, suite: str, dataset: str | No
 def _suite_target(ctx: dict, env: Mapping[str, str], suite: str, dataset: str | None = None) -> Target:
     return executors.suite_target(suite, ctx["realm"], namespace=ctx["namespace"], service_account=ctx.get("service_account"),
                                   cloud=ctx.get("cloud"), dataset=dataset, env=env)
+
+
+def _other_accounts(target: Target, suite: str, datasets: list[str]) -> list[str]:
+    """The other cataloged accounts valid for the recipe on this realm (with their tenant), for --service-account."""
+    from .target import candidates
+
+    if suite == "heavy" or target.tier != "safe":
+        return []
+    accounts = catalog.load("service-accounts")["service_accounts"]
+    names = {a.name for ds in (datasets or [None]) for a in candidates(target.realm, target.tier, suite, ds)}
+    names = {n for n in names if n in accounts and n != target.service_account.name}
+    return [f"{n} ({accounts[n].get('tenant') or accounts[n].get('tenant_id')})" for n in sorted(names)]
 
 
 # ----------------------------------------------------------------------------- planning

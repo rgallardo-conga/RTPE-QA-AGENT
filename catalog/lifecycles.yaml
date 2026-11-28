@@ -8,7 +8,10 @@
 #   suite               functional | e2e | heavy (heavy = EC account, qa2 only: tenant-wide behavior such as indexing)
 #   blocked             optional reason (a finding): the recipe is generated and counted, but never sent live
 #   types               test types the recipe serves in the matrix
-#   fixture / setup     fixture name / extra literal steps (critical); a fixture's `dataset` goes into the recipe
+#   fixture / setup     fixture name / extra literal steps (critical); a fixture's `dataset` goes into the recipe;
+#                       `datasets` lists alternatives (the first is the default): the account's dataset supplies ${param.*}
+#   account_gap         accounts that lack a permission the lifecycle needs (answer and evidence) and `use`, the valid
+#                       ones: the planner plans with a valid account, the runner refuses a gap account live
 #   vars                recipe variables (${tag} = run tag)
 #   bind                path/query parameter -> value, for every generated step
 #   families            match: operationId regex (path: optional route regex); one variant per matching operation, `{n}`
@@ -83,11 +86,12 @@ fixtures:
   lookup:
     description: >
       dimension ${tag}_D (level L1, nodes 1, 2, 3) and lookup table ${tag}_L (col1 DECIMAL, access level D/L1) with
-      records for nodes 1 (10) and 2 (20), priced in dataset1's currency (read-only, only a value in the records; the
-      guard refuses any write or delete on it); the payloads of recipes/e2e-mini.yaml. No own currency: DELETE
-      /currency/id answers 500 and the currency stays (finding conversion-delete-currency-500; user decision
-      2026-11-27: create no more currencies).
-    dataset: dataset1
+      records for nodes 1 (10) and 2 (20), priced in an existing currency of the account's dataset: dataset1's CURR1
+      (Control Developers) or USD (companyp-default, CompanyP). Read-only, only a value in the records; the guard
+      refuses any write or delete on it. The payloads of recipes/e2e-mini.yaml. No own currency: DELETE /currency/id
+      answers 500 and the currency stays (finding conversion-delete-currency-500; user decision 2026-11-27: create no
+      more currencies).
+    datasets: [dataset1, companyp-default]
     vars: {C: "${param.currency}", D: "${tag}_D", L1: L1, L: "${tag}_L", START: "2025-01-01T00:00:00", END: "2035-01-01T00:00:00"}
     steps:
       - id: create_dimension
@@ -930,6 +934,11 @@ lifecycles:
     description: >
       Own unit category and units (run tag): category and unit upserts, reads by name (current and legacy route),
       units of the category, unit conversion upsert, fetch and delete, unit and category deletes checked gone.
+    account_gap:   # qa2 2026-11-28: a permission of the accounts, not a product finding
+      accounts: [control-developers, rtpe-ec]
+      answer: "403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert"
+      evidence: "QA202611280336MFPY (control-developers, CONV-cfd2243e05a9af3c), QA2026112804459T10 (rtpe-ec, CONV-4a8574636a00e376); company-p 200: QA202611280456272F"
+      use: [company-p]
     vars: {UC: "${tag}_UC", UA: "${tag}_UA", UB: "${tag}_UB"}
     setup:
       - {id: create_unit_category, call: conversion.upsertCategory,
@@ -972,5 +981,8 @@ lifecycles:
           - {id: unit_is_gone, call: conversion.getUom, path: {unit: "${UB}"}, retry: {attempts: 5, delay_s: 2}, expect: {status: [404]}}
       - match: '^deleteCategory$'
         expect: {status: [204]}
+      - match: '^getProductDim$'   # 404 CONV-001400 when the tenant has no product dimension configured (CompanyP; catalog/sweep.yaml expect)
+        retry: {attempts: 3, delay_s: 2}
+        expect: {status: [200, 404]}
     reads: true
     scope: '^/unit|^/configure/unit/product-dimension$'

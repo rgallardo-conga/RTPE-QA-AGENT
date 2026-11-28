@@ -7,6 +7,7 @@ description: 'Own lookup table (run tag): records created in batch for one scope
   Keys are nodes the recipe adds to its own dimension.'
 suite: functional
 dataset: dataset1
+datasets: [dataset1, companyp-default]
 types: [e2e, functional, contract]
 writes: true
 keep_going: true
