@@ -8,6 +8,7 @@ dependencies = [
     "pyyaml>=6.0",
     "cryptography>=43",
     "truststore>=0.9",   # use the OS certificate store (company CA) instead of certifi only
+    "mcp>=1.2",
 ]
 
 [dependency-groups]

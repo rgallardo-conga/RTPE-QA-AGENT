@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "rtpe-qa": {
+      "type": "stdio",
+      "command": "C:\\Projects\\Projects-Rafa\\RTPE-QA-AGENT\\.venv\\Scripts\\rtpe-qa.exe",
+      "args": ["mcp"]
+    }
+  }
+}
