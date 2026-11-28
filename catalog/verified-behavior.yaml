@@ -412,3 +412,15 @@
   verified: {date: 2026-11-28, realm: staging (CompanyP, company-p), tool: "rtpe-qa recipe run companyp-smoke --live (QA202611280535EZUQ)"}
   contract:
     - {service: evaluation, ops: [getValues, getValuesV2], error: "^\\$\\.itemResults\\[\\d+\\]\\.elements\\[\\d+\\]\\.value: null where string is documented$"}
+
+- id: uom-create-category-500-companyp
+  services: [uom]
+  observed: >
+    POST /api/pop/uom/category (CreateUomCategory) with a run-tagged category and base unit answers 500
+    INTERNAL_SERVER_ERROR "Internal server error. Please contact PROS Support." for CompanyP (company-p), twice:
+    QA202611280558SN64 (1.4 s, requestID UOM-13a7ed2c200586b6) and QA202611280559C1TV (0.55 s, UOM-1c6faab1ff639b4a).
+    Nothing was created (leftover checks clean). The same request answers 201 for Control Developers
+    (QA202611280322VAHH). uom reads answer 200 for CompanyP (health QA202611280530FX4P, sweep QA202611280531SY8U).
+  hypothesis: "Not verified: CompanyP has no product dimension configured (uom SearchProduct 400 PRODUCT_DIMENSION_NOT_CONFIGURED, conversion getProductDim 404 CONV-001400); a missing tenant setting should answer 4xx, not 500."
+  verified: {date: 2026-11-28, realm: staging (CompanyP), tool: "rtpe-qa recipe run lifecycle-uom-units --service-account company-p --live"}
+  status: "open product finding (reproducible 5xx). Needs the uom team (request ids above). Not worked around; lifecycle-uom-units stays as is."

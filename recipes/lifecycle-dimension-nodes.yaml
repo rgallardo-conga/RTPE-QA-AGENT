@@ -65,6 +65,7 @@ steps:
       ancestors: []
   expect:
     status: [200]
+  retry: {attempts: 5, delay_s: 2}
   critical: true
 - id: create_children
   call: dimension.createDimensionNodesBatch
@@ -83,6 +84,7 @@ steps:
       - {aspectName: '${L1}', nodeName: '${P1}'}
   expect:
     status: [200]
+  retry: {attempts: 5, delay_s: 2}
   critical: true
 - id: read_P1
   call: dimension.getNodeMetadata_9

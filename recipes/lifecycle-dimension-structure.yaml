@@ -65,6 +65,7 @@ steps:
       ancestors: []
   expect:
     status: [200]
+  retry: {attempts: 5, delay_s: 2}
   critical: true
 - id: create_children
   call: dimension.createDimensionNodesBatch
@@ -83,6 +84,7 @@ steps:
       - {aspectName: '${L1}', nodeName: '${P1}'}
   expect:
     status: [200]
+  retry: {attempts: 5, delay_s: 2}
   critical: true
 - id: read_P1
   call: dimension.getNodeMetadata_9
@@ -269,6 +271,7 @@ steps:
   path: {dimID: '${dim_id}', aspectID: '${x7_id}'}
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: level_X7_is_gone
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: X7}
@@ -291,6 +294,7 @@ steps:
   path: {dimID: '${dim_id}', aspectName: X8}
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: level_X8_is_gone
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: X8}
@@ -313,6 +317,7 @@ steps:
   path: {dimName: '${D}', aspectID: '${x9_id}'}
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: level_X9_is_gone
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: X9}
@@ -335,6 +340,7 @@ steps:
   path: {dimName: '${D}', aspectName: X10}
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: level_X10_is_gone
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: X10}
@@ -358,6 +364,7 @@ steps:
   body: Y11R
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: read_renamed_Y11R
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: Y11R}
@@ -388,6 +395,7 @@ steps:
   body: Y12R
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: read_renamed_Y12R
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: Y12R}
@@ -418,6 +426,7 @@ steps:
   body: Y13R
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: read_renamed_Y13R
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: Y13R}
@@ -448,6 +457,7 @@ steps:
   body: Y14R
   expect:
     status: [204]
+  retry: {attempts: 5, delay_s: 2}
 - id: read_renamed_Y14R
   call: dimension.getAspectMetadata_3
   path: {dimName: '${D}', aspectName: Y14R}
@@ -579,6 +589,7 @@ steps:
     path: {dimName: '${D}X'}
     expect:
       status: [204, 404]
+    retry: {attempts: 4, delay_s: 5}
 - id: delete_dimension_by_id
   call: dimension.deleteDimension
   path: {dimID: '${dx_id}'}

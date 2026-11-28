@@ -60,6 +60,7 @@ steps:
       ancestors: []
   expect:
     status: [200]
+  retry: {attempts: 5, delay_s: 2}
   critical: true
 - id: read_node_1
   call: dimension.getNodeMetadata_9

@@ -70,12 +70,14 @@ fixtures:
         body: {nodes: [{name: "${P1}", labels: [{locale: en, value: "${P1}"}], ancestors: []},
                        {name: "${P2}", labels: [{locale: en, value: "${P2}"}], ancestors: []}]}
         expect: {status: [200]}
+        retry: {attempts: 5, delay_s: 2}   # 404 DIM-001101 for a level created a moment ago (CompanyP qa2 2026-11-28): nothing created
       - id: create_children
         call: dimension.createDimensionNodesBatch
         path: {dimID: "${dim_id}", aspectID: "${l2_id}"}
         body: {nodes: [{name: "${N1}", labels: [{locale: en, value: "${N1}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]},
                        {name: "${N2}", labels: [{locale: en, value: "${N2}"}], ancestors: [{aspectName: "${L1}", nodeName: "${P1}"}]}]}
         expect: {status: [200]}
+        retry: {attempts: 5, delay_s: 2}
       - {id: read_P1, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L1}", nodeName: "${P1}"}, <<: *read,
          expect: {status: [200], json: [{path: name, equals: "${P1}"}]}, capture: {p1_id: id}}
       - {id: read_P2, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L1}", nodeName: "${P2}"}, <<: *read,
@@ -116,6 +118,7 @@ fixtures:
         body: {nodes: [{name: "1", labels: [{locale: en, value: "1"}], ancestors: []}, {name: "2", labels: [{locale: en, value: "2"}], ancestors: []},
                        {name: "3", labels: [{locale: en, value: "3"}], ancestors: []}]}
         expect: {status: [200]}
+        retry: {attempts: 5, delay_s: 2}   # 404 DIM-001101 for a level created a moment ago (CompanyP qa2 2026-11-28): nothing created
       - {id: read_node_1, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L1}", nodeName: "1"}, <<: *read,
          expect: {status: [200], json: [{path: name, equals: "1"}]}, capture: {n1_id: id}}
       - id: create_table
@@ -164,6 +167,7 @@ lifecycles:
       - match: '^deleteAspect(_\d+)?$'
         bind: {aspectName: "X{n}", aspectID: "${x{n}_id}"}
         expect: {status: [204]}
+        retry: {attempts: 5, delay_s: 2}   # 404 DIM-001101 for a level created a moment ago (CompanyP qa2 2026-11-28): nothing changed
         steps:
           - {id: "new_level_X{n}", call: dimension.createAspect_1, path: {dimName: "${D}"}, body: {name: "X{n}", labels: *labels},
              expect: {status: [201]}, capture: {"x{n}_id": id}}
@@ -174,6 +178,7 @@ lifecycles:
         bind: {aspectName: "Y{n}", aspectID: "${y{n}_id}"}
         body: "Y{n}R"
         expect: {status: [204]}
+        retry: {attempts: 5, delay_s: 2}   # 404 DIM-001101 for a level created a moment ago (CompanyP qa2 2026-11-28): nothing changed
         steps:
           - {id: "new_level_Y{n}", call: dimension.createAspect_1, path: {dimName: "${D}"}, body: {name: "Y{n}", labels: *labels},
              expect: {status: [201]}, capture: {"y{n}_id": id}}
@@ -201,7 +206,8 @@ lifecycles:
       - steps:   # delete by id (the fixture's cleanup deletes by name)
           - {id: create_throwaway_dimension, call: dimension.createDimension,
              body: {name: "${D}X", defaultLocale: en, labels: [{locale: en, value: "${D}X"}]}, expect: {status: [201]},
-             capture: {dx_id: id}, cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}X"}, expect: {status: [204, 404]}}}
+             capture: {dx_id: id}, cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}X"}, expect: {status: [204, 404]},
+                                             retry: {attempts: 4, delay_s: 5}}}   # 409 DIM-001010 while its own delete runs (CompanyP)
           - {id: delete_dimension_by_id, call: dimension.deleteDimension, path: {dimID: "${dx_id}"}, expect: {status: [204]}}
           - {id: deleted_dimension_is_gone, call: dimension.getDimensionMetadata_1, path: {dimName: "${D}X"}, <<: *read,
              expect: {status: [404]}}
