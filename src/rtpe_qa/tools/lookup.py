@@ -148,6 +148,117 @@ def _delete_lookup_table(ctx: ToolContext) -> None:
 
 
 TIMEOUT = Param("timeout_s", "number", "max seconds to wait until the change is visible (backoff 1, 2, 4... s)", 60.0, minimum=0, maximum=900)
+SINGLE_DISABLED = "HVS-004047"  # verified-behavior lookup-single-record-updates-disabled
+
+
+def _loaded_keys(ctx: ToolContext, table: str) -> set[str]:
+    ledger = ctx.session.ledger()
+    return {n for r in ledger.creates() if r.get("kind") == "records" and (r.get("parent") or {}).get("name") == table
+            for n in r.get("names") or []}
+
+
+def _update_lookup_records(ctx: ToolContext) -> None:
+    """New values for keys this session loaded: the batch upsert again (single-record updates are not enabled for these
+    tenants), then read until each key holds its new value."""
+    p = ctx.params
+    table = p["table"]
+    rec = ctx.require("lookup_table", table)
+    nodes, values = [str(n) for n in p["nodes"]], [str(v) for v in p["values"]]
+    if len(nodes) != len(values):
+        raise ToolError("update_lookup_records: one value per node.")
+    missing = sorted(set(nodes) - _loaded_keys(ctx, table))
+    if missing:
+        raise ToolError(f"update_lookup_records: {', '.join(missing)} were not loaded into {table} by this session.")
+    currency = p["currency"] or dataset_value(ctx.client.target, "currency")
+    batch = [{"key": [{"dimName": p["dimension"], "nodeName": n}],
+              "records": [{"start": START, "end": END, "values": [{"name": p["column"], "value": v, "type": "DECIMAL",
+                                                                  "unit": p["unit"], "currency": currency, "perQuantity": 1}]}]}
+             for n, v in zip(nodes, values)]
+    must(ctx, ctx.call("lookup.upsertMultipleScopeBatchRecords", path={"table-id": rec.get("id") or ctx.placeholder("table_id"),
+                                                                     "columnSpec": "data"},
+                       body={"batch": batch}, expect=(200,)), "update records")
+    for node, value in zip(nodes, values):
+        path = {"table-name": table, "columnSpec": f"data;{p['column']}", "scope": f"nameKey;{p['dimension']}={node}"}
+        ctx.poll("lookup", "lookup.retrieveRecord_2", path=path, timeout_s=p["timeout_s"], label=f"record {node}",
+                 until=lambda o, v=value: o.status == 200 and str(record_value(o.data, p["column"])) == v)
+    ctx.output("updated", dict(zip(nodes, values)))
+
+
+def _delete_lookup_records(ctx: ToolContext) -> None:
+    """Single-record deletes of keys this session loaded (each sent once). For tenants without single-record updates the
+    service answers 400 HVS-004047 and the record stays (the table delete removes it): reported as that documented
+    behavior, not as a failure."""
+    p = ctx.params
+    table = p["table"]
+    ctx.require("lookup_table", table)
+    nodes = [str(n) for n in p["nodes"]]
+    missing = sorted(set(nodes) - _loaded_keys(ctx, table))
+    if missing:
+        raise ToolError(f"delete_lookup_records: {', '.join(missing)} were not loaded into {table} by this session.")
+    for node in nodes:
+        path = {"table-name": table, "columnSpec": f"data;{p['column']}", "scope": f"nameKey;{p['dimension']}={node}"}
+        out = ctx.call("lookup.deleteRecord_2", path=path, expect=(204,), once=True, label=f"delete:{node}")
+        if out.dry:
+            continue
+        disabled = out.status == 400 and SINGLE_DISABLED in (out.body or "")
+        ctx.check(f"delete:{node}", out.ok or disabled, f"{out.status}" + (" single-record deletes are not enabled for this "
+                  "tenant (lookup-single-record-updates-disabled): the record stays until the table is deleted" if disabled else ""))
+        if out.ok:
+            ctx.poll("lookup", "lookup.retrieveRecord_2", path=path, timeout_s=p["timeout_s"],
+                     until=lambda o: o.status == 204, label=f"gone {node}", soft=True)
+
+
+def _create_link(ctx: ToolContext) -> None:
+    p = ctx.params
+    name, table = p["name"], p["table"]
+    rec = ctx.require("lookup_table", table)
+    out = must(ctx, ctx.call("lookup.create", body={"name": name, "tableID": rec.get("id") or ctx.placeholder("table_id")},
+                             expect=(201,)), "create link")
+    link_id = ctx.capture(out, "id", "link_id", required=False)
+    ctx.created("link", name, out, id=link_id, cleanup=("delete_link", {"name": name}),
+                delete={"call": "lookup.deleteLinkByName", "path": {"linkName": name}})
+    ctx.output("name", name)
+    ctx.output("id", link_id)
+    ctx.poll("lookup", "lookup.getLinkByName", path={"linkName": name}, timeout_s=p["timeout_s"],
+             until=lambda o: o.status == 200 and (o.data or {}).get("tableID") == rec.get("id"))
+
+
+def _delete_link(ctx: ToolContext) -> None:
+    name = ctx.params["name"]
+    ctx.require("link", name, delete=True)
+    out = must(ctx, ctx.call("lookup.deleteLinkByName", path={"linkName": name}, expect=(204,), once=True), "delete link")
+    gone = ctx.poll("lookup", "lookup.getLinkByName", path={"linkName": name}, until=lambda o: o.status == 404,
+                    timeout_s=ctx.params["timeout_s"], label="gone", soft=True)
+    ctx.deleted("link", name, out, gone=None if not ctx.live else bool(gone and gone.ok))
+
+
+TOOLS_MORE = [
+    ToolSpec("update_lookup_records", "lookup", "New values for keys this session loaded (batch upsert again), read until "
+             "visible.",
+             "write-own", (Param("table", "string", "table name (ledger)"), Param("dimension", "string", "dimension of the key"),
+                           Param("nodes", "array", "node names (keys this session loaded)", items="string"),
+                           Param("values", "array", "one new value per key", items="any"),
+                           Param("column", "string", "column name", "col1"), Param("unit", "string", "unit", "Each"),
+                           Param("currency", "string", "currency (default: the account dataset's, read-only)", None), TIMEOUT),
+             _update_lookup_records, requires=("records",),
+             operations=("lookup.upsertMultipleScopeBatchRecords", "lookup.retrieveRecord_2"), types=("e2e", "functional")),
+    ToolSpec("delete_lookup_records", "lookup", "Single-record deletes of keys this session loaded (sent once); 400 "
+             "HVS-004047 where single-record updates are not enabled (the record stays until the table delete).",
+             "write-own", (Param("table", "string", "table name (ledger)"), Param("dimension", "string", "dimension of the key"),
+                           Param("nodes", "array", "node names (keys this session loaded)", items="string"),
+                           Param("column", "string", "column name", "col1"), TIMEOUT),
+             _delete_lookup_records, requires=("records",), operations=("lookup.deleteRecord_2", "lookup.retrieveRecord_2"),
+             types=("e2e", "functional"), notes="verified-behavior lookup-single-record-updates-disabled"),
+    ToolSpec("create_link", "lookup", "Create a lookup link (run tag) to a table of this session; its delete is the cleanup.",
+             "write-own", (Param("name", "string", "link name (must carry the run tag)", "${tag}_K"),
+                           Param("table", "string", "table name (ledger)"), TIMEOUT),
+             _create_link, requires=("lookup_table",), produces=("link",), cleanup="delete_link",
+             operations=("lookup.create", "lookup.getLinkByName"), types=("e2e", "functional")),
+    ToolSpec("delete_link", "lookup", "Delete a link this session created (sent once) and read until 404.",
+             "write-own", (Param("name", "string", "link name (ledger)"), TIMEOUT),
+             _delete_link, requires=("link",), operations=("lookup.deleteLinkByName", "lookup.getLinkByName"),
+             types=("e2e", "functional")),
+]
 
 TOOLS = [
     ToolSpec("create_lookup_table", "lookup", "Create a lookup table (columns + access sequence over dimension levels).",
@@ -198,3 +309,5 @@ TOOLS = [
              operations=("lookup.deleteTableMetadataByName", "lookup.getTableMetadataByName"),
              component="delete_lookup_table", types=("e2e", "functional")),
 ]
+
+TOOLS += TOOLS_MORE

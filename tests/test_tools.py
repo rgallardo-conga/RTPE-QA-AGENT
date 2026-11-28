@@ -496,3 +496,37 @@ def test_product_uoms_on_an_ec_account_snapshot_configure_and_restore(env):
     refused = live(preset, ec2, "configure_product_dimension", {"dimension": f"{ec2.tag}_D"}, env)
     assert refused.status == "refused" and "cannot be read back" in refused.error and preset.product_dim == "SOMEONE_ELSES"
     assert not [x for x in preset.sent if x[0] == "PUT"]
+
+
+def test_every_new_tool_plans_through_the_guards_in_a_dry_ec_session(env):
+    """A dry session plans each tool's exact requests through the same guards as a live one (nothing is sent)."""
+    s = sessions.Session.open("qa2", service_account="rtpe-ec", live=False, env=env)
+    t = s.tag
+    chain = [("create_dimension", {"name": f"{t}_D", "levels": ["L1"]}),
+             ("add_nodes", {"dimension": f"{t}_D", "level": "L1", "names": ["1", "2", "3"]}),
+             ("rename_nodes", {"dimension": f"{t}_D", "level": "L1", "renames": {"3": "3R"}}),
+             ("set_attributes", {"dimension": f"{t}_D", "level": "L1", "values": {"1": 1, "2": 2}}),
+             ("index_dimension", {"dimension": f"{t}_D", "level": "L1", "nodes": ["1"]}),
+             ("create_lookup_table", {"name": f"{t}_L", "dimension": f"{t}_D", "level": "L1"}),
+             ("load_lookup_records", {"table": f"{t}_L", "dimension": f"{t}_D", "nodes": ["1", "2"], "currency": "CURR1"}),
+             ("update_lookup_records", {"table": f"{t}_L", "dimension": f"{t}_D", "nodes": ["1"], "values": [11], "currency": "CURR1"}),
+             ("delete_lookup_records", {"table": f"{t}_L", "dimension": f"{t}_D", "nodes": ["2"]}),
+             ("create_link", {"name": f"{t}_K", "table": f"{t}_L"}),
+             ("create_pricing_method", {"name": f"{t}_PM", "lookups": [f"{t}_L"]}),
+             ("update_pricing_method", {"name": f"{t}_PM", "formula": "100"}),
+             ("formula_catalog", {}),
+             ("bff_dimension", {"dimension": f"{t}_D", "node": "1"}),
+             ("bff_evaluate_debug", {"method": f"{t}_PM", "dimension": f"{t}_D", "nodes": ["1"]}),
+             ("save_user_data", {"service": "uom", "name": f"{t}_UD"}),
+             ("delete_user_data", {"service": "uom", "name": f"{t}_UD"}),
+             ("delete_link", {"name": f"{t}_K"}),
+             ("delete_nodes", {"dimension": f"{t}_D", "level": "L1", "names": ["2"]}),
+             ("delete_dimension_index", {"dimension": f"{t}_D"})]
+    for name, params in chain:
+        r = runner.execute(name, params, session=s, live=False, env=env)
+        assert r.status == "planned", (name, r.error)
+    refused = runner.execute("delete_nodes", {"dimension": f"{t}_D", "level": "L1", "names": ["NOT_MINE"]}, session=s, live=False, env=env)
+    assert refused.status == "refused" and "not nodes this session added" in refused.error
+    cd = sessions.Session.open("qa2", live=False, env=env)
+    runner.execute("create_dimension", {"name": f"{cd.tag}_D"}, session=cd, live=False, env=env)
+    assert runner.execute("index_dimension", {"dimension": f"{cd.tag}_D"}, session=cd, live=False, env=env).status == "refused"

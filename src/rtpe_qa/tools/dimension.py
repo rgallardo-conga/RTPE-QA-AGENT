@@ -122,14 +122,22 @@ def _read_dimension(ctx: ToolContext) -> None:
 def _search_nodes(ctx: ToolContext) -> None:
     p = ctx.params
     body = {"query": {"query": p["query"]}, "options": {"pageSize": p["page_size"], "pageNumber": 1}}
-    out = must(ctx, ctx.call("dimension.searchAdvanced_4", path={"dimName": p["dimension"], "aspectName": p["level"]}, body=body,
-                             headers=HIGHEST, expect=(200,)), "search nodes")
-    if not out.dry:
-        data = out.data or {}
-        items = data.get("nodes") or data.get("content") or data.get("results") or (data if isinstance(data, list) else [])
-        ctx.output("hits", len(items) if isinstance(items, list) else None)
+    path = {"dimName": p["dimension"], "aspectName": p["level"]}
+
+    def hits(o) -> list:
+        data = o.data or {}
+        items = data.get("nodes") or data.get("content") or data.get("results") or data.get("data") or (data if isinstance(data, list) else [])
+        return items if isinstance(items, list) else []
+
+    if p["wait_s"]:  # right after indexing the search answers 0 hits for a while (qa2 2026-11-28)
+        out = ctx.poll("dimension", "dimension.searchAdvanced_4", path=path, body=body, headers=HIGHEST, timeout_s=p["wait_s"],
+                       label="search hits", until=lambda o: o.status == 200 and len(hits(o)) >= (p["expect_min"] or 1))
+    else:
+        out = must(ctx, ctx.call("dimension.searchAdvanced_4", path=path, body=body, headers=HIGHEST, expect=(200,)), "search nodes")
+    if out is not None and not out.dry:
+        n = len(hits(out))
+        ctx.output("hits", n)
         if p["expect_min"] is not None:
-            n = len(items) if isinstance(items, list) else 0
             ctx.check("search:min_hits", n >= p["expect_min"], f"{n} hits, expected at least {p['expect_min']}")
 
 
@@ -149,6 +157,140 @@ def _delete_dimension(ctx: ToolContext) -> None:
 
 
 TIMEOUT = Param("timeout_s", "number", "max seconds to wait until the change is visible (backoff 1, 2, 4... s)", 60.0, minimum=0, maximum=900)
+
+
+def _own_nodes(ctx: ToolContext, dim: str, names: list[str]) -> None:
+    """Nodes this session added to `dim`, under their current names (renames by this session are followed)."""
+    ctx.require("dimension", dim)
+    ledger = ctx.session.ledger()
+    mine = {n for r in ledger.creates() if r.get("kind") == "nodes" and (r.get("parent") or {}).get("name") == dim
+            for n in r.get("names") or []}
+    for r in ledger.records:
+        if r.get("type") == "rename" and r.get("kind") == "node" and (r.get("parent") or {}).get("name") == dim \
+                and (r.get("planned") is True) == (not ledger.live) and r.get("name") in mine:
+            mine = (mine - {r["name"]}) | {r["new"]}
+    missing = [n for n in names if n not in mine]
+    if missing:
+        raise ToolError(f"{ctx.spec.name}: {', '.join(missing)} are not nodes this session added to {dim}.")
+
+
+def _rename_nodes(ctx: ToolContext) -> None:
+    p = ctx.params
+    dim, level, renames = p["dimension"], p["level"], {str(k): str(v) for k, v in (p["renames"] or {}).items()}
+    if not renames:
+        raise ToolError("rename_nodes: renames {old: new} is empty.")
+    _own_nodes(ctx, dim, list(renames))
+    for old, new in renames.items():
+        # the old name may stay reserved for a few seconds after a rename (verified-behavior dimension-rename-old-name-reserved)
+        must(ctx, ctx.call("dimension.renameNode_9", path={"dimName": dim, "aspectName": level, "nodeName": old}, body=new,
+                           expect=(204,), retry_on=(409,), attempts=5, delay_s=3, label=f"rename:{old}->{new}"), f"rename {old}")
+        ctx.session.append({"type": "rename", "kind": "node", "name": old, "new": new, "parent": {"kind": "dimension", "name": dim},
+                            "tool": ctx.spec.name, "invocation": ctx.invocation, "planned": not ctx.live})
+        ctx.poll("dimension", "dimension.getNodeMetadata_9", path={"dimName": dim, "aspectName": level, "nodeName": new},
+                 headers=HIGHEST, timeout_s=p["timeout_s"], label=f"renamed {new}")
+    ctx.output("renamed", renames)
+
+
+def _delete_nodes(ctx: ToolContext) -> None:
+    p = ctx.params
+    dim, level, names = p["dimension"], p["level"], [str(n) for n in p["names"]]
+    _own_nodes(ctx, dim, names)
+    for name in names:
+        out = ctx.call("dimension.deleteNode_9", path={"dimName": dim, "aspectName": level, "nodeName": name}, expect=(204,),
+                       once=True, label=f"delete:{name}")
+        if not out.dry:
+            ctx.check(f"delete:{name}", out.ok, f"DELETE answered {out.status}")
+        gone = ctx.poll("dimension", "dimension.getNodeMetadata_9", path={"dimName": dim, "aspectName": level, "nodeName": name},
+                        headers=HIGHEST, until=lambda o: o.status == 404, timeout_s=p["timeout_s"], label=f"gone {name}", soft=True)
+        ctx.deleted("node", name, out, gone=None if not ctx.live else bool(out.ok and gone and gone.ok),
+                    parent={"kind": "dimension", "name": dim})
+
+
+def _set_attributes(ctx: ToolContext) -> None:
+    """Define an integer attribute on a dimension of this session and set it on nodes (typed JSON value: verified-behavior
+    dimension-attribute-value-media), then read each value back. Attributes go with the dimension."""
+    p = ctx.params
+    dim, level, attr = p["dimension"], p["level"], p["attribute"]
+    values = {str(k): int(v) for k, v in (p["values"] or {}).items()}
+    _own_nodes(ctx, dim, list(values))
+    if p["define"]:
+        out = must(ctx, ctx.call("dimension.createAttributeDefinition_1", path={"dimName": dim},
+                                 body={"name": attr, "labels": labels(attr, p["locale"]),
+                                       "constraints": {"type": "integer-constraints", "min": 0}},
+                                 expect=(201,), retry_on=(404,), attempts=5, delay_s=2), "define attribute")
+        ctx.created("attribute", attr, out, parent={"kind": "dimension", "name": dim})
+        ctx.poll("dimension", "dimension.getAttributeDefinitionMetadata_3", path={"dimName": dim, "attributeName": attr},
+                 headers=HIGHEST, timeout_s=p["timeout_s"], label=f"attribute {attr}")
+    for node, value in values.items():
+        path = {"dimName": dim, "aspectName": level, "nodeName": node, "attributeName": attr}
+        must(ctx, ctx.call("dimension.updateAttributeValue_19", path=path, body={"type": "integer", "integer": str(value)},
+                           expect=(204,), label=f"value:{node}"), f"set {attr} on {node}")
+        ctx.poll("dimension", "dimension.getAttributeValue_19", path=path, headers=HIGHEST, timeout_s=p["timeout_s"],
+                 label=f"value {node}", until=lambda o, v=value: o.status == 200 and str((o.data or {}).get("integer")) == str(v))
+    ctx.output("attribute", attr)
+    ctx.output("values", values)
+
+
+def _index_dimension(ctx: ToolContext) -> None:
+    """Build the dimension's search index (EC only: indexing is flagged tenant-wide) and optionally index nodes; the
+    index delete is the cleanup. Searches go through an indexed hierarchy (search_nodes, bff_search_nodes)."""
+    p = ctx.params
+    dim, level = p["dimension"], p["level"]
+    ctx.require("dimension", dim)
+    out = must(ctx, ctx.call("dimension.upsertDimensionIndexV2_1", path={"dimName": dim}, body={}, expect=(200,)), "build index")
+    ctx.created("dimension_index", dim, out, cleanup=("delete_dimension_index", {"dimension": dim}),
+                delete={"call": "dimension.deleteDimensionIndex_1", "path": {"dimName": dim}})
+    ctx.poll("dimension", "dimension.getDimensionIndex_1", path={"dimName": dim}, headers=HIGHEST, timeout_s=p["timeout_s"],
+             label="index")
+    for node in p["nodes"] or []:
+        if not level:
+            raise ToolError("index_dimension: nodes need level.")
+        must(ctx, ctx.call("dimension.indexNodeEndpoint_9", path={"dimName": dim, "aspectName": level, "nodeName": str(node)},
+                           expect=(202,), label=f"index:{node}"), f"index node {node}")
+    ctx.output("indexed", dim)
+
+
+def _delete_dimension_index(ctx: ToolContext) -> None:
+    dim = ctx.params["dimension"]
+    ctx.require("dimension_index", dim, delete=True)
+    out = ctx.call("dimension.deleteDimensionIndex_1", path={"dimName": dim}, expect=(204, 404, 503), once=True)
+    if not out.dry:
+        ctx.check("delete_index", out.ok, f"DELETE index answered {out.status}")
+    ctx.deleted("dimension_index", dim, out, gone=None if not ctx.live else out.ok)
+
+
+TOOLS_MORE = [
+    ToolSpec("rename_nodes", "dimension", "Rename nodes this session added (level route, text body); the old name may stay "
+             "reserved a few seconds (409, sent again).",
+             "write-own", (DIM, Param("level", "string", "level (aspect) name"),
+                           Param("renames", "object", "{old name: new name}"), TIMEOUT),
+             _rename_nodes, requires=("nodes",), operations=("dimension.renameNode_9", "dimension.getNodeMetadata_9"),
+             types=("e2e", "functional")),
+    ToolSpec("delete_nodes", "dimension", "Delete nodes this session added (each DELETE sent once) and read until 404.",
+             "write-own", (DIM, Param("level", "string", "level (aspect) name"),
+                           Param("names", "array", "node names (this session's)", items="string"), TIMEOUT),
+             _delete_nodes, requires=("nodes",), operations=("dimension.deleteNode_9", "dimension.getNodeMetadata_9"),
+             types=("e2e", "functional")),
+    ToolSpec("set_attributes", "dimension", "Define an integer node attribute on a dimension of this session and set it on "
+             "nodes; reads each value back.",
+             "write-own", (DIM, Param("level", "string", "level (aspect) name"),
+                           Param("attribute", "string", "attribute name", "A1"),
+                           Param("values", "object", "{node name: integer value}"),
+                           Param("define", "boolean", "create the attribute definition first", True), LOCALE, TIMEOUT),
+             _set_attributes, requires=("nodes",), produces=("attribute",), cleanup="delete_dimension",
+             operations=("dimension.createAttributeDefinition_1", "dimension.getAttributeDefinitionMetadata_3",
+                         "dimension.updateAttributeValue_19", "dimension.getAttributeValue_19"), types=("e2e", "functional")),
+    ToolSpec("index_dimension", "dimension", "EC accounts only: build the search index of a dimension of this session (and "
+             "index nodes); its delete is the session's cleanup.",
+             "write-own", (DIM, Param("level", "string", "level of the nodes to index", None),
+                           Param("nodes", "array", "node names to index (202 each)", None, items="string"), TIMEOUT),
+             _index_dimension, requires=("dimension", "nodes"), produces=("dimension_index",), cleanup="delete_dimension_index",
+             ec_only=True, operations=("dimension.upsertDimensionIndexV2_1", "dimension.getDimensionIndex_1",
+                                       "dimension.indexNodeEndpoint_9"), types=("e2e", "functional")),
+    ToolSpec("delete_dimension_index", "dimension", "EC accounts only: delete the search index this session built (sent once).",
+             "write-own", (DIM,), _delete_dimension_index, requires=("dimension_index",), ec_only=True,
+             operations=("dimension.deleteDimensionIndex_1",), types=("e2e", "functional")),
+]
 
 TOOLS = [
     ToolSpec("create_dimension", "dimension", "Create one dimension and its levels (aspects), named with the run tag.",
@@ -198,7 +340,9 @@ TOOLS = [
              "read", (Param("dimension", "string", "hierarchy name (the search root; an indexed hierarchy)"),
                       Param("level", "string", "level name"),
                       Param("query", "string", "search term"), Param("page_size", "integer", "page size", 50, minimum=1, maximum=500),
-                      Param("expect_min", "integer", "minimum hits expected", None, minimum=0)),
+                      Param("expect_min", "integer", "minimum hits expected", None, minimum=0),
+                      Param("wait_s", "number", "read until expect_min hits, up to this many seconds (after indexing)", 0.0,
+                            minimum=0, maximum=900)),
              _search_nodes, requires=("hierarchy",), operations=("dimension.searchAdvanced_4",),
              component="search_nodes", types=("functional", "e2e"),
              notes="verified-behavior dimension-search-needs-index: DIM-010006 'Hierarchy for X not found or configured' "
@@ -209,3 +353,5 @@ TOOLS = [
              _delete_dimension, requires=("dimension",), operations=("dimension.deleteDimension_1", "dimension.getDimensionMetadata_1"),
              component="delete_dimension", types=("e2e", "functional")),
 ]
+
+TOOLS += TOOLS_MORE

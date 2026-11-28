@@ -151,6 +151,115 @@ def _search(ctx: ToolContext) -> None:
 
 TIMEOUT = Param("timeout_s", "number", "max seconds to wait until the objects are listed (backoff 1, 2, 4... s)", 60.0, minimum=0, maximum=900)
 
+
+def _bff_dimension(ctx: ToolContext) -> None:
+    """A dimension (and optionally one node) through the gateway; wait_s reads until the BFF sees it (e2e after a write)."""
+    p = ctx.params
+    if p["node"]:
+        key, path = "prontoui.retrieveDimensionByNameAndNodeByName", {"dimensionName": p["dimension"], "nodeName": p["node"]}
+    else:
+        key, path = "prontoui.retrieveDimensionByName", {"dimensionName": p["dimension"]}
+    if p["wait_s"]:
+        out = ctx.poll("prontoui", key, path=path, timeout_s=p["wait_s"], label="visible")
+    else:
+        out = must(ctx, ctx.call(key, path=path, expect=tuple(p["expect_status"])), "gateway dimension")
+    if out is None or out.dry:
+        return
+    ctx.output("status", out.status)
+    if isinstance(out.data, dict):
+        ctx.output("name", out.data.get("name"))
+        if p["node"]:
+            ctx.check("gateway:node", out.data.get("name") == p["node"], f"name {out.data.get('name')!r}")
+
+
+def _bff_evaluate_debug(ctx: ToolContext) -> None:
+    """Debug evaluation through the gateway (the UI's call): one item per node key; optional expected values of the last
+    element."""
+    p = ctx.params
+    nodes = [str(n) for n in p["nodes"]]
+    body = {"shared": {"key": [], "elements": [], "overrides": [], "scales": [], "itemContext": {}},
+            "batchItems": [{"key": [{"dimName": p["dimension"], "nodeName": n}]} for n in nodes]}
+    path = {"method-name": p["method"]}
+    if p["expected"]:
+        want = [str(v) for v in p["expected"]]
+        out = ctx.poll("prontoui", "prontoui.methodEvaluateByNameDebug", path=path, body=body, timeout_s=p["timeout_s"],
+                       label="values", until=lambda o: o.status == 200 and [str(v) for v in _last_values(o.data)] == want)
+    else:
+        out = must(ctx, ctx.call("prontoui.methodEvaluateByNameDebug", path=path, body=body, expect=(200,)), "gateway evaluate")
+    if out is None or out.dry:
+        return
+    ctx.output("values", dict(zip(nodes, _last_values(out.data))))
+
+
+def _last_values(data: Any) -> list[Any]:
+    """The value of the last element per item: itemResults[].elements[] (values endpoints) or
+    evaluations[].results.elements[] (the gateway debug evaluation)."""
+    if not isinstance(data, dict):
+        return []
+    if isinstance(data.get("itemResults"), list):
+        groups = [i.get("elements") if isinstance(i, dict) else None for i in data["itemResults"]]
+    else:
+        groups = [((e.get("results") or {}).get("elements") if isinstance(e, dict) else None) for e in data.get("evaluations") or []]
+    return [g[-1].get("value") if g and isinstance(g[-1], dict) else None for g in groups]
+
+
+USER_DATA = {"prontoui": ("prontoui.saveUserData", "prontoui.getUserData", "prontoui.deleteUserData", "user_data_prontoui"),
+             "uom": ("uom.saveUserData", "uom.getUserData", "uom.deleteUserData", "user_data_uom")}
+
+
+def _save_user_data(ctx: ToolContext) -> None:
+    p = ctx.params
+    save, read, _, kind = USER_DATA[p["service"]]
+    name = p["name"]
+    ctx.claim(name)
+    out = must(ctx, ctx.call(save, path={"name": name}, body={"owner": ctx.tag, "value": str(p["value"])}, expect=(200, 201, 204)),
+               "save user data")
+    ctx.created(kind, name, out, cleanup=("delete_user_data", {"service": p["service"], "name": name}))
+    ctx.poll(p["service"], read, path={"name": name}, timeout_s=p["timeout_s"], label="saved",
+             until=lambda o: o.status == 200 and str((o.data or {}).get("value")) == str(p["value"]))
+    ctx.output("name", name)
+
+
+def _delete_user_data(ctx: ToolContext) -> None:
+    p = ctx.params
+    _, read, delete, kind = USER_DATA[p["service"]]
+    ctx.require(kind, p["name"], delete=True)
+    out = must(ctx, ctx.call(delete, path={"name": p["name"]}, expect=(200, 202, 204), once=True), "delete user data")
+    gone = ctx.poll(p["service"], read, path={"name": p["name"]}, until=lambda o: o.status in (204, 404),
+                    timeout_s=p["timeout_s"], label="gone", soft=True)
+    ctx.deleted(kind, p["name"], out, gone=None if not ctx.live else bool(gone and gone.ok))
+
+
+TOOLS_MORE = [
+    ToolSpec("bff_dimension", "prontoui", "Read a dimension (and one node) through the gateway; wait_s reads until the BFF "
+             "sees it.",
+             "read", (Param("dimension", "string", "dimension name"), Param("node", "string", "node name", None),
+                      Param("wait_s", "number", "read until 200, up to this many seconds (0: one read)", 0.0, minimum=0, maximum=900),
+                      Param("expect_status", "array", "accepted statuses for a single read", [200], items="integer")),
+             _bff_dimension, operations=("prontoui.retrieveDimensionByName", "prontoui.retrieveDimensionByNameAndNodeByName"),
+             types=("functional", "smoke", "e2e")),
+    ToolSpec("bff_evaluate_debug", "prontoui", "Debug evaluation of a pricing method through the gateway (the UI's call); "
+             "with expected values it reads until they appear.",
+             "read", (Param("method", "string", "pricing method name"), Param("dimension", "string", "dimension of the keys"),
+                      Param("nodes", "array", "node names (one item each)", items="string"),
+                      Param("expected", "array", "expected value of the last element per item", None, items="any"), TIMEOUT),
+             _bff_evaluate_debug, operations=("prontoui.methodEvaluateByNameDebug",), types=("functional", "e2e")),
+    ToolSpec("save_user_data", "prontoui", "Save a per-user entry (run tag) in prontoui or uom and read it back; its delete "
+             "is the cleanup.",
+             "write-own", (Param("service", "string", "service", "prontoui", enum=tuple(USER_DATA)),
+                           Param("name", "string", "entry name (must carry the run tag)", "${tag}_UD"),
+                           Param("value", "string", "value", "1"), TIMEOUT),
+             _save_user_data, produces=("user_data",), cleanup="delete_user_data",
+             operations=("prontoui.saveUserData", "prontoui.getUserData", "uom.saveUserData", "uom.getUserData"),
+             types=("e2e", "functional")),
+    ToolSpec("delete_user_data", "prontoui", "Delete a per-user entry this session saved (sent once).",
+             "write-own", (Param("service", "string", "service", "prontoui", enum=tuple(USER_DATA)),
+                           Param("name", "string", "entry name (ledger)"), TIMEOUT),
+             _delete_user_data, requires=("user_data",),
+             operations=("prontoui.deleteUserData", "prontoui.getUserData", "uom.deleteUserData", "uom.getUserData"),
+             types=("e2e", "functional")),
+]
+
 TOOLS = [
     ToolSpec("bff_version", "prontoui", "Read-only: the BFF version (application, version, 40-hex gitCommit); optionally the "
              "expected build (compare realms).",
@@ -183,3 +292,5 @@ TOOLS = [
                       Param("expect_status", "array", "accepted statuses for a single read", [200], items="integer")),
              _search, operations=("prontoui.searchSimpleQueryString",), types=("functional", "e2e")),
 ]
+
+TOOLS += TOOLS_MORE

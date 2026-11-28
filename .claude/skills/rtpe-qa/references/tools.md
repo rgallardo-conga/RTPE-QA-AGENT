@@ -71,6 +71,17 @@ Delete a dimension this session created (its levels and nodes go with it) and ch
 | `name` | string | **required** | dimension name (ledger) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `delete_dimension_index` (write-own, EC only)
+
+EC accounts only: delete the search index this session built (sent once).
+
+- requires: dimension_index; manifest: - (new)
+- sends: `dimension.deleteDimensionIndex_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+
 ### `delete_hierarchy` (write-own)
 
 Delete a hierarchy this session created (sent once) and check it is gone.
@@ -82,6 +93,34 @@ Delete a hierarchy this session created (sent once) and check it is gone.
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `name` | string | **required** | hierarchy name (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_nodes` (write-own)
+
+Delete nodes this session added (each DELETE sent once) and read until 404.
+
+- requires: nodes; manifest: - (new)
+- sends: `dimension.deleteNode_9`, `dimension.getNodeMetadata_9`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | **required** | level (aspect) name |
+| `names` | array | **required** | node names (this session's) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `index_dimension` (write-own, EC only)
+
+EC accounts only: build the search index of a dimension of this session (and index nodes); its delete is the session's cleanup.
+
+- requires: dimension, nodes; produces: dimension_index; cleanup: `delete_dimension_index`; manifest: - (new)
+- sends: `dimension.upsertDimensionIndexV2_1`, `dimension.getDimensionIndex_1`, `dimension.indexNodeEndpoint_9`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | `None` | level of the nodes to index |
+| `nodes` | array | `None` | node names to index (202 each) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `read_dimension` (read)
@@ -99,6 +138,20 @@ Read a dimension (and optionally one node) at the chosen consistency.
 | `consistency` | string | `'HIGHEST'` | pros-dimension-consistency |
 | `expect_status` | array | `[200]` | accepted statuses |
 
+### `rename_nodes` (write-own)
+
+Rename nodes this session added (level route, text body); the old name may stay reserved a few seconds (409, sent again).
+
+- requires: nodes; manifest: - (new)
+- sends: `dimension.renameNode_9`, `dimension.getNodeMetadata_9`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | **required** | level (aspect) name |
+| `renames` | object | **required** | {old name: new name} |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `search_nodes` (read)
 
 Search the nodes of one level through a hierarchy (advanced search). Search reads the built search index: without indexing (index_dimension, EC accounts only) it answers 404 DIM-010006.
@@ -113,8 +166,39 @@ Search the nodes of one level through a hierarchy (advanced search). Search read
 | `query` | string | **required** | search term |
 | `page_size` | integer | `50` | page size |
 | `expect_min` | integer | `None` | minimum hits expected |
+| `wait_s` | number | `0.0` | read until expect_min hits, up to this many seconds (after indexing) |
+
+### `set_attributes` (write-own)
+
+Define an integer node attribute on a dimension of this session and set it on nodes; reads each value back.
+
+- requires: nodes; produces: attribute; cleanup: `delete_dimension`; manifest: - (new)
+- sends: `dimension.createAttributeDefinition_1`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.updateAttributeValue_19`, `dimension.getAttributeValue_19`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | **required** | level (aspect) name |
+| `attribute` | string | `'A1'` | attribute name |
+| `values` | object | **required** | {node name: integer value} |
+| `define` | boolean | `True` | create the attribute definition first |
+| `locale` | string | `'en'` | label locale |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ## lookup
+
+### `create_link` (write-own)
+
+Create a lookup link (run tag) to a table of this session; its delete is the cleanup.
+
+- requires: lookup_table; produces: link; cleanup: `delete_link`; manifest: - (new)
+- sends: `lookup.create`, `lookup.getLinkByName`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | `'${tag}_K'` | link name (must carry the run tag) |
+| `table` | string | **required** | table name (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `create_lookup_table` (write-own)
 
@@ -132,6 +216,33 @@ Create a lookup table (columns + access sequence over dimension levels).
 | `columns` | array | `None` | columns [{name, dataType, required}] (default col1 DECIMAL) |
 | `attempts` | integer | `5` | sends while the lookup service does not see the new dimension yet (400/404) |
 | `wait_for` | array | `[]` | consumer services to wait for (prontoui) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_link` (write-own)
+
+Delete a link this session created (sent once) and read until 404.
+
+- requires: link; manifest: - (new)
+- sends: `lookup.deleteLinkByName`, `lookup.getLinkByName`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | **required** | link name (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_lookup_records` (write-own)
+
+Single-record deletes of keys this session loaded (sent once); 400 HVS-004047 where single-record updates are not enabled (the record stays until the table delete).
+
+- requires: records; manifest: - (new)
+- sends: `lookup.deleteRecord_2`, `lookup.retrieveRecord_2`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `table` | string | **required** | table name (ledger) |
+| `dimension` | string | **required** | dimension of the key |
+| `nodes` | array | **required** | node names (keys this session loaded) |
+| `column` | string | `'col1'` | column name |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `delete_lookup_table` (write-own)
@@ -188,6 +299,24 @@ Read the records of some keys (optionally until they hold the expected values).
 | `nodes` | array | **required** | node names |
 | `column` | string | `'col1'` | column |
 | `expected` | array | `None` | expected value per node (polls until consistent) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `update_lookup_records` (write-own)
+
+New values for keys this session loaded (batch upsert again), read until visible.
+
+- requires: records; manifest: - (new)
+- sends: `lookup.upsertMultipleScopeBatchRecords`, `lookup.retrieveRecord_2`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `table` | string | **required** | table name (ledger) |
+| `dimension` | string | **required** | dimension of the key |
+| `nodes` | array | **required** | node names (keys this session loaded) |
+| `values` | array | **required** | one new value per key |
+| `column` | string | `'col1'` | column name |
+| `unit` | string | `'Each'` | unit |
+| `currency` | string | `None` | currency (default: the account dataset's, read-only) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ## conversion
@@ -373,6 +502,19 @@ Evaluate a pricing method for node keys (v1 or v2, batches, optional target curr
 | `batch_size` | integer | `100` | items per request |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `formula_catalog` (read)
+
+Read-only: formula functions and operators (counts, expected functions, details).
+
+- manifest: - (new)
+- sends: `evaluation.getFunctions`, `evaluation.getOperators`, `evaluation.getDetailedFunctions`, `evaluation.getFunctionByName`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `expect_functions` | array | `['SUM']` | functions that must be listed |
+| `min_functions` | integer | `10` | minimum number of functions |
+| `details` | array | `['SUM']` | function names to read in detail |
+
 ### `read_pricing_method` (read)
 
 Read a pricing method (and its versions).
@@ -385,6 +527,20 @@ Read a pricing method (and its versions).
 | `name` | string | **required** | method name |
 | `versions` | boolean | `False` | also read the versions |
 | `expect_status` | array | `[200]` | accepted statuses |
+
+### `update_pricing_method` (write-own)
+
+Replace the elements of a method this session created and read until they show.
+
+- requires: pricing_method; manifest: - (new)
+- sends: `evaluation.updateByName`, `evaluation.getByName`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | **required** | method name (ledger) |
+| `elements` | array | `None` | element templates (as create_pricing_method) |
+| `formula` | string | `None` | shortcut: one free-formula element |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ## uom
 
@@ -550,6 +706,35 @@ Read-only: the web analytics configuration (tracking flag, trackingIds).
 |---|---|---|---|
 | `expect_tracking` | boolean | `None` | expected tracking flag |
 
+### `bff_dimension` (read)
+
+Read a dimension (and one node) through the gateway; wait_s reads until the BFF sees it.
+
+- manifest: - (new)
+- sends: `prontoui.retrieveDimensionByName`, `prontoui.retrieveDimensionByNameAndNodeByName`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | dimension name |
+| `node` | string | `None` | node name |
+| `wait_s` | number | `0.0` | read until 200, up to this many seconds (0: one read) |
+| `expect_status` | array | `[200]` | accepted statuses for a single read |
+
+### `bff_evaluate_debug` (read)
+
+Debug evaluation of a pricing method through the gateway (the UI's call); with expected values it reads until they appear.
+
+- manifest: - (new)
+- sends: `prontoui.methodEvaluateByNameDebug`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `method` | string | **required** | pricing method name |
+| `dimension` | string | **required** | dimension of the keys |
+| `nodes` | array | **required** | node names (one item each) |
+| `expected` | array | `None` | expected value of the last element per item |
+| `timeout_s` | number | `60.0` | max seconds to wait until the objects are listed (backoff 1, 2, 4... s) |
+
 ### `bff_lookups` (read)
 
 Read-only: the gateway lookup table list; with expect_names (tables of this session) read until they are listed. Known 500 for Control Developers: use an EC account.
@@ -611,6 +796,33 @@ Read-only: the BFF version (application, version, 40-hex gitCommit); optionally 
 | parameter | type | default | description |
 |---|---|---|---|
 | `expect_commit` | string | `None` | expected gitCommit |
+
+### `delete_user_data` (write-own)
+
+Delete a per-user entry this session saved (sent once).
+
+- requires: user_data; manifest: - (new)
+- sends: `prontoui.deleteUserData`, `prontoui.getUserData`, `uom.deleteUserData`, `uom.getUserData`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `service` | string | `'prontoui'` | service |
+| `name` | string | **required** | entry name (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the objects are listed (backoff 1, 2, 4... s) |
+
+### `save_user_data` (write-own)
+
+Save a per-user entry (run tag) in prontoui or uom and read it back; its delete is the cleanup.
+
+- produces: user_data; cleanup: `delete_user_data`; manifest: - (new)
+- sends: `prontoui.saveUserData`, `prontoui.getUserData`, `uom.saveUserData`, `uom.getUserData`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `service` | string | `'prontoui'` | service |
+| `name` | string | `'${tag}_UD'` | entry name (must carry the run tag) |
+| `value` | string | `'1'` | value |
+| `timeout_s` | number | `60.0` | max seconds to wait until the objects are listed (backoff 1, 2, 4... s) |
 
 ## all
 

@@ -19,12 +19,17 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | uom_category | `create_uom_category` | `delete_uom_category` |
 | uom_unit | `create_uom_units` | `delete_uom_category` |
 | product_uom | `create_product_uoms` | `delete_product_uoms` |
+| link | `create_link` | `delete_link` |
+| attribute | `set_attributes` | `delete_dimension` |
+| dimension_index | `index_dimension` | `delete_dimension_index` |
+| user_data | `save_user_data` | `delete_user_data` |
 
 | tool | requires |
 |---|---|
 | `add_nodes` | dimension, level |
 | `configure_product_dimension` | dimension, nodes |
 | `create_hierarchy` | dimension, level, nodes |
+| `create_link` | lookup_table |
 | `create_lookup_table` | dimension, level |
 | `create_pricing_method` | lookup_table |
 | `create_product_uoms` | product_dimension_setting, uom_unit |
@@ -32,21 +37,31 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | `delete_conversion` | conversion |
 | `delete_currency` | currency |
 | `delete_dimension` | dimension |
+| `delete_dimension_index` | dimension_index |
 | `delete_hierarchy` | hierarchy |
+| `delete_link` | link |
+| `delete_lookup_records` | records |
 | `delete_lookup_table` | lookup_table |
+| `delete_nodes` | nodes |
 | `delete_pricing_method` | pricing_method |
 | `delete_product_uoms` | product_uom |
 | `delete_uom_category` | uom_category |
 | `delete_uom_units` | uom_unit |
+| `delete_user_data` | user_data |
 | `evaluate_price_items` | nodes, records, pricing_method |
 | `fetch_conversions` | conversion |
+| `index_dimension` | dimension, nodes |
 | `load_lookup_records` | lookup_table, nodes, currency |
 | `read_currency` | currency |
 | `read_dimension` | dimension |
 | `read_pricing_method` | pricing_method |
+| `rename_nodes` | nodes |
 | `restore_product_dimension` | product_dimension_setting |
 | `retrieve_lookup_records` | records |
 | `search_nodes` | hierarchy |
+| `set_attributes` | nodes |
+| `update_lookup_records` | records |
+| `update_pricing_method` | pricing_method |
 | `update_product_uom` | product_uom |
 | `upsert_currency_pair` | currency |
 

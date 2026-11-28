@@ -359,6 +359,15 @@ class ToolContext:
     def fail(self, message: str) -> None:
         raise ToolFailure(message)
 
+    def claim(self, name: str) -> None:
+        """An upsert by path (PUT /.../{name}) creates its own anchor: the tool claims the name it is about to create. Only
+        a name with this session's exact run tag can be claimed; the ledger records it after the 2xx."""
+        if self.tag not in (name or ""):
+            raise ToolError(f"{self.spec.name}: {name!r} does not carry the session's run tag {self.tag}: it cannot be created.")
+        pending = getattr(self.client, "pending_names", None)
+        if pending is not None:
+            pending.add(name)
+
     # ---------------------------------------------------------------- calls
     def plan(self, key: str, *, path: dict | None = None, query: dict | None = None, body: Any = None,
              headers: dict | None = None) -> PlannedCall:

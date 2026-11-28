@@ -138,6 +138,67 @@ def _delete_pricing_method(ctx: ToolContext) -> None:
 
 TIMEOUT = Param("timeout_s", "number", "max seconds to wait until the change is visible (backoff 1, 2, 4... s)", 60.0, minimum=0, maximum=900)
 
+
+def _update_pricing_method(ctx: ToolContext) -> None:
+    """Replace the elements of a method this session created (POST /method/name/{name}) and read until they show."""
+    p = ctx.params
+    name = p["name"]
+    ctx.require("pricing_method", name)
+    specs = p["elements"] or ([{"kind": "formula", "formula": p["formula"]}] if p["formula"] else None)
+    if not specs:
+        raise ToolError("update_pricing_method: give elements (templates) or formula.")
+    elements = [element(s, i) for i, s in enumerate(specs, start=1)]
+    must(ctx, ctx.call("evaluation.updateByName", path={"method-name": name}, body={"elements": elements}, expect=(200,)),
+         "update pricing method")
+    want = [e["formula"] for e in elements]
+    ctx.poll("evaluation", "evaluation.getByName", path={"method-name": name}, timeout_s=p["timeout_s"], label="updated",
+             until=lambda o: o.status == 200 and [e.get("formula") for e in (o.data or {}).get("elements") or []] == want)
+    ctx.output("elements", [{"name": e["name"], "formula": e["formula"]} for e in elements])
+
+
+def _formula_catalog(ctx: ToolContext) -> None:
+    """Read-only: the formula functions and operators the evaluation service offers (and the details of some)."""
+    p = ctx.params
+    funcs = must(ctx, ctx.call("evaluation.getFunctions", expect=(200,)), "functions")
+    ops = must(ctx, ctx.call("evaluation.getOperators", expect=(200,)), "operators")
+    details = None
+    if p["details"]:
+        details = must(ctx, ctx.call("evaluation.getDetailedFunctions", body=[str(n) for n in p["details"]], expect=(200,)),
+                       "function details")
+        must(ctx, ctx.call("evaluation.getFunctionByName", path={"name": str(p["details"][0])}, expect=(200,)), "one function")
+    if funcs.dry:
+        return
+
+    def names(data: Any, key: str) -> list[str]:
+        items = data.get(key) if isinstance(data, dict) else data
+        return [str(i.get("name") if isinstance(i, dict) else i) for i in items or []]
+
+    fn, op = names(funcs.data, "functions"), names(ops.data, "operators")
+    ctx.output("functions", len(fn))
+    ctx.output("operators", len(op))
+    ctx.check("catalog:functions", len(fn) >= p["min_functions"], f"{len(fn)} functions")
+    for want in p["expect_functions"] or []:
+        ctx.check(f"catalog:{want}", want in fn, f"{want} {'listed' if want in fn else 'missing'}")
+    if details is not None and not details.dry:
+        ctx.output("details", len(details.data) if isinstance(details.data, list) else None)
+
+
+TOOLS_MORE = [
+    ToolSpec("update_pricing_method", "evaluation", "Replace the elements of a method this session created and read until "
+             "they show.",
+             "write-own", (Param("name", "string", "method name (ledger)"),
+                           Param("elements", "array", "element templates (as create_pricing_method)", None, items="object"),
+                           Param("formula", "string", "shortcut: one free-formula element", None), TIMEOUT),
+             _update_pricing_method, requires=("pricing_method",),
+             operations=("evaluation.updateByName", "evaluation.getByName"), types=("e2e", "functional")),
+    ToolSpec("formula_catalog", "evaluation", "Read-only: formula functions and operators (counts, expected functions, details).",
+             "read", (Param("expect_functions", "array", "functions that must be listed", ["SUM"], items="string"),
+                      Param("min_functions", "integer", "minimum number of functions", 10, minimum=0),
+                      Param("details", "array", "function names to read in detail", ["SUM"], items="string")),
+             _formula_catalog, operations=("evaluation.getFunctions", "evaluation.getOperators", "evaluation.getDetailedFunctions",
+                                           "evaluation.getFunctionByName"), types=("functional", "smoke", "e2e")),
+]
+
 TOOLS = [
     ToolSpec("create_pricing_method", "evaluation", "Create a pricing method from element templates (lookup result, dimension "
              "value, constant, free formula).",
@@ -177,3 +238,5 @@ TOOLS = [
              _delete_pricing_method, requires=("pricing_method",), operations=("evaluation.deleteByName", "evaluation.getByName"),
              component="delete_pricing_method", types=("e2e", "functional")),
 ]
+
+TOOLS += TOOLS_MORE

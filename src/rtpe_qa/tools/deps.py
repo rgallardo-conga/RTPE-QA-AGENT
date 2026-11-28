@@ -26,6 +26,7 @@ PRODUCER = {
     "conversion": "upsert_currency_pair", "pricing_method": "create_pricing_method",
     "product_dimension_setting": "configure_product_dimension", "uom_category": "create_uom_category",
     "uom_unit": "create_uom_units", "product_uom": "create_product_uoms",
+    "link": "create_link", "attribute": "set_attributes", "dimension_index": "index_dimension", "user_data": "save_user_data",
 }
 
 # parameters of a run-tagged mini fixture, per tool (${tag} is the session's run tag)
@@ -61,6 +62,19 @@ FIXTURE = {
     "delete_uom_units": {"codes": ["${tag}_U2"]},
     "delete_uom_category": {"category": "${tag}_CAT"},
     "restore_product_dimension": {"dimension": "${tag}_D", "previous": None},
+    "rename_nodes": {"dimension": "${tag}_D", "level": "L1", "renames": {"3": "3R"}},
+    "delete_nodes": {"dimension": "${tag}_D", "level": "L1", "names": ["3"]},
+    "set_attributes": {"dimension": "${tag}_D", "level": "L1", "attribute": "A1", "values": {"1": 1, "2": 2}},
+    "index_dimension": {"dimension": "${tag}_D", "level": "L1", "nodes": ["1"]},
+    "delete_dimension_index": {"dimension": "${tag}_D"},
+    "update_lookup_records": {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"], "values": [11]},
+    "delete_lookup_records": {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"]},
+    "create_link": {"name": "${tag}_K", "table": "${tag}_L"}, "delete_link": {"name": "${tag}_K"},
+    "update_pricing_method": {"name": "${tag}_PM", "formula": "100"},
+    "bff_dimension": {"dimension": "${tag}_D", "node": "1", "wait_s": 60},
+    "bff_evaluate_debug": {"method": "${tag}_PM", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "expected": [10, 20, 30]},
+    "save_user_data": {"service": "prontoui", "name": "${tag}_UD", "value": "1"},
+    "delete_user_data": {"service": "prontoui", "name": "${tag}_UD"},
 }
 
 # read-only goals against a cataloged dataset (catalog/datasets.yaml): never written
