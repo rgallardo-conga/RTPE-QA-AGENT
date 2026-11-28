@@ -788,9 +788,9 @@ lifecycles:
          cleanup: {call: evaluation.deleteByName, path: {method-name: "${PM}"}, expect: {status: [204, 404]}}}
     bind: {name: "${CR}", methodName: "${PM}"}
     families:
-      - match: '^create$'
+      - match: '^create$'   # 201 (qa2 2026-11-28, RTPE-EC)
         body: {name: "${CR}", value: rtpe-qa-placeholder-not-a-secret}
-        expect: {status: [200]}
+        expect: {status: [201]}
         cleanup: {call: evaluation.delete, path: {name: "${CR}"}, expect: {status: [204, 404]}}
         steps:
           - {}
@@ -811,6 +811,8 @@ lifecycles:
              body: {methodName: "${PM}", stages: [{type: transform, request: "{ \"batchItems\": [for (.batchItems) { * - \"overrides\": . }] } // drop overrides again"}]},
              expect: {status: [200]}}
           - {id: delete_preprocessor, call: evaluation.delete_2, path: {methodName: "${PM}"}, expect: {status: [204]}}
+      - match: '^get_1$'   # iteration limits: 404 EVAL-016011 when the tenant has none configured (catalog/sweep.yaml expect)
+        expect: {status: [200, 404]}
     reads: true
     scope: '^/configure/'
 

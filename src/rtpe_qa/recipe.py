@@ -190,12 +190,14 @@ class RecipeRun:
         retry = step.get("retry") or {}
         attempts = int(retry.get("attempts", 1))
         detail, status, elapsed, ok, passed_expect = "", None, 0.0, False, False
+        wrote = False  # a write answered 2xx: the object may exist even when the expectations failed
         for attempt in range(1, attempts + 1):
             res, note = self._send(planned, is_cleanup)
             if res is None:
                 detail, status, elapsed = note, None, 0.0
             else:
                 status, elapsed = res.status, res.elapsed_ms
+                wrote = wrote or (planned.kind != "read" and 200 <= res.status < 300)
                 problems = check_expect(expect, res, default_status=_default_status(planned))
                 if not problems:
                     passed_expect = ok = True
@@ -215,7 +217,7 @@ class RecipeRun:
             if attempt < attempts:
                 time.sleep(float(retry.get("delay_s", 2)))
         self.results.append(StepResult(name, step["call"], planned.url, status, elapsed, ok, detail, is_cleanup))
-        if passed_expect and step.get("cleanup") and not is_cleanup:
+        if (passed_expect or wrote) and step.get("cleanup") and not is_cleanup:  # qa2 2026-11-28: 201 where 200 was expected
             self.cleanups.append((f"cleanup {name}", step["cleanup"]))
         return ok
 

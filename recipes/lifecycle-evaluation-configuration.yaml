@@ -31,7 +31,7 @@ steps:
   call: evaluation.create
   body: {name: '${CR}', value: rtpe-qa-placeholder-not-a-secret}
   expect:
-    status: [200]
+    status: [201]
   cleanup:
     call: evaluation.delete
     path: {name: '${CR}'}
@@ -91,8 +91,11 @@ steps:
   path: {methodName: '${PM}'}
   expect:
     status: [204]
+- id: get_1
+  call: evaluation.get_1
+  expect:
+    status: [200, 404]
 - {id: getAll, call: evaluation.getAll}
-- {id: get_1, call: evaluation.get_1}
 - {id: get_2, call: evaluation.get_2}
 - {id: getAll_1, call: evaluation.getAll_1}
 - {id: get_4, call: evaluation.get_4}

@@ -434,3 +434,27 @@ def test_browser_mode_queries_and_parse():
                                                       observe.parse_combined(cur, ["evaluation", "conversion"]))}
     assert rows["evaluation"]["problems"] and rows["conversion"]["idle"] and not rows["conversion"]["problems"]
     assert observe.parse_window("26h..24h", now=100000) == (100000 - 26 * 3600, 100000 - 24 * 3600)
+
+
+
+def test_a_write_that_answered_2xx_gets_its_cleanup_even_when_the_expectation_failed(key_path):
+    """qa2 2026-11-28: a credential create answered 201 where 200 was expected; the object existed without a cleanup."""
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path))
+        if request.method == "POST":
+            return httpx.Response(201, json={"id": "t1", "name": f"{TAG}_L"})
+        return httpx.Response(204)
+
+    data = {"name": "t", "suite": "functional", "writes": True, "keep_going": True,
+            "steps": [{"id": "create_table", "call": "lookup.createTableMetadata",
+                       "body": {"name": f"{TAG}_L", "columns": [{"name": "col1", "dataType": "DECIMAL"}]},
+                       "expect": {"status": [200]},
+                       "cleanup": {"call": "lookup.deleteTableMetadataByName", "path": {"table-name": f"{TAG}_L"},
+                                   "expect": {"status": [204, 404]}}}]}
+    client = make(handler, key_path, suite="functional")
+    run = recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=True)
+    run.run()
+    assert not recipe.passed(run)  # the expectation failed...
+    assert ("DELETE", f"/api/table/name/{TAG}_L") in seen  # ...and the object it may have created is cleaned up
