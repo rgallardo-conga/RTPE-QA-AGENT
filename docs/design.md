@@ -175,3 +175,33 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
   planifica y ejecuta con company-p) y `denied_services` por realm en `catalog/service-accounts.yaml` (company-p no
   tiene acceso a la aplicación rtpe en qa2: no se pide el token, health, sweep y leftovers saltan prontoui y las
   recetas que lo llaman se rechazan para esa cuenta).
+
+## Carga, rendimiento y soak/spike/stress de todos los endpoints de lectura (2026-11-28)
+
+- Elegido por el usuario: carga, rendimiento y soak/spike para todos los endpoints de lectura (GET y los POST de solo
+  lectura de `catalog/generic-client.yaml`), dentro del presupuesto de `catalog/capacity.yaml`: empezar en la tasa p95 y
+  subir x1,5 por escalón hasta el techo o hasta la primera puerta que falle. Primero dry run; la carga en vivo en qa2
+  espera la confirmación del usuario. Las escrituras bajo carga siguen en la suite k6 con una cuenta EC (regla 7).
+- `catalog/load-reads.yaml` es el modelo; `rtpe_qa.readload` genera una carga por servicio y dataset,
+  `reads-<servicio>-<dataset>`, sin listas a mano:
+  - GET con los valores del sweep del dataset;
+  - POST de lectura con cuerpos plantilla;
+  - endpoints cuyo único resultado en los datasets es un error, medidos en ese camino con el estado esperado (`negative`);
+  - lo que solo parametrizan objetos propios (atributos, links, user data, conversiones de unidades), con un fixture
+    pequeño con run tag creado antes de la carga y borrado después; nunca bajo carga.
+
+  No se envían los fallos conocidos del tenant ni los huecos de cuenta. Antes de k6, una pasada de verificación manda
+  cada endpoint una vez; lo que no responde como se espera no se carga.
+- Perfiles:
+  - rendimiento (`baseline`): unos 0,2 rps por endpoint durante 10 min. p95/p99 por endpoint contra la línea base
+    registrada con `--record-baseline` (`catalog/perf-baselines.yaml`, generado) a 1,2x.
+  - carga (`stepped`): cada escalón es una ejecución de k6 con su propia puerta; el primer fallo detiene la rampa.
+  - soak: tasa p95 durante 4 h, en segmentos de 80 min, con puerta de deriva.
+  - spike: de p95 a la tasa más alta que pasó la carga.
+  - stress (`breakpoint`): limitado al techo salvo permiso expreso.
+- k6 solo acepta tasas enteras: el agente le pasa peticiones por minuto (`timeUnit` 1m). Además corre con
+  `--no-usage-report`. Las métricas van por endpoint (operationId) y por etapa. No se escribe nada en Prometheus sin
+  `--prom-rw`.
+- `rtpe-qa load-plan` muestra el plan completo sin enviar nada: endpoints, tasas frente al presupuesto, duraciones,
+  peticiones, si k6 está instalado y la ventana que evita los trabajos programados de qa2 (warm-up a las 04:45 UTC y la
+  carga pequeña de evaluación a las 11:15 UTC, de lunes a viernes).

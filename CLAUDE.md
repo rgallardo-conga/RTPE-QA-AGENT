@@ -78,6 +78,12 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
   `catalog/verified-behavior.yaml` with date, realm and evidence (machine-readable `not_served`, `contract`, `media`,
   `public`, `known_failures` where the code should honor them).
 - Degradation: isolate by component, vary one factor at a time (data size, concurrency, cache cold/warm).
+- Read load (load, performance, soak/spike/stress of every eligible read endpoint): `rtpe-qa load-plan --realm <realm>`
+  (dry run: endpoints, rates vs `catalog/capacity.yaml`, durations, requests, window) -> the user confirms the live
+  plan -> `rtpe-qa preflight --live` -> `rtpe-qa load --service <svc> --profile <p> --live`, one service at a time
+  (sanity first; performance with `--record-baseline` the first time) -> `rtpe-qa leftovers --run-tag <tag>` when the
+  workload has a run-owned fixture -> `rtpe-qa compare` against the Prometheus baseline. New read endpoints or values go
+  into `catalog/load-reads.yaml`, never into hand-written endpoint lists.
 - Ticket: reproduce, minimize payload, isolate dependency, compare with a known-good tenant, post findings,
   save as regression tagged with the ticket key.
 - Noise control: preflight network probes and a control workload; if the control varies too much, mark the
