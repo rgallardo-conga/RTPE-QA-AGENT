@@ -182,6 +182,9 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
   lectura de `catalog/generic-client.yaml`), dentro del presupuesto de `catalog/capacity.yaml`: empezar en la tasa p95 y
   subir x1,5 por escalón hasta el techo o hasta la primera puerta que falle. Primero dry run; la carga en vivo en qa2
   espera la confirmación del usuario. Las escrituras bajo carga siguen en la suite k6 con una cuenta EC (regla 7).
+- Decisión del usuario (2026-11-28): no hay pruebas largas. Las campañas de varias horas (carga, spike, soak) y la línea
+  base de rendimiento de una hora solo se ejecutan si el usuario las vuelve a pedir expresamente. El plan de qa2 del
+  2026-11-28 se canceló antes de enviar nada; la planificación en dry run sigue disponible.
 - `catalog/load-reads.yaml` es el modelo; `rtpe_qa.readload` genera una carga por servicio y dataset,
   `reads-<servicio>-<dataset>`, sin listas a mano:
   - GET con los valores del sweep del dataset;

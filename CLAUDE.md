@@ -84,6 +84,10 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
   (sanity first; performance with `--record-baseline` the first time) -> `rtpe-qa leftovers --run-tag <tag>` when the
   workload has a run-owned fixture -> `rtpe-qa compare` against the Prometheus baseline. New read endpoints or values go
   into `catalog/load-reads.yaml`, never into hand-written endpoint lists.
+  User decision 2026-11-28: no long tests. Multi-hour load, spike or soak campaigns and the 1-hour performance baseline
+  run only when the user explicitly asks for them again; a form or coordinator approval given before that does not
+  count (the 2026-11-28 qa2 plan was cancelled before anything was sent). Dry-run planning (`load-plan`, `load` without
+  `--live`) stays available.
 - Ticket: reproduce, minimize payload, isolate dependency, compare with a known-good tenant, post findings,
   save as regression tagged with the ticket key.
 - Noise control: preflight network probes and a control workload; if the control varies too much, mark the
