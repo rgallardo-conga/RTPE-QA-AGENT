@@ -1,0 +1,207 @@
+# Read-load model (rtpe_qa.readload): load, performance and soak/spike/stress for every eligible read endpoint (the
+# GETs and the allowlisted read-only POSTs of catalog/generic-client.yaml) of every service. Nothing here lists
+# endpoints one by one: rtpe_qa.readload generates one workload per service and dataset, `reads-<service>-<dataset>`,
+# and the matrix counts them. Writes under load stay with the k6 suite on an EC account (rtpe-qa k6-suite).
+#
+# Where the requests of a workload come from:
+#   dataset   every eligible GET the dataset parameterizes: the sweep's values (catalog/sweep.yaml, static and
+#             discovered with one read each before the load) plus `values` below; read-only POSTs with the bodies of
+#             `posts`. Answers catalog/sweep.yaml `expect` documents for the dataset tenant are accepted.
+#   negative  endpoints whose only answer on the dataset tenants is an error (`negative`, with the reason): measured on
+#             that error path with the expected status, never counted as failures.
+#   owned     endpoints no dataset parameterizes (`owned`): a small run-tagged fixture is created BEFORE the load and
+#             deleted AFTER it, never under load, through the recipe runner (DataGuard, cleanups in reverse order,
+#             run report for the ownership ledger).
+# Not sent: known failures of the tenant (catalog/verified-behavior.yaml known_failures), services the account may not
+# call (account gaps) and endpoints a live check answers unexpectedly (verification pass before every load).
+#
+# Rates come from catalog/capacity.yaml (budget per service and namespace) and catalog/load-profiles.yaml:
+#   performance (profile baseline)  every endpoint at about per_endpoint_rps (rate = endpoints x 0.2, at least 1 rps,
+#                                   never above the ceiling) for 10 min: per-endpoint p95/p99 at a low steady rate;
+#                                   the first passing run is recorded as the baseline (--record-baseline), later runs
+#                                   gate p95/p99 at 1.2x it
+#   load (stepped), stress (breakpoint)  from the p95 rate (budget start_rps), x1.5 per step up to the budget ceiling
+#                                   or the first failed gate (each step is its own k6 run and is gated before the next)
+#   soak                            the p95 rate for 4 h in segments of 80 min (token lifetime), drift gate per segment
+#   spike                           the p95 rate, a jump to the highest rate a load run passed (default the ceiling),
+#                                   back, recovery gate
+
+services: [conversion, dimension, evaluation, lookup, prontoui, uom]
+
+datasets:
+  dataset1:                 # Control Developers (control-developers, the default account): DIM1..5, LOOKUP1..5, PM1..5, CURR1..100
+    suite: load             # target suite of the load runs (catalog/service-accounts.yaml purposes)
+    values:                 # added to the sweep's values (catalog/sweep.yaml datasets.dataset1) for load only
+      key: "key;DIM1=7;DIM2=7;DIM3=7;DIM4=7;DIM5=7"                                          # evaluation getValue
+      accessLevel: "exact;DIM1=LEVEL5;DIM2=LEVEL5;DIM3=LEVEL5;DIM4=LEVEL5;DIM5=LEVEL5"           # lookup exact record
+      item_key: [{dimName: DIM1, nodeName: "7"}, {dimName: DIM2, nodeName: "7"}, {dimName: DIM3, nodeName: "7"},
+                 {dimName: DIM4, nodeName: "7"}, {dimName: DIM5, nodeName: "7"}]
+      base: CURR1           # all pairs (CURRi, CURRj) have conversions (catalog/datasets.yaml)
+      quote: CURR2
+      effective_on: "2026-01-01T12:00"
+    op_values:              # per operation (regex on service.operationId): the BFF's columnSpec is the record key
+      'prontoui\.getRecordByNameKey(WithId)?': {columnSpec: "nameKey;DIM1=7;DIM2=7;DIM3=7;DIM4=7;DIM5=7"}
+    batch: {generator: dataset1_random_nodes, size: 10}   # getValues bodies: 10 items, random LEVEL5 nodes 1..1M of DIM1..5
+    variants: 20                                          # request variants per endpoint with a generated batch
+    rotate: {method-reference: [PM1, PM2, PM3, PM4, PM5]}   # across the variants (PMn reads n lookups per item)
+  companyp-default:         # CompanyP (company-p): Product, Customer, Plant, Sales_Person, Store; Lookup-1..400; EvaluationService-*
+    suite: customer_like    # company-p serves the companyp-default tests (user decision 2026-11-27)
+    values:
+      key: "key;Customer=CID10000;Product=PID10000;Plant=PLID_8000;Sales_Person=Person1;Store=SID1"
+      accessLevel: "exact;Customer=All;Product=SKU;Plant=Plant_ID;Sales_Person=All"
+      item_key: [{dimName: Customer, nodeName: CID10000}, {dimName: Product, nodeName: PID10000}, {dimName: Plant, nodeName: PLID_8000},
+                 {dimName: Sales_Person, nodeName: Person1}, {dimName: Store, nodeName: SID1}]
+      base: USD
+      quote: EUR
+      effective_on: "2026-01-01T12:00"
+    op_values:
+      'prontoui\.getRecordByNameKey(WithId)?': {columnSpec: "nameKey;Customer=CID10000;Product=PID10000;Plant=PLID_8000;Sales_Person=Person1"}
+    batch: {body: {batchItems: [{key: "${item_key}"}]}}  # one item: EvaluationService-HighTraffic makes ~100 lookup calls per item
+    variants: 1
+
+# Read-only POSTs (regex on operationId, per service). ${name}: the dataset's values, the sweep's values, ${tag}.
+# A whole-string ${name} keeps the value's type (lists and objects).
+posts:
+  dimension:
+    '^batchRetrieveNodesById(_\d+)?$':   {body: {id: ["${nodeID}"]}}
+    '^batchRetrieveNodesByName(_\d+)?$': {body: {name: ["${nodeName}"]}}
+    '^batchResolve$': {body: {nodes: [{dimName: "${dimName}", nodeName: "${nodeName}"}, {dimID: "${dimID}", nodeName: "${nodeName}"},
+                                      {dimName: "${dimName}", nodeID: "${nodeID}"}]}}
+    '^searchAdvanced(_\d+)?$': {body: {query: {query: "${nodeName}"}, options: {pageSize: 50, pageNumber: 1}}}
+  evaluation:
+    '^getValues(V2)?$': {body: "${batch}"}
+    '^debugMethod$': {body: {request: {batchItems: [{key: "${item_key}"}]}}}
+    '^getGuidanceSupportInfo$': {body: {batchItems: [{key: "${item_key}"}]}}
+    '^getDetailedFunctions$': {body: [SUM]}
+  conversion:
+    '^(conversionFetch|deprecatedConversionBatch)$': {body: {conversions: [{base: "${base}", quote: "${quote}", effectiveOn: "${effective_on}", source: default}]}}
+  prontoui:
+    '^methodEvaluateBy(Id|Name)Debug$': {body: {shared: {key: [], elements: [], overrides: [], scales: [], itemContext: {}},
+                                                batchItems: [{key: "${item_key}"}]}}
+
+# Endpoints measured on their error path (no object exists on the dataset tenants, and creating one is disruptive or
+# impossible). `expect`: the statuses that count as the expected answer. Owned fixtures replace them where they exist.
+negative:
+  evaluation.get:
+    values: {name: "${tag}_NO_CREDENTIAL"}
+    expect: [404]
+    why: "no credential exists on the dataset tenants; creating one is disruptive (heavy lifecycle, EC account)"
+  evaluation.getScaleMetadata:
+    values: {component: "${tag}_NO_SCALE"}
+    expect: [400, 404]
+    why: "no scale component exists and no API creates one"
+  evaluation.request:
+    values: {component: "${tag}_NO_SCALE"}
+    body: {key: "${item_key}", currency: "${currency}", "on": "2026-01-01T00:00:00"}
+    expect: [400, 404]
+    why: "no scale component exists and no API creates one"
+  evaluation.requestBatch:
+    values: {component: "${tag}_NO_SCALE"}
+    body: {scales: [{key: "${item_key}", baseValue: 1, currency: "${currency}", "on": "2026-01-01T00:00:00"}]}
+    expect: [200]
+    why: "no scale component exists: 200 with a per-item error EVAL-018002 (verified-behavior evaluation-method-update-response)"
+  conversion.fetch:
+    body: {conversions: [{key: {origin: "${tag}_UA", target: "${tag}_UB"}}]}
+    expect: [200]
+    why: "unit conversions of units that do not exist (expected: 200 with a per-item error, not verified live yet); with
+      company-p the owned fixture measures real ones"
+  uom.ResolveProductUom:
+    body: {productNames: ["${tag}_NO_PRODUCT"]}
+    expect: [200, 400]
+    why: "no product UoM on the dataset tenants (Control Developers: 200, lifecycle-uom-units; CompanyP has no product
+      dimension, 400 PRODUCT_DIMENSION_NOT_CONFIGURED expected, not verified live yet)"
+
+# Endpoints no dataset parameterizes: a small fixture of run-tagged objects, created before the load and deleted
+# after it. fixture: catalog/lifecycles.yaml fixtures.<name>; setup: literal recipe steps (critical); bind: path
+# parameters of the reads in `scope` (route regex); posts: bodies of read-only POSTs in scope. Payloads are the ones the
+# lifecycles verified live (qa2, 2026-11-28).
+owned:
+  dimension:
+    fixture: dimension      # own dimension D: level L1 (P1, P2), level L2 (N1, N2 under P1)
+    vars: {A1: A1}
+    setup:
+      - {id: create_attribute_A1, call: dimension.createAttributeDefinition_1, path: {dimName: "${D}"},
+         body: {name: "${A1}", labels: [{locale: en, value: "${A1}"}], constraints: {type: integer-constraints, min: 0}},
+         expect: {status: [201]}}
+      - {id: read_attribute_A1, call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "${A1}"},
+         headers: {pros-dimension-consistency: HIGHEST}, retry: {attempts: 5, delay_s: 2}, expect: {status: [200]},
+         capture: {a1_id: [id, "[0].id"]}}
+      - {id: set_value_A1_on_N1, call: dimension.updateAttributeValue_19,
+         path: {dimName: "${D}", aspectName: "${L2}", nodeName: "${N1}", attributeName: "${A1}"},
+         body: {type: integer, integer: "7"}, retry: {attempts: 5, delay_s: 2}, expect: {status: [204]}}
+    bind: {dimName: "${D}", dimID: "${dim_id}", aspectName: "${L2}", aspectID: "${l2_id}", nodeName: "${N1}", nodeID: "${n1_id}",
+           attributeName: "${A1}", attributeId: "${a1_id}"}
+    scope: '/(node-)?attributes(/|$)'
+  lookup:
+    fixture: lookup         # own dimension D (L1: 1, 2, 3) and own table L with records
+    vars: {K: "${tag}_K"}
+    setup:
+      - {id: create_link, call: lookup.create, body: {name: "${K}", tableID: "${table_id}"}, expect: {status: [201]}, capture: {link_id: id},
+         cleanup: {call: lookup.deleteLinkByName, path: {linkName: "${K}"}, expect: {status: [204, 404]}}}
+    bind: {linkID: "${link_id}", linkName: "${K}"}
+    scope: '^/link/'
+  uom:
+    vars: {UD: "${tag}_UD"}
+    setup:
+      - {id: save_user_data, call: uom.saveUserData, path: {name: "${UD}"}, body: {owner: "${tag}", value: "1"},
+         cleanup: {call: uom.deleteUserData, path: {name: "${UD}"}, expect: {status: [200, 202, 204, 404]}}}
+    bind: {name: "${UD}"}
+    scope: '^/user/data/'
+  prontoui:
+    vars: {UD: "${tag}_UD"}
+    setup:
+      - {id: save_user_data, call: prontoui.saveUserData, path: {name: "${UD}"}, body: {owner: "${tag}", value: "1"},
+         cleanup: {call: prontoui.deleteUserData, path: {name: "${UD}"}, expect: {status: [200, 202, 204, 404]}}}
+    bind: {name: "${UD}"}
+    scope: '^/user/data/'
+  conversion:
+    account_gap: [control-developers, rtpe-ec]   # 403 CONV-000403 on unit categories (verified-behavior conversion-unit-category-account-gap)
+    vars: {UC: "${tag}_UC", UA: "${tag}_UA", UB: "${tag}_UB"}
+    setup:
+      - {id: create_unit_category, call: conversion.upsertCategory,
+         body: {categories: [{name: "${UC}", defaultUnit: {name: "${UA}"}, label: {locale: en-US, value: "${UC}"}, labels: [{locale: en-US, value: "${UC}"}]}]},
+         expect: {status: [200], json: [{path: "categories[0].error", absent: true}]},
+         cleanup: {call: conversion.deleteCategory, path: {category: "${UC}"}, expect: {status: [204, 404]}}}
+      - {id: create_unit_A, call: conversion.upsertUom,
+         body: {units: [{name: "${UA}", category: "${UC}", label: {locale: en-US, value: "${UA}"}, labels: [{locale: en-US, value: "${UA}"}],
+                         symbols: [{locale: en-US, left: "", right: "ua"}]}]},
+         expect: {status: [200], json: [{path: "units[0].error", absent: true}]},
+         cleanup: {call: conversion.deleteUom, path: {unit: "${UA}"}, expect: {status: [200, 204, 404]}}}
+      - {id: create_unit_B, call: conversion.upsertUom,
+         body: {units: [{name: "${UB}", category: "${UC}", label: {locale: en-US, value: "${UB}"}, labels: [{locale: en-US, value: "${UB}"}],
+                         symbols: [{locale: en-US, left: "", right: "ub"}]}]},
+         expect: {status: [200], json: [{path: "units[0].error", absent: true}]},
+         cleanup: {call: conversion.deleteUom, path: {unit: "${UB}"}, expect: {status: [200, 204, 404]}}}
+      - {id: create_unit_conversion, call: conversion.upsert,
+         body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}, effective: "2025-01-01T12:00",
+                               operations: [{operation: MULTIPLY, fraction: {numerator: 1, denominator: 100}}]}]},
+         expect: {status: [200]},
+         cleanup: {call: conversion.delete, body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}, effective: "2025-01-01T12:00"}]},
+                   expect: {status: [200, 404]}}}
+    bind: {}
+    posts:
+      '^fetch$': {body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}}]}}
+    scope: '^/unit/conversion/fetch$'
+
+# Client-side gates (server-side: rtpe-qa compare against the Prometheus baseline, catalog/observability.yaml gates).
+gates:
+  error_rate_max: 0.01         # unexpected answers (an expected error of a negative endpoint is not one)
+  p99_ratio_max: 1.2           # vs the recorded baseline (performance) or the run's first step / segment / stage
+  p99_slack_ms: 50             # ... and only when the difference is also above this (fast endpoints jitter)
+  absolute_p99_ms: 5000        # performance without a recorded baseline yet
+  slow_p99_ms:                 # endpoints known to be slow on a tenant (single live reads)
+    lookup.getAllIdAndNames: 30000    # CompanyP: 15.5 s and 16.3 s (sweep QA202611280531SY8U, health QA202611280530FX4P)
+  min_samples: 50              # per endpoint (performance) and per step: fewer samples, latency is reported but not gated
+
+performance:
+  per_endpoint_rps: 0.2        # with the 10 min hold of the baseline profile: about 120 samples per endpoint
+
+# When to run live in qa2 (shared environment). Scheduled jobs found in pronto-azure-devops (read-only, 2026-11-28):
+window:
+  avoid_utc:
+    - {days: Mon-Fri, from: "04:30", to: "06:00", what: "qa-warm-up-rtpe-services (04:45 UTC)"}
+    - {days: Mon-Fri, from: "11:00", to: "12:30", what: "qa-perf-eval-service, small QA2USC load test (11:15 UTC)"}
+  companyp: "CompanyP daily performance pipelines (EvaluationService High/Default traffic 08:00-08:45 UTC, guidance and
+    scoring 09:00-09:30 UTC, weekdays) have their YAML schedules commented out today; avoid 08:00-09:30 UTC on weekdays
+    when the plan targets CompanyP."
+  proposal: "Saturday or Sunday (no scheduled qa2 jobs), or weekdays 00:00-04:30 UTC; one service at a time."

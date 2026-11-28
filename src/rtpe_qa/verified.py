@@ -78,10 +78,25 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
         for r in data:  # mirrors components.evaluation.EvalResult.ok
             good = r.get("status") == 200 and (r.get("items") or 0) > 0 and r.get("correct") == r.get("items")
             add(_concrete("evaluation", "POST", r.get("url", "")), "eval-smoke", "pass" if good else "fail")
+    elif kind.startswith("recipe-loadfix-"):
+        pass  # the fixture of a read load (its own objects): the load report carries the per-endpoint results
     elif kind.startswith("recipe-"):
         asset = f"recipe:{kind[len('recipe-'):]}"
         for r in data:
             add(r.get("call"), asset, "pass" if r.get("ok") else "fail")
+    elif kind.startswith("load-") and isinstance(data, dict) and data.get("workload"):
+        asset = f"load:{data['workload']}"
+        limit = float((catalog.load("load-reads").get("gates") or {}).get("error_rate_max", 0.01))
+        worst: dict[str, float] = {}
+        for s in data.get("summaries") or []:
+            for key, m in (s.get("per_op") or {}).items():
+                worst[key] = max(worst.get(key, 0.0), float(m.get("unexpected_rate") or 0.0))
+        for row in data.get("verification") or []:
+            if not row.get("ok"):
+                add(row.get("key"), asset, "fail")
+        for e in data.get("endpoints") or []:
+            if e.get("key") in worst:
+                add(e["key"], asset, "pass" if worst[e["key"]] <= limit else "fail")
     elif kind == "approved-cleanup" and isinstance(data, dict):
         for r in data.get("requests") or []:
             if r.get("method") == "DELETE":

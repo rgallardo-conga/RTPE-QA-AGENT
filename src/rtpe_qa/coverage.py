@@ -303,6 +303,14 @@ def assets() -> tuple[Asset, ...]:
     for name, wl in (catalog.load("load-profiles").get("workloads") or {}).items():
         out.append(Asset(f"load:{name}", "load", tuple(agent["load"]["types"]), frozenset(_calls_in(wl)), suite="load",
                          dataset=wl.get("dataset"), source="catalog/load-profiles.yaml + k6/rtpe-load.js"))
+    from . import readload
+
+    for name in readload.names():  # every eligible read endpoint, per service and dataset (catalog/load-reads.yaml)
+        service, dataset = readload.parse(name)
+        account = readload.default_account(dataset) or ""
+        out.append(Asset(f"load:{name}", "load", tuple(agent["load"]["types"]), readload.static_ops(name),
+                         suite=readload.suite_of(dataset), dataset=dataset, writes=readload.owned_spec(service, account) is not None,
+                         role="read-load", source="catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"))
     ex = catalog.load("executors")
     modern = inventory.entries("k6_modern")
     for name, sc in ex["k6_modern_runner"]["scenarios"].items():
@@ -454,6 +462,16 @@ def _gaps(m: dict) -> list[str]:
         gaps.append("eligible write/delete operations without e2e coverage: "
                     + ", ".join(f"{s} {n}" for s, n in sorted(by_service.items())) + ".")
     blocked_ids = {i for i, a in m["assets"].items() if a["blocked"]}
+    load_cols = [c for c in ("load", "soak/spike/stress", "performance") if c in cols]
+    runnable = lambda o, c: any(i not in blocked_ids for i in o["cells"].get(c, []))  # noqa: E731
+    reads = [o for o in ops.values() if not o["excluded"] and o["kind"] == "read"]
+    reads_unloaded = [o for o in reads if not all(runnable(o, c) for c in load_cols)]
+    if load_cols:
+        gaps.append(f"eligible read operations without {', '.join(load_cols)} coverage: {len(reads_unloaded)} of {len(reads)}"
+                    + (": " + ", ".join(sorted(o["operation_id"] for o in reads_unloaded)[:12]) if reads_unloaded else "") + ".")
+        writes = [o for o in ops.values() if not o["excluded"] and o["kind"] != "read"]
+        gaps.append(f"write/delete operations under load: by design only the k6 suites with mass writes on an EC account "
+                    f"(rule 7): {sum(1 for o in writes if runnable(o, 'load'))} of {len(writes)} eligible.")
     blocked_only = sorted(k for k, o in ops.items() if o["cells"] and all(i in blocked_ids for ids in o["cells"].values() for i in ids))
     if blocked_only:
         gaps.append(f"covered only by blocked legacy scripts (need a fix in tools/k6 first): {', '.join(blocked_only)}.")
@@ -541,8 +559,9 @@ def matrix_markdown(m: dict) -> str:
         if a.get("account_gap") and not a["blocked"]:
             status += f" (account gap: {a['account_gap']})"
         ds = f"{a['suite'] or '-'} / {' or '.join(a.get('datasets') or []) or a['dataset'] or '-'}"
+        writes = ("fixture only" if a["role"] == "read-load" else "yes") if a["writes"] else "no"
         out.append(f"| `{aid}` | {KIND_LABELS[a['kind']]} | {', '.join(a['types']) or '-'} | {a['operations']} | "
-                   f"{'yes' if a['writes'] else 'no'} | {ds} | {status} |")
+                   f"{writes} | {ds} | {status} |")
     out += ["", "## Eligible operations with no executor", "",
             "Closest option for each: `rtpe-qa call` (one guarded request) or a recipe step from `rtpe-qa example <service> <operationId>`.",
             "`~` = disruptive (EC account).", ""]

@@ -497,6 +497,234 @@
    "account_gap": null,
    "source": "catalog/load-profiles.yaml + k6/rtpe-load.js"
   },
+  "load:reads-conversion-companyp-default": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 15,
+   "writes": true,
+   "suite": "customer_like",
+   "dataset": "companyp-default",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-conversion-dataset1": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 15,
+   "writes": false,
+   "suite": "load",
+   "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-dimension-companyp-default": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 101,
+   "writes": true,
+   "suite": "customer_like",
+   "dataset": "companyp-default",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-dimension-dataset1": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 101,
+   "writes": true,
+   "suite": "load",
+   "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-evaluation-companyp-default": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 30,
+   "writes": false,
+   "suite": "customer_like",
+   "dataset": "companyp-default",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-evaluation-dataset1": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 30,
+   "writes": false,
+   "suite": "load",
+   "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-lookup-companyp-default": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 13,
+   "writes": true,
+   "suite": "customer_like",
+   "dataset": "companyp-default",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-lookup-dataset1": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 12,
+   "writes": true,
+   "suite": "load",
+   "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-prontoui-companyp-default": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 22,
+   "writes": true,
+   "suite": "customer_like",
+   "dataset": "companyp-default",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-prontoui-dataset1": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 21,
+   "writes": true,
+   "suite": "load",
+   "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-uom-companyp-default": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 14,
+   "writes": true,
+   "suite": "customer_like",
+   "dataset": "companyp-default",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-uom-dataset1": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 14,
+   "writes": true,
+   "suite": "load",
+   "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
   "k6:get-data": {
    "kind": "k6",
    "types": [
@@ -1769,17 +1997,17 @@
      "verified": 16
     },
     "load": {
-     "covered": 6,
-     "blocked_only": 3,
+     "covered": 18,
+     "blocked_only": 2,
      "verified": 0
     },
     "soak/spike/stress": {
-     "covered": 1,
+     "covered": 15,
      "blocked_only": 0,
      "verified": 0
     },
     "performance": {
-     "covered": 2,
+     "covered": 15,
      "blocked_only": 0,
      "verified": 0
     },
@@ -1824,17 +2052,17 @@
      "verified": 281
     },
     "load": {
-     "covered": 9,
+     "covered": 107,
      "blocked_only": 0,
      "verified": 0
     },
     "soak/spike/stress": {
-     "covered": 2,
+     "covered": 101,
      "blocked_only": 0,
      "verified": 0
     },
     "performance": {
-     "covered": 3,
+     "covered": 101,
      "blocked_only": 0,
      "verified": 0
     },
@@ -1879,17 +2107,17 @@
      "verified": 41
     },
     "load": {
-     "covered": 5,
+     "covered": 32,
      "blocked_only": 0,
      "verified": 0
     },
     "soak/spike/stress": {
-     "covered": 3,
+     "covered": 30,
      "blocked_only": 0,
      "verified": 0
     },
     "performance": {
-     "covered": 3,
+     "covered": 30,
      "blocked_only": 0,
      "verified": 0
     },
@@ -1934,17 +2162,17 @@
      "verified": 35
     },
     "load": {
-     "covered": 5,
+     "covered": 16,
      "blocked_only": 0,
      "verified": 0
     },
     "soak/spike/stress": {
-     "covered": 2,
+     "covered": 13,
      "blocked_only": 0,
      "verified": 0
     },
     "performance": {
-     "covered": 2,
+     "covered": 13,
      "blocked_only": 0,
      "verified": 0
     },
@@ -1989,17 +2217,17 @@
      "verified": 18
     },
     "load": {
-     "covered": 0,
+     "covered": 22,
      "blocked_only": 0,
      "verified": 0
     },
     "soak/spike/stress": {
-     "covered": 0,
+     "covered": 22,
      "blocked_only": 0,
      "verified": 0
     },
     "performance": {
-     "covered": 0,
+     "covered": 22,
      "blocked_only": 0,
      "verified": 0
     },
@@ -2044,17 +2272,17 @@
      "verified": 18
     },
     "load": {
-     "covered": 0,
+     "covered": 14,
      "blocked_only": 0,
      "verified": 0
     },
     "soak/spike/stress": {
-     "covered": 0,
+     "covered": 14,
      "blocked_only": 0,
      "verified": 0
     },
     "performance": {
-     "covered": 0,
+     "covered": 14,
      "blocked_only": 0,
      "verified": 0
     },
@@ -2093,6 +2321,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-conversion-units"
+    ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security-operations"
@@ -2158,6 +2398,18 @@
     "e2e": [
      "recipe:lifecycle-conversion-units"
     ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -2195,6 +2447,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-conversion-units"
+    ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security-operations"
@@ -2269,6 +2533,18 @@
     "e2e": [
      "recipe:lifecycle-conversion-currencies"
     ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -2300,6 +2576,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-conversion-currencies"
+    ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security-operations"
@@ -2369,12 +2657,20 @@
      "recipe:lifecycle-conversion-currencies"
     ],
     "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1",
      "legacy:RTPE-E2E/currency-conversions.js",
      "legacy:conversion/currencies-conversions.js",
      "legacy:conversion/bridge-currency-conversions/get-bridge-conversions.js",
      "legacy:conversion/bridge-currency-conversions/get-direct-conversions.js"
     ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
     "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1",
      "legacy:RTPE-E2E/currency-conversions.js",
      "legacy:conversion/currencies-conversions.js"
     ],
@@ -2435,6 +2731,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-conversion-currencies"
+    ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security-operations"
@@ -2553,13 +2861,19 @@
      "legacy:conversion/bridge-currency-conversions/delete-all-currencies.js"
     ],
     "load": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "soak/spike/stress": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "performance": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security-operations"
@@ -2639,8 +2953,18 @@
      "k6:smoke-cleanup"
     ],
     "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1",
      "k6:heavy-delete",
      "k6:high-delete"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security",
@@ -2799,6 +3123,18 @@
     "e2e": [
      "recipe:lifecycle-conversion-units"
     ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -2911,6 +3247,18 @@
     "e2e": [
      "recipe:lifecycle-conversion-units"
     ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -2976,6 +3324,18 @@
     "e2e": [
      "recipe:lifecycle-conversion-units"
     ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -3040,6 +3400,18 @@
     "e2e": [
      "recipe:lifecycle-conversion-units"
     ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -3082,8 +3454,18 @@
      "recipe:lifecycle-conversion-units"
     ],
     "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1",
      "legacy:conversion/unit/readTest.js",
      "legacy:conversion/unit/upsertTest.js"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security-operations"
@@ -3173,6 +3555,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-conversion-units"
+    ],
+    "load": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
+    ],
+    "performance": [
+     "load:reads-conversion-companyp-default",
+     "load:reads-conversion-dataset1"
     ],
     "security": [
      "security-operations"
@@ -3346,6 +3740,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-structure"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -3500,6 +3906,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-structure"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -3561,6 +3979,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-structure"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -3640,6 +4070,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-structure"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -3701,6 +4143,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-datasets"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -3884,6 +4338,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -3991,6 +4457,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -4021,6 +4499,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -4114,6 +4604,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -4144,6 +4646,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -4234,6 +4748,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -4445,6 +4971,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -4475,6 +5013,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -4568,6 +5118,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -4598,6 +5160,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -4688,6 +5262,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -4899,6 +5485,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -4929,6 +5527,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-structure"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -4991,6 +5601,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-datasets"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -5174,6 +5796,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -5265,6 +5899,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -5295,6 +5941,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -5388,6 +6046,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -5418,6 +6088,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -5508,6 +6190,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -5719,6 +6413,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -5749,6 +6455,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -5842,6 +6560,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -5872,6 +6602,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -5962,6 +6704,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -6173,6 +6927,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -6203,6 +6969,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-datasets"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -6235,6 +7013,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-structure"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -6327,6 +7117,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-index"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -6510,6 +7312,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -6570,6 +7384,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -6720,6 +7546,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -6872,6 +7710,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -6963,6 +7813,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -6993,6 +7855,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -7086,6 +7960,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -7116,6 +8002,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -7206,6 +8104,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -7417,6 +8327,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -7447,6 +8369,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -7540,6 +8474,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -7570,6 +8516,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -7660,6 +8618,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -7871,6 +8841,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -7904,6 +8886,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -8037,13 +9031,19 @@
     ],
     "load": [
      "load:metadata-reads",
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1",
      "k6:get-data"
     ],
     "soak/spike/stress": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "performance": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security",
@@ -8176,6 +9176,18 @@
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -8296,6 +9308,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-structure"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -8357,6 +9381,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-datasets"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -8540,6 +9576,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -8631,6 +9679,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -8661,6 +9721,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -8754,6 +9826,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -8784,6 +9868,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -8874,6 +9970,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -9085,6 +10193,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -9115,6 +10235,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -9208,6 +10340,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -9238,6 +10382,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -9328,6 +10484,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -9539,6 +10707,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -9569,6 +10749,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-structure"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -9631,6 +10823,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-datasets"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -9814,6 +11018,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -9969,6 +11185,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -9999,6 +11227,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -10092,6 +11332,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -10122,6 +11374,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -10212,6 +11476,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -10423,6 +11699,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -10486,13 +11774,19 @@
      "recipe:e2e-mini"
     ],
     "load": [
-     "load:dimension-dataset1"
+     "load:dimension-dataset1",
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "soak/spike/stress": [
-     "load:dimension-dataset1"
+     "load:dimension-dataset1",
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "performance": [
-     "load:dimension-dataset1"
+     "load:dimension-dataset1",
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -10598,6 +11892,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -10628,6 +11934,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -10718,6 +12036,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -10938,10 +12268,18 @@
      "legacy:RTPE-E2E/dimension-nodes-search.js"
     ],
     "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1",
      "legacy:RTPE-E2E/dimension-nodes-search.js",
      "legacy:dimension/dimension-nodes-search.js"
     ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1",
      "legacy:dimension/dimension-nodes-search.js"
     ],
     "security": [
@@ -10975,6 +12313,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-datasets"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -11006,6 +12356,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-structure"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -11163,6 +12525,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-index"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -11355,6 +12729,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -11415,6 +12801,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -11565,6 +12963,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -11717,6 +13127,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -11808,6 +13230,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -11838,6 +13272,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -11931,6 +13377,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -11961,6 +13419,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -12051,6 +13521,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -12262,6 +13744,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -12292,6 +13786,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-nodes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -12385,6 +13891,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -12415,6 +13933,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -12505,6 +14035,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-attributes"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -12717,6 +14259,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -12750,6 +14304,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -12873,6 +14439,18 @@
     "e2e": [
      "recipe:lifecycle-dimension-structure"
     ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -12903,6 +14481,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-dimension-index"
+    ],
+    "load": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
+    ],
+    "performance": [
+     "load:reads-dimension-companyp-default",
+     "load:reads-dimension-dataset1"
     ],
     "security": [
      "security-operations"
@@ -12973,6 +14563,18 @@
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -13034,6 +14636,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-configuration"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13129,6 +14743,18 @@
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -13199,6 +14825,18 @@
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -13251,6 +14889,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13314,6 +14964,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-configuration"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13410,6 +15072,18 @@
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -13449,6 +15123,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13490,6 +15176,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -13521,6 +15219,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13555,6 +15265,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -13588,6 +15310,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13627,6 +15361,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13668,6 +15414,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -13707,6 +15465,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13806,6 +15576,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -13914,6 +15696,8 @@
     ],
     "load": [
      "load:metadata-reads",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1",
      "k6:get-data",
      "k6:heavy-create",
      "k6:heavy-evaluate",
@@ -13921,10 +15705,14 @@
      "k6:high-evaluate"
     ],
     "soak/spike/stress": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "performance": [
      "load:metadata-reads",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1",
      "k6:heavy-evaluate",
      "k6:high-evaluate"
     ],
@@ -14059,6 +15847,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14091,6 +15891,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14122,6 +15934,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -14156,6 +15980,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -14218,6 +16054,18 @@
     "contract": [
      "sweep"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14249,6 +16097,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14279,6 +16139,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14308,6 +16180,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -14366,6 +16250,8 @@
     ],
     "load": [
      "load:evaluation-dataset1",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1",
      "k6:heavy-evaluate",
      "k6:high-evaluate",
      "legacy:RTPE-E2E/evaluate-price-items.js",
@@ -14383,10 +16269,14 @@
      "legacy:script.js"
     ],
     "soak/spike/stress": [
-     "load:evaluation-dataset1"
+     "load:evaluation-dataset1",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "performance": [
      "load:evaluation-dataset1",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1",
      "k6:heavy-evaluate",
      "k6:high-evaluate",
      "legacy:RTPE-E2E/evaluate-price-items.js",
@@ -14451,6 +16341,8 @@
     ],
     "load": [
      "load:evaluation-dataset1-v2",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1",
      "k6:heavy-evaluate",
      "k6:high-evaluate",
      "legacy:RTPE-E2E/evaluate-price-items.js",
@@ -14461,10 +16353,14 @@
      "legacy:evaluation/rtpe-scoring-integration.js"
     ],
     "soak/spike/stress": [
-     "load:evaluation-dataset1-v2"
+     "load:evaluation-dataset1-v2",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "performance": [
      "load:evaluation-dataset1-v2",
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1",
      "k6:heavy-evaluate",
      "k6:high-evaluate",
      "legacy:RTPE-E2E/evaluate-price-items.js",
@@ -14506,6 +16402,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14536,6 +16444,18 @@
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
     ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14565,6 +16485,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
+    ],
+    "load": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
+    ],
+    "performance": [
+     "load:reads-evaluation-companyp-default",
+     "load:reads-evaluation-dataset1"
     ],
     "security": [
      "security-operations"
@@ -14725,6 +16657,18 @@
     "e2e": [
      "recipe:lifecycle-lookup-links"
     ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -14814,6 +16758,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-lookup-links"
+    ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
     ],
     "security": [
      "security-operations"
@@ -14910,6 +16866,15 @@
     ],
     "contract": [
      "sweep"
+    ],
+    "load": [
+     "load:reads-lookup-companyp-default"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default"
     ],
     "security": [
      "security-operations"
@@ -15013,6 +16978,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-lookup-tables"
+    ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
     ],
     "security": [
      "security-operations"
@@ -15136,6 +17113,18 @@
     "e2e": [
      "recipe:lifecycle-lookup-tables"
     ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -15198,6 +17187,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-lookup-tables"
+    ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
     ],
     "security": [
      "security-operations"
@@ -15441,6 +17442,18 @@
     "e2e": [
      "recipe:lifecycle-lookup-records"
     ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -15502,6 +17515,18 @@
     "e2e": [
      "recipe:lifecycle-lookup-records"
     ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -15545,15 +17570,21 @@
     ],
     "load": [
      "load:metadata-reads",
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1",
      "k6:get-data",
      "k6:heavy-create",
      "k6:high-create"
     ],
     "soak/spike/stress": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
     ],
     "performance": [
-     "load:metadata-reads"
+     "load:metadata-reads",
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
     ],
     "security": [
      "security",
@@ -15717,6 +17748,18 @@
     "e2e": [
      "recipe:lifecycle-lookup-tables"
     ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -15748,6 +17791,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-lookup-tables"
+    ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
     ],
     "security": [
      "security-operations"
@@ -15976,14 +18031,20 @@
     ],
     "load": [
      "load:lookup-dataset1",
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1",
      "legacy:RTPE-E2E/retrieve-lookups.js",
      "legacy:lookup/retrieve-lookups.js"
     ],
     "soak/spike/stress": [
-     "load:lookup-dataset1"
+     "load:lookup-dataset1",
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
     ],
     "performance": [
      "load:lookup-dataset1",
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1",
      "legacy:RTPE-E2E/retrieve-lookups.js",
      "legacy:lookup/retrieve-lookups.js"
     ],
@@ -16054,6 +18115,18 @@
     "e2e": [
      "recipe:lifecycle-lookup-records"
     ],
+    "load": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
+    "performance": [
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16083,6 +18156,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-user-data"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16172,6 +18257,18 @@
     "contract": [
      "sweep"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16203,6 +18300,18 @@
     "e2e": [
      "recipe:lifecycle-user-data"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16227,6 +18336,18 @@
    "cells": {
     "contract": [
      "sweep"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16258,6 +18379,18 @@
     ],
     "contract": [
      "sweep"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security",
@@ -16292,6 +18425,18 @@
     ],
     "contract": [
      "sweep"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16328,6 +18473,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16361,6 +18518,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16393,6 +18562,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16430,6 +18611,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16463,6 +18656,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16498,6 +18703,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16539,6 +18756,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16569,6 +18798,18 @@
     ],
     "contract": [
      "sweep"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16609,6 +18850,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16644,6 +18897,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16676,6 +18941,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16710,6 +18987,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
+    ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16748,6 +19037,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16785,6 +19086,15 @@
     "contract": [
      "sweep"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16819,6 +19129,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16852,6 +19174,18 @@
     "e2e": [
      "recipe:lifecycle-prontoui-gateway"
     ],
+    "load": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
+    "performance": [
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -16881,6 +19215,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-user-data"
+    ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
     ],
     "security": [
      "security-operations"
@@ -16973,6 +19319,18 @@
     "e2e": [
      "recipe:lifecycle-uom-units"
     ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -17004,6 +19362,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-user-data"
+    ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
     ],
     "security": [
      "security-operations"
@@ -17622,6 +19992,18 @@
     "e2e": [
      "recipe:lifecycle-uom-units"
     ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -17685,6 +20067,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units"
+    ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
     ],
     "security": [
      "security-operations"
@@ -17788,6 +20182,18 @@
      "recipe:lifecycle-uom-units",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -17818,6 +20224,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units"
+    ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
     ],
     "security": [
      "security-operations"
@@ -17857,6 +20275,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units"
+    ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
     ],
     "security": [
      "security",
@@ -17929,6 +20359,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units"
+    ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
     ],
     "security": [
      "security-operations"
@@ -18033,6 +20475,18 @@
     "e2e": [
      "recipe:lifecycle-uom-units"
     ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -18130,6 +20584,18 @@
     "e2e": [
      "recipe:lifecycle-uom-units"
     ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -18191,6 +20657,18 @@
     "e2e": [
      "recipe:lifecycle-user-data"
     ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -18223,6 +20701,18 @@
     "e2e": [
      "recipe:lifecycle-uom-units"
     ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
     "security": [
      "security-operations"
     ]
@@ -18254,6 +20744,18 @@
     ],
     "e2e": [
      "recipe:lifecycle-uom-units"
+    ],
+    "load": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "soak/spike/stress": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
+    ],
+    "performance": [
+     "load:reads-uom-companyp-default",
+     "load:reads-uom-dataset1"
     ],
     "security": [
      "security-operations"
@@ -18510,11 +21012,9 @@
  ],
  "gaps": [
   "ui: no executor covers any operation (no browser test suite for the Pronto UI exists yet).",
-  "soak/spike/stress: only 8 of 456 eligible operations (2%).",
-  "performance: only 10 of 456 eligible operations (2%).",
-  "prontoui: nothing runnable for load, soak/spike/stress, performance.",
-  "uom: nothing runnable for load, soak/spike/stress, performance.",
   "eligible write/delete operations without e2e coverage: uom 2.",
+  "eligible read operations without load, soak/spike/stress, performance coverage: 0 of 195.",
+  "write/delete operations under load: by design only the k6 suites with mass writes on an EC account (rule 7): 14 of 261 eligible.",
   "4 routes called by the suites are not in specs/ (spec drift candidates, see the end)."
  ]
 }

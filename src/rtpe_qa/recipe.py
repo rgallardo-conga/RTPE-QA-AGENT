@@ -31,7 +31,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 import yaml
@@ -180,13 +180,19 @@ class RecipeRun:
         for key, value in (self.recipe.get("vars") or {}).items():
             self.context[key] = self.render(value)
 
-    def run(self) -> list[StepResult]:
+    def run(self, between: Callable[[bool], Any] | None = None) -> list[StepResult]:
+        """between(completed): called after the steps and before the cleanups (a load on the run's own fixture);
+        completed is False when a step stopped the run. Cleanups always run, also when `between` raises."""
         self.start()
         keep_going = bool(self.recipe.get("keep_going"))
+        completed = True
         try:
             for step in self.recipe["steps"]:
                 if not self._run_step(step) and (not keep_going or step.get("critical")):
+                    completed = False
                     break
+            if between is not None:
+                between(completed)
         finally:
             self._run_cleanups()
         return self.results

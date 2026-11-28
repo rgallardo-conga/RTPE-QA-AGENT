@@ -34,6 +34,7 @@ CATALOG_FILES = (
     "leftovers",
     "verified-live",
     "approved-cleanups",
+    "load-reads",
 )
 
 

@@ -63,16 +63,25 @@ def add_parsers(sub: Any) -> None:
                      help="with --operations: probe only the operations that did not pass in that earlier report "
                           "(runs/<TESTID>/security-operations.json); the probes get a new run tag")
 
-    ld = sub.add_parser("load", help="load / stepped / spike / soak / breakpoint runs with k6 (read requests only)")
+    ld = sub.add_parser("load", help="load / stepped / spike / soak / breakpoint / baseline runs with k6 (read requests only)")
     _target_args(ld)
     ld.add_argument("--profile", required=True, help="see catalog/load-profiles.yaml")
-    ld.add_argument("--workload", help="see catalog/load-profiles.yaml workloads")
-    ld.add_argument("--rate", type=float, help="target rps (load, spike, soak; top of stepped)")
+    ld.add_argument("--workload", help="see catalog/load-profiles.yaml workloads, or a generated read workload reads-<service>-<dataset>")
+    ld.add_argument("--service", help="the generated read workload of this service (every eligible read endpoint, catalog/load-reads.yaml)")
+    ld.add_argument("--dataset", help="dataset of the generated read workload (default: the account's, dataset1 for control-developers)")
+    ld.add_argument("--rate", type=float, help="target rps (load, spike, soak; top of stepped); generated workloads default to the budget")
     ld.add_argument("--base", type=float, help="baseline rps of a spike")
     ld.add_argument("--duration", help="hold time, e.g. 10m, 4h")
     ld.add_argument("--p99-ms", type=float, help="client-side p99 gate")
     ld.add_argument("--allow-above-budget", action="store_true", help="exceed the capacity ceiling (you take responsibility)")
     ld.add_argument("--prom-rw", action="store_true", help="send k6 metrics to the realm's Prometheus remote write")
+    ld.add_argument("--record-baseline", action="store_true", help="baseline profile: record the per-endpoint p95/p99 of a passing run")
+
+    lp = sub.add_parser("load-plan", help="dry run of the read load of every service: endpoints, rates vs budget, durations, requests")
+    _target_args(lp, live=False)
+    lp.add_argument("--service", action="append", help="limit to a service (repeatable)")
+    lp.add_argument("--profile", action="append", help="profiles to plan (repeatable; default: baseline stepped spike soak)")
+    lp.add_argument("--dataset", help="dataset of the read workloads (default: the account's)")
 
     ks = sub.add_parser("k6-suite", help="run scenarios of the existing k6 RTPEPerformanceTestSuite with the agent's target")
     ks.add_argument("scenario", nargs="+", help="one or more scenarios (catalog/executors.yaml); cleanups always run at the end")
@@ -170,7 +179,8 @@ def add_parsers(sub: Any) -> None:
 
 
 COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
-            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified", "approved-cleanup", "whoami")
+            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified", "approved-cleanup", "whoami",
+            "load-plan")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
@@ -223,6 +233,8 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _security(args, env)
     if cmd == "load":
         return _load(args, env)
+    if cmd == "load-plan":
+        return _load_plan(args, env)
     if cmd in ("k6-suite", "playwright"):
         return _suite(args, env)
     if cmd == "compare":
@@ -642,16 +654,104 @@ def _security_operations(args, client: GenericClient, live: bool, testid: str) -
     return 1 if fails else 0
 
 
+def _load_dataset(args) -> str:
+    """Dataset of a generated read workload: --dataset, else the explicitly chosen account's, else the first of the model."""
+    from . import readload
+    from .target import load_service_accounts
+
+    known = list(readload.model()["datasets"])
+    if getattr(args, "dataset", None):
+        if args.dataset not in known:
+            raise GuardError(f"No read-load model for dataset {args.dataset!r} (catalog/load-reads.yaml). Known: {', '.join(known)}.")
+        return args.dataset
+    if args.service_account:
+        account = next((a for a in load_service_accounts().values() if args.service_account in (a.name, a.id)), None)
+        found = readload.dataset_for_account(account) if account is not None else None
+        if found:
+            return found
+    return known[0]
+
+
+def _load_workload(args) -> tuple[str | None, str | None, bool]:
+    """(workload, dataset, generated) from --workload, --service (generated read workload) or the profile."""
+    from . import load, readload
+
+    workload = args.workload
+    if getattr(args, "service", None):
+        if workload:
+            raise GuardError("--service and --workload exclude each other.")
+        workload = readload.workload_name(args.service, _load_dataset(args))
+        readload.parse(workload)  # validates the service
+    workload = workload or load.profile(args.profile).get("workload")
+    if not workload:
+        return None, None, False
+    spec = load.workload_spec(workload)
+    return workload, spec.get("dataset"), bool(spec.get("generated"))
+
+
+def _load_suite(profile_name: str, dataset: str | None, generated: bool) -> str:
+    """Target suite of a load run: companyp-default runs as customer_like (company-p, user decision 2026-11-27)."""
+    from . import readload
+
+    if generated and dataset and readload.suite_of(dataset) == "customer_like":
+        return "customer_like"
+    return "soak" if profile_name == "soak" else ("spike" if profile_name == "spike" else "load")
+
+
+def _load_dry_run(plan, client: GenericClient, testid: str, prom_rw: str | None) -> None:
+    from . import load, readload
+    from .recipe import RecipeRun
+    from .sweep import Resolver
+
+    owned: list = []
+    fixture_lines: list[str] = []
+    if plan.fixture:
+        run_ = RecipeRun(plan.fixture, client, Resolver(client.target), False)
+        run_.run(lambda completed: owned.extend(readload.owned_endpoints(client, plan.service, plan.owned or {}, run_.render)))
+        fixture_lines = [f"  {'~ cleanup' if r.cleanup else 'setup  '} {r.url}" + ("" if r.ok else f"  REFUSED: {r.detail}")
+                         for r in run_.results]
+    endpoints = list(plan.targets) + owned
+    print(f"\nEndpoints ({len(endpoints)}): discovered values are read live before the load, then a verification pass sends "
+          "every endpoint once; what does not answer as expected is not loaded.")
+    for e in endpoints:
+        v = e.variants[0]
+        extra = (f"  [{len(e.variants)} variants]" if len(e.variants) > 1 else "") + \
+                ("" if e.accept == readload.OK_2XX else f"  accepts {e.accept_text()}")
+        print(f"  {e.source:<8} {e.key:<46} {v.operation.method} {v.url}{extra}")
+    if plan.excluded:
+        print(f"\nNot sent ({len(plan.excluded)}):")
+        for key, reason in plan.excluded:
+            print(f"  {key}: {reason}")
+    if fixture_lines:
+        print("\nRun-owned fixture (dry run): created before the load, deleted after it, never under load:")
+        print("\n".join(fixture_lines))
+    print("\nk6 (tokens through the environment, never shown; outputs under runs/<testid>/):")
+    starts = plan.segment_starts()
+    shown = list(range(len(plan.segments)))
+    if len(shown) > 4:
+        shown = shown[:2] + shown[-1:]
+    for i in shown:
+        cmd = load.k6_command(plan, targets_file=Path(f"runs/{testid}/targets.json"), summary_file=Path(f"runs/{testid}/summary-{i + 1}.json"),
+                              segment=plan.segments[i], realm=client.target.realm, prom_rw=prom_rw, start_rps=starts[i])
+        print(f"  [{i + 1}/{len(plan.segments)}] " + " ".join(cmd))
+    if len(plan.segments) > 4:
+        print(f"  ... {len(plan.segments) - 3} more, one k6 run each" + (" (gated before the next step)" if plan.gate_kind == "step" else ""))
+    print("\nDRY_RUN: nothing was sent. Re-run with --live (the sanity profile first: 1 rps, 30 s).")
+
+
 def _load(args, env) -> int:
     from . import load
+    from . import recipe as rec
+    from .report import runs_dir
+    from .sweep import Resolver, Unresolved
 
-    prof = load.profile(args.profile)
-    suite = "soak" if args.profile == "soak" else ("spike" if args.profile == "spike" else "load")
-    realm = args.realm
-    client, live, testid = _client(args, env, suite=suite, dataset="dataset1" if "dataset1" in (args.workload or prof.get("workload") or "") else None)
+    workload, dataset, generated = _load_workload(args)
+    if args.record_baseline and args.profile != "baseline":
+        raise GuardError("--record-baseline records a performance baseline: use it with --profile baseline.")
+    client, live, testid = _client(args, env, suite=_load_suite(args.profile, dataset, generated), dataset=dataset)
     print(client.target.describe())
-    plan = load.plan_load(client, args.profile, workload=args.workload, rate=args.rate, base=args.base,
-                          duration=args.duration, testid=testid, allow_above_budget=args.allow_above_budget, p99_ms=args.p99_ms)
+    plan = load.plan_load(client, args.profile, workload=workload, rate=args.rate, base=args.base, duration=args.duration,
+                          testid=testid, allow_above_budget=args.allow_above_budget, p99_ms=args.p99_ms)
     print()
     print(plan.describe())
     prom_rw = None
@@ -659,25 +759,120 @@ def _load(args, env) -> int:
         domain = "proscloud.com" if client.target.cloud == "proscloud" else "congacloud.com"
         prom_rw = f"https://prometheus.{client.target.realm}.{domain}/api/v1/write"
     if not live:
-        print("\nDRY_RUN: nothing was sent. k6 would run (tokens via environment, not shown):")
-        for i, seg in enumerate(plan.segments, 1):
-            cmd = load.k6_command(plan, targets_file=Path(f"runs/{testid}/targets.json"), summary_file=Path(f"runs/{testid}/summary-{i}.json"),
-                                  segment=seg, realm=client.target.realm, prom_rw=prom_rw)
-            print("  " + " ".join(cmd))
-        print("\nRun the 'sanity' profile first (1 rps, 30 s). Then re-run with --live.")
+        _load_dry_run(plan, client, testid, prom_rw)
         return 0
-    from .report import runs_dir
+
+    def fetch(service: str, op_id: str, path: dict[str, str]) -> Any:
+        res = client.call(client.plan(service, op_id, path=path), max_chars=200)
+        if res.status != 200:
+            raise Unresolved(f"{service}.{op_id} -> HTTP {res.status}")
+        return res.data
 
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    summaries = load.run_load(plan, client, run_dir=runs_dir() / testid, env=env, prom_rw=prom_rw)
-    ok, problems = load.gate(plan, summaries)
-    text = load.format_summaries(summaries) + ("\n\nGates: PASS" if ok else "\n\nGates: FAIL\n  " + "\n  ".join(problems))
-    text += f"\n\nCompare with the server side: rtpe-qa compare --realm {realm} --namespace {client.target.namespace} --baseline 26h..24h --current {started}/{datetime.now(timezone.utc).isoformat(timespec='seconds')}"
+    try:
+        result = load.execute(plan, client, run_dir=runs_dir() / testid, env=env,
+                              live_resolver=Resolver(client.target, fetch) if generated else None, prom_rw=prom_rw)
+    finally:
+        client.http.close()
+    ok = not result.problems
+    passed = result.passed_rate() if plan.gate_kind == "step" else None
+    lines = []
+    if result.verification:
+        bad = [r for r in result.verification if not r["ok"]]
+        lines.append(f"Verification pass: {len(result.verification) - len(bad)}/{len(result.verification)} endpoints answered as expected"
+                     + ("; not loaded:" if bad else "."))
+        lines += [f"  {r['key']}: {r['status']} (expected {r['expected']}) {r['detail'][:150]}" for r in bad]
+    lines.append(load.format_summaries(result.summaries))
+    if passed:
+        lines.append(f"Highest step that passed its gates: {passed:g} rps")
+    lines.append("Gates: PASS" if ok else "Gates: FAIL\n  " + "\n  ".join(result.problems))
+    lines.append(f"\nCompare with the server side: rtpe-qa compare --realm {args.realm} --namespace {client.target.namespace} "
+                 f"--baseline 26h..24h --current {started}/{datetime.now(timezone.utc).isoformat(timespec='seconds')}")
+    text = "\n".join(lines)
     print(text)
-    _report(f"load-{args.profile}", client, live, testid, text, {"plan": plan.describe(), "summaries": summaries}, ok,
+    if result.fixture_run is not None:
+        _report(f"recipe-{plan.fixture['name']}", client, live, testid, rec.summarize(result.fixture_run), result.fixture_run.results,
+                rec.passed(result.fixture_run), "if a cleanup failed, the objects named with this run's tag remain: rtpe-qa leftovers")
+    if args.record_baseline:
+        if ok and result.summaries:
+            print(f"\nBaseline recorded: {load.record_baseline(plan, client.target, result.summaries[-1], testid)}")
+        else:
+            print("\nBaseline NOT recorded: the run did not pass its gates.")
+    data = {"workload": plan.workload, "profile": plan.profile, "dataset": plan.dataset, "plan": plan.describe(), "passed_rate": passed,
+            "endpoints": [{"key": e.key, "source": e.source, "accept": e.accept_text()} for e in result.endpoints],
+            "excluded": [{"key": k, "reason": r} for k, r in plan.excluded], "verification": result.verification,
+            "summaries": result.summaries, "fixture_completed": result.fixture_completed, "problems": result.problems}
+    _report(f"load-{args.profile}", client, live, testid, text, data, ok,
             "compare with the Prometheus baseline; if degraded, isolate by service and vary one factor")
+    if plan.fixture:
+        print(f"\nNext (read-only): rtpe-qa leftovers --run-tag {client.guard.run_tag} --service {plan.service} --realm {args.realm}"
+              + (f" --service-account {args.service_account}" if args.service_account else "") + " --live")
     return 0 if ok else 1
 
+
+LOAD_PLAN_PROFILES = ("baseline", "stepped", "spike", "soak")
+
+
+def _load_plan(args, env) -> int:
+    """Dry run of the read load of every service (or the chosen ones): endpoints, rates against the budget, durations
+    and requests per profile, k6 presence (read-only check), what reaches Prometheus and when to run."""
+    import shutil
+
+    from . import load, readload
+
+    dataset = _load_dataset(args)
+    suite = "customer_like" if readload.suite_of(dataset) == "customer_like" else "load"
+    target = resolve_target(args.realm, suite=suite, namespace=args.namespace, service_account=args.service_account,
+                            dataset=dataset, cloud=args.cloud, env=env)
+    http = Http(dry_run=True)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=True, env=env), guard=DataGuard(new_run_tag()))
+    print(target.describe())
+    print(f"dataset          : {dataset} (read-only, catalog/datasets.yaml)")
+    profiles = args.profile or list(LOAD_PLAN_PROFILES)
+    totals = {p: [0, 0] for p in profiles}
+    print(f"\n{'service':<11} {'endpoints':<18} {'not sent':>8}  {'budget (p95 start / ceiling)':<29} "
+          + "  ".join(f"{p:<34}" for p in profiles))
+    for service in args.service or readload.model()["services"]:
+        workload = readload.workload_name(service, dataset)
+        try:
+            plans = {p: load.plan_load(client, p, workload=workload, rate=None, base=None, duration=None, testid=client.guard.run_tag)
+                     for p in profiles}
+        except GuardError as exc:
+            print(f"{service:<11} not planned: {exc}")
+            continue
+        first = next(iter(plans.values()))
+        by_source: dict[str, int] = {}
+        for t in first.targets:
+            by_source[t.source] = by_source.get(t.source, 0) + 1
+        counts = f"{first.endpoint_count} ({by_source.get('dataset', 0)}d/{by_source.get('negative', 0)}n/{first.owned_count}o)"
+        budget = f"{first.budget_start:g} / {first.limit_rps:g} rps" if first.limit_rps is not None else "n/a"
+        cells = []
+        for p, plan in plans.items():
+            secs, reqs = load.total_seconds(plan.stages), plan.requests_total()
+            totals[p][0] += secs
+            totals[p][1] += reqs
+            rates = sorted({s["target"] for s in plan.stages})
+            rate = f"{rates[0]:g}" if len(rates) == 1 else f"{rates[0]:g}->{rates[-1]:g}"
+            cells.append(f"{rate + ' rps':<14} {load.human(secs):<9} {reqs:>9,}")
+        print(f"{service:<11} {counts:<18} {len(first.excluded):>8}  {budget:<29} " + "  ".join(f"{c:<34}" for c in cells))
+    print(f"{'total':<11} {'':<18} {'':>8}  {'(one service at a time)':<29} "
+          + "  ".join(f"{'':<14} {load.human(totals[p][0]):<9} {totals[p][1]:>9,}".ljust(34) for p in profiles))
+    print("\nendpoints: d = dataset (GETs and read-only POSTs), n = negative (expected error answer), o = run-owned fixture "
+          "(created before the load, deleted after it). Not sent: known failures and endpoints the dataset cannot parameterize.")
+    k6 = shutil.which("k6")
+    print(f"\nk6               : {k6 or 'NOT installed: live load cannot run (the agent never installs it)'}")
+    print("Prometheus       : nothing is written by the agent (k6 runs without --prom-rw; results stay in runs/<testid>/). "
+          "The services' own metrics record the traffic like any other client's.")
+    window = readload.model().get("window") or {}
+    for w in window.get("avoid_utc") or []:
+        print(f"avoid (UTC)      : {w['days']} {w['from']}-{w['to']}  {w['what']}")
+    if window.get("proposal"):
+        print(f"window           : {window['proposal']}")
+    if dataset == "companyp-default" and window.get("companyp"):
+        print(f"CompanyP         : {' '.join(str(window['companyp']).split())}")
+    print("\nDRY_RUN: nothing was sent. Each line runs as: rtpe-qa load --service <service> --profile <profile> --realm "
+          f"{args.realm}" + (f" --service-account {args.service_account}" if args.service_account else "") + " --live")
+    return 0
 
 def _suite(args, env) -> int:
     from . import executors

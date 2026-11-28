@@ -300,9 +300,10 @@ def test_load_plan_reads_only_and_no_token_in_command(tmp_path):
     http = Http(dry_run=True)
     client = GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(TAG))
     plan = load.plan_load(client, "sanity", workload="evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
-    assert plan.targets and all("/values/batch" in t["url"] for t in plan.targets)
+    assert plan.targets and all("/values/batch" in v.url for t in plan.targets for v in t.variants)
+    assert [t.key for t in plan.targets] == ["evaluation.getValues"] and len(plan.targets[0].variants) == 100  # one endpoint
     cmd = load.k6_command(plan, targets_file=tmp_path / "t.json", summary_file=tmp_path / "s.json", segment=plan.segments[0], realm="staging")
-    assert not any("Bearer" in c or "RTPE_TOKEN" in c for c in cmd)
+    assert not any("Bearer" in c or "RTPE_TOKEN" in c for c in cmd) and "--no-usage-report" in cmd
     with pytest.raises(GuardError, match="budget"):
         load.plan_load(client, "load", workload="evaluation-dataset1", rate=10_000, base=None, duration=None, testid=TAG)
     with pytest.raises(GuardError, match="Unknown workload"):
@@ -407,7 +408,8 @@ def test_cli_dry_runs(capsys, monkeypatch):
     assert "GETs planned" in capsys.readouterr().out
     assert cli.main(["security", "--realm", "qa2"], env={}) == 0
     assert cli.main(["load", "--realm", "qa2", "--profile", "b2bl3-10596"], env={}) == 0
-    assert "106.0rps" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "29, 44, 65, 98, 106 rps" in out and '"target":6360' in out  # k6 gets whole requests per minute
     assert cli.main(["preflight", "--realm", "qa1"], env={}) == 0
     assert cli.main(["k6-suite", "high-evaluate", "--realm", "qa2"], env={}) == 0
     assert cli.main(["playwright", "verify", "--realm", "qa2", "--service-account", "rtpe-ec"], env={}) == 0

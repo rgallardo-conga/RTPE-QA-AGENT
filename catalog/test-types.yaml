@@ -7,11 +7,11 @@ types:
   functional:  {column: functional, description: "Checks business results (values, fields, error codes) on known data."}
   contract:    {column: contract, description: "Response validated against the OpenAPI spec (status and JSON schema)."}
   e2e:         {column: e2e, description: "Creates its own data across services, uses it and deletes it."}
-  load:        {column: load, description: "Sustained request rate on the operation (k6 arrival-rate executors)."}
-  soak:        {column: soak/spike/stress, description: "Long constant rate (hours), token-lifetime aware.", profile: soak}
-  spike:       {column: soak/spike/stress, description: "Baseline, sudden jump, recovery.", profile: spike}
-  stress:      {column: soak/spike/stress, description: "Steps x1.5 up to the capacity ceiling or until a gate breaks.", profile: breakpoint}
-  performance: {column: performance, description: "Latency/error gates (p95/p99 thresholds) and baseline comparison."}
+  load:        {column: load, description: "Sustained request rate (k6 arrival rate): steps x1.5 from the p95 rate to the capacity ceiling, gated after each step."}
+  soak:        {column: soak/spike/stress, description: "Long constant rate at the p95 rate (hours), token-lifetime aware, drift-gated per segment.", profile: soak}
+  spike:       {column: soak/spike/stress, description: "Baseline at the p95 rate, sudden jump to the highest rate a load run passed, recovery.", profile: spike}
+  stress:      {column: soak/spike/stress, description: "Shorter steps x1.5 until a gate breaks; capped at the capacity ceiling unless the user allows more.", profile: breakpoint}
+  performance: {column: performance, description: "Per-endpoint latency at a low steady rate (about 0.2 rps per endpoint, 10 min): p95/p99 recorded as the baseline, later runs gated at 1.2x it."}
   security:    {column: security, description: "Auth on every endpoint (no or invalid token), tenant isolation, headers, hostile inputs."}
   ui:          {column: ui, description: "Browser tests of the Pronto UI application. No suite exists yet."}
 
@@ -24,7 +24,8 @@ agent:
   sweep: {types: [contract]}                                          # every GET parameterizable from the account's datasets
   security: {types: [security]}                                       # S1-S11 (catalog/security.yaml), read-only
   security-operations: {types: [security]}                            # S1-S4 on every operation not excluded by rule
-  load: {types: [load, soak, spike, stress, performance]}             # k6/rtpe-load.js workloads (catalog/load-profiles.yaml)
+  load: {types: [load, soak, spike, stress, performance]}             # k6/rtpe-load.js workloads (catalog/load-profiles.yaml and
+                                                                      # the generated reads-<service>-<dataset>, catalog/load-reads.yaml)
   recipe_suite: {smoke: [smoke], functional: [functional], e2e: [e2e]}   # recipes/*.yaml by their suite (or their `types`)
 
 # Not counted as test coverage: `rtpe-qa call` can send any operation (reach, not a test). The planner offers it

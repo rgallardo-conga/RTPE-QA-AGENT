@@ -14,13 +14,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Mapping
 
-from . import capacity, catalog, coverage, executors, legacy, manifests, openapi, policy
+from . import capacity, catalog, coverage, executors, legacy, manifests, openapi, policy, readload
 from .coverage import Asset
+from .load import workload_spec as load_workload_spec
 from .recipe import account_gap, dataset_for, load_recipe, recipe_datasets
 from .target import GuardError, NeedsChoice, Target, resolve_target
 
 RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5}
-LOAD_PROFILE = {"load": "stepped", "performance": "load", "soak": "soak", "spike": "spike", "stress": "breakpoint"}
+LOAD_PROFILE = {"load": "stepped", "performance": "baseline", "soak": "soak", "spike": "spike", "stress": "breakpoint"}
 DATASET_AGNOSTIC = ("health", "security", "security-operations", "probe-lookup", "sweep")  # any account holding the dataset
 
 
@@ -97,7 +98,9 @@ def _target_argv(ctx: dict, *, account: str | None = None) -> list[str]:
     return argv
 
 
-def _load_rates(ctx: dict, asset: Asset, test_type: str) -> list[str]:
+def _load_rates(ctx: dict, asset: Asset, test_type: str, generated: bool = False) -> list[str]:
+    if generated:
+        return []  # rtpe-qa load derives them from the budget (catalog/load-reads.yaml, catalog/load-profiles.yaml)
     services = sorted({k.split(".")[0] for k in asset.ops})
     try:
         realm = ctx["target_realm"]
@@ -190,14 +193,27 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                 choice.notes.append(f"also valid with --service-account: {', '.join(others)}")
         elif kind == "load":
             profile = LOAD_PROFILE.get(test_type, "stepped")
-            suite = {"soak": "soak", "spike": "spike"}.get(profile, "load")
-            wl = catalog.load("load-profiles")["workloads"][name]
-            if dataset and wl.get("dataset") and dataset != wl["dataset"]:
-                raise GuardError(f"workload {name} reads {wl['dataset']}, not {dataset}.")
-            choice.target = _resolve(ctx, env, suite=suite, dataset=wl.get("dataset"))
+            spec = load_workload_spec(name)
+            ds = spec.get("dataset")
+            if dataset and ds and dataset != ds:
+                raise GuardError(f"workload {name} reads {ds}, not {dataset}.")
+            if spec.get("generated") and readload.suite_of(ds) == "customer_like":
+                suite = "customer_like"  # company-p serves the companyp-default tests (user decision 2026-11-27)
+            else:
+                suite = {"soak": "soak", "spike": "spike"}.get(profile, "load")
+            choice.target = _resolve(ctx, env, suite=suite, dataset=ds)
             ctx["target_realm"] = choice.target.realm
-            choice.argv = ["load", "--profile", profile, "--workload", name] + _load_rates(ctx, asset, test_type)
-            choice.dataset = wl.get("dataset")
+            gap = choice.target.service_account.denied_reason(spec["service"]) if spec.get("generated") else None
+            if gap:
+                raise GuardError(f"account gap: {choice.target.service_account.name} may not call {spec['service']} here ({gap})")
+            choice.argv = ["load", "--profile", profile, "--workload", name] + _load_rates(ctx, asset, test_type, bool(spec.get("generated")))
+            choice.dataset = ds
+            if spec.get("generated"):
+                choice.notes.append("generated read workload: every eligible read endpoint of the service; rates from the budget "
+                                    "(catalog/capacity.yaml); a verification pass sends each endpoint once before k6")
+                if asset.writes:
+                    choice.notes.append("its run-owned fixture is created before the load and deleted after it (never under load); "
+                                        "then rtpe-qa leftovers --run-tag <tag> (read-only)")
             choice.notes.append("run --profile sanity first (1 rps, 30 s); compare with the Prometheus baseline afterwards (rtpe-qa compare)")
         elif kind == "k6":
             items = _k6_items(asset)
@@ -325,9 +341,9 @@ def plan_test(*, service: str, test_type: str, realm: str, operation_id: str | N
     usable = [c for c in choices if c.problem is None]
     unusable = [c for c in choices if c.problem is not None]
     if service_wide:
-        usable.sort(key=lambda c: (-c.covers, RANK[c.asset.kind], c.asset.writes, _ec_mismatch(c.asset, test_type), c.asset.id))
+        usable.sort(key=lambda c: (-c.covers, RANK[c.asset.kind], c.asset.writes, _other_dataset(c.asset), _ec_mismatch(c.asset, test_type), c.asset.id))
     else:
-        usable.sort(key=lambda c: (RANK[c.asset.kind], c.asset.writes, _ec_mismatch(c.asset, test_type), len(c.asset.ops), c.asset.id))
+        usable.sort(key=lambda c: (RANK[c.asset.kind], c.asset.writes, _other_dataset(c.asset), _ec_mismatch(c.asset, test_type), len(c.asset.ops), c.asset.id))
     by_op = manifests.components_by_operation()
     components = sorted({name for k in keys for name in by_op.get(k, [])}) if not service_wide else []
     cover = _cover(usable, keys) if service_wide else usable[:1]
@@ -351,11 +367,26 @@ def _cover(usable: list[Choice], keys: set[str]) -> list[Choice]:
     return out
 
 
+def _other_dataset(asset: Asset) -> bool:
+    """True when the executor reads a cataloged dataset the default account does not hold (companyp-default): it is
+    offered after the default account's executors; choosing --dataset or --service-account selects it."""
+    from .target import load_service_accounts
+
+    cataloged = catalog.load("datasets").get("datasets") or {}
+    if not asset.dataset or asset.dataset not in cataloged:
+        return False
+    default = (catalog.load("service-accounts").get("selection") or {}).get("default_in_safe_realms")
+    account = load_service_accounts().get(default)
+    return account is not None and asset.dataset not in account.datasets
+
+
 def _ec_mismatch(asset: Asset, test_type: str) -> bool:
     """CLAUDE.md rule 7: mass writes under load belong to an EC account (heavy suite); everything else should not
     need one. True when the executor is on the wrong side of that rule (ranked later), unless the user recorded an
     exception for it (catalog/executors.yaml `rule7_exception`)."""
     if _rule7_exception(asset):
+        return False
+    if asset.role == "read-load":  # reads only under load; its small fixture is created before the load and deleted after
         return False
     mass_writes = asset.writes and test_type in ("load", "soak", "spike", "stress", "performance")
     return mass_writes != (asset.suite == "heavy")
@@ -439,6 +470,8 @@ def format_plan(plan: TestPlan) -> str:
     status = "writes only run-tagged data of this run" if a.writes else "read-only"
     if a.role == "probe":
         status = "probes without a valid token; every name carries the run tag"
+    if a.role == "read-load":
+        status = "read-only under load" + ("; a small run-owned fixture is created before the load and deleted after it" if a.writes else "")
     lines.append(_line("executor", f"{a.id} ({coverage.KIND_LABELS[a.kind]}; types {', '.join(a.types)}; {status})"))
     lines.append(_line("covers", f"{c.covers} of {len(plan.operations)} requested operation(s); source {a.source}"))
     if c.target is not None:

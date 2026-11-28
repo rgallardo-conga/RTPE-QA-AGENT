@@ -1,13 +1,21 @@
-// Load template driven by the RTPE QA agent (rtpe-qa load). Read-only requests only: the agent builds the
-// request list (TARGETS_FILE) through its guards and passes tokens through OS environment variables
-// RTPE_TOKEN_<SERVICE> (never on the command line). Stages come from catalog/load-profiles.yaml.
+// Load template driven by the RTPE QA agent (rtpe-qa load). Read-only requests only: the agent plans every request
+// through its guards and writes the endpoint list to TARGETS_FILE (no tokens inside). Tokens come from the OS
+// environment (RTPE_TOKEN_<SERVICE>), never from the command line. Rates are whole requests per TIME_UNIT: k6 only
+// accepts integers, so the agent passes requests per minute (TIME_UNIT=1m). Endpoints are picked uniformly (then one of
+// their request variants), so every endpoint gets the same share of the rate. Every endpoint has its own metrics
+// (rtpe_op_<service>_<operationId>_ms / _ok) and so does every stage (rtpe_stage_<n>_ms / _ok): p95/p99 and the rate
+// of expected answers come out per endpoint and per stage in the summary export. An endpoint's expected answers are
+// its `accept` list (2xx, or a documented error of a negative endpoint): anything else is unexpected.
 import http from 'k6/http';
+import exec from 'k6/execution';
 import { check } from 'k6';
+import { SharedArray } from 'k6/data';
 import { Rate, Trend } from 'k6/metrics';
 
-const TARGETS = JSON.parse(open(__ENV.TARGETS_FILE));
+const ENDPOINTS = new SharedArray('endpoints', () => JSON.parse(open(__ENV.TARGETS_FILE)));
 const STAGES = JSON.parse(__ENV.STAGES);
 const START_RATE = Number(__ENV.START_RATE || 1);
+const TIME_UNIT = __ENV.TIME_UNIT || '1s';
 const PRE_VUS = Number(__ENV.PRE_VUS || 10);
 const MAX_VUS = Number(__ENV.MAX_VUS || 200);
 const ABORT_ERROR_RATE = Number(__ENV.ABORT_ERROR_RATE || 0.05);
@@ -16,21 +24,46 @@ const TAGS = { testid: __ENV.TESTID || 'rtpe-qa', realm: __ENV.REALM || '', prof
 
 const okRate = new Rate('rtpe_ok');
 const perService = {};
-for (const t of TARGETS) {
-  if (!perService[t.service]) perService[t.service] = new Trend(`rtpe_${t.service}_duration`, true);
+const perOp = {};
+const callbacks = {};
+for (let i = 0; i < ENDPOINTS.length; i++) {
+  const e = ENDPOINTS[i];
+  if (!perService[e.service]) perService[e.service] = new Trend(`rtpe_${e.service}_duration`, true);
+  perOp[e.key] = { ms: new Trend(`rtpe_op_${e.metric}_ms`, true), ok: new Rate(`rtpe_op_${e.metric}_ok`) };
+  callbacks[e.key] = http.expectedStatuses(...e.accept.map((a) => (Array.isArray(a) ? { min: a[0], max: a[1] } : a)));
 }
 
-const thresholds = {
-  http_req_failed: [{ threshold: `rate<${ABORT_ERROR_RATE}`, abortOnFail: true, delayAbortEval: '30s' }],
-};
-if (P99_MS > 0) thresholds['http_req_duration'] = [`p(99)<${P99_MS}`];
+function seconds(duration) {
+  const m = /^(\d+)(s|m|h)$/.exec(duration);
+  return Number(m[1]) * { s: 1, m: 60, h: 3600 }[m[2]];
+}
+const stageEnds = [];
+let elapsed = 0;
+for (const s of STAGES) {
+  elapsed += seconds(s.duration) * 1000;
+  stageEnds.push(elapsed);
+}
+const perStage = STAGES.map((_, i) => ({ ms: new Trend(`rtpe_stage_${i + 1}_ms`, true), ok: new Rate(`rtpe_stage_${i + 1}_ok`) }));
+
+function stageIndex() {
+  const t = exec.instance.currentTestRunDuration;
+  for (let i = 0; i < stageEnds.length; i++) if (t < stageEnds[i]) return i;
+  return stageEnds.length - 1;
+}
+
+function accepted(e, status) {
+  return e.accept.some((a) => (Array.isArray(a) ? status >= a[0] && status <= a[1] : status === a));
+}
+
+const thresholds = { rtpe_ok: [{ threshold: `rate>${1 - ABORT_ERROR_RATE}`, abortOnFail: true, delayAbortEval: '30s' }] };
+if (P99_MS > 0) thresholds.http_req_duration = [`p(99)<${P99_MS}`];
 
 export const options = {
   scenarios: {
     load: {
       executor: 'ramping-arrival-rate',
       startRate: START_RATE,
-      timeUnit: '1s',
+      timeUnit: TIME_UNIT,
       preAllocatedVUs: PRE_VUS,
       maxVUs: MAX_VUS,
       stages: STAGES,
@@ -38,7 +71,7 @@ export const options = {
   },
   thresholds,
   tags: TAGS,
-  summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
+  summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max', 'count'],
 };
 
 function token(service) {
@@ -48,15 +81,22 @@ function token(service) {
 }
 
 export default function () {
-  const t = TARGETS[Math.floor(Math.random() * TARGETS.length)];
+  const e = ENDPOINTS[Math.floor(Math.random() * ENDPOINTS.length)];
+  const v = e.variants[Math.floor(Math.random() * e.variants.length)];
   const params = {
-    headers: Object.assign({ Authorization: `Bearer ${token(t.service)}`, 'Content-Type': 'application/json' }, t.headers || {}),
-    tags: { service: t.service, op: t.op },
+    headers: Object.assign({ Authorization: `Bearer ${token(e.service)}` }, v.headers || {}),
+    tags: { service: e.service, op: e.op, source: e.source },
     timeout: '60s',
+    responseCallback: callbacks[e.key],
   };
-  const body = t.body === undefined || t.body === null ? null : JSON.stringify(t.body);
-  const res = http.request(t.method, t.url, body, params);
-  const ok = check(res, { 'status 2xx': (r) => r.status >= 200 && r.status < 300 });
+  const res = http.request(e.method, v.url, v.body === undefined ? null : v.body, params);
+  const ok = accepted(e, res.status);
+  check(res, { 'expected answer': () => ok });
   okRate.add(ok);
-  perService[t.service].add(res.timings.duration);
+  perService[e.service].add(res.timings.duration);
+  perOp[e.key].ms.add(res.timings.duration);
+  perOp[e.key].ok.add(ok);
+  const stage = perStage[stageIndex()];
+  stage.ms.add(res.timings.duration);
+  stage.ok.add(ok);
 }
