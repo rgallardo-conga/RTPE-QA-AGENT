@@ -17,8 +17,8 @@ from typing import Mapping
 from . import capacity, catalog, coverage, executors, legacy, longrun, manifests, openapi, policy, readload
 from .coverage import Asset
 from .load import workload_spec as load_workload_spec
-from .recipe import account_gap, dataset_for, load_recipe, recipe_datasets
-from .target import GuardError, NeedsChoice, Target, resolve_target
+from .recipe import account_gap, blocked_for, dataset_for, load_recipe, recipe_datasets
+from .target import GuardError, NeedsChoice, Target, ec_account, resolve_target
 
 RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5, "tool": 6}
 LOAD_PROFILE = {"load": "stepped", "performance": "baseline", "soak": "soak", "spike": "spike", "stress": "breakpoint"}
@@ -85,6 +85,15 @@ def resolve_operations(service: str, operation_id: str | None = None, path: str 
 
 def candidates(keys: set[str], test_type: str) -> list[Asset]:
     return [a for a in coverage.assets() if test_type in a.types and a.ops & keys]
+
+
+def _switches_account(asset: Asset, service_account: str | None) -> bool:
+    """A recipe blocked by a finding that runs only with its `unblocked_for` accounts moves the plan off the default
+    account (rule 7): it comes after every executor that runs on the requested account."""
+    if asset.kind != "recipe" or service_account:
+        return False
+    data = load_recipe(asset.id.split(":", 1)[1])
+    return bool(data.get("blocked") and data.get("unblocked_for"))
 
 
 # ----------------------------------------------------------------------------- per executor: command and target
@@ -183,9 +192,20 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                 ctx = {**ctx, "service_account": gap["use"][0]}
                 choice.notes.append(f"account gap: {', '.join(gap['accounts'])} answer {gap['answer']}; planned with "
                                     f"{gap['use'][0]} (catalog/lifecycles.yaml)")
+            unblocked = [e for e in data.get("unblocked_for") or [] if e.get("realm") == _canonical(ctx["realm"])]
+            if data.get("blocked") and unblocked and not ctx.get("service_account"):
+                ctx = {**ctx, "service_account": unblocked[0]["account"]}
+                choice.notes.append(f"blocked elsewhere by a finding; planned with {unblocked[0]['account']}, where it was "
+                                    "verified absent (unblocked_for)")
             ds = dataset if dataset in options else dataset_for(data, ctx.get("service_account"))
             choice.argv = ["recipe", "run", name] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
-            choice.target = _resolve(ctx, env, suite=data["suite"], dataset=ds)
+            if ec_account(ctx.get("service_account")):  # an explicit EC account resolves to its heavy target (as the CLI)
+                choice.target = _suite_target(ctx, env, data["suite"], dataset=ds)
+            else:
+                choice.target = _resolve(ctx, env, suite=data["suite"], dataset=ds)
+            reason = blocked_for(data, choice.target.service_account.name, choice.target.realm)
+            if reason:
+                raise GuardError(reason)
             problem = account_gap(data, choice.target.service_account)
             if problem:
                 raise GuardError(problem)
@@ -373,9 +393,11 @@ def plan_test(*, service: str, test_type: str, realm: str, operation_id: str | N
     usable = [c for c in choices if c.problem is None]
     unusable = [c for c in choices if c.problem is not None]
     if service_wide:
-        usable.sort(key=lambda c: (-c.covers, RANK[c.asset.kind], c.asset.writes, _other_dataset(c.asset), _ec_mismatch(c.asset, test_type), c.asset.id))
+        usable.sort(key=lambda c: (-c.covers, _switches_account(c.asset, service_account), RANK[c.asset.kind], c.asset.writes,
+                                   _other_dataset(c.asset), _ec_mismatch(c.asset, test_type), c.asset.id))
     else:
-        usable.sort(key=lambda c: (RANK[c.asset.kind], c.asset.writes, _other_dataset(c.asset), _ec_mismatch(c.asset, test_type), len(c.asset.ops), c.asset.id))
+        usable.sort(key=lambda c: (_switches_account(c.asset, service_account), RANK[c.asset.kind], c.asset.writes,
+                                   _other_dataset(c.asset), _ec_mismatch(c.asset, test_type), len(c.asset.ops), c.asset.id))
     by_op = manifests.components_by_operation()
     components = sorted({name for k in keys for name in by_op.get(k, [])}) if not service_wide else []
     cover = _cover(usable, keys) if service_wide else usable[:1]

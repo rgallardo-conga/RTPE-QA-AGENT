@@ -56,8 +56,10 @@ tenant, environment and service account (`session_open` returns them). Ids and p
 - "Ask first" accounts open a session only with an approval id of `catalog/approvals.yaml` that covers the account and
   realm, and run only the tools it lists. Record an approval only after the user gave it (who, when, what).
 - One EC account per concurrent live session (lock). Heavy, destructive or disruptive work goes to the EC pool.
-- **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (and in
-  the twin realm when allowed) before calling it a product bug. Classify every failure: product bug, account gap
+- **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (RTPE-EC
+  in qa2) before calling it a product bug. qa1 and qa2 are one backend with one data set (verified 2026-11-28): the twin
+  realm only isolates the edge (Cloudflare, login, gateway), and a write or a load in qa1 also lands in qa2. Classify
+  every failure: product bug, account gap
   (permission), data-dependent, our request, propagation timing, or environment (network, realm).
 - Account gaps go to the catalog (`account_gap` in `catalog/lifecycles.yaml`, `denied_services` in
   `catalog/service-accounts.yaml`), not to the findings.

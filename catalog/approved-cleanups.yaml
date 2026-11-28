@@ -105,7 +105,8 @@ approvals:
     - 'delete (once): 204 after 135 ms'
     - 'read after: 200'
     result: 'fail: NOT deleted: the object remains'
-    converged: 'H and its dimension answered 404 at HIGHEST at 04:37 UTC and the list was clean (rtpe-qa call and leftovers, read-only); no further DELETE of H was sent'
+    converged: H and its dimension answered 404 at HIGHEST at 04:37 UTC and the list was clean (rtpe-qa call and leftovers,
+      read-only); no further DELETE of H was sent
 - id: standing-QA202611280420OBIZ_D
   approved_by: standing approval (user decision 2026-11-27)
   reason: the cleanup of run QA202611280420OBIZ (recipe-lifecycle-dimension-index) failed or answered 404 while the object
@@ -164,4 +165,35 @@ approvals:
     - 'delete (once): 204 after 127 ms'
     - 'read after: 200'
     result: 'fail: NOT deleted: the object remains'
-    converged: 'rtpe-qa leftovers --run-tag QA2026112805405VD3 (read-only) at 05:44:55 UTC: no object carries the tag; no further DELETE was sent'
+    converged: 'rtpe-qa leftovers --run-tag QA2026112805405VD3 (read-only) at 05:44:55 UTC: no object carries the tag; no
+      further DELETE was sent'
+- id: standing-QA202611281624WB5D_C1
+  approved_by: standing approval (user decision 2026-11-27)
+  reason: the cleanup of run QA202611281624WB5D (recipe-lifecycle-conversion-currencies) failed or answered 404 while the
+    object remained; runs/QA202611281624WB5D/recipe-lifecycle-conversion-currencies.json records the create (step create_currency_1,
+    conversion.upsertCurrencyOne, 200)
+  realm: qa1s1
+  namespace: PODPPS
+  tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d
+  environment: d783b71e-5977-481e-8bd8-e7bb1e2c5384
+  service_account: control-developers
+  suite: functional
+  run_tag: QA202611281624WB5D
+  object: QA202611281624WB5D_C1
+  read:
+    call: conversion.currencyOne
+    path:
+      id: QA202611281624WB5D_C1
+  delete:
+    call: conversion.deleteCurrency
+    path:
+      id: QA202611281624WB5D_C1
+  executed:
+    testid: QA202611281628H8AM
+    when_utc: '2026-11-28T16:28:14+00:00'
+    requests:
+    - 'read before: 200'
+    - 'delete (once): 500 after 5315 ms | {"code":500,"message":"There was an error processing your request. It has been logged
+      (ID 2b530ee4c80a83e3)."}'
+    - 'read after: 200'
+    result: 'fail: NOT deleted: the object remains'

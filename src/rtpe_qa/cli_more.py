@@ -568,7 +568,7 @@ def _recipe(args, env) -> int:
         print("Next: `rtpe-qa matrix --write` (the matrix counts the generated recipes).")
         return 0
     data = rec.load_recipe(args.name)
-    if data.get("blocked") and _is_live(args, env):
+    if data.get("blocked") and not data.get("unblocked_for") and _is_live(args, env):
         raise GuardError(f"Recipe {data['name']} is blocked: {data['blocked']}")
     if data.get("writes") and args.run_tag:
         raise GuardError(f"Recipe {data['name']} writes data: it always runs with the run tag it creates. --run-tag (an "
@@ -577,8 +577,13 @@ def _recipe(args, env) -> int:
                                    tag=args.run_tag)
     print(client.target.describe())
     print(f"run tag          : {client.guard.run_tag}\n")
-    if data.get("blocked"):
-        print(f"BLOCKED (never sent live): {data['blocked']}\n")
+    reason = rec.blocked_for(data, client.target.service_account.name, client.target.realm)
+    if reason:
+        if live:  # before any request (the token included)
+            raise GuardError(f"Recipe {data['name']} is blocked: {reason}")
+        print(f"BLOCKED (never sent live): {reason}\n")
+    elif data.get("blocked"):
+        print(f"UNBLOCKED for {client.target.service_account.name} in {client.target.realm}: {rec.unblocked_note(data)}\n")
     gap = rec.account_gap(data, client.target.service_account)
     if gap:
         if live:

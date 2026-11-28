@@ -16,9 +16,11 @@ hosts:
 namespaces: [POD, PODPPS]
 
 realms:
-  # safe
-  staging:  {alias: qa2, tier: safe, cloud: proscloud,  twin: qa1s1}
-  qa1s1:    {alias: qa1, tier: safe, cloud: congacloud, twin: staging}
+  # safe. The twins qa1s1 and staging are one backend with one data set (verified 2026-11-28, verified-behavior
+  # realm-twins-share-backend): qa1s1 goes through Cloudflare, staging straight to clp-staging-usc. A write in one is a
+  # write in the other; confirm product failures in another tenant, not in the twin.
+  staging:  {alias: qa2, tier: safe, cloud: proscloud,  twin: qa1s1, shares_backend_with: qa1s1}
+  qa1s1:    {alias: qa1, tier: safe, cloud: congacloud, twin: staging, shares_backend_with: staging}
   dev:      {tier: safe, cloud: unknown}
   dv2:      {tier: safe, cloud: unknown}
   # preview: always the realm's "RTPE Smoke Test" service account (see service-accounts.yaml). Needs ALLOW_PREVIEW=true.

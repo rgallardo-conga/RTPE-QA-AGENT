@@ -9,8 +9,13 @@ Read `CLAUDE.md` (rules) and `docs/design.md` (design, in Spanish) first. Catalo
 cd C:\Projects\Projects-Rafa\RTPE-QA-AGENT
 uv sync
 $env:PRIVATE_KEY_PATH = "C:\RAFA\pem\Staging\privatekey.pem"   # never commit or print it
+$env:RTPE_QA_HTTP_TIMEOUT = "90"                                # optional, seconds (default 30): slow paths such as a
+                                                                # currency delete in Control Developers (15-18 s)
 uv run pytest                                                   # unit tests, no network
 ```
+
+qa1 (qa1s1, congacloud) and qa2 (staging, proscloud) are one backend with one data set (verified 2026-11-28): a write or
+a load in one lands in the other. Confirm a product failure in another tenant (RTPE-EC in qa2), not in the twin realm.
 
 ## Commands
 

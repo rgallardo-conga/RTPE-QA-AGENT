@@ -247,7 +247,8 @@ def executor_blocked(kind: str, ref: str) -> str | None:
     if kind == "recipe":
         from .recipe import load_recipe
 
-        return load_recipe(ref.partition("#")[0]).get("blocked")
+        data = load_recipe(ref.partition("#")[0])
+        return None if data.get("unblocked_for") else data.get("blocked")
     if kind == "call":
         service, _, op_id = ref.partition(".")
         return None if openapi.classify(openapi.find(service, op_id)) == "read" else "`rtpe-qa call` only reads"

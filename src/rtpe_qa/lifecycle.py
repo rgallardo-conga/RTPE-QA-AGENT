@@ -279,6 +279,8 @@ def build(name: str) -> Generated:
         "name": f"{PREFIX}{name}",
         "description": " ".join(str(spec["description"]).split()),
         **({"blocked": " ".join(str(spec["blocked"]).split())} if spec.get("blocked") else {}),
+        **({"unblocked_for": [{"account": e["account"], "realm": e["realm"]} for e in spec["unblocked_for"]]}
+           if spec.get("unblocked_for") else {}),
         "suite": spec["suite"],
         **({"dataset": dataset} if dataset else {}),
         **({"datasets": datasets} if len(datasets) > 1 else {}),

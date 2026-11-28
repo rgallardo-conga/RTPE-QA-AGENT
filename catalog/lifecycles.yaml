@@ -890,11 +890,15 @@ lifecycles:
     types: [e2e, functional, contract]
     blocked: >
       creates currencies, and DELETE /currency/id/{id} answers 500 and the currency stays (finding
-      conversion-delete-currency-500, qa2 2026-11-27). User decision 2026-11-27: create no more currencies.
+      conversion-delete-currency-500: qa2 2026-11-27; qa1 2026-11-28, run QA202611281624WB5D left
+      QA202611281624WB5D_C1). User decision 2026-11-27: create no more currencies.
+    # where every currency delete worked (reproduction 2026-11-28; approval currency-delete-500-repro). Not Control
+    # Developers: 2 of its 5 run currencies stay after a persistent 500, in qa1 and in qa2 (one backend).
+    unblocked_for: [{account: rtpe-ec, realm: staging}]
     description: >
-      Own currencies (run tag): currency code create and read back; conversion pair upsert (current and deprecated
-      endpoint), fetch (current and deprecated batch), delete; currency reads.
-    vars: {C1: "${tag}_C1", C2: "${tag}_C2", K: "${tag}_K"}
+      Own currencies (run tag): conversion pair upsert (current and deprecated endpoint), fetch (current and deprecated
+      batch), delete; currency reads. Currency codes are in conversion-currency-codes (they cannot be deleted).
+    vars: {C1: "${tag}_C1", C2: "${tag}_C2"}
     setup:
       - {id: create_currency_1, call: conversion.upsertCurrencyOne,
          body: {id: "${C1}", precision: {numerator: 1, denominator: 100}, rounding: {mode: HALF_UP},
@@ -905,17 +909,9 @@ lifecycles:
                               label: {locale: en-US, value: "${C2}"}, labels: [{locale: en-US, value: "${C2}"}],
                               symbol: {locale: en-US, left: "", right: "c2"}, symbols: [{locale: en-US, left: "", right: "c2"}]}]},
          expect: {status: [200]}, cleanup: {call: conversion.deleteCurrency, path: {id: "${C2}"}, expect: {status: [200, 204, 404]}}}
-    bind: {id: "${C1}", code: "${K}"}
+    bind: {id: "${C1}"}
     read_defaults: {retry: {attempts: 5, delay_s: 2}}
     families:
-      - match: '^upsertCurrencyCode$'
-        body: {codes: [{code: "${K}", currency: "${C1}", label: {locale: en-US, value: "${K}"}, labels: [{locale: en-US, value: "${K}"}],
-                        precision: {numerator: 1, denominator: 1000}, rounding: {mode: UP}}]}
-        expect: {status: [200]}
-        steps:
-          - {}
-          - {id: read_currency_code, call: conversion.currencyCodeOne, path: {code: "${K}"}, retry: {attempts: 5, delay_s: 2},
-             expect: {status: [200], json: [{path: currency, equals: "${C1}"}]}}
       - match: '^upsertConversion$'
         body: {base: "${C1}", quote: "${C2}", source: default, effectiveOn: ["2025-01-01T00:00"], rates: [{numerator: 1, denominator: 2}]}
         expect: {status: [200]}
@@ -936,6 +932,35 @@ lifecycles:
         expect: {status: [204]}
     reads: true
     scope: '^/currency'
+    skip: '^currencyCodeOne$'   # needs a code of the run: conversion-currency-codes
+
+  conversion-currency-codes:
+    service: conversion
+    suite: functional
+    types: [e2e, functional, contract]
+    blocked: >
+      a currency code cannot be deleted (the conversion API has no DELETE route for codes): creating one leaves
+      permanent data, and deleting its currency (204) leaves the code pointing to a missing currency (finding
+      conversion-currency-code-undeletable, RTPE-EC qa2 2026-11-28: QA202611281620SMV8_K remains). Needs a user decision.
+    description: >
+      Own currency and currency code (run tag): code create and read back; the currency is deleted at the end; the
+      code stays (no delete route).
+    vars: {C1: "${tag}_C1", K: "${tag}_K"}
+    setup:
+      - {id: create_currency_1, call: conversion.upsertCurrencyOne,
+         body: {id: "${C1}", precision: {numerator: 1, denominator: 100}, rounding: {mode: HALF_UP},
+                label: {locale: en-US, value: "${C1}"}, symbol: {locale: en-US, left: "", right: "c1"}, source: default},
+         expect: {status: [200, 201]}, cleanup: {call: conversion.deleteCurrency, path: {id: "${C1}"}, expect: {status: [200, 204, 404]}}}
+    bind: {code: "${K}"}
+    families:
+      - match: '^upsertCurrencyCode$'
+        body: {codes: [{code: "${K}", currency: "${C1}", label: {locale: en-US, value: "${K}"}, labels: [{locale: en-US, value: "${K}"}],
+                        precision: {numerator: 1, denominator: 1000}, rounding: {mode: UP}}]}
+        expect: {status: [200]}
+        steps:
+          - {}
+          - {id: read_currency_code, call: conversion.currencyCodeOne, path: {code: "${K}"}, retry: {attempts: 5, delay_s: 2},
+             expect: {status: [200], json: [{path: currency, equals: "${C1}"}]}}
 
   conversion-units:
     service: conversion

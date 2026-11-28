@@ -134,6 +134,38 @@
    "account_gap": null,
    "source": "recipes/dataset1-functional.yaml"
   },
+  "recipe:e2e-mini": {
+   "kind": "recipe",
+   "types": [
+    "e2e"
+   ],
+   "operations": 15,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": "runs only with rtpe-ec (staging) (blocked elsewhere by a finding)",
+   "source": "recipes/e2e-mini.yaml"
+  },
+  "recipe:lifecycle-conversion-currencies": {
+   "kind": "recipe",
+   "types": [
+    "e2e",
+    "functional",
+    "contract"
+   ],
+   "operations": 11,
+   "writes": true,
+   "suite": "functional",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": "runs only with rtpe-ec (staging) (blocked elsewhere by a finding)",
+   "source": "recipes/lifecycle-conversion-currencies.yaml"
+  },
   "recipe:lifecycle-conversion-units": {
    "kind": "recipe",
    "types": [
@@ -1674,37 +1706,22 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (uom)"
   },
-  "recipe:e2e-mini": {
-   "kind": "recipe",
-   "types": [
-    "e2e"
-   ],
-   "operations": 15,
-   "writes": true,
-   "suite": "e2e",
-   "dataset": null,
-   "datasets": [],
-   "blocked": "creates a currency, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500, qa2 2026-11-27: this recipe's run QA202611272317CRRZ left QA202611272317CRRZ_C). User decision 2026-11-27: create no more currencies; do not re-run e2e-mini.",
-   "role": null,
-   "account_gap": null,
-   "source": "recipes/e2e-mini.yaml"
-  },
-  "recipe:lifecycle-conversion-currencies": {
+  "recipe:lifecycle-conversion-currency-codes": {
    "kind": "recipe",
    "types": [
     "e2e",
     "functional",
     "contract"
    ],
-   "operations": 13,
+   "operations": 4,
    "writes": true,
    "suite": "functional",
    "dataset": null,
    "datasets": [],
-   "blocked": "creates currencies, and DELETE /currency/id/{id} answers 500 and the currency stays (finding conversion-delete-currency-500, qa2 2026-11-27). User decision 2026-11-27: create no more currencies.",
+   "blocked": "a currency code cannot be deleted (the conversion API has no DELETE route for codes): creating one leaves permanent data, and deleting its currency (204) leaves the code pointing to a missing currency (finding conversion-currency-code-undeletable, RTPE-EC qa2 2026-11-28: QA202611281620SMV8_K remains). Needs a user decision.",
    "role": null,
    "account_gap": null,
-   "source": "recipes/lifecycle-conversion-currencies.yaml"
+   "source": "recipes/lifecycle-conversion-currency-codes.yaml"
   },
   "k6:smoke-cleanup": {
    "kind": "k6",
@@ -2353,19 +2370,19 @@
      "verified": 7
     },
     "functional": {
-     "covered": 23,
-     "blocked_only": 5,
-     "verified": 17
+     "covered": 26,
+     "blocked_only": 2,
+     "verified": 26
     },
     "contract": {
-     "covered": 19,
-     "blocked_only": 9,
-     "verified": 19
+     "covered": 27,
+     "blocked_only": 1,
+     "verified": 26
     },
     "e2e": {
-     "covered": 23,
-     "blocked_only": 5,
-     "verified": 18
+     "covered": 26,
+     "blocked_only": 2,
+     "verified": 26
     },
     "load": {
      "covered": 18,
@@ -2925,6 +2942,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass",
     "sweep": "pass",
     "tool:health_check": "pass"
@@ -2943,14 +2961,14 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "contract": [
      "sweep",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "load": [
      "load:reads-conversion-companyp-default",
@@ -2969,6 +2987,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass",
     "sweep": "pass"
    }
@@ -2986,19 +3005,20 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "contract": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "security": [
      "security-operations"
     ]
    },
    "live": {
+    "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass"
    }
   },
@@ -3021,22 +3041,22 @@
      "tool:fetch_conversions"
     ],
     "functional": [
+     "recipe:lifecycle-conversion-currencies",
      "pw:verify",
      "tool:delete_conversion",
      "tool:fetch_conversions",
-     "tool:upsert_currency_pair",
-     "recipe:lifecycle-conversion-currencies"
+     "tool:upsert_currency_pair"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
+     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
      "legacy:RTPE-E2E/currency-conversions.js",
      "tool:delete_conversion",
      "tool:fetch_conversions",
-     "tool:upsert_currency_pair",
-     "recipe:lifecycle-conversion-currencies"
+     "tool:upsert_currency_pair"
     ],
     "load": [
      "load:reads-conversion-companyp-default",
@@ -3061,6 +3081,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass",
     "tool:fetch_conversions": "pass"
    }
@@ -3078,22 +3099,24 @@
    "components": [],
    "cells": {
     "functional": [
-     "tool:delete_conversion",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:delete_conversion"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "tool:delete_conversion",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:delete_conversion"
     ],
     "security": [
      "security-operations"
     ]
    },
    "live": {
-    "security-operations": "pass"
+    "recipe:lifecycle-conversion-currencies": "pass",
+    "security-operations": "pass",
+    "tool:delete_conversion": "pass"
    }
   },
   "conversion.deprecatedConversionBatch": {
@@ -3112,15 +3135,15 @@
      "tool:fetch_conversions"
     ],
     "functional": [
-     "tool:fetch_conversions",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:fetch_conversions"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "tool:fetch_conversions",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:fetch_conversions"
     ],
     "load": [
      "load:reads-conversion-companyp-default",
@@ -3139,6 +3162,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass"
    }
   },
@@ -3168,6 +3192,7 @@
     ]
    },
    "live": {
+    "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass"
    }
   },
@@ -3189,13 +3214,14 @@
      "k6:smoke"
     ],
     "functional": [
-     "tool:upsert_currency_pair",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:upsert_currency_pair"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
+     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
      "legacy:RTPE-E2E/create-currency-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
@@ -3203,7 +3229,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:upsert_currency_pair",
-     "recipe:lifecycle-conversion-currencies",
      "legacy:RTPE/create-conversion-data.js"
     ],
     "load": [
@@ -3219,7 +3244,9 @@
     ]
    },
    "live": {
-    "security-operations": "pass"
+    "recipe:lifecycle-conversion-currencies": "pass",
+    "security-operations": "pass",
+    "tool:upsert_currency_pair": "pass"
    }
   },
   "conversion.currencyList": {
@@ -3274,6 +3301,7 @@
    },
    "live": {
     "health": "pass",
+    "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass",
     "sweep": "pass",
     "tool:health_check": "pass"
@@ -3294,16 +3322,19 @@
    ],
    "cells": {
     "functional": [
+     "recipe:lifecycle-conversion-currencies",
      "tool:upsert_currency",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "contract": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "e2e": [
-     "tool:upsert_currency",
      "recipe:e2e-mini",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:upsert_currency",
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "load": [
      "legacy:conversion/bridge-currency-conversions/load-bridge-currency-conversions.js"
@@ -3314,7 +3345,9 @@
    },
    "live": {
     "recipe:e2e-mini": "pass",
-    "security-operations": "pass"
+    "recipe:lifecycle-conversion-currencies": "pass",
+    "security-operations": "pass",
+    "tool:upsert_currency": "pass"
    }
   },
   "conversion.currencyOne": {
@@ -3337,22 +3370,22 @@
     ],
     "functional": [
      "recipe:dataset1-functional",
+     "recipe:lifecycle-conversion-currencies",
      "recipe:negative-reads",
      "tool:delete_currency",
      "tool:read_currency",
-     "tool:upsert_currency",
-     "recipe:lifecycle-conversion-currencies"
+     "tool:upsert_currency"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
+     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
      "tool:delete_currency",
      "tool:read_currency",
      "tool:upsert_currency",
-     "recipe:lifecycle-conversion-currencies",
      "k6:smoke-cleanup"
     ],
     "load": [
@@ -3376,6 +3409,7 @@
    },
    "live": {
     "recipe:dataset1-functional": "pass",
+    "recipe:lifecycle-conversion-currencies": "pass",
     "recipe:negative-reads": "pass",
     "security": "pass",
     "security-operations": "pass",
@@ -3401,20 +3435,23 @@
      "k6:smoke"
     ],
     "functional": [
+     "recipe:lifecycle-conversion-currencies",
      "tool:delete_currency",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "contract": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "recipe:lifecycle-conversion-currency-codes"
     ],
     "e2e": [
+     "recipe:e2e-mini",
+     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
      "legacy:RTPE-E2E/delete-rtpe-data.js",
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
      "tool:delete_currency",
-     "recipe:e2e-mini",
-     "recipe:lifecycle-conversion-currencies",
+     "recipe:lifecycle-conversion-currency-codes",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-conversion-data.js",
      "legacy:conversion/bridge-currency-conversions/delete-all-currencies.js"
@@ -3429,8 +3466,10 @@
    },
    "live": {
     "approved-cleanup": "fail",
-    "recipe:e2e-mini": "fail",
-    "security-operations": "pass"
+    "recipe:e2e-mini": "pass",
+    "recipe:lifecycle-conversion-currencies": "fail",
+    "security-operations": "pass",
+    "tool:delete_currency": "pass"
    }
   },
   "conversion.upsertCurrency": {
@@ -3451,13 +3490,14 @@
      "k6:smoke"
     ],
     "functional": [
-     "tool:upsert_currency",
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:upsert_currency"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
+     "recipe:lifecycle-conversion-currencies",
      "k6:smoke",
      "legacy:RTPE-E2E/create-currency-data.js",
      "legacy:RTPE-E2E/create-rtpe-data.js",
@@ -3465,7 +3505,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:upsert_currency",
-     "recipe:lifecycle-conversion-currencies",
      "legacy:RTPE/create-conversion-data.js"
     ],
     "load": [
@@ -3481,7 +3520,9 @@
     ]
    },
    "live": {
-    "security-operations": "pass"
+    "recipe:lifecycle-conversion-currencies": "pass",
+    "security-operations": "pass",
+    "tool:upsert_currency": "pass"
    }
   },
   "conversion.deleteVersion": {
@@ -4227,6 +4268,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -4244,7 +4286,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:create_dimension",
-     "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
@@ -9536,6 +9577,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -9551,7 +9593,6 @@
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
      "tool:delete_dimension",
-     "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
@@ -9673,6 +9714,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -9690,7 +9732,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:create_dimension",
-     "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js"
     ],
     "load": [
@@ -11553,6 +11594,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -11570,7 +11612,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:add_nodes",
-     "recipe:e2e-mini",
      "legacy:RTPE/create-dimension-data.js",
      "legacy:UOM-E2E/create-prod-uoms-data.js"
     ],
@@ -12202,6 +12243,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-dimension-attributes",
      "recipe:lifecycle-dimension-datasets",
      "recipe:lifecycle-dimension-index",
@@ -12213,8 +12255,7 @@
      "recipe:lifecycle-lookup-tables",
      "recipe:lifecycle-prontoui-gateway",
      "tool:add_nodes",
-     "tool:read_dimension",
-     "recipe:e2e-mini"
+     "tool:read_dimension"
     ],
     "load": [
      "load:dimension-dataset1",
@@ -15993,6 +16034,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-prontoui-gateway",
@@ -16003,7 +16045,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:create_pricing_method",
-     "recipe:e2e-mini",
      "legacy:RTPE/create-evaluation-data.js",
      "legacy:RTPE/create-pm-guidance.js"
     ],
@@ -16276,6 +16317,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-configuration",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-prontoui-gateway",
@@ -16284,7 +16326,6 @@
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
      "tool:delete_pricing_method",
-     "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-evaluation-data.js",
      "legacy:RTPE/delete-pm-guidance.js"
@@ -16734,11 +16775,11 @@
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "k6:smoke",
      "legacy:RTPE-E2E/evaluate-price-items.js",
-     "tool:evaluate_price_items",
-     "recipe:e2e-mini"
+     "tool:evaluate_price_items"
     ],
     "load": [
      "load:evaluation-dataset1",
@@ -16828,11 +16869,11 @@
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "k6:smoke",
      "legacy:RTPE-E2E/evaluate-price-items.js",
-     "tool:evaluate_price_items",
-     "recipe:e2e-mini"
+     "tool:evaluate_price_items"
     ],
     "load": [
      "load:evaluation-dataset1-v2",
@@ -17418,6 +17459,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
@@ -17430,7 +17472,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:create_lookup_table",
-     "recipe:e2e-mini",
      "legacy:RTPE/create-lookup-data.js"
     ],
     "load": [
@@ -17840,6 +17881,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
@@ -17852,7 +17894,6 @@
      "legacy:RTPE/create-rtpe-data.js",
      "pw:load",
      "tool:load_lookup_records",
-     "recipe:e2e-mini",
      "legacy:RTPE/create-lookup-data.js"
     ],
     "load": [
@@ -18172,6 +18213,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
@@ -18182,7 +18224,6 @@
      "legacy:RTPE/delete-rtpe-data.js",
      "pw:delete",
      "tool:delete_lookup_table",
-     "recipe:e2e-mini",
      "k6:smoke-cleanup",
      "legacy:RTPE/delete-lookup-data.js"
     ],
@@ -18532,6 +18573,7 @@
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
+     "recipe:e2e-mini",
      "recipe:lifecycle-evaluation-methods",
      "recipe:lifecycle-lookup-links",
      "recipe:lifecycle-lookup-records",
@@ -18540,8 +18582,7 @@
      "k6:smoke",
      "legacy:RTPE-E2E/retrieve-lookups.js",
      "tool:load_lookup_records",
-     "tool:retrieve_lookup_records",
-     "recipe:e2e-mini"
+     "tool:retrieve_lookup_records"
     ],
     "load": [
      "load:lookup-dataset1",
@@ -21351,12 +21392,6 @@
    "realm": "staging",
    "account": "control-developers"
   },
-  "QA202611272317CRRZ": {
-   "kind": "recipe-e2e-mini",
-   "when_utc": "2026-11-27T23:17:19+00:00",
-   "realm": "staging",
-   "account": "control-developers"
-  },
   "QA202611272328V34F": {
    "kind": "sweep",
    "when_utc": "2026-11-27T23:29:09+00:00",
@@ -21372,12 +21407,6 @@
   "QA202611272330IHIB": {
    "kind": "health",
    "when_utc": "2026-11-27T23:30:29+00:00",
-   "realm": "staging",
-   "account": "control-developers"
-  },
-  "QA202611280235QARX": {
-   "kind": "approved-cleanup",
-   "when_utc": "2026-11-28T02:35:38+00:00",
    "realm": "staging",
    "account": "control-developers"
   },
@@ -21559,6 +21588,42 @@
    "kind": "tools-session",
    "when_utc": "2026-11-28T15:52:15.642+00:00",
    "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202611281559GJFQ": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T16:02:48.003+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec"
+  },
+  "QA202611281616PNU4": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T16:17:32.546+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers"
+  },
+  "QA202611281620SMV8": {
+   "kind": "recipe-lifecycle-conversion-currencies",
+   "when_utc": "2026-11-28T16:20:55+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec"
+  },
+  "QA202611281623BONB": {
+   "kind": "recipe-e2e-mini",
+   "when_utc": "2026-11-28T16:24:06+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers"
+  },
+  "QA202611281624WB5D": {
+   "kind": "recipe-lifecycle-conversion-currencies",
+   "when_utc": "2026-11-28T16:24:34+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers"
+  },
+  "QA202611281628H8AM": {
+   "kind": "approved-cleanup",
+   "when_utc": "2026-11-28T16:28:14+00:00",
+   "realm": "qa1s1",
    "account": "control-developers"
   }
  },

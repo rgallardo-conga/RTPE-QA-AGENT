@@ -293,13 +293,17 @@ def assets() -> tuple[Asset, ...]:
                      frozenset(op.key for op in security.probe_operations()), suite="health", role="probe",
                      source="rtpe_qa.security (S1-S4 per operation, run-tagged)"))
     folder = catalog.root() / "recipes"
+    from .recipe import unblocked_note
+
     for path in sorted(folder.glob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         types = tuple(data.get("types") or agent["recipe_suite"].get(data["suite"], ()))
+        note = unblocked_note(data)  # blocked by a finding except where it was verified absent: runnable there
         out.append(Asset(f"recipe:{data['name']}", "recipe", types, frozenset(_calls_in(data)), suite=data["suite"],
-                         dataset=data.get("dataset"), writes=bool(data.get("writes")), blocked=data.get("blocked"),
+                         dataset=data.get("dataset"), writes=bool(data.get("writes")),
+                         blocked=None if note else data.get("blocked"),
                          source=f"recipes/{path.name}", datasets=tuple(data.get("datasets") or ()),
-                         account_gap=_gap_text(data.get("account_gap"))))
+                         account_gap=_gap_text(data.get("account_gap")) or note))
     for name, wl in (catalog.load("load-profiles").get("workloads") or {}).items():
         out.append(Asset(f"load:{name}", "load", tuple(agent["load"]["types"]), frozenset(_calls_in(wl)), suite="load",
                          dataset=wl.get("dataset"), source="catalog/load-profiles.yaml + k6/rtpe-load.js"))

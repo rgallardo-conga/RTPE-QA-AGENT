@@ -78,6 +78,25 @@ def recipe_datasets(recipe: dict[str, Any]) -> list[str]:
     return list(recipe.get("datasets") or ([recipe["dataset"]] if recipe.get("dataset") else []))
 
 
+def blocked_for(recipe: dict[str, Any], account: str | None = None, realm: str | None = None) -> str | None:
+    """Why the recipe never runs live for this account and realm, or None. `unblocked_for` ([{account, realm}]) lifts a
+    block where the finding behind it was verified absent (conversion-delete-currency-500 reproduction, 2026-11-28)."""
+    reason = recipe.get("blocked")
+    if not reason:
+        return None
+    if any(e.get("account") == account and e.get("realm") == realm for e in recipe.get("unblocked_for") or []):
+        return None
+    allowed = ", ".join(f"{e['account']} ({e['realm']})" for e in recipe.get("unblocked_for") or [])
+    return reason + (f" Runs only with: {allowed}." if allowed else "")
+
+
+def unblocked_note(recipe: dict[str, Any]) -> str | None:
+    entries = recipe.get("unblocked_for") or []
+    if not recipe.get("blocked") or not entries:
+        return None
+    return "runs only with " + ", ".join(f"{e['account']} ({e['realm']})" for e in entries) + " (blocked elsewhere by a finding)"
+
+
 def dataset_for(recipe: dict[str, Any], service_account: str | None = None) -> str | None:
     """The dataset the recipe reads for this account: the first alternative an explicitly chosen account holds, else
     the default. An account holding none of them is then refused by the target resolution."""
@@ -172,8 +191,10 @@ class RecipeRun:
 
     def start(self) -> None:
         tag = self.client.guard.run_tag if self.client.guard else None
-        if self.live and self.recipe.get("blocked"):
-            raise GuardError(f"Recipe {self.recipe['name']} is blocked: {self.recipe['blocked']}")
+        target = self.client.target
+        reason = blocked_for(self.recipe, target.service_account.name, target.realm)
+        if self.live and reason:
+            raise GuardError(f"Recipe {self.recipe['name']} is blocked: {reason}")
         if self.recipe.get("writes") and not tag:
             raise GuardError(f"Recipe {self.recipe['name']} writes data: it needs a run tag.")
         self.context.update({"tag": tag or "NO_TAG", "today": date.today().isoformat()})

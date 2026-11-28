@@ -106,7 +106,7 @@ def test_broken_manifests_are_reported(tmp_path, monkeypatch):
     (tmp_path / "bad_writer.yaml").write_text(
         "name: bad_writer\nservice: lookup\ndescription: x\noperations: [lookup.createTableMetadata]\ninputs: []\noutputs: []\n"
         "requires: [nothing_like_this]\nproduces: [table]\ndestructive: false\nprod_safe: true\ncleanup: null\n"
-        "executor: {k6_legacy: RTPE/nope.js, recipe: 'e2e-mini#create_currency', playwright: tests/api/e2e/none.spec.ts}\n",
+        "executor: {k6_legacy: RTPE/nope.js, recipe: 'lifecycle-conversion-currency-codes#upsertCurrencyCode', playwright: tests/api/e2e/none.spec.ts}\n",
         encoding="utf-8")
     (tmp_path / "unknown_op.yaml").write_text(
         "name: unknown_op\nservice: lookup\ndescription: x\noperations: [lookup.nope]\ninputs: []\noutputs: []\nrequires: []\n"
@@ -121,6 +121,6 @@ def test_broken_manifests_are_reported(tmp_path, monkeypatch):
     assert "prod_safe needs read-only operations" in problems
     assert "needs a cleanup component" in problems
     assert "RTPE/nope.js does not resolve" in problems and "none.spec.ts does not resolve" in problems
-    assert "e2e-mini#create_currency sends none of the component's operations" in problems
-    assert "e2e-mini#create_currency cannot run (creates a currency" in problems  # blocked by a finding
+    assert "lifecycle-conversion-currency-codes#upsertCurrencyCode sends none of the component's operations" in problems
+    assert "lifecycle-conversion-currency-codes#upsertCurrencyCode cannot run (a currency code cannot be deleted" in problems
     assert "unknown_op.yaml: operations must be non-empty keys of specs/" in problems

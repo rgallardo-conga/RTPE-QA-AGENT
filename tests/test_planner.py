@@ -41,7 +41,11 @@ def test_path_and_types_pick_the_agent_first():
     soak = plan(service="evaluation", operation_id="getValues", test_type="soak")
     assert soak.chosen.argv[2] == "soak" and "4h" in soak.chosen.argv
     e2e = plan(service="dimension", operation_id="createDimension", test_type="e2e")
-    assert e2e.chosen.asset.id.startswith("recipe:lifecycle-")  # e2e-mini is blocked (conversion-delete-currency-500)
+    assert e2e.chosen.asset.id.startswith("recipe:lifecycle-")  # e2e-mini runs only with rtpe-ec: not the default account
+    assert e2e.chosen.target.service_account.name == "control-developers"
+    assert any(c.asset.id == "recipe:e2e-mini" for c in e2e.alternatives)
+    ec = plan(service="dimension", operation_id="createDimension", test_type="e2e", service_account="rtpe-ec")
+    assert ec.chosen.asset.id == "recipe:e2e-mini" and ec.chosen.target.service_account.name == "rtpe-ec"
 
 
 def test_mass_writes_under_load_go_to_an_ec_account():

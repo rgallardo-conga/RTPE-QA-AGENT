@@ -161,11 +161,17 @@ def test_recipes_blocked_by_a_finding_are_counted_but_never_sent_live(capsys):
     from rtpe_qa import coverage, manifests
     from rtpe_qa.target import GuardError
 
+    # unblocked_for (reproduction 2026-11-28): runnable only with rtpe-ec in qa2, still blocked for every other account
     for rid in ("recipe:lifecycle-conversion-currencies", "recipe:e2e-mini"):
-        assert "conversion-delete-currency-500" in (coverage.asset(rid).blocked or ""), rid
-    assert manifests.executor_blocked("recipe", "e2e-mini#create_currency")
+        a = coverage.asset(rid)
+        assert a.blocked is None and "runs only with rtpe-ec (staging)" in (a.account_gap or ""), rid
+    assert "conversion-currency-code-undeletable" in (coverage.asset("recipe:lifecycle-conversion-currency-codes").blocked or "")
+    assert manifests.executor_blocked("recipe", "lifecycle-conversion-currency-codes#upsertCurrencyCode")
+    assert not manifests.executor_blocked("recipe", "e2e-mini#create_currency")
     assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa2", "--live"], env={}) == 2
-    assert "is blocked" in capsys.readouterr().err
+    assert "is blocked" in capsys.readouterr().err  # the default account (control-developers) is not in unblocked_for
+    assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa1", "--live"], env={}) == 2
+    assert "is blocked" in capsys.readouterr().err  # qa1 shares qa2's backend: Control Developers kept 2 currencies
     assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa2"], env={}) == 0  # dry run plans
     assert "BLOCKED (never sent live)" in capsys.readouterr().out
     data = recipe.load_recipe("e2e-mini")

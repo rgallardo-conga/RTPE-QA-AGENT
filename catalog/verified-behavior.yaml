@@ -240,6 +240,34 @@
     dataset1's CURR1 (read-only). QA202611272317CRRZ_C stays: its approved cleanup was used
     (catalog/approved-cleanups.yaml).
   status: "open. Needs the conversion team (error ids above) and a reproduction."
+  reproduction_2026_11_28: >
+    Approved by the user (form 2026-11-28 item 2; catalog/approvals.yaml currency-delete-500-repro), one factor at a
+    time, one run-tagged currency per step, each DELETE sent once (rtpe-qa tool delete_currency):
+    RTPE-EC (rtpe-ec, qa2, 610 currencies; session QA202611281559GJFQ): step 1 bare currency 204 in 999 ms; step 2 after
+    its conversion pair was deleted (pair 204 in 384 ms) 204 in 1024 ms (quote currency 956 ms); step 3 (e2e-mini shape:
+    the currency priced lookup records, the table deleted right before) 204 in 940 ms; every currency read 404 at once.
+    Control Developers qa1 (control-developers, qa1s1, 10,257 currencies, the same data as qa2; session
+    QA202611281616PNU4): step 1 bare currency 204 after 17,677 ms, then 404. GET /currency lists 10,257 currencies in
+    Control Developers (qa2 and qa1, 2.2 MB) and 610 in RTPE-EC.
+    Recipes, 2026-11-28: RTPE-EC (qa2) e2e-mini QA202611281620ELBT (11/11, 4/4 cleanups; currency delete 575 ms) and
+    lifecycle-conversion-currencies QA202611281620SMV8 (4/4 cleanups; currency deletes 603 and 602 ms). Control
+    Developers qa1: e2e-mini QA202611281623BONB 11/11, its currency deleted 204 after 15,849 ms (the same shape that
+    failed on 2026-11-27); lifecycle-conversion-currencies QA202611281624WB5D: _C2 (created by the batch upsert, base of
+    the deprecated pair) 204 after 16,433 ms, _C1 (created by upsertCurrencyOne, base of the fetched pair; both pairs
+    deleted 204 first) 500 after 5,280 ms (error id 5b544fe76145624c); the standing cleanup 4 min later (one DELETE,
+    QA202611281628H8AM) 500 again after 5,315 ms (error id 2b530ee4c80a83e3; GET before and after 200).
+  error_ids_2026_11_28: {QA202611281624WB5D_C1_recipe_cleanup: 5b544fe76145624c, QA202611281624WB5D_C1_standing_cleanup: 2b530ee4c80a83e3}
+  classification: >
+    Product finding, tenant-data dependent, not realm dependent (qa1 and qa2 are one backend: realm-twins-share-backend).
+    In RTPE-EC (610 currencies) every delete took 0.6-1.0 s (7 of 7). In Control Developers (10,257 currencies and
+    their conversions: dataset1-3) 3 of 5 run currencies were deleted after 15.8-17.7 s, and 2 answer 500 after a fixed
+    ~5.3 s on every attempt (QA202611272317CRRZ_C 2/2, QA202611281624WB5D_C1 2/2) and stay: a timeout on one path of
+    the delete, persistent per currency. What sends a currency down that path is not explained by the shapes tried
+    (bare, priced lookup records, conversion pairs: the same e2e-mini shape failed once and passed once). Not our
+    request (the same payloads work in RTPE-EC) and not propagation. No currency was created in rtpe-ec2, company-p or
+    smoke-test, and no more in Control Developers (two permanent leftovers already); the conversion team has the error ids.
+  unblocked: "lifecycle-conversion-currencies and e2e-mini run only in rtpe-ec (qa2), where every currency delete worked (recipe unblocked_for)."
+  leftovers: "QA202611272317CRRZ_C and QA202611281624WB5D_C1 stay in Control Developers (both realms); each had its one approved cleanup."
 
 - id: dimension-node-create-needs-level
   services: [dimension]
@@ -381,6 +409,51 @@
     further delete (leftovers check, read-only).
   verified: {date: 2026-11-28, realm: staging (RTPE-EC tenant, rtpe-ec), tool: "rtpe-qa recipe run lifecycle-dimension-index --live (QA202611280420OBIZ, QA2026112804187SHC); rtpe-qa approved-cleanup --standing (QA2026112804279MEW, QA202611280432PQY4); rtpe-qa call ... HIGHEST; rtpe-qa leftovers"}
   status: "open product finding: HIGHEST-consistency reads return deleted versioned dimensions and hierarchies for minutes, and the hierarchy delete through its dimension answers 404 after version activations. Needs the dimension team. No leftover remains."
+  ec_2026_11_28: >
+    Also without versions or hierarchy: RTPE-EC (rtpe-ec, qa2), session QA202611281559GJFQ: DELETE of the run's own
+    dimension 204 at 16:02:36 UTC and a HIGHEST read 404 right after; then HIGHEST reads answered 200 at about 16:03,
+    16:04:02 and 16:04:56, and 404 from 16:05:49 on (about 3 min). Nothing else was sent to it. The session close now
+    repeats its read-only leftover check while only such objects are seen (rtpe_qa.tools.runner.close, settle_s).
+
+- id: realm-twins-share-backend
+  services: [conversion, dimension, evaluation, uom, lookup]
+  spec_says: "qa1 (qa1s1, congacloud) and qa2 (staging, proscloud) are listed as two realms"
+  observed: >
+    Control Developers, 2026-11-28, read-only: the list endpoints answer byte-identical bodies in qa1 and qa2
+    (dimension listDimensions 313 dimensions, evaluation getAll_3 50 methods, conversion currencyList 2.18 MB,
+    conversion listUom 3.56 MB, uom GetUom 3.01 MB; lookup getAllIdAndNames 500 in both). Objects written in one realm
+    are read in the other: QA202611272317CRRZ_C (created in qa2 on 2026-11-27, when qa1 had no live calls) and
+    QA202611281624WB5D_C1 (created in qa1 on 2026-11-28) answer 200 in both. DNS: *.qa1s1.congacloud.com resolves to
+    Cloudflare edge addresses, *.staging.proscloud.com to clp-staging-usc.proscloud.com (52.228.225.165).
+  classification: >
+    Environment fact, not a defect: the twin realms (catalog/realms.yaml `twin`) are two entrances (congacloud through
+    Cloudflare, proscloud direct) to one backend and one data set. A write in qa1 is a write in qa2; a load test in qa1
+    loads staging. Comparing qa1 with qa2 isolates only the edge (Cloudflare, login host, gateway), never data or
+    service behavior: confirm a product failure in another tenant (RTPE-EC in qa2), not in the twin realm.
+  verified: {date: 2026-11-28, realm: "qa1s1 and staging", tool: "read-only list comparison (.tmp script on GenericClient); rtpe-qa call conversion currencyOne --live in both realms; Resolve-DnsName"}
+- id: conversion-currency-code-undeletable
+  services: [conversion]
+  spec_says: "POST /currency/code/upsert creates currency codes; GET /currency/code and /currency/code/{code} read them; there is no DELETE route"
+  observed: >
+    RTPE-EC (rtpe-ec, qa2), recipe lifecycle-conversion-currencies (QA202611281620SMV8, 12/12 steps, 4/4 cleanups): the
+    run created code QA202611281620SMV8_K for its currency QA202611281620SMV8_C1; the currency delete answered 204 and
+    the currency reads 404 (CONV-020010), while GET /currency/code/QA202611281620SMV8_K still answers 200 with
+    currency QA202611281620SMV8_C1: a code that points to a missing currency, and no way to delete it.
+  classification: >
+    Product finding (data integrity): deleting a currency neither removes nor blocks on its codes, and codes cannot be
+    deleted at all. The code stays in RTPE-EC as a permanent leftover (reported; no API can remove it). The code steps
+    moved to lifecycle conversion-currency-codes, blocked until the user decides (no more permanent data).
+  verified: {date: 2026-11-28, realm: staging (RTPE-EC), tool: "rtpe-qa recipe run lifecycle-conversion-currencies --live; rtpe-qa leftovers --live; rtpe-qa call conversion currencyCodeOne --live"}
+  status: "open: needs the conversion team (a delete route for codes, or cascade/refusal on currency delete)."
+- id: evaluation-deleted-method-reappears
+  services: [evaluation]
+  observed: >
+    RTPE-EC (rtpe-ec, qa2), session QA202611281559GJFQ: DELETE /method/name/<own method> answered 204 at 16:02:00 UTC
+    and GET /method/name/<method> answered 404 right after; a read-only leftover check at about 16:03:20 UTC got 200
+    for the same GET (runs/QA202611281559GJFQ-left2), and it answered 404 again at 16:04:02. Nothing re-created it.
+  hypothesis: "Not verified: replicas or caches of the evaluation service see the delete at different times (a read can hit a stale one)."
+  verified: {date: 2026-11-28, realm: staging (RTPE-EC), tool: "rtpe-qa tool delete_pricing_method --live; rtpe-qa leftovers --live; rtpe-qa call evaluation getByName --live"}
+  status: "open: a read-after-delete consistency gap of about 1-2 minutes. Needs a second reproduction (timestamps above)."
 
 - id: conversion-unit-category-account-gap
   services: [conversion]

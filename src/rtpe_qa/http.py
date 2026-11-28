@@ -6,6 +6,7 @@ is not dry-run aware fails loudly instead of quietly writing to a live tenant.
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -30,7 +31,8 @@ class CallRecord:
 @dataclass
 class Http:
     dry_run: bool = True
-    timeout: float = 30.0
+    # seconds; RTPE_QA_HTTP_TIMEOUT overrides it (slow paths: a currency delete took 17.7 s in Control Developers qa1)
+    timeout: float = field(default_factory=lambda: float(os.environ.get("RTPE_QA_HTTP_TIMEOUT") or 30.0))
     transport: httpx.BaseTransport | None = None
     calls: list[CallRecord] = field(default_factory=list)
     _client: httpx.Client | None = field(default=None, init=False, repr=False)

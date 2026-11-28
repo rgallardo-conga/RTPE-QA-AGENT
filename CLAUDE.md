@@ -34,7 +34,9 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    and smoke-test (RTPE Smoke Tests: keeps no data) need a fresh approval before every use: a session opens only with an
    approval of `catalog/approvals.yaml` that covers the account and realm, and runs only its tools. rtpe-ec, rtpe-ec2 and
    rtpe-ec3 (qa2 only) take any test (heavy, destructive, indexing, cross-env confirmation). When an endpoint fails in
-   one tenant, confirm it in another allowed tenant before calling it a product bug.
+   one tenant, confirm it in another allowed tenant before calling it a product bug. qa1 and qa2 are one backend with
+   one data set (verified 2026-11-28, `shares_backend_with` in `catalog/realms.yaml`): a write or a load in qa1 also
+   lands in qa2, and the twin realm is not an independent confirmation (it only isolates the edge).
 3. Never write credentials (PEM, secrets, tokens) to the repo, chat, logs or reports. Redact before logging.
    Credentials come from an ADO secret/secure file or a git-ignored local PEM.
 4. Cataloged datasets (`catalog/datasets.yaml`) are READ-ONLY. Read them and evaluate against them
