@@ -37,8 +37,11 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    one tenant, confirm it in another allowed tenant before calling it a product bug. qa1 and qa2 share one data set
    (verified 2026-11-28, `shares_data_with` in `catalog/realms.yaml`): a write in qa1 is a write to qa2's data, and the
    twin realm never confirms a product failure (shared compute is not verified: qa1s1 has its own cluster).
-   Coordinator 2026-11-28, until the user decides how to use qa1: no writes and no load in qa1, reads only (`paused` in
-   `catalog/realms.yaml`, enforced by `rtpe_qa.pause`; dry runs are not affected).
+   User decision 2026-11-28 (qa1): qa1 may be used to create and delete data with smoke tests; no load (`writes: smoke`
+   in `catalog/realms.yaml`, enforced by `rtpe_qa.pause`): the agent's small create -> evaluate -> delete flows (tool
+   sessions and recipes in the smoke, e2e and functional suites, at most 100 items per tool list or count) and the k6
+   suite's smoke scenario; no load of any kind, no security write probes, no other external writers. Reads and dry runs
+   are not limited. This replaces the coordinator's interim "reads only in qa1" (2026-11-28).
 3. Never write credentials (PEM, secrets, tokens) to the repo, chat, logs or reports. Redact before logging.
    Credentials come from an ADO secret/secure file or a git-ignored local PEM.
 4. Cataloged datasets (`catalog/datasets.yaml`) are READ-ONLY. Read them and evaluate against them

@@ -21851,6 +21851,7 @@
     ]
    },
    "live": {
+    "approved-cleanup": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "tool:delete_uom_category": "pass"
@@ -22502,6 +22503,18 @@
    "when_utc": "2026-11-28T18:49:47.593+00:00",
    "realm": "staging",
    "account": "rtpe-ec"
+  },
+  "QA202611282215O0LA": {
+   "kind": "approved-cleanup",
+   "when_utc": "2026-11-28T22:15:21+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec2"
+  },
+  "QA202611282222YHJA": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T22:23:02.736+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers"
   }
  },
  "unmatched_routes": [

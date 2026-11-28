@@ -9,6 +9,7 @@ import os
 import time
 from typing import Any, Callable, Mapping
 
+from .. import pause
 from ..auth import TOKEN_PATH, AuthError
 from ..http import DryRunViolation, Http
 from ..protected import ProtectedDataError
@@ -45,6 +46,11 @@ def execute(name: str, raw: Mapping[str, Any] | None, *, session: Session, live:
         client = session.client(live=live, env=env, http=http)
         first_call = len(client.http.calls)
         tenancy.check_tool(spec.name, spec.side_effect, spec.ec_only, client.target, session.meta.get("approval"))
+        if spec.side_effect != "read":  # smoke-only realms (qa1): little data per tool call, dry runs included
+            sizes = {p.name: len(params[p.name]) for p in spec.params if isinstance(params.get(p.name), (list, dict))}
+            sizes.update({p.name: int(params[p.name]) for p in spec.params
+                          if p.name == "count" and isinstance(params.get(p.name), int)})
+            pause.check_sizes(client.target.realm, spec.name, sizes)
         ctx = ToolContext(spec, params, session, client, live, _invocation(session), sleep=sleep)
         result = ctx.result
         try:

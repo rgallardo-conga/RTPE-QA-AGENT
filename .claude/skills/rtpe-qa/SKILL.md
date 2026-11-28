@@ -29,9 +29,9 @@ How to call the tools:
   they already cover the goal (`rtpe-qa test --service <svc> --type <type> --realm <realm>`).
 
 ## 2. Scope and sources
-- **Realms:** qa2 (= staging, proscloud) live; qa1 (= qa1s1, congacloud) reads only until the user decides how to use it
-  (it shares qa2's data; `paused` in `catalog/realms.yaml`, the code refuses writes and load there). Preview and prod
-  are out of scope: refuse.
+- **Realms:** qa2 (= staging, proscloud) live; qa1 (= qa1s1, congacloud) shares qa2's data and takes only smoke tests
+  that create and delete little data, never load (user decision 2026-11-28; `writes: smoke` in `catalog/realms.yaml`,
+  the code refuses the rest). Preview and prod are out of scope: refuse.
 - **API contract:** `API-Documentation/` and `specs/` are the guide; `catalog/verified-behavior.yaml` wins when they
   disagree. Record every new difference there (date, realm, tenant, evidence).
 - **Existing flows** (read-only: learn dependencies, payloads and order from them; never edit, install or write there):
@@ -60,8 +60,8 @@ tenant, environment and service account (`session_open` returns them). Ids and p
 - One EC account per concurrent live session (lock). Heavy, destructive or disruptive work goes to the EC pool.
 - **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (RTPE-EC
   in qa2) before calling it a product bug. qa1 and qa2 share one data set (verified 2026-11-28): a write in qa1 is a
-  write to qa2's data, and the twin realm never confirms a product failure (shared compute is not verified). Until the
-  user decides how to use qa1: reads only there (no writes, no load; the code refuses them). Classify
+  write to qa2's data, and the twin realm never confirms a product failure (shared compute is not verified). In qa1 only
+  smoke tests write (create -> delete of little data, at most 100 items per tool call), never load. Classify
   every failure: product bug, account gap
   (permission), data-dependent, our request, propagation timing, or environment (network, realm).
 - Account gaps go to the catalog (`account_gap` in `catalog/lifecycles.yaml`, `denied_services` in

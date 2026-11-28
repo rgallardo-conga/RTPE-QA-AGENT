@@ -57,6 +57,8 @@ runs:
   QA202611281803MBB6: {kind: tools-session, when_utc: '2026-11-28T18:04:59.156+00:00', realm: staging, account: rtpe-ec}
   QA2026112818055TPH: {kind: recipe-lifecycle-dimension-index, when_utc: '2026-11-28T18:05:37+00:00', realm: staging, account: rtpe-ec}
   QA202611281835ZKKH: {kind: tools-session, when_utc: '2026-11-28T18:49:47.593+00:00', realm: staging, account: rtpe-ec}
+  QA202611282215O0LA: {kind: approved-cleanup, when_utc: '2026-11-28T22:15:21+00:00', realm: staging, account: rtpe-ec2}
+  QA202611282222YHJA: {kind: tools-session, when_utc: '2026-11-28T22:23:02.736+00:00', realm: qa1s1, account: control-developers}
 operations:
   conversion.conversionFetch:
     recipe:lifecycle-conversion-currencies: {verdict: pass, run: QA202611281624WB5D}
@@ -256,7 +258,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_dimension: {verdict: pass, run: QA202611281835ZKKH}
+    tool:create_dimension: {verdict: pass, run: QA202611282222YHJA}
   dimension.createAttributeDefinition:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -277,7 +279,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_dimension: {verdict: pass, run: QA202611281835ZKKH}
+    tool:create_dimension: {verdict: pass, run: QA202611282222YHJA}
   dimension.createDimensionNode:
     recipe:lifecycle-dimension-nodes: {verdict: pass, run: QA202611280548HLHK}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -325,7 +327,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:add_nodes: {verdict: pass, run: QA202611281835ZKKH}
+    tool:add_nodes: {verdict: pass, run: QA202611282222YHJA}
   dimension.createDimensionNodesBatch_5:
     recipe:lifecycle-dimension-nodes: {verdict: pass, run: QA202611280548HLHK}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -481,7 +483,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_dimension: {verdict: pass, run: QA202611281835ZKKH}
+    tool:delete_dimension: {verdict: pass, run: QA202611282222YHJA}
   dimension.deleteHierarchyByName:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
@@ -1245,7 +1247,7 @@ operations:
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_pricing_method: {verdict: pass, run: QA202611281835ZKKH}
+    tool:create_pricing_method: {verdict: pass, run: QA202611282222YHJA}
   evaluation.create:
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1267,7 +1269,7 @@ operations:
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_pricing_method: {verdict: pass, run: QA202611281835ZKKH}
+    tool:delete_pricing_method: {verdict: pass, run: QA202611282222YHJA}
   evaluation.delete_2:
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1451,7 +1453,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_lookup_table: {verdict: pass, run: QA202611281835ZKKH}
+    tool:create_lookup_table: {verdict: pass, run: QA202611282222YHJA}
   lookup.deleteLinkByID:
     recipe:lifecycle-lookup-links: {verdict: pass, run: QA202611280557TIAV}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1478,7 +1480,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: fail, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_lookup_table: {verdict: pass, run: QA202611281835ZKKH}
+    tool:delete_lookup_table: {verdict: pass, run: QA202611282222YHJA}
   lookup.deleteUserData:
     recipe:lifecycle-user-data: {verdict: fail, run: QA202611280407RY1S}
     security-operations: {verdict: warn, run: QA202611272307NYQM}
@@ -1578,7 +1580,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
-    tool:load_lookup_records: {verdict: pass, run: QA202611281835ZKKH}
+    tool:load_lookup_records: {verdict: pass, run: QA202611282222YHJA}
     tool:update_lookup_records: {verdict: pass, run: QA202611281835ZKKH}
   lookup.upsertMultipleScopeBatchRecords_1:
     recipe:lifecycle-lookup-records: {verdict: pass, run: QA202611280557RSIC}
@@ -1713,6 +1715,7 @@ operations:
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     tool:create_uom_category: {verdict: fail, run: QA202611281739VPD5}
   uom.DeleteCategory:
+    approved-cleanup: {verdict: pass, run: QA202611282215O0LA}
     recipe:lifecycle-uom-units: {verdict: pass, run: QA202611281713FBIR}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     tool:delete_uom_category: {verdict: pass, run: QA202611281739VPD5}

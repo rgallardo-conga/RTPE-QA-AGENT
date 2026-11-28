@@ -263,11 +263,12 @@ def test_probe_uuid_is_accepted_only_in_probes_of_the_same_run():
         reused.plan("dimension", "deleteDimension", path={"dimID": pid}, probe=True)
 
 
-def test_paused_realm_refuses_live_writes_but_not_reads_or_dry_runs(key_path):
-    """Coordinator 2026-11-28: qa1 shares qa2's data; until the user decides, no writes or load in qa1 (rtpe_qa.pause)."""
+def test_smoke_only_realm_allows_small_agent_writes_but_no_load_probes_or_other_writers(key_path):
+    """User decision 2026-11-28: qa1 (it shares qa2's data) may be used to create and delete data with smoke tests; no
+    load (catalog/realms.yaml writes: smoke, rtpe_qa.pause)."""
     from rtpe_qa import pause
 
-    assert pause.reason("qa1s1") and not pause.reason("staging")
+    assert pause.mode("qa1s1") == "smoke" and pause.mode("staging") == "all" and pause.smoke_limit("qa1s1") == 100
     sent = []
 
     def handler(request):
@@ -276,13 +277,17 @@ def test_paused_realm_refuses_live_writes_but_not_reads_or_dry_runs(key_path):
         sent.append(request.method)
         return httpx.Response(201, json={"id": "11111111-1111-1111-1111-111111111111", "name": f"{TAG}_D"})
 
-    qa1 = _client(realm="qa1", handler=handler, key_path=key_path)
-    write = qa1.plan("dimension", "createDimension", body={"name": f"{TAG}_D", "defaultLocale": "en"})  # dry planning works
-    with pytest.raises(GuardError, match="paused in qa1s1"):
-        qa1.call(write)
-    assert sent == []  # refused before anything was sent
-    assert qa1.call(qa1.plan("dimension", "listDimensions")).status == 201  # reads are allowed
-    qa2 = _client(realm="qa2", handler=handler, key_path=key_path)
-    assert qa2.call(qa2.plan("dimension", "createDimension", body={"name": f"{TAG}_D", "defaultLocale": "en"})).status == 201
-    with pytest.raises(GuardError, match="paused in qa1s1"):
-        pause.check(qa1.target.realm, "load sanity")
+    qa1 = _client(realm="qa1", handler=handler, key_path=key_path)  # a functional (smoke-type) target
+    assert qa1.call(qa1.plan("dimension", "createDimension", body={"name": f"{TAG}_D", "defaultLocale": "en"})).status == 201
+    probe = qa1.plan("dimension", "createDimension", body={"name": f"{TAG}_SEC", "defaultLocale": "en"}, probe=True)
+    with pytest.raises(GuardError, match="security probes on writes are not smoke tests"):
+        qa1.call(probe, auth=None)
+    assert sent == ["POST"]  # the probe was refused before anything was sent
+    with pytest.raises(GuardError, match="no load in qa1s1"):
+        pause.check_load("qa1s1", "load sanity")
+    with pytest.raises(GuardError, match="only smoke tests write"):
+        pause.check_external("qa1s1", "k6 scenario high-create", writes=True, long=False, smoke=False)
+    pause.check_external("qa1s1", "k6 scenario smoke", writes=True, long=False, smoke=True)
+    with pytest.raises(GuardError, match="above 100 items"):
+        pause.check_sizes("qa1s1", "add_nodes", {"count": 500})
+    pause.check_sizes("staging", "add_nodes", {"count": 50000})  # qa2: no smoke limit

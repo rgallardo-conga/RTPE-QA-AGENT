@@ -16,7 +16,8 @@ uv run pytest                                                   # unit tests, no
 
 qa1 (qa1s1, congacloud) and qa2 (staging, proscloud) share one data set (verified 2026-11-28): a write in qa1 is a write to
 qa2's data (shared compute is not verified). Confirm a product failure in another tenant (RTPE-EC in qa2), not in the
-twin realm. Until the user decides how to use qa1, live writes and load there are refused (`paused` in `catalog/realms.yaml`).
+twin realm. qa1 takes only smoke tests that create and delete little data, never load (user decision 2026-11-28;
+`writes: smoke` in `catalog/realms.yaml`).
 
 ## Commands
 

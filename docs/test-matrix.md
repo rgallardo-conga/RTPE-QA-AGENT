@@ -32,7 +32,7 @@ eligible operations such an executor sent in a live run whose latest result pass
 `catalog/verified-behavior.yaml`), as `verified / planned`. Recorded with `rtpe-qa verified --record` into
 `catalog/verified-live.yaml`.
 
-Runs: 50 (qa1s1, staging; 2026-11-27 to 2026-11-28; accounts: company-p 16, control-developers 25, rtpe-ec 7, rtpe-ec2 1, rtpe-ec3 1).
+Runs: 52 (qa1s1, staging; 2026-11-27 to 2026-11-28; accounts: company-p 16, control-developers 26, rtpe-ec 7, rtpe-ec2 2, rtpe-ec3 1).
 
 | service | eligible | smoke | functional | contract | e2e | load | soak/spike/stress | performance | security | ui | any type |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -906,7 +906,7 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | CreateUomCategory | `POST /pop/uom/category` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:create_uom_category`, `legacy:UOM-E2E/create-uom-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass, tool:create_uom_category: fail |
 | GetUomCategoryById | `GET /pop/uom/category/id/{categoryId}` | 1 | 5 | 2 | 4 | 2 | 2 | 2 | 1 |  | `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `recipe:negative-reads`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `tool:create_uom_category`, `tool:delete_uom_category`, `tool:read_uom` | recipe:lifecycle-uom-units: pass, recipe:negative-reads: pass, security-operations: pass, tool:read_uom: pass |
 | UpdateUomCategory | `PATCH /pop/uom/category/id/{categoryId}` |  | 1 | 1 | 1 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units` | recipe:lifecycle-uom-units: pass, security-operations: pass |
-| DeleteCategory | `DELETE /pop/uom/category/id/{categoryId}` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:delete_uom_category`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass, tool:delete_uom_category: pass |
+| DeleteCategory | `DELETE /pop/uom/category/id/{categoryId}` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:delete_uom_category`, `legacy:UOM-E2E/create-prod-uoms-data.js` (blocked), `pw:excluded-specs` (blocked) | approved-cleanup: pass, recipe:lifecycle-uom-units: pass, security-operations: pass, tool:delete_uom_category: pass |
 | GetUom | `GET /pop/uom/unit` | 3 | 1 | 2 | 1 | 2 | 2 | 2 | 1 |  | `health`, `security-operations`, `sweep`, `recipe:lifecycle-uom-units`, `load:reads-uom-companyp-default`, `load:reads-uom-dataset1`, `k6:health`, `tool:health_check` | health: pass, recipe:lifecycle-uom-units: pass, security-operations: pass, sweep: pass, tool:health_check: pass |
 | CreateUom | `POST /pop/uom/unit` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:create_uom_units`, `legacy:UOM-E2E/create-uom-data.js` (blocked), `pw:excluded-specs` (blocked) | recipe:lifecycle-uom-units: pass, security-operations: pass, tool:create_uom_units: pass |
 | BatchDeleteUom | `POST /pop/uom/unit/delete` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-uom-units`, `tool:delete_uom_units` | recipe:lifecycle-uom-units: fail, security-operations: pass, tool:delete_uom_units: fail |

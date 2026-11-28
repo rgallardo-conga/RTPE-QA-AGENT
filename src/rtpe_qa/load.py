@@ -522,7 +522,7 @@ def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mappin
     unless allow_long (user decision 2026-11-28: no long tests; rtpe_qa.longrun)."""
     longrun.check(total_seconds(plan.stages), allow_long=allow_long, what=f"load {plan.profile} ({plan.workload})",
                   limit_s=longrun.limit_for(client.target.service_account.name))
-    pause.check(client.target.realm, f"load {plan.profile} ({plan.workload})")
+    pause.check_load(client.target.realm, f"load {plan.profile} ({plan.workload})")
     if shutil.which(k6) is None:
         raise GuardError("k6 is not installed or not on PATH (the agent never installs it).")
     result = LoadResult()

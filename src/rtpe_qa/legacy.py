@@ -276,7 +276,8 @@ def _exec_plan(script: Script, target: Target, run_tag: str, extra: Mapping[str,
     # k6 runs from the agent's outputs folder with the absolute script path: open() and imports resolve next to the
     # script, anything the script writes (handleSummary) lands under runs/ (user decision 2026-11-27)
     return ExecPlan("k6-legacy", str(out), ["k6", "run", str(root() / script.name)], env, secret, script.writes, str(out),
-                    long=longrun.is_load_type(script.types), label=script.name, realm=target.realm)
+                    long=longrun.is_load_type(script.types), label=script.name, realm=target.realm,
+                    smoke="smoke" in script.types and not longrun.is_load_type(script.types))
 
 
 def plan(target: Target, items: list[str], *, run_tag: str | None = None, extra: Mapping[str, str] | None = None) -> LegacyPlan:
@@ -340,8 +341,8 @@ def run(plan_: LegacyPlan, env: Mapping[str, str], *, token_for=None, k6: str = 
     long = [s.label or s.command[-1] for s in plan_.steps + plan_.cleanups if s.long]
     if long:
         longrun.check(None, allow_long=allow_long, what="k6-legacy " + ", ".join(long))
-    if any(s.writes or s.long for s in plan_.steps + plan_.cleanups):
-        pause.check(plan_.target.realm, "k6-legacy " + ", ".join(s.label for s in plan_.steps))
+    for s in plan_.steps + plan_.cleanups:  # all checked before anything starts: a cleanup is never blocked after its creator
+        pause.check_external(plan_.target.realm, f"k6-legacy {s.label}", writes=s.writes, long=s.long, smoke=s.smoke)
     if shutil.which(k6) is None:
         raise GuardError("k6 is not installed or not on PATH.")
     if not root().is_dir():

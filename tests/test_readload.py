@@ -244,10 +244,10 @@ def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_p
         load.execute(owned, live, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
     assert calls == [] and not (tmp_path / "runs").exists()
 
-    paused = _mock_client(key_path, lambda request: httpx.Response(200, json={}), realm="qa1")  # rtpe_qa.pause
-    short = load.plan_load(paused, "sanity", workload="reads-evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
-    with pytest.raises(GuardError, match="paused in qa1s1"):
-        load.execute(short, paused, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
+    qa1 = _mock_client(key_path, lambda request: httpx.Response(200, json={}), realm="qa1")  # rtpe_qa.pause: smoke only, no load
+    short = load.plan_load(qa1, "sanity", workload="reads-evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
+    with pytest.raises(GuardError, match="no load in qa1s1"):
+        load.execute(short, qa1, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
     assert calls == [] and not (tmp_path / "runs").exists()
 
     def reached(*args, **kwargs):

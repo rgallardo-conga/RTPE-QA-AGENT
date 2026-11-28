@@ -35,6 +35,7 @@ class ExecPlan:
     long: bool = False           # a load-type scenario or script: its duration is set by the script (unknown), so long
     label: str = ""              # scenario or script name, for messages
     realm: str = ""              # canonical realm of the target (rtpe_qa.pause)
+    smoke: bool = False          # a smoke scenario (or its cleanup): writes allowed where only smoke tests write
 
     def describe(self) -> str:
         shown = " ".join(f"{k}={v}" for k, v in self.env.items())
@@ -188,9 +189,12 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
     out = output_dir(out_id or run_tag or new_run_tag())
     env.update(_output_env(out))
     path = ex["k6_modern"]["path"]
+    creator = next((c for c in runner["scenarios"].values() if c.get("cleanup") == scenario), None)  # a cleanup scenario
+    smoke = "smoke" in (sc.get("types") or ()) or bool(creator and "smoke" in (creator.get("types") or ()))
     return ExecPlan("k6", str(out), ["k6", "run", str(Path(path) / sc["file"])], env,
                     {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")), str(out),
-                    long=longrun.is_load_type(sc.get("types") or ()), label=f"k6 scenario {scenario}", realm=target.realm)
+                    long=longrun.is_load_type(sc.get("types") or ()), label=f"k6 scenario {scenario}", realm=target.realm,
+                    smoke=smoke and not longrun.is_load_type(sc.get("types") or ()))
 
 
 def playwright_sequence(groups: list[str], *, code: str | None) -> tuple[list[str], list[str], list[str]]:
@@ -292,7 +296,7 @@ def run(plan: ExecPlan, env: Mapping[str, str], *, allow_long: bool = False) -> 
     if plan.long and str(plan.env.get("DRY_RUN", "false")).lower() != "true":
         longrun.check(None, allow_long=allow_long, what=plan.label or " ".join(plan.command))
     if (plan.writes or plan.long) and str(plan.env.get("DRY_RUN", "false")).lower() != "true":
-        pause.check(plan.realm, plan.label or plan.tool)
+        pause.check_external(plan.realm, plan.label or plan.tool, writes=plan.writes, long=plan.long, smoke=plan.smoke)
     exe = plan.command[0]
     if shutil.which(exe) is None:
         raise GuardError(f"{exe} is not installed or not on PATH.")

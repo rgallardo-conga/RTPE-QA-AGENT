@@ -532,3 +532,14 @@ def test_every_new_tool_plans_through_the_guards_in_a_dry_ec_session(env):
     cd = sessions.Session.open("qa2", live=False, env=env)
     runner.execute("create_dimension", {"name": f"{cd.tag}_D"}, session=cd, live=False, env=env)
     assert runner.execute("index_dimension", {"dimension": f"{cd.tag}_D"}, session=cd, live=False, env=env).status == "refused"
+
+
+def test_a_qa1_session_writes_only_little_data(env):
+    """User decision 2026-11-28: smoke tests in qa1 create and delete little data (smoke_max_items per tool call)."""
+    s = sessions.Session.open("qa1", live=False, env=env)
+    assert runner.execute("create_dimension", {"name": f"{s.tag}_D"}, session=s, live=False, env=env).status == "planned"
+    big = runner.execute("add_nodes", {"dimension": f"{s.tag}_D", "level": "L1", "count": 500}, session=s, live=False, env=env)
+    assert big.status == "refused" and "above 100 items" in big.error
+    small = runner.execute("add_nodes", {"dimension": f"{s.tag}_D", "level": "L1", "names": ["1", "2", "3"]}, session=s,
+                           live=False, env=env)
+    assert small.status == "planned"

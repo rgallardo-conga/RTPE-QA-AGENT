@@ -265,8 +265,11 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
     qa2. Que compartan cómputo no está verificado: qa1s1 tiene su propio clúster (Prometheus propio, 9 nodos, namespaces
     pods1/podppss1); la comprobación de solo lectura en Prometheus no pudo hacerse porque desde esta red Cloudflare y
     BIG-IP bloquean Prometheus y Grafana (403). Para confirmar un fallo de producto se usa otro tenant (RTPE-EC en qa2),
-    nunca el realm gemelo. Coordinador 2026-11-28, hasta que el usuario decida cómo usar qa1: en qa1 solo lecturas, sin
-    escrituras ni carga (`paused` en `catalog/realms.yaml`, `rtpe_qa.pause`; los dry runs no cambian).
+    nunca el realm gemelo. Decisión del usuario (2026-11-28): qa1 se puede usar para crear y borrar datos con pruebas
+    smoke, sin carga (`writes: smoke` en `catalog/realms.yaml`, `rtpe_qa.pause`): los flujos pequeños del agente
+    (crear -> evaluar -> borrar; sesiones de herramientas y recetas de las suites smoke, e2e y functional, como mucho 100
+    elementos por lista o count) y el escenario smoke de la suite k6; ni carga, ni sondas de seguridad de escritura, ni
+    otros escritores externos. Las lecturas y los dry runs no cambian. Sustituye al "solo lecturas" provisional.
   - DELETE /currency/id (`conversion-delete-currency-500`): en RTPE-EC (610 divisas) todos los borrados tardan 0,6-1 s
     (7 de 7). En Control Developers (10.257 divisas), por qa1 se borraron 3 de 4 divisas del agente en 15,8-17,7 s y
     QA202611281624WB5D_C1 respondió 500 tras ~5,3 s en los dos intentos; por qa2 la única divisa probada

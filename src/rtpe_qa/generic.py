@@ -299,7 +299,7 @@ class GenericClient:
         if planned.probe and auth == "default":
             raise GuardError(f"{op.key}: a security probe is never sent with the operation's own valid token.")
         if planned.kind != "read":
-            pause.check(self.target.realm, f"{op.method} {op.key}")
+            pause.check_write(self.target.realm, f"{op.method} {op.key}", suite=self.target.suite, probe=planned.probe)
         headers = dict(planned.headers)
         if auth == "default":
             headers["Authorization"] = f"Bearer {self.tokens.token(op.service)}"
