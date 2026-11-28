@@ -48,6 +48,7 @@ uv run rtpe-qa call --realm qa2 lookup <operationId> --path table-name=LOOKUP1  
 uv run rtpe-qa call --realm qa2 lookup <operationId> --path table-name=LOOKUP1 --live     # read: allowed anywhere
 uv run rtpe-qa run-tag                                   # QA<yyyymmddHHMM><4 chars>
 uv run rtpe-qa leftovers --realm qa2 --run-tag <TAG> --live   # read-only: objects carrying a run tag (never deletes)
+uv run rtpe-qa approved-cleanup <APPROVAL_ID> --realm qa2      # one leftover the user approved: GET, one DELETE, GET (dry run first)
 uv run rtpe-qa coverage                                  # operations vs what the components exercise
 uv run rtpe-qa coverage --uncovered --service evaluation
 uv run rtpe-qa coverage --scan C:\Projects\Projects\tools\k6   # also grep k6/Playwright sources for routes (heuristic)
@@ -109,18 +110,28 @@ the error id); every other difference still fails as contract or drift.
 User decision 2026-11-27: the agent deletes, updates or renames only what it created in the same run. Objects of
 earlier runs (older run tags, k6/Playwright CODE or RESOURCE_PREFIX data) are existing data: `rtpe-qa leftovers` reports
 them (read-only) and they stay until the user approves that specific cleanup. A cleanup that fails in its own run
-(e.g. a 5xx) is reported the same way; it is never retried by a later run on its own.
+(e.g. a 5xx) is reported the same way; it is never retried by a later run on its own. A cleanup that gets no HTTP
+answer at all (transport error) is sent once more on a new connection, in the same run. An approved cleanup is
+recorded in `catalog/approved-cleanups.yaml` (who, when, the exact object) and runs once with `rtpe-qa
+approved-cleanup <id>`: GET, exactly one DELETE (never retried), GET.
+
+Recipes blocked by a finding (`blocked:` in the recipe or the lifecycle model) are counted in the matrix as blocked,
+never offered by the planner and never sent live. Since 2026-11-27 (finding conversion-delete-currency-500, user
+decision: create no more currencies) e2e-mini and lifecycle-conversion-currencies are blocked, and the lookup fixture
+prices its records in dataset1's CURR1, read-only.
 
 Excluded by rule (`rtpe_qa.policy`): forbidden bulk/tenant-wide deletes, tenant-wide configuration writes
 (`tenant_wide_paths`), writes that cannot be tied to run-tagged objects, and routes the service does not serve
 (`not_served` in `catalog/verified-behavior.yaml`). The agent never sends them, not even as security probes; the matrix
 lists them apart, never as gaps.
 
-Lifecycle recipes: `catalog/lifecycles.yaml` describes fixtures (own dimension, lookup table, currency) and families of
-operations (create, read back, update, read back, delete, one variant per addressing form of the spec); `rtpe-qa recipe
-generate` writes `recipes/lifecycle-*.yaml` (never edit them). They keep going after a failed step (fixture steps are
-critical), check 2xx responses against the spec (contract warnings), and run every cleanup in reverse order. Payloads
-follow the spec examples and the existing suites and are not verified live yet: differences go to
+Lifecycle recipes: `catalog/lifecycles.yaml` describes fixtures (own dimension; own lookup table priced in dataset1's
+CURR1) and families of operations (create, read back, update, read back, delete, one variant per addressing form of the
+spec); `rtpe-qa recipe generate` writes `recipes/lifecycle-*.yaml` (never edit them). They keep going after a failed
+step (fixture steps are critical), check 2xx responses against the spec (contract warnings, minus the differences
+`catalog/verified-behavior.yaml` documents), and run every cleanup in reverse order. Verified live in qa2 on
+2026-11-28: requests the services refuse by design are negative checks (e.g. lookup single-record updates for new
+tenants, dimension node creation without the level in the URI); remaining failures are open product findings in
 `catalog/verified-behavior.yaml`.
 
 Dry run is the default. Exit codes: 0 ok, 1 checks failed, 2 a guard refused or a choice is needed (also: nothing covers
@@ -168,6 +179,7 @@ src/rtpe_qa/
   policy.py         operations excluded by rule (forbidden, tenant-wide, not served)
   security.py       security checks: service level (read-only) and per-operation auth probes
   leftovers.py      read-only leftover checks: objects carrying a run tag (never deletes)
+  approved.py       approved cleanups: one leftover the user approved, deleted once (catalog/approved-cleanups.yaml)
   verified.py       verified live: latest live result per operation and executor, from the run reports
   load.py           k6 load profiles (k6/rtpe-load.js)
   executors.py      existing k6 suite and Playwright runners (sequences, run tag, cleanups)

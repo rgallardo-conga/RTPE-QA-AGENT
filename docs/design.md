@@ -142,6 +142,15 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
   derivado del run tag (nunca coincide con ids que emiten los servicios) y el guard solo lo acepta en sondas.
 - Verificado en vivo: `rtpe-qa verified --record` guarda el último resultado en vivo por operación y ejecutor en
   `catalog/verified-live.yaml`; la matriz muestra cobertura planificada frente a verificada.
-- Hallazgo abierto: DELETE /currency/id/{id} de una divisa propia devolvió 500 (id de error edcc1bc3c4aa630f) y la
-  divisa sigue existiendo (`conversion-delete-currency-500`); la validación de escrituras se detuvo hasta que el
-  usuario decida.
+- Hallazgo abierto: DELETE /currency/id/{id} de una divisa propia devolvió 500 dos veces (ids de error
+  edcc1bc3c4aa630f y 8fa1560893460a0a, unos 5,3 s cada vez) y la divisa sigue existiendo
+  (`conversion-delete-currency-500`). La limpieza aprobada por el usuario (`rtpe-qa approved-cleanup`, registrada en
+  `catalog/approved-cleanups.yaml`: GET, un único DELETE sin reintento, GET) tampoco la borró. Decisión del usuario
+  (2026-11-27): no crear más divisas. e2e-mini y lifecycle-conversion-currencies quedan bloqueadas (`blocked`: cuentan
+  en la matriz, el planificador no las ofrece y nunca se envían en vivo) y el fixture de lookup usa CURR1 de dataset1
+  solo como valor (el guard sigue rechazando cualquier escritura o borrado sobre CURR1).
+- Ciclos de vida en vivo (2026-11-28): lo que fallaba por nuestra petición se corrigió en el modelo y se repitió
+  (reintento al renombrar de vuelta, creación de nodos con el nivel en la URI, operaciones de registro individual de
+  lookup como comprobaciones negativas, sintaxis exact por nombres, batch con error por elemento). Lo que falla por el
+  servicio queda como hallazgo (`dimension-delete-label-500`, `uom-batch-delete-500`, `uom-search-product-500`).
+  Una limpieza sin respuesta HTTP se reenvía una vez por una conexión nueva en la misma ejecución.
