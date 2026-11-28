@@ -199,8 +199,31 @@ def is_forbidden(op: Operation) -> str | None:
 
 @lru_cache(maxsize=None)
 def spec_of(service: str) -> dict[str, Any]:
-    with (specs_dir() / f"openapi-{service}-service.yaml").open("r", encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
+    """The parsed spec. Parsing the six specs (about 2.8 MB of YAML) took about 3.6 s per process with the pure-Python
+    loader: libyaml (CSafeLoader) when available, and a pickle cache under .tmp/spec-cache keyed by the spec's SHA-256
+    (a changed spec gets a new key; the cache is the repo's own scratch, rule 8)."""
+    import hashlib
+    import pickle
+
+    path = specs_dir() / f"openapi-{service}-service.yaml"
+    raw = path.read_bytes()
+    cache = catalog.root() / ".tmp" / "spec-cache" / f"{service}-{hashlib.sha256(raw).hexdigest()[:20]}.pickle"
+    if cache.is_file():
+        try:
+            with cache.open("rb") as handle:
+                return pickle.load(handle)
+        except (OSError, pickle.PickleError, EOFError):
+            pass
+    data = yaml.load(raw, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_suffix(".tmp")
+        with tmp.open("wb") as handle:
+            pickle.dump(data, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        tmp.replace(cache)
+    except OSError:
+        pass
+    return data
 
 
 def raw_operation(op: Operation) -> dict[str, Any]:

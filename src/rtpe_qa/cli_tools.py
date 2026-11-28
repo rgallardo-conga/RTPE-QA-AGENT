@@ -171,7 +171,8 @@ def format_result(r: dict[str, Any]) -> str:
     m = r.get("metrics") or {}
     if r["live"] and m.get("calls"):
         lines.append(f"  metrics  : {m['calls']} calls, {m['retries']} retries, {m['readiness_reads']} readiness reads, "
-                     f"error rate {m['error_rate']:.1%}, {m['duration_ms']} ms"
+                     f"error rate {m['error_rate']:.1%}; wall {m.get('wall_ms')} ms = service {m.get('service_ms')} + auth "
+                     f"{m.get('auth_ms')} + wait {m.get('wait_ms')} + local {m.get('local_ms')}"
                      + (f"; time to consistency {m['time_to_consistency_ms']}" if m.get("time_to_consistency_ms") else ""))
         for op, s in (m.get("operations") or {}).items():
             lines.append(f"             {op:<44} n={s['n']:<3} p50={s['p50']} p95={s['p95']} max={s['max']} ms")

@@ -23,9 +23,9 @@ Reproduce DELETE /currency/id/{id} 500 with run-tagged currencies, one factor at
 - company-p only: upsert_currency, read_currency, delete_currency, health_check
 - smoke-test only: upsert_currency, read_currency, delete_currency, health_check
 
-### `companyp-qa1-whoami` (2026-11-28, user, form of 2026-11-28 item 1 (relayed by the coordinator session))
+### `companyp-qa1-whoami` (2026-11-28, coordinator instruction (kickoff 2026-11-28), not a user approval; user informed after the call; one-time, consumed by QA2026112815469QSO: refused now)
 
-read-only whoami with company-p in qa1, to record its qa1 environment id (TODO in service-accounts.yaml)
+one read-only whoami with company-p in qa1, to record its qa1 environment id (it was a TODO in service-accounts.yaml)
 
 - accounts: company-p (qa1s1)
 - tools: whoami

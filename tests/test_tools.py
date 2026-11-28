@@ -196,14 +196,27 @@ def test_tenant_policy_asks_before_using_shared_tenants():
         sessions.Session.open("qa2", service_account="global-platform-qe", env={})
     with pytest.raises(tenancy.PolicyError, match="approval before every use"):
         sessions.Session.open("qa1", service_account="company-p", env={})
-    with pytest.raises(tenancy.PolicyError, match="does not cover"):
-        sessions.Session.open("qa2", service_account="company-p", approval="companyp-qa1-whoami", env={})
-    s = sessions.Session.open("qa1", service_account="company-p", approval="companyp-qa1-whoami", env={})
-    assert runner.execute("whoami", {}, session=s, live=False, env={}).status == "planned"
+    with pytest.raises(tenancy.PolicyError, match="consumed it"):  # one-time, used by QA2026112815469QSO
+        sessions.Session.open("qa1", service_account="company-p", approval="companyp-qa1-whoami", env={})
+    s = sessions.Session.open("qa2", service_account="company-p", approval="currency-delete-500-repro", env={})
+    assert runner.execute("upsert_currency", {}, session=s, live=False, env={}).status == "planned"
     refused = runner.execute("create_dimension", {}, session=s, live=False, env={})
     assert refused.status == "refused" and "not covered by approval" in refused.error
     assert tenancy.account_policy("control-developers").long_limit_s == 300
     assert tenancy.account_policy("rtpe-ec3").ask_before == "never"
+
+
+def test_a_one_time_approval_is_consumed_by_one_live_session(tmp_path, monkeypatch):
+    raw = {"approvals": [{"id": "once-test", "date": "2026-11-28", "by": "user (test)", "once": True,
+                          "accounts": {"company-p": ["staging"]}, "tools": ["whoami"]}]}
+    monkeypatch.setattr(tenancy, "_approvals_raw", lambda: raw)
+    monkeypatch.setattr(tenancy, "consumed_path", lambda: tmp_path / "approvals-consumed.yaml")
+    sessions.Session.open("qa2", service_account="company-p", approval="once-test", env={})  # a dry session plans only
+    live_one = sessions.Session.open("qa2", service_account="company-p", approval="once-test", live=True, env={})
+    assert tenancy.consumed_by(raw["approvals"][0]) == live_one.tag
+    with pytest.raises(tenancy.PolicyError, match=f"session {live_one.tag} consumed it"):
+        sessions.Session.open("qa2", service_account="company-p", approval="once-test", live=True, env={})
+    assert runner.execute("whoami", {}, session=live_one, live=False, env={}).status == "planned"  # still its own
 
 
 def test_creating_currencies_is_restricted_to_the_approved_reproduction():
@@ -309,6 +322,38 @@ def test_a_currency_delete_is_sent_once_and_a_failure_stays_a_reported_leftover(
     rep = runner.close(s, live=True, env=env, http=Http(dry_run=False, transport=httpx.MockTransport(fake)), **NOSLEEP)
     assert not [x for x in fake.sent if x[0] == "DELETE"]  # never re-sent at close
     assert rep["leftovers"]["objects_not_gone"] == [{"kind": "currency", "name": f"{s.tag}_C1"}]
+
+
+class FlappingDimension(FakeRtpe):
+    """After a delete the dimension answers 404, then 200 twice, then 404 (qa2 2026-11-28, QA202611281559GJFQ)."""
+
+    def __init__(self):
+        super().__init__()
+        self.after_delete: list[int] = []
+        self.deleted = ""
+
+    def __call__(self, request):
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        if request.method == "GET" and self.after_delete and path == f"/api/dimensions/name/{self.deleted}":
+            return httpx.Response(self.after_delete.pop(0), json={"name": self.deleted})
+        response = super().__call__(request)
+        if request.method == "DELETE" and path.startswith("/api/dimensions/name/") and path.count("/") == 4:
+            self.deleted, self.after_delete = path.rsplit("/", 1)[1], [404, 200, 200, 404]
+        return response
+
+
+def test_close_rechecks_read_only_while_deleted_objects_come_back(env):
+    fake = FlappingDimension()
+    s = sessions.Session.open("qa2", live=True, env={})
+    assert live(fake, s, "create_dimension", {}, env).status == "ok"
+    waits = []
+    rep = runner.close(s, live=True, env=env, http=Http(dry_run=False, transport=httpx.MockTransport(fake)),
+                       sleep=waits.append)
+    assert rep["leftovers"]["settle"] == {"seen_after_delete": [f"{s.tag}_D"], "waited_s": 90.0, "converged": True}
+    assert rep["leftovers"]["found"] == [] and rep["result"] == "pass" and waits == [30.0, 60.0]
+    assert [x for x in fake.sent if x[0] == "DELETE"] == [("DELETE", "dimension", f"/api/dimensions/name/{s.tag}_D")]
+    tools = {t["tool"]: t for t in rep["tools"]["list"]}
+    assert {"wall_ms", "service_ms", "auth_ms", "wait_ms", "local_ms"} <= set(tools["create_dimension"])
 
 
 def test_whoami_and_health_run_in_a_session(env):

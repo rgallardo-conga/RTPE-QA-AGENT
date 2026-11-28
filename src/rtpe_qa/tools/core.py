@@ -301,11 +301,16 @@ class ToolContext:
         self.client = client
         self.live = live
         self.invocation = invocation
-        self.sleep = sleep
+        self._sleep = sleep
         self.clock = clock
+        self.waited_ms = 0.0  # backoff and retry waits (not service time, not local work)
         self.params = {k: self.render(v) for k, v in params.items()}
         self.result = ToolResult(spec.name, session.tag, live, params=self.params, where=session.where())
         self.ttc: dict[str, float] = {}
+
+    def sleep(self, seconds: float) -> None:
+        self.waited_ms += seconds * 1000
+        self._sleep(seconds)
 
     # ---------------------------------------------------------------- helpers
     @property
@@ -439,9 +444,11 @@ class ToolContext:
             "ok": None if statuses is None else (res is not None and res.status in statuses),
         }
         self.result.calls.append(metric)
-        for key, value in (("request_ids", rid), ("error_ids", eid)):
-            if value and value not in self.result.evidence[key]:
-                self.result.evidence[key].append(value)
+        unexpected = res is None or res.status >= 500 or (statuses is not None and res.status not in statuses)
+        if unexpected:  # evidence = ids of answers the tool did not expect (an expected 404 is not an error)
+            for key, value in (("request_ids", rid), ("error_ids", eid)):
+                if value and value not in self.result.evidence[key]:
+                    self.result.evidence[key].append(value)
         self.session.append({"type": "call", **metric})
 
     # ---------------------------------------------------------------- readiness (propagation)

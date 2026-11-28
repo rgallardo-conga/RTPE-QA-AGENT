@@ -51,4 +51,4 @@ def root() -> Path:
 def load(name: str) -> Any:
     path = root() / "catalog" / f"{name}.yaml"
     with path.open("r", encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
+        return yaml.load(handle, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # libyaml when available

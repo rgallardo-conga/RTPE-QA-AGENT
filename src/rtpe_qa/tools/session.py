@@ -262,6 +262,8 @@ class Session:
         if live and ec_account(account.name):
             take_lock(account.name, tag)
         session.save()
+        if live and granted:
+            tenancy.consume(granted, tag)  # a one-time approval is used up by this live session
         session.append({"type": "open", "when": meta["opened_utc"], **{k: meta[k] for k in (
             "tag", "live", "realm", "cloud", "namespace", "suite", "account", "account_id", "tenant_id", "environment_id",
             "approval", "purpose")}})

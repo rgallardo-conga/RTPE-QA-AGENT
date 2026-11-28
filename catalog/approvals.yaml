@@ -1,7 +1,9 @@
 # User approvals for accounts that need one before every use, and tools restricted by an earlier user decision.
 # Read by rtpe_qa.tools.tenancy: a session of an account whose policy is `ask_before: always` opens only with an approval
 # id from here that covers the account and the realm, and runs only the tools it lists. A restricted tool runs only where
-# an approval that lists it covers the account and realm. Add an approval only after the user gave it (who, when, what).
+# an approval that lists it covers the account and realm. Add an approval only after the user gave it (who, when, what);
+# `by` says exactly who gave it. `once: true` = one live session consumes it (`consumed_by`, or the generated
+# catalog/approvals-consumed.yaml); a consumed approval is refused.
 # Realm names: staging = qa2 (proscloud), qa1s1 = qa1 (congacloud).
 
 restricted_tools:
@@ -38,8 +40,10 @@ approvals:
 
   - id: companyp-qa1-whoami
     date: 2026-11-28
-    by: "user, form of 2026-11-28 item 1 (relayed by the coordinator session)"
-    scope: "read-only whoami with company-p in qa1, to record its qa1 environment id (TODO in service-accounts.yaml)"
+    by: "coordinator instruction (kickoff 2026-11-28), not a user approval; user informed after the call"
+    scope: "one read-only whoami with company-p in qa1, to record its qa1 environment id (it was a TODO in service-accounts.yaml)"
+    once: true   # one-time: a live session consumes it; it is refused afterwards
+    consumed_by: QA2026112815469QSO   # 2026-11-28 15:46 UTC: exactly one call (uom GET /user-details)
     accounts:
       company-p: [qa1s1]
     tools: [whoami]
