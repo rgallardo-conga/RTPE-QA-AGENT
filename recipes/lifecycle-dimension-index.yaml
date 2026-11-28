@@ -381,12 +381,24 @@ steps:
   path: {dimName: '${D}'}
   expect:
     status: [204]
+- id: delete_hierarchy
+  call: dimension.deleteHierarchyByName
+  path: {dimName: '${D}', hierarchyName: '${H}'}
+  expect:
+    status: [204]
+- id: hierarchy_is_gone
+  call: dimension.getDimensionMetadata_1
+  path: {dimName: '${H}'}
+  headers: {pros-dimension-consistency: HIGHEST}
+  expect:
+    status: [404]
+  retry: {attempts: 5, delay_s: 2}
 - id: createVersion
   call: dimension.createVersion
   path: {dimID: '${dim_id}'}
   expect:
-    status: [200]
-  capture: {v30: $}
+    status: [201]
+  capture: {v31: $}
 - id: getAllVersions
   call: dimension.getAllVersions
   path: {dimID: '${dim_id}'}
@@ -395,26 +407,26 @@ steps:
   retry: {attempts: 5, delay_s: 2}
 - id: activateVersion
   call: dimension.activateVersion
-  path: {dimID: '${dim_id}', versionID: '${v30}'}
+  path: {dimID: '${dim_id}', versionID: '${v31}'}
   expect:
     status: [200]
-- id: second_version_30
+- id: second_version_31
   call: dimension.createVersion
   path: {dimID: '${dim_id}'}
   expect:
-    status: [200]
-  capture: {w30: $}
+    status: [201]
+  capture: {w31: $}
 - id: deleteDimensionVersion
   call: dimension.deleteDimensionVersion
-  path: {dimID: '${dim_id}', versionID: '${w30}'}
+  path: {dimID: '${dim_id}', versionID: '${w31}'}
   expect:
     status: [204]
 - id: createVersion_1
   call: dimension.createVersion_1
   path: {dimName: '${D}'}
   expect:
-    status: [200]
-  capture: {v31: $}
+    status: [201]
+  capture: {v32: $}
 - id: getAllVersions_1
   call: dimension.getAllVersions_1
   path: {dimName: '${D}'}
@@ -423,18 +435,18 @@ steps:
   retry: {attempts: 5, delay_s: 2}
 - id: activateVersion_1
   call: dimension.activateVersion_1
-  path: {dimName: '${D}', versionID: '${v31}'}
+  path: {dimName: '${D}', versionID: '${v32}'}
   expect:
     status: [200]
-- id: second_version_31
+- id: second_version_32
   call: dimension.createVersion_1
   path: {dimName: '${D}'}
   expect:
-    status: [200]
-  capture: {w31: $}
+    status: [201]
+  capture: {w32: $}
 - id: deleteDimensionVersion_1
   call: dimension.deleteDimensionVersion_1
-  path: {dimName: '${D}', versionID: '${w31}'}
+  path: {dimName: '${D}', versionID: '${w32}'}
   expect:
     status: [204]
 - id: getIndex

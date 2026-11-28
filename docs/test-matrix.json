@@ -155,7 +155,7 @@
     "functional",
     "contract"
    ],
-   "operations": 49,
+   "operations": 50,
    "writes": true,
    "suite": "heavy",
    "dataset": null,
@@ -7735,14 +7735,17 @@
    "cells": {
     "functional": [
      "recipe:dataset1-functional",
+     "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure",
      "recipe:negative-reads"
     ],
     "contract": [
      "sweep",
+     "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure"
     ],
     "e2e": [
+     "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure"
     ],
     "load": [

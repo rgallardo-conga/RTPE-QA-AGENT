@@ -3,8 +3,8 @@
 # user's explicit approval of that object (an entry below, added by hand) or the standing approval (the agent builds
 # the entry from the run's own report). rtpe_qa.approved checks the run-report ledger either way: the name carries a run
 # tag, a live recipe report of that run records its successful create, and the DELETE is the cleanup that run
-# registered. GET, exactly one DELETE (never retried), GET; the code then records `executed` here. One attempt per
-# object, whatever the result: an executed object is never tried again.
+# registered (or the own route declared below for a child addressed through its parent). GET, exactly one DELETE (never
+# retried), GET; the code then records `executed` here. One attempt per object, whatever the result.
 standing:
   decided_by: user, via coordinator form, 2026-11-27 (durable)
   rule: The agent may run one approved cleanup (GET, a single DELETE, GET) without asking on a leftover whose name carries
@@ -12,6 +12,14 @@ standing:
     the object is never tried again. Targets never come from lists or searches; nothing the reports do not show as created
     by the agent is covered. It does not reopen QA202611272317CRRZ_C, which already had its one attempt.
   command: rtpe-qa approved-cleanup --standing --run-tag <tag> --object <name> --realm <realm>
+own_routes:
+- cleanup: dimension.deleteHierarchyByName
+  param: hierarchyName
+  delete: dimension.deleteDimension_1
+  read: dimension.getDimensionMetadata_1
+  path_param: dimName
+  why: a hierarchy is a dimension (read and listed through its own name); after a version activation its parent route answers
+    404 and it outlives the dimension (verified-behavior dimension-hierarchy-outlives-dimension)
 approvals:
 - id: e2e-mini-currency-QA202611272317CRRZ
   approved_by: user, via coordinator form, 2026-11-27, this object only

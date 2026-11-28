@@ -332,3 +332,14 @@
   contract:
     - {service: evaluation, ops: [updateByName], error: "^\\$: required property 'methodId' missing$"}
     - {service: evaluation, ops: [updateByName], error: "^\\$\\.elements\\[\\d+\\]\\.type: expected object, got str$"}
+
+- id: dimension-hierarchy-outlives-dimension
+  services: [dimension]
+  observed: >
+    After two version activations of the run's own dimension (POST .../versions/id/{id}/activate, 200), the
+    hierarchy's delete through its dimension (DELETE /dimensions/name/<D>/hierarchies/name/<H>) answered 404, the
+    dimension delete answered 204, and the hierarchy remained: it is still listed by GET /dimensions
+    (QA202611280420OBIZ_H). In the run without activations (QA2026112804187SHC) the same delete answered 204 and nothing
+    remained. The lifecycle now deletes the hierarchy before the versions.
+  verified: {date: 2026-11-28, realm: staging (RTPE-EC tenant, rtpe-ec), tool: "rtpe-qa recipe run lifecycle-dimension-index --live (QA202611280420OBIZ, QA2026112804187SHC)"}
+  status: "open product finding: a dimension delete should not leave its hierarchy behind. Needs the dimension team."

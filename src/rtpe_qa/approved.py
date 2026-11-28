@@ -43,8 +43,8 @@ HEADER = """\
 # user's explicit approval of that object (an entry below, added by hand) or the standing approval (the agent builds
 # the entry from the run's own report). rtpe_qa.approved checks the run-report ledger either way: the name carries a run
 # tag, a live recipe report of that run records its successful create, and the DELETE is the cleanup that run
-# registered. GET, exactly one DELETE (never retried), GET; the code then records `executed` here. One attempt per
-# object, whatever the result: an executed object is never tried again.
+# registered (or the own route declared below for a child addressed through its parent). GET, exactly one DELETE (never
+# retried), GET; the code then records `executed` here. One attempt per object, whatever the result.
 """
 
 
@@ -59,8 +59,14 @@ def load_record(path: Path | None = None) -> dict[str, Any]:
 
 
 def dump(data: dict[str, Any]) -> str:
-    ordered = {k: data[k] for k in ("standing", "approvals") if data.get(k) is not None}
+    ordered = {k: data[k] for k in ("standing", "own_routes", "approvals") if data.get(k) is not None}
     return HEADER + yaml.safe_dump(ordered, sort_keys=False, default_flow_style=False, width=120, allow_unicode=True)
+
+
+def own_routes() -> list[dict[str, Any]]:
+    """Declared own routes: an object its registered cleanup addressed through a parent (a hierarchy through its
+    dimension) is deleted through its own route when the parent no longer answers for it."""
+    return list(load_record().get("own_routes") or [])
 
 
 def entries() -> dict[str, dict[str, Any]]:
@@ -126,7 +132,9 @@ def _find(call: str) -> openapi.Operation | None:
 
 def ledger(run_tag: str, obj: str) -> dict[str, Any]:
     """Evidence that the agent created `obj` in run `run_tag`: a live recipe report runs/<run_tag>/recipe-*.json with a
-    write step that answered 2xx and registered the cleanup (a DELETE) addressing exactly `obj`. Raises otherwise."""
+    write step that answered 2xx and registered the cleanup (a DELETE) addressing exactly `obj`, either as its object or
+    as the child a declared own route deletes. Returns the DELETE to send (`delete`, and `read` for an own route).
+    Raises otherwise."""
     from .report import runs_dir
 
     if not RUN_TAG_RE.fullmatch(run_tag or "") or run_tag not in (obj or ""):
@@ -144,8 +152,16 @@ def ledger(run_tag: str, obj: str) -> dict[str, Any]:
                 continue
             params = _params_from(op, _api_path(row["url"]))
             first = object_params(op)
-            if not params or not first or params.get(first[0]) != obj:
+            if not params or not first or params.get(first[-1]) != obj:  # the object a DELETE deletes is its last one
                 continue
+            own = next((r for r in own_routes() if r["cleanup"] == op.key and r["param"] == first[-1]), None)
+            if own is not None:
+                route: dict[str, Any] = {"delete": {"call": own["delete"], "path": {own["path_param"]: obj}},
+                                         "read": {"call": own["read"], "path": {own["path_param"]: obj}}, "own_route": own["why"]}
+            elif len(first) == 1:
+                route = {"delete": {"call": op.key, "path": params}}
+            else:
+                continue  # a child addressed through its parent, without a declared own route
             for step in rows:
                 status, creator = step.get("status"), _find(step.get("call"))
                 if (step.get("cleanup") or step.get("step") != name[len("cleanup "):] or creator is None
@@ -153,7 +169,7 @@ def ledger(run_tag: str, obj: str) -> dict[str, Any]:
                     continue
                 return {"report": f"runs/{run_tag}/{path.name}", "kind": rep.get("kind"), "when_utc": rep.get("when_utc"),
                         "step": step["step"], "call": creator.key, "status": status,
-                        "cleanup": {"call": op.key, "path": params, "status": row.get("status")},
+                        "cleanup": {"call": op.key, "path": params, "status": row.get("status")}, **route,
                         "who": rep.get("who") or {}, "where": rep.get("where") or {}}
     raise ProtectedDataError(
         f"{obj}: no live run report of {run_tag} (runs/{run_tag}/recipe-*.json) records its successful create by the agent "
@@ -176,22 +192,26 @@ def attempts(obj: str) -> list[str]:
 def standing_entry(run_tag: str, obj: str) -> dict[str, Any]:
     """The entry of a standing-approval cleanup, built only from the run's own report (never from a list or a search)."""
     ev = ledger(run_tag, obj)
-    delete = openapi.find(*ev["cleanup"]["call"].split(".", 1))
-    read = next((o for o in openapi.load_operations()
-                 if o.service == delete.service and o.method == "GET" and o.path == delete.path), None)
+    delete = openapi.find(*ev["delete"]["call"].split(".", 1))
+    if ev.get("read"):
+        read = openapi.find(*ev["read"]["call"].split(".", 1))
+    else:
+        read = next((o for o in openapi.load_operations()
+                     if o.service == delete.service and o.method == "GET" and o.path == delete.path), None)
     if read is None:
         raise GuardError(f"{delete.key}: no GET on the same route to read {obj} before and after the delete.")
     who, where = ev["who"], ev["where"]
+    route = f"; own route: {ev['own_route']}" if ev.get("own_route") else ""
     return {
         "id": f"standing-{obj}",
         "approved_by": STANDING,
-        "reason": f"the cleanup of run {run_tag} ({ev['kind']}) failed; {ev['report']} records the create "
-                  f"(step {ev['step']}, {ev['call']}, {ev['status']})",
+        "reason": f"the cleanup of run {run_tag} ({ev['kind']}) failed or answered 404 while the object remained; "
+                  f"{ev['report']} records the create (step {ev['step']}, {ev['call']}, {ev['status']}){route}",
         "realm": where.get("realm"), "namespace": where.get("namespace"), "tenant": who.get("tenant"),
         "environment": who.get("environment"), "service_account": who.get("service_account"), "suite": where.get("suite"),
         "run_tag": run_tag, "object": obj,
-        "read": {"call": read.key, "path": dict(ev["cleanup"]["path"])},
-        "delete": {"call": delete.key, "path": dict(ev["cleanup"]["path"])},
+        "read": {"call": read.key, "path": dict(ev["delete"]["path"])},
+        "delete": {"call": delete.key, "path": dict(ev["delete"]["path"])},
     }
 
 
@@ -214,9 +234,10 @@ def check_target(e: dict[str, Any], target: Target) -> dict[str, Any]:
         raise GuardError(f"The target differs from approval {e['id']}: " + "; ".join(diff))
     ev = ledger(e["run_tag"], e["object"])
     want = {"call": e["delete"]["call"], "path": {k: str(v) for k, v in (e["delete"].get("path") or {}).items()}}
-    if want != {"call": ev["cleanup"]["call"], "path": ev["cleanup"]["path"]}:
+    if want != ev["delete"]:
         raise ProtectedDataError(f"Approval {e['id']}: the DELETE must be the cleanup run {e['run_tag']} registered for "
-                                 f"{e['object']}: {ev['cleanup']['call']} {ev['cleanup']['path']} ({ev['report']}).")
+                                 f"{e['object']} (or its declared own route): {ev['delete']['call']} {ev['delete']['path']} "
+                                 f"({ev['report']}).")
     who = ev["who"]
     if (who.get("service_account"), who.get("tenant"), who.get("environment")) != (e["service_account"], e["tenant"], e["environment"]):
         raise GuardError(f"Approval {e['id']}: {e['object']} was created by {who.get('service_account')} in tenant "

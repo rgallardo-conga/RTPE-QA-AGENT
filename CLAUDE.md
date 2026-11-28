@@ -43,7 +43,9 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    try that object again. Targets never come from lists or searches; nothing the reports don't show as created by the
    agent is covered. The code checks the run-report ledger for every approved cleanup (`rtpe_qa.approved`): a live
    recipe report of that run with a 2xx write step that registered the cleanup of exactly that object, same account
-   and tenant; the DELETE is that registered cleanup; one attempt per object (QA202611272317CRRZ_C already had it).
+   and tenant; the DELETE is that registered cleanup, or the own route `catalog/approved-cleanups.yaml` declares for a
+   child addressed through its parent (a hierarchy through its dimension); one attempt per object
+   (QA202611272317CRRZ_C already had it).
    Operations excluded by rule (`rtpe_qa.policy`: forbidden, tenant-wide, not served) are never sent, not even as
    security probes; security probes on writes and deletes carry no valid token and only run-tagged names.
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new

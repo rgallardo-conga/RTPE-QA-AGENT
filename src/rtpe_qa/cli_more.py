@@ -301,6 +301,8 @@ def _approved_cleanup(args, env) -> int:
     print(f"object           : {e['object']} (created by run {e['run_tag']})")
     print(f"ledger           : {ev['report']}: step {ev['step']} ({ev['call']}) answered {ev['status']}; its cleanup "
           f"{ev['cleanup']['call']} answered {ev['cleanup']['status'] or 'nothing'}")
+    if ev.get("own_route"):
+        print(f"own route        : {ev['delete']['call']} ({ev['own_route']})")
     print(f"leftover report  : {evidence['leftovers']}\n")
     steps = approved.plan(e, client)
     if not live:

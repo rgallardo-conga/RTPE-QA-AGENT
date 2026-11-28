@@ -434,8 +434,14 @@ lifecycles:
         steps:
           - {sibling: POST, body: {}, expect: {status: [200]}}
           - {}
-      - match: '^createVersion'   # last: the active version changes
-        expect: {status: [200]}
+      - steps:   # the hierarchy goes before the versions: after a version activation its parent route answers 404 and
+                 # it outlives the dimension (verified-behavior dimension-hierarchy-outlives-dimension)
+          - {id: delete_hierarchy, call: dimension.deleteHierarchyByName, path: {dimName: "${D}", hierarchyName: "${H}"},
+             expect: {status: [204]}}
+          - {id: hierarchy_is_gone, call: dimension.getDimensionMetadata_1, path: {dimName: "${H}"}, <<: *read,
+             expect: {status: [404]}}
+      - match: '^createVersion'   # last: the active version changes; 201 with the bare id (qa2 2026-11-28)
+        expect: {status: [201]}
         capture: {"v{n}": "$"}
         steps:
           - {}

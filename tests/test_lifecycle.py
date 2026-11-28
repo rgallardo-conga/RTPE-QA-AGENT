@@ -3,6 +3,7 @@
 import json
 import re
 
+import yaml
 import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -515,3 +516,39 @@ def test_whoami_reads_tenant_and_environment_without_printing_the_token(key_path
     assert cli.main(["whoami", "--realm", "qa2", "--service-account", "rtpe-ec"], env={}) == 0  # dry run
     out = capsys.readouterr().out
     assert "not even a token request" in out and "/user-details" in out
+
+
+
+def test_standing_approval_deletes_an_orphaned_hierarchy_through_its_declared_own_route(cleanup_world):
+    """qa2 2026-11-28 (QA202611280420OBIZ): the hierarchy's delete through its dimension answered 404 after version
+    activations and the hierarchy outlived the dimension. A child's object is the DELETE's last path object."""
+    from rtpe_qa import approved
+    from rtpe_qa.protected import ProtectedDataError
+
+    runs, record = cleanup_world
+    real = yaml.safe_load((approved.catalog.root() / "catalog" / "approved-cleanups.yaml").read_text(encoding="utf-8"))
+    record.write_text(approved.dump({"own_routes": real["own_routes"], "approvals": []}), encoding="utf-8")
+    (runs / TAG).mkdir()
+    base = "https://dimension-pps.staging.proscloud.com/api/dimensions/name"
+    rows = [{"step": "create_dimension", "call": "dimension.createDimension", "status": 201, "ok": True, "cleanup": False,
+             "url": "https://dimension-pps.staging.proscloud.com/api/dimensions"},
+            {"step": "create_hierarchy", "call": "dimension.createHierarchy_1", "status": 201, "ok": True, "cleanup": False,
+             "url": f"{base}/{TAG}_D/hierarchies"},
+            {"step": "cleanup create_hierarchy", "call": "dimension.deleteHierarchyByName", "status": 404, "ok": True,
+             "cleanup": True, "url": f"{base}/{TAG}_D/hierarchies/name/{TAG}_H"},
+            {"step": "cleanup create_dimension", "call": "dimension.deleteDimension_1", "status": 204, "ok": True,
+             "cleanup": True, "url": f"{base}/{TAG}_D"}]
+    (runs / TAG / "recipe-lifecycle-dimension-index.json").write_text(json.dumps(
+        {"kind": "recipe-lifecycle-dimension-index", "when_utc": "2026-11-28T04:20:00+00:00", "live": True, "who": WHO,
+         "where": {"realm": "staging", "namespace": "PODPPS", "suite": "e2e"}, "data": rows}))
+    (runs / TAG / "leftovers.json").write_text(json.dumps({"live": True, "data": [{"call": "dimension.listDimensions", "found": [f"{TAG}_H"]}]}))
+    e = approved.standing_entry(TAG, f"{TAG}_H")
+    assert e["delete"] == {"call": "dimension.deleteDimension_1", "path": {"dimName": f"{TAG}_H"}}
+    assert e["read"] == {"call": "dimension.getDimensionMetadata_1", "path": {"dimName": f"{TAG}_H"}}
+    target = resolve_target("qa2", suite="e2e", service_account="control-developers", env={})
+    assert approved.check_target(e, target)["ledger"]["own_route"]
+    d = approved.ledger(TAG, f"{TAG}_D")  # the dimension's own cleanup, never the hierarchy's
+    assert d["step"] == "create_dimension" and d["delete"] == {"call": "dimension.deleteDimension_1", "path": {"dimName": f"{TAG}_D"}}
+    with pytest.raises(ProtectedDataError):
+        approved.check_target({**e, "delete": {"call": "dimension.deleteHierarchyByName",
+                                               "path": {"dimName": f"{TAG}_D", "hierarchyName": f"{TAG}_H"}}}, target)
