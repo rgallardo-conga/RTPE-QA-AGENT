@@ -57,8 +57,9 @@ tenant, environment and service account (`session_open` returns them). Ids and p
   realm, and run only the tools it lists. Record an approval only after the user gave it (who, when, what).
 - One EC account per concurrent live session (lock). Heavy, destructive or disruptive work goes to the EC pool.
 - **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (RTPE-EC
-  in qa2) before calling it a product bug. qa1 and qa2 are one backend with one data set (verified 2026-11-28): the twin
-  realm only isolates the edge (Cloudflare, login, gateway), and a write or a load in qa1 also lands in qa2. Classify
+  in qa2) before calling it a product bug. qa1 and qa2 share one data set (verified 2026-11-28): a write in qa1 is a
+  write to qa2's data, and the twin realm never confirms a product failure (shared compute is not verified). Until the
+  user decides how to use qa1: reads only there (no writes, no load; the code refuses them). Classify
   every failure: product bug, account gap
   (permission), data-dependent, our request, propagation timing, or environment (network, realm).
 - Account gaps go to the catalog (`account_gap` in `catalog/lifecycles.yaml`, `denied_services` in

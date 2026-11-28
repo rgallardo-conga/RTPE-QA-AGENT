@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from . import catalog, longrun
+from . import catalog, longrun, pause
 from .protected import RUN_TAG_RE, new_run_tag
 from .target import GuardError, Target
 
@@ -34,6 +34,7 @@ class ExecPlan:
     out_dir: str = ""            # every file the child writes goes here: runs/<id>/outputs, inside the agent's folder
     long: bool = False           # a load-type scenario or script: its duration is set by the script (unknown), so long
     label: str = ""              # scenario or script name, for messages
+    realm: str = ""              # canonical realm of the target (rtpe_qa.pause)
 
     def describe(self) -> str:
         shown = " ".join(f"{k}={v}" for k, v in self.env.items())
@@ -189,7 +190,7 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
     path = ex["k6_modern"]["path"]
     return ExecPlan("k6", str(out), ["k6", "run", str(Path(path) / sc["file"])], env,
                     {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")), str(out),
-                    long=longrun.is_load_type(sc.get("types") or ()), label=f"k6 scenario {scenario}")
+                    long=longrun.is_load_type(sc.get("types") or ()), label=f"k6 scenario {scenario}", realm=target.realm)
 
 
 def playwright_sequence(groups: list[str], *, code: str | None) -> tuple[list[str], list[str], list[str]]:
@@ -273,7 +274,8 @@ def playwright_plan(target: Target, group: str, *, code: str, extra: Mapping[str
     # the suite folder is only read: a console reporter (the config's html reporter would write next to it) and
     # --output (test-results, .last-run.json) inside the agent's folder
     command = ["node", PLAYWRIGHT_CLI, "test", "--reporter=line", f"--output={out / ('results-' + group)}", *files]
-    return ExecPlan("playwright", str(path), command, env, {"PRIVATE_KEY": "PEM content read from PRIVATE_KEY_PATH"}, writes, str(out))
+    return ExecPlan("playwright", str(path), command, env, {"PRIVATE_KEY": "PEM content read from PRIVATE_KEY_PATH"}, writes, str(out),
+                    label=f"playwright {group}", realm=target.realm)
 
 
 PLAYWRIGHT_CLI = "node_modules/@playwright/test/cli.js"
@@ -289,6 +291,8 @@ def run(plan: ExecPlan, env: Mapping[str, str], *, allow_long: bool = False) -> 
     first unless allow_long (user decision 2026-11-28: no long tests); the suite's own DRY_RUN rehearsal is not a load run."""
     if plan.long and str(plan.env.get("DRY_RUN", "false")).lower() != "true":
         longrun.check(None, allow_long=allow_long, what=plan.label or " ".join(plan.command))
+    if (plan.writes or plan.long) and str(plan.env.get("DRY_RUN", "false")).lower() != "true":
+        pause.check(plan.realm, plan.label or plan.tool)
     exe = plan.command[0]
     if shutil.which(exe) is None:
         raise GuardError(f"{exe} is not installed or not on PATH.")

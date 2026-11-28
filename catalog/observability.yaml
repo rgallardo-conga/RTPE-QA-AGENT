@@ -17,6 +17,11 @@ grafana_endpoints:         # read by rtpe-qa doctor
 access_today:
   method: "Claude desktop built-in browser, read-only GETs from page context (fetch)."
   note: "No token needed so far. Reads work anonymously from this computer/network. A service-account token is still wanted for unattended runs (ADO, CI)."
+  blocked_2026_11_28: >
+    From the agent's network on 2026-11-28 (Python and curl), prometheus.qa1s1.congacloud.com answered a Cloudflare WAF
+    block (403 "Sorry, you have been blocked"), grafana.proscloud.com and grafana.qa1s1.congacloud.com a 403 (BIG-IP
+    "Access denied!" for the proxy), prometheus.staging.proscloud.com no connection. Anonymous access depends on the
+    network (corporate network or VPN); never work around the block. Without it, use PROM_TOKEN or GRAFANA_TOKEN.
 
 qa2:   # realm staging, proscloud
   grafana:

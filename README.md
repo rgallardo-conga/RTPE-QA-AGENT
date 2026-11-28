@@ -14,8 +14,9 @@ $env:RTPE_QA_HTTP_TIMEOUT = "90"                                # optional, seco
 uv run pytest                                                   # unit tests, no network
 ```
 
-qa1 (qa1s1, congacloud) and qa2 (staging, proscloud) are one backend with one data set (verified 2026-11-28): a write or
-a load in one lands in the other. Confirm a product failure in another tenant (RTPE-EC in qa2), not in the twin realm.
+qa1 (qa1s1, congacloud) and qa2 (staging, proscloud) share one data set (verified 2026-11-28): a write in qa1 is a write to
+qa2's data (shared compute is not verified). Confirm a product failure in another tenant (RTPE-EC in qa2), not in the
+twin realm. Until the user decides how to use qa1, live writes and load there are refused (`paused` in `catalog/realms.yaml`).
 
 ## Commands
 

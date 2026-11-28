@@ -171,7 +171,7 @@ def test_recipes_blocked_by_a_finding_are_counted_but_never_sent_live(capsys):
     assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa2", "--live"], env={}) == 2
     assert "is blocked" in capsys.readouterr().err  # the default account (control-developers) is not in unblocked_for
     assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa1", "--live"], env={}) == 2
-    assert "is blocked" in capsys.readouterr().err  # qa1 shares qa2's backend: Control Developers kept 2 currencies
+    assert "is blocked" in capsys.readouterr().err  # qa1 shares qa2's data: Control Developers kept 2 currencies
     assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa2"], env={}) == 0  # dry run plans
     assert "BLOCKED (never sent live)" in capsys.readouterr().out
     data = recipe.load_recipe("e2e-mini")

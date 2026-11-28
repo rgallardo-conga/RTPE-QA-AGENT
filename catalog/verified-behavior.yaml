@@ -258,16 +258,18 @@
     QA202611281628H8AM) 500 again after 5,315 ms (error id 2b530ee4c80a83e3; GET before and after 200).
   error_ids_2026_11_28: {QA202611281624WB5D_C1_recipe_cleanup: 5b544fe76145624c, QA202611281624WB5D_C1_standing_cleanup: 2b530ee4c80a83e3}
   classification: >
-    Product finding, tenant-data dependent, not realm dependent (qa1 and qa2 are one backend: realm-twins-share-backend).
-    In RTPE-EC (610 currencies) every delete took 0.6-1.0 s (7 of 7). In Control Developers (10,257 currencies and
-    their conversions: dataset1-3) 3 of 5 run currencies were deleted after 15.8-17.7 s, and 2 answer 500 after a fixed
-    ~5.3 s on every attempt (QA202611272317CRRZ_C 2/2, QA202611281624WB5D_C1 2/2) and stay: a timeout on one path of
-    the delete, persistent per currency. What sends a currency down that path is not explained by the shapes tried
-    (bare, priced lookup records, conversion pairs: the same e2e-mini shape failed once and passed once). Not our
-    request (the same payloads work in RTPE-EC) and not propagation. No currency was created in rtpe-ec2, company-p or
-    smoke-test, and no more in Control Developers (two permanent leftovers already); the conversion team has the error ids.
+    Product finding, tenant-data dependent, seen through both entrances (qa1 and qa2 share Control Developers' data;
+    whether they share pods is not verified: realm-twins-share-data). In RTPE-EC (610 currencies, qa2) every delete took
+    0.6-1.0 s (7 of 7). In Control Developers (10,257 currencies and their conversions: dataset1-3): through qa1, 3 of 4
+    run currencies were deleted after 15.8-17.7 s and QA202611281624WB5D_C1 answered 500 after ~5.3 s on both attempts;
+    through qa2, the only currency tried (QA202611272317CRRZ_C) answered 500 after ~5.3 s on both attempts. Both stay: a
+    timeout on one path of the delete, persistent per currency. What sends a currency down that path is not explained by
+    the shapes tried (bare, priced lookup records, conversion pairs: the same e2e-mini shape failed once through qa2 and
+    passed once through qa1). Not our request (the same payloads work in RTPE-EC) and not propagation. No currency was
+    created in rtpe-ec2, company-p or smoke-test, and no more in Control Developers (two permanent leftovers already);
+    the conversion team has the error ids.
   unblocked: "lifecycle-conversion-currencies and e2e-mini run only in rtpe-ec (qa2), where every currency delete worked (recipe unblocked_for)."
-  leftovers: "QA202611272317CRRZ_C and QA202611281624WB5D_C1 stay in Control Developers (both realms); each had its one approved cleanup."
+  leftovers: "QA202611272317CRRZ_C and QA202611281624WB5D_C1 stay in Control Developers (readable through qa1 and qa2); each had its one approved cleanup."
 
 - id: dimension-node-create-needs-level
   services: [dimension]
@@ -415,7 +417,7 @@
     16:04:02 and 16:04:56, and 404 from 16:05:49 on (about 3 min). Nothing else was sent to it. The session close now
     repeats its read-only leftover check while only such objects are seen (rtpe_qa.tools.runner.close, settle_s).
 
-- id: realm-twins-share-backend
+- id: realm-twins-share-data
   services: [conversion, dimension, evaluation, uom, lookup]
   spec_says: "qa1 (qa1s1, congacloud) and qa2 (staging, proscloud) are listed as two realms"
   observed: >
@@ -424,12 +426,20 @@
     conversion listUom 3.56 MB, uom GetUom 3.01 MB; lookup getAllIdAndNames 500 in both). Objects written in one realm
     are read in the other: QA202611272317CRRZ_C (created in qa2 on 2026-11-27, when qa1 had no live calls) and
     QA202611281624WB5D_C1 (created in qa1 on 2026-11-28) answer 200 in both. DNS: *.qa1s1.congacloud.com resolves to
-    Cloudflare edge addresses, *.staging.proscloud.com to clp-staging-usc.proscloud.com (52.228.225.165).
+    Cloudflare edge addresses, *.staging.proscloud.com to clp-staging-usc.proscloud.com (52.228.225.165): two
+    entrances, which says nothing about the pods behind them.
+  not_verified: >
+    Shared compute. catalog/observability.yaml and catalog/capacity.yaml show qa1s1 as its own cluster (own Prometheus,
+    9 nodes vs 16, RTPE namespaces pods1/podppss1 vs pod/podpps, conversion podppss1 cpu limit 2 vs podpps 1, its own
+    traffic): qa1 may be served by the qa1s1 pods over the same data stores. The read-only check (the 5xx and request
+    counters of conversion-service in podppss1 and podpps around the qa1 500s of QA202611281624WB5D_C1, about 16:25 and
+    16:28 UTC) could not run on 2026-11-28: from this computer's network prometheus.qa1s1.congacloud.com answers a
+    Cloudflare WAF block (403 "Sorry, you have been blocked") and grafana.proscloud.com a BIG-IP 403 "Access denied!"
+    (both worked on 2026-11-19). Needs the corporate network or a read-only token (PROM_TOKEN, GRAFANA_TOKEN).
   classification: >
-    Environment fact, not a defect: the twin realms (catalog/realms.yaml `twin`) are two entrances (congacloud through
-    Cloudflare, proscloud direct) to one backend and one data set. A write in qa1 is a write in qa2; a load test in qa1
-    loads staging. Comparing qa1 with qa2 isolates only the edge (Cloudflare, login host, gateway), never data or
-    service behavior: confirm a product failure in another tenant (RTPE-EC in qa2), not in the twin realm.
+    Environment fact, not a defect: the twin realms (catalog/realms.yaml `twin`) share one data set (proven for Control
+    Developers in every service); shared compute is not verified. A write in qa1 is a write to qa2's data. Comparing qa1
+    with qa2 never isolates data, so it does not confirm a product failure: confirm it in another tenant (RTPE-EC in qa2).
   verified: {date: 2026-11-28, realm: "qa1s1 and staging", tool: "read-only list comparison (.tmp script on GenericClient); rtpe-qa call conversion currencyOne --live in both realms; Resolve-DnsName"}
 - id: conversion-currency-code-undeletable
   services: [conversion]

@@ -16,11 +16,13 @@ hosts:
 namespaces: [POD, PODPPS]
 
 realms:
-  # safe. The twins qa1s1 and staging are one backend with one data set (verified 2026-11-28, verified-behavior
-  # realm-twins-share-backend): qa1s1 goes through Cloudflare, staging straight to clp-staging-usc. A write in one is a
-  # write in the other; confirm product failures in another tenant, not in the twin.
-  staging:  {alias: qa2, tier: safe, cloud: proscloud,  twin: qa1s1, shares_backend_with: qa1s1}
-  qa1s1:    {alias: qa1, tier: safe, cloud: congacloud, twin: staging, shares_backend_with: staging}
+  # safe. The twins qa1s1 and staging share one data set (verified 2026-11-28, verified-behavior realm-twins-share-data):
+  # a write in one is a write to the other's data; confirm product failures in another tenant, not in the twin. Shared
+  # compute is not verified: qa1s1 has its own cluster (own Prometheus, 9 nodes, namespaces pods1/podppss1).
+  # paused: live writes and load are refused there (rtpe_qa.pause); reads and dry runs are not affected.
+  staging:  {alias: qa2, tier: safe, cloud: proscloud,  twin: qa1s1, shares_data_with: qa1s1}
+  qa1s1:    {alias: qa1, tier: safe, cloud: congacloud, twin: staging, shares_data_with: staging,
+             paused: "coordinator 2026-11-28: qa1 shares qa2's data; no writes or load in qa1 until the user decides how to use it"}
   dev:      {tier: safe, cloud: unknown}
   dv2:      {tier: safe, cloud: unknown}
   # preview: always the realm's "RTPE Smoke Test" service account (see service-accounts.yaml). Needs ALLOW_PREVIEW=true.

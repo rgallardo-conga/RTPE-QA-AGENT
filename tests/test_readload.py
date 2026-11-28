@@ -84,8 +84,8 @@ def test_k6_gets_whole_requests_per_minute_and_never_a_token():
     assert load.requests([{"target": 1, "duration": "1m"}], start=1) == 60
 
 
-def _mock_client(key_path, handler, account=None, dataset="dataset1", suite="load"):
-    target = resolve_target("qa2", suite=suite, service_account=account, dataset=dataset, env={})
+def _mock_client(key_path, handler, account=None, dataset="dataset1", suite="load", realm="qa2"):
+    target = resolve_target(realm, suite=suite, service_account=account, dataset=dataset, env={})
 
     def wrapped(request):
         if request.url.path == "/api/login/oauth2/token":
@@ -242,6 +242,12 @@ def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_p
     owned = load.plan_load(live, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration=None, testid=TAG)
     with pytest.raises(longrun.LongRunError, match="planned duration 11m is longer than 5 min"):
         load.execute(owned, live, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
+    assert calls == [] and not (tmp_path / "runs").exists()
+
+    paused = _mock_client(key_path, lambda request: httpx.Response(200, json={}), realm="qa1")  # rtpe_qa.pause
+    short = load.plan_load(paused, "sanity", workload="reads-evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
+    with pytest.raises(GuardError, match="paused in qa1s1"):
+        load.execute(short, paused, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
     assert calls == [] and not (tmp_path / "runs").exists()
 
     def reached(*args, **kwargs):

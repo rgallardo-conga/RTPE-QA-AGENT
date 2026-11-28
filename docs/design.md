@@ -259,17 +259,21 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
   nueva antes de cada uso (`catalog/approvals.yaml`). rtpe-ec, rtpe-ec2 y rtpe-ec3 (solo qa2) aceptan cualquier prueba;
   una cuenta EC por ejecución concurrente (lock).
 - Hallazgos de la misión de conversion (2026-11-28):
-  - qa1 y qa2 son un solo backend con un solo conjunto de datos (`realm-twins-share-backend`): en Control Developers
-    las listas de dimension, evaluation, conversion y uom son idénticas byte a byte en ambos realms y lo que se crea en
-    uno se lee en el otro; qa1s1 entra por Cloudflare y staging directo a clp-staging-usc. Escribir o cargar en qa1 es
-    escribir o cargar en staging. Para confirmar un fallo de producto se usa otro tenant (RTPE-EC en qa2), no el realm
-    gemelo, que solo aísla el borde (Cloudflare, login, gateway).
+  - qa1 y qa2 comparten un solo conjunto de datos (`realm-twins-share-data`): en Control Developers las listas de
+    dimension, evaluation, conversion y uom son idénticas byte a byte en ambos realms y lo que se crea en uno se lee en
+    el otro; qa1s1 entra por Cloudflare y staging directo a clp-staging-usc. Escribir en qa1 es escribir en los datos de
+    qa2. Que compartan cómputo no está verificado: qa1s1 tiene su propio clúster (Prometheus propio, 9 nodos, namespaces
+    pods1/podppss1); la comprobación de solo lectura en Prometheus no pudo hacerse porque desde esta red Cloudflare y
+    BIG-IP bloquean Prometheus y Grafana (403). Para confirmar un fallo de producto se usa otro tenant (RTPE-EC en qa2),
+    nunca el realm gemelo. Coordinador 2026-11-28, hasta que el usuario decida cómo usar qa1: en qa1 solo lecturas, sin
+    escrituras ni carga (`paused` en `catalog/realms.yaml`, `rtpe_qa.pause`; los dry runs no cambian).
   - DELETE /currency/id (`conversion-delete-currency-500`): en RTPE-EC (610 divisas) todos los borrados tardan 0,6-1 s
-    (7 de 7). En Control Developers (10.257 divisas) 3 de 5 divisas del agente se borraron en 15,8-17,7 s y 2 responden
-    500 tras ~5,3 s en cada intento y se quedan (QA202611272317CRRZ_C y QA202611281624WB5D_C1). Depende de los datos del
-    tenant, no del realm; las formas probadas no explican qué divisa toma ese camino. El equipo de conversion tiene los
-    error ids. Las recetas que crean divisas (e2e-mini, lifecycle-conversion-currencies) corren solo con rtpe-ec en qa2
-    (`unblocked_for`). Los códigos de divisa no se pueden borrar (`conversion-currency-code-undeletable`): sus pasos
-    quedan en el ciclo bloqueado `conversion-currency-codes`.
+    (7 de 7). En Control Developers (10.257 divisas), por qa1 se borraron 3 de 4 divisas del agente en 15,8-17,7 s y
+    QA202611281624WB5D_C1 respondió 500 tras ~5,3 s en los dos intentos; por qa2 la única divisa probada
+    (QA202611272317CRRZ_C) respondió 500 tras ~5,3 s en los dos intentos. Ambas se quedan. Depende de los datos del
+    tenant y se ve por las dos entradas; las formas probadas no explican qué divisa toma ese camino. El equipo de
+    conversion tiene los error ids. Las recetas que crean divisas (e2e-mini, lifecycle-conversion-currencies) corren
+    solo con rtpe-ec en qa2 (`unblocked_for`). Los códigos de divisa no se pueden borrar
+    (`conversion-currency-code-undeletable`): sus pasos quedan en el ciclo bloqueado `conversion-currency-codes`.
   - Métricas de herramientas: `wall_ms` = servicio + token + esperas de propagación + trabajo local; las specs se
     parsean con CSafeLoader y quedan en caché en `.tmp/spec-cache` (de 3,6 s a 0,6 s por proceso).
