@@ -11,75 +11,39 @@ contract: true
 vars: {UD: '${tag}_UD'}
 steps:
 - id: saveUserData
-  call: dimension.saveUserData
-  path: {name: '${UD}'}
-  body: {owner: '${tag}', value: '1'}
-  cleanup:
-    call: dimension.deleteUserData
-    path: {name: '${UD}'}
-    expect:
-      status: [200, 202, 204, 404]
-- id: getUserData
-  call: dimension.getUserData
-  path: {name: '${UD}'}
-  expect:
-    json:
-    - {path: value, equals: '1'}
-- id: deleteUserData
-  call: dimension.deleteUserData
-  path: {name: '${UD}'}
-- id: saveUserData#2
-  call: lookup.saveUserData
-  path: {name: '${UD}'}
-  body: {owner: '${tag}', value: '2'}
-  cleanup:
-    call: lookup.deleteUserData
-    path: {name: '${UD}'}
-    expect:
-      status: [200, 202, 204, 404]
-- id: getUserData#2
-  call: lookup.getUserData
-  path: {name: '${UD}'}
-  expect:
-    json:
-    - {path: value, equals: '2'}
-- id: deleteUserData#2
-  call: lookup.deleteUserData
-  path: {name: '${UD}'}
-- id: saveUserData#3
   call: prontoui.saveUserData
   path: {name: '${UD}'}
-  body: {owner: '${tag}', value: '3'}
+  body: {owner: '${tag}', value: '1'}
   cleanup:
     call: prontoui.deleteUserData
     path: {name: '${UD}'}
     expect:
       status: [200, 202, 204, 404]
-- id: getUserData#3
+- id: getUserData
   call: prontoui.getUserData
   path: {name: '${UD}'}
   expect:
     json:
-    - {path: value, equals: '3'}
-- id: deleteUserData#3
+    - {path: value, equals: '1'}
+- id: deleteUserData
   call: prontoui.deleteUserData
   path: {name: '${UD}'}
-- id: saveUserData#4
+- id: saveUserData#2
   call: uom.saveUserData
   path: {name: '${UD}'}
-  body: {owner: '${tag}', value: '4'}
+  body: {owner: '${tag}', value: '2'}
   cleanup:
     call: uom.deleteUserData
     path: {name: '${UD}'}
     expect:
       status: [200, 202, 204, 404]
-- id: getUserData#4
+- id: getUserData#2
   call: uom.getUserData
   path: {name: '${UD}'}
   expect:
     json:
-    - {path: value, equals: '4'}
-- id: deleteUserData#4
+    - {path: value, equals: '2'}
+- id: deleteUserData#2
   call: uom.deleteUserData
   path: {name: '${UD}'}
 - {id: getUser, call: prontoui.getUser}

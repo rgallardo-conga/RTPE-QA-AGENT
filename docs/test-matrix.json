@@ -69,7 +69,7 @@
    "types": [
     "security"
    ],
-   "operations": 462,
+   "operations": 456,
    "writes": false,
    "suite": "health",
    "dataset": null,
@@ -305,7 +305,7 @@
     "functional",
     "contract"
    ],
-   "operations": 15,
+   "operations": 9,
    "writes": true,
    "suite": "functional",
    "dataset": null,
@@ -1549,9 +1549,9 @@
   },
   "dimension": {
    "total": 309,
-   "excluded": 5,
-   "eligible": 304,
-   "any": 304,
+   "excluded": 8,
+   "eligible": 301,
+   "any": 301,
    "any_blocked_only": 0,
    "verified_any": 301,
    "columns": {
@@ -1561,17 +1561,17 @@
      "verified": 1
     },
     "functional": {
-     "covered": 304,
+     "covered": 301,
      "blocked_only": 0,
      "verified": 243
     },
     "contract": {
-     "covered": 304,
+     "covered": 301,
      "blocked_only": 0,
      "verified": 252
     },
     "e2e": {
-     "covered": 304,
+     "covered": 301,
      "blocked_only": 0,
      "verified": 243
     },
@@ -1591,7 +1591,7 @@
      "verified": 0
     },
     "security": {
-     "covered": 304,
+     "covered": 301,
      "blocked_only": 0,
      "verified": 278
     },
@@ -1659,9 +1659,9 @@
   },
   "lookup": {
    "total": 47,
-   "excluded": 8,
-   "eligible": 39,
-   "any": 39,
+   "excluded": 11,
+   "eligible": 36,
+   "any": 36,
    "any_blocked_only": 0,
    "verified_any": 36,
    "columns": {
@@ -1671,17 +1671,17 @@
      "verified": 1
     },
     "functional": {
-     "covered": 39,
+     "covered": 36,
      "blocked_only": 0,
      "verified": 35
     },
     "contract": {
-     "covered": 39,
+     "covered": 36,
      "blocked_only": 0,
      "verified": 36
     },
     "e2e": {
-     "covered": 38,
+     "covered": 35,
      "blocked_only": 0,
      "verified": 35
     },
@@ -1701,7 +1701,7 @@
      "verified": 0
     },
     "security": {
-     "covered": 39,
+     "covered": 36,
      "blocked_only": 0,
      "verified": 36
     },
@@ -2985,23 +2985,13 @@
    "kind": "read",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by dimension (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   },
+   "cells": {},
    "live": {
     "security-operations": "warn"
    }
@@ -3014,23 +3004,13 @@
    "kind": "write",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by dimension (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   },
+   "cells": {},
    "live": {
     "security-operations": "warn"
    }
@@ -3043,23 +3023,13 @@
    "kind": "delete",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by dimension (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   },
+   "cells": {},
    "live": {
     "security-operations": "warn"
    }
@@ -14287,23 +14257,13 @@
    "kind": "read",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by lookup (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   },
+   "cells": {},
    "live": {
     "security-operations": "warn"
    }
@@ -14316,23 +14276,13 @@
    "kind": "write",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by lookup (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   },
+   "cells": {},
    "live": {
     "security-operations": "warn"
    }
@@ -14345,23 +14295,13 @@
    "kind": "delete",
    "forbidden": false,
    "disruptive": false,
-   "excluded": null,
+   "excluded": {
+    "category": "not served",
+    "reason": "documented but not served by lookup (catalog/verified-behavior.yaml user-endpoint-dimension-lookup)"
+   },
    "deprecated": false,
    "components": [],
-   "cells": {
-    "functional": [
-     "recipe:lifecycle-user-data"
-    ],
-    "contract": [
-     "recipe:lifecycle-user-data"
-    ],
-    "e2e": [
-     "recipe:lifecycle-user-data"
-    ],
-    "security": [
-     "security-operations"
-    ]
-   },
+   "cells": {},
    "live": {
     "security-operations": "warn"
    }
@@ -18127,8 +18067,8 @@
  ],
  "gaps": [
   "ui: no executor covers any operation (no browser test suite for the Pronto UI exists yet).",
-  "soak/spike/stress: only 8 of 462 eligible operations (2%).",
-  "performance: only 10 of 462 eligible operations (2%).",
+  "soak/spike/stress: only 8 of 456 eligible operations (2%).",
+  "performance: only 10 of 456 eligible operations (2%).",
   "prontoui: nothing runnable for load, soak/spike/stress, performance.",
   "uom: nothing runnable for load, soak/spike/stress, performance.",
   "eligible write/delete operations without e2e coverage: uom 2.",

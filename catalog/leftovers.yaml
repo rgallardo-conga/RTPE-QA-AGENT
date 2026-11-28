@@ -16,8 +16,7 @@ lists:   # list endpoints: every string of the response that carries the tag is 
 by_name:  # no usable list: GET each name that a recipe (or the security probes, <tag>_SEC) gives such objects; 404 = absent
   - {call: lookup.getTableMetadataByName, param: table-name, from: {lookup.createTableMetadata: body.name, lookup.renameTableMetadata: body}}
   - {call: lookup.getLinkByName, param: linkName, from: {lookup.create: body.name}}
-  - {call: dimension.getUserData, param: name, from: {dimension.saveUserData: path.name}}
-  - {call: lookup.getUserData, param: name, from: {lookup.saveUserData: path.name}}
+  # user data is not served by dimension and lookup (verified-behavior user-endpoint-dimension-lookup)
   - {call: prontoui.getUserData, param: name, from: {prontoui.saveUserData: path.name}}
   - {call: uom.getUserData, param: name, from: {uom.saveUserData: path.name}}
   # the unit list may not show every unit (qa2 2026-11-28): read the run's unit and category codes directly

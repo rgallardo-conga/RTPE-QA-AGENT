@@ -118,14 +118,15 @@
 
 - id: user-endpoint-dimension-lookup
   services: [dimension, lookup]
-  spec_says: "GET /user (current user) exists on dimension and lookup"
+  spec_says: "GET /user (current user) and GET/PUT/DELETE /user/data/{name} (user data) exist on dimension and lookup"
   observed: >
-    404 with the generic body {"code":404,"message":"HTTP 404 Not Found"} on both, with a valid token (the route is not
-    served). GET /user/data/{name} answers 404 for an absent name on both (prontoui and uom answer 204).
-  verified: {date: 2026-11-27, realm: staging, tool: "rtpe-qa sweep --live"}
+    All answer 404 with the generic body {"code":404,"message":"HTTP 404 Not Found"} (no service error id), with a
+    valid token: GET /user (sweep), and PUT /user/data/{name} followed by GET and DELETE of the same name (lifecycle
+    user-data QA202611280407RY1S). The routes are not served. prontoui and uom serve user data (PUT 2xx, GET, DELETE).
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa sweep --live; rtpe-qa recipe run lifecycle-user-data --live"}
   not_served:
-    - {service: dimension, path: '^/user$'}
-    - {service: lookup, path: '^/user$'}
+    - {service: dimension, path: '^/user(/|$)'}
+    - {service: lookup, path: '^/user(/|$)'}
 
 - id: locale-fields-are-strings
   services: [dimension, prontoui, uom, conversion]
