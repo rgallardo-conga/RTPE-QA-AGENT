@@ -174,6 +174,9 @@ class RecipeRun:
         name = step.get("id") or step["call"]
         try:
             planned = self._plan(step)
+            if planned.disruptive and self.recipe.get("suite") != "heavy":
+                raise GuardError(f"{planned.operation.key} is disruptive: it runs only in heavy recipes (user decision "
+                                 "2026-11-27), whatever the account.")
             expect = self.render(step.get("expect") or {})
         except (GuardError, RecipeError, KeyError, Exception) as exc:  # noqa: BLE001 - report every refusal
             self.results.append(StepResult(name, step.get("call", ""), "", None, 0.0, False, f"refused: {exc}", is_cleanup))

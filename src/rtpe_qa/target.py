@@ -228,6 +228,14 @@ def default_account(tier: str) -> str | None:
     return catalog.load("service-accounts").get("selection", {}).get("default_in_safe_realms")
 
 
+def ec_account(name_or_id: str | None) -> bool:
+    """True for a member of the EC pool (by name or id): an explicitly chosen EC account means the heavy target."""
+    if not name_or_id:
+        return False
+    accounts = catalog.load("service-accounts")
+    return any(name_or_id in (n, accounts["service_accounts"][n]["id"]) for n in accounts["ec_pool"]["members"])
+
+
 def resolve_target(
     realm: str,
     *,

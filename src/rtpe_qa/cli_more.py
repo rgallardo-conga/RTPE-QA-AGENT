@@ -164,14 +164,24 @@ def add_parsers(sub: Any) -> None:
     ac.add_argument("--object", help="with --standing: the exact object name, as that run's report records it")
     _target_args(ac)
 
+    wh = sub.add_parser("whoami", help="read-only: tenant and environment the services resolve for an account "
+                                       "(uom GET /user-details); the token is never printed")
+    _target_args(wh)
+
 
 COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
-            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified", "approved-cleanup")
+            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified", "approved-cleanup", "whoami")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
             tag: str | None = None) -> tuple[GenericClient, bool, str]:
-    """tag: a run tag passed in by the user marks the guard as reused (read-only, user decision 2026-11-27)."""
+    """tag: a run tag passed in by the user marks the guard as reused (read-only, user decision 2026-11-27).
+    An explicitly chosen EC account means the heavy target (as for the external suites); a recipe that is not heavy
+    still never sends a disruptive operation (rtpe_qa.recipe)."""
+    from .target import ec_account
+
+    if ec_account(getattr(args, "service_account", None)):
+        suite = "heavy"
     target = resolve_target(args.realm, suite=suite, namespace=args.namespace, service_account=args.service_account,
                             dataset=dataset, cloud=getattr(args, "cloud", None), env=env)
     live = _is_live(args, env)
@@ -235,7 +245,36 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _verified(args)
     if cmd == "approved-cleanup":
         return _approved_cleanup(args, env)
+    if cmd == "whoami":
+        return _whoami(args, env)
     raise GuardError(f"Unknown command {cmd}")
+
+
+def _whoami(args, env) -> int:
+    from . import executors, identity
+
+    target = executors.suite_target("health", args.realm, namespace=args.namespace, service_account=args.service_account,
+                                    cloud=args.cloud, env=env)
+    print(target.describe())
+    live = _is_live(args, env)
+    http = Http(dry_run=not live)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=not live, env=env))  # reads only
+    if not live:
+        print(f"\nDRY_RUN: nothing was sent (not even a token request). Planned: {identity.plan(client).describe()}")
+        print("Re-run with --live to send it.")
+        return 0
+    try:
+        seen = identity.read(client)
+    finally:
+        http.close()
+    verdict, lines = identity.compare(target, seen)
+    text = "\n".join([f"{k:<17}: {seen.get(k)}" for k in identity.FIELDS] + ["", *lines, "", f"verdict: {verdict}",
+                                                                             f"source: {identity.SOURCE}"])
+    print("\n" + text)
+    _report("whoami", client, live, args.testid or new_run_tag(), text, {"identity": seen, "verdict": verdict,
+                                                                         "source": identity.SOURCE}, verdict != "mismatch",
+            "record the ids (with source and date) in catalog/service-accounts.yaml" if verdict == "not cataloged" else "")
+    return 1 if verdict == "mismatch" else 0
 
 
 def _approved_cleanup(args, env) -> int:

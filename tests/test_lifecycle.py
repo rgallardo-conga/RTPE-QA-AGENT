@@ -476,3 +476,42 @@ def test_approved_cleanup_sends_one_delete_and_never_retries(key_path, cleanup_w
     _run_reports(runs)
     assert cli.main(["approved-cleanup", "test-approval", "--realm", "qa2"], env={}) == 0  # dry run: nothing sent
     assert "DRY_RUN" in capsys.readouterr().out
+
+
+# ----------------------------------------------------------------------------- accounts: EC targets and whoami
+
+def test_explicit_ec_account_means_the_heavy_target_but_never_disruptive_steps_in_other_recipes(capsys):
+    """User 2026-11-27: conversion-units runs on rtpe-ec. Disruptive operations stay in heavy recipes only."""
+    from rtpe_qa.target import ec_account
+
+    assert ec_account("rtpe-ec") and ec_account("139327cd-16e8-48ff-9354-6d104d02b246") and not ec_account("control-developers")
+    assert cli.main(["recipe", "run", "lifecycle-conversion-units", "--realm", "qa2", "--service-account", "rtpe-ec"], env={}) == 0
+    out = capsys.readouterr().out
+    assert "suite            : heavy" in out and "rtpe-ec" in out
+    data = {**recipe.load_recipe("lifecycle-dimension-index"), "suite": "functional"}  # disruptive steps in a non-heavy recipe
+    client = _dry_client("heavy", "rtpe-ec")
+    run = recipe.RecipeRun(data, client, sweep.Resolver(client.target), live=False)
+    run.run()
+    refused = [r for r in run.results if "runs only in heavy recipes" in r.detail]
+    assert refused and not recipe.passed(run)
+
+
+def test_whoami_reads_tenant_and_environment_without_printing_the_token(key_path, capsys):
+    from rtpe_qa import identity
+
+    seen = {"userId": "urn:pros:portal:acct:6d5d4823-43b5-47d7-b17e-0623d99f38a2", "tenantId": WHO["tenant"],
+            "tenantName": "Control Developers", "environmentId": WHO["environment"], "environmentName": "Rafael Gallardo",
+            "supportUser": False}
+    client = _live_client(lambda request: httpx.Response(200, json=seen), key_path, suite="health")
+    found = identity.read(client)
+    assert found == {k: seen[k] for k in identity.FIELDS}  # userId and the rest are dropped
+    verdict, lines = identity.compare(client.target, found)
+    assert verdict == "match" and all("matches the catalog" in line for line in lines)
+    verdict, lines = identity.compare(client.target, {**found, "environmentId": "00000000-0000-0000-0000-000000000000"})
+    assert verdict == "mismatch" and any("MISMATCH" in line for line in lines)
+    ec = _dry_client("heavy", "rtpe-ec").target  # EC accounts: tenant and environment not cataloged
+    assert identity.compare(ec, found)[0] == "not cataloged"
+    assert [c.url for c in client.http.calls][-1].endswith("/api/user-details") and TOKEN not in str(found)
+    assert cli.main(["whoami", "--realm", "qa2", "--service-account", "rtpe-ec"], env={}) == 0  # dry run
+    out = capsys.readouterr().out
+    assert "not even a token request" in out and "/user-details" in out
