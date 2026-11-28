@@ -154,3 +154,24 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
   lookup como comprobaciones negativas, sintaxis exact por nombres, batch con error por elemento). Lo que falla por el
   servicio queda como hallazgo (`dimension-delete-label-500`, `uom-batch-delete-500`, `uom-search-product-500`).
   Una limpieza sin respuesta HTTP se reenvía una vez por una conexión nueva en la misma ejecución.
+
+## CompanyP y huecos de cuenta (2026-11-28)
+
+- Decisión del usuario (2026-11-27): company-p (tenant CompanyP, cuenta RTPE-Performance-Testing) sirve para las
+  pruebas de companyp-default y, elegida con `--service-account company-p`, para los ciclos de vida con run tag; nunca
+  para los heavy (siguen en el pool EC de qa2). control-developers sigue siendo la cuenta por defecto. En qa1 no hay
+  llamadas en vivo todavía, ni siquiera de token: solo catálogo y dry runs.
+- `by_realm` en `catalog/service-accounts.yaml` guarda los ids que cambian por realm. El entorno de CompanyP en qa2
+  (bdd00000-0000-0000-0000-bdd000000000) se leyó con `rtpe-qa whoami` (uom GET /api/user-details: los tokens son JWE
+  y no se pueden leer en el cliente); el de qa1 queda como TODO. La matriz lista las cuentas, sus huecos y las
+  ejecuciones por cuenta.
+- Pruebas de solo lectura en CompanyP: valores del sweep para companyp-default (nombres reales del tenant: Product,
+  Customer, Plant, Sales_Person, Store; protegidos en `datasets.yaml`) y `recipes/companyp-smoke.yaml` (un lote de un
+  elemento por cada método EvaluationService-*Traffic; el sweep nunca los evalúa).
+- Recetas con datasets alternativos (`datasets`): el fixture de lookup usa la divisa del dataset de la cuenta elegida
+  (CURR1 de dataset1 o USD en CompanyP), solo como valor.
+- Huecos de cuenta (permisos de una cuenta, no hallazgos de producto): `account_gap` en `catalog/lifecycles.yaml`
+  (conversion-units: control-developers y rtpe-ec reciben 403 CONV-000403 al escribir categorías de unidad; se
+  planifica y ejecuta con company-p) y `denied_services` por realm en `catalog/service-accounts.yaml` (company-p no
+  tiene acceso a la aplicación rtpe en qa2: no se pide el token, health, sweep y leftovers saltan prontoui y las
+  recetas que lo llaman se rechazan para esa cuenta).

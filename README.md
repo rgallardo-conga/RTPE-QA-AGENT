@@ -49,6 +49,8 @@ uv run rtpe-qa call --realm qa2 lookup <operationId> --path table-name=LOOKUP1 -
 uv run rtpe-qa run-tag                                   # QA<yyyymmddHHMM><4 chars>
 uv run rtpe-qa leftovers --realm qa2 --run-tag <TAG> --live   # read-only: objects carrying a run tag (never deletes)
 uv run rtpe-qa approved-cleanup <APPROVAL_ID> --realm qa2      # one leftover the user approved: GET, one DELETE, GET (dry run first)
+uv run rtpe-qa approved-cleanup --standing --run-tag <TAG> --object <NAME> --realm qa2   # standing approval: the run-report ledger decides
+uv run rtpe-qa whoami --realm qa2 --service-account company-p --live   # tenant and environment the account really has (uom user-details)
 uv run rtpe-qa coverage                                  # operations vs what the components exercise
 uv run rtpe-qa coverage --uncovered --service evaluation
 uv run rtpe-qa coverage --scan C:\Projects\Projects\tools\k6   # also grep k6/Playwright sources for routes (heuristic)
@@ -62,6 +64,9 @@ uv run rtpe-qa recipe run e2e-mini --realm qa2 --live              # own run-tag
 uv run rtpe-qa recipe generate                         # recipes/lifecycle-*.yaml from catalog/lifecycles.yaml (--check: only verify)
 uv run rtpe-qa recipe run lifecycle-dimension-nodes --realm qa2   # generated CRUD lifecycle: every addressing variant, run-tagged
 uv run rtpe-qa recipe run lifecycle-dimension-index --realm qa2 --service-account rtpe-ec   # tenant-wide behavior: EC account
+uv run rtpe-qa sweep --realm qa2 --service-account company-p --live    # CompanyP: every GET parameterizable from companyp-default
+uv run rtpe-qa recipe run companyp-smoke --realm qa2 --live            # CompanyP: one one-item batch per EvaluationService-*Traffic
+uv run rtpe-qa recipe run lifecycle-lookup-tables --realm qa2 --service-account company-p   # a lifecycle in CompanyP (prices in USD)
 uv run rtpe-qa security --realm qa2 --live               # S1-S11 read-only security checks
 uv run rtpe-qa security --realm qa2 --operations --service lookup   # S1-S4 auth probes on every eligible endpoint (run-tagged)
 uv run rtpe-qa security --realm qa2 --operations --retry-from <TESTID> --live   # re-probe only what did not pass there
@@ -113,12 +118,28 @@ them (read-only) and they stay until the user approves that specific cleanup. A 
 (e.g. a 5xx) is reported the same way; it is never retried by a later run on its own. A cleanup that gets no HTTP
 answer at all (transport error) is sent once more on a new connection, in the same run. An approved cleanup is
 recorded in `catalog/approved-cleanups.yaml` (who, when, the exact object) and runs once with `rtpe-qa
-approved-cleanup <id>`: GET, exactly one DELETE (never retried), GET.
+approved-cleanup <id>`: GET, exactly one DELETE (never retried), GET. Standing approval (user decision 2026-11-27): the
+agent runs one such cleanup without asking (`--standing --run-tag <tag> --object <name>`) only for a run-tagged leftover
+whose create (2xx) and registered cleanup a live run report of the same account and tenant records (`rtpe_qa.approved`
+checks that ledger; a child is deleted through the own route `catalog/approved-cleanups.yaml` declares). A recipe
+registers a cleanup as soon as a write answers 2xx, also when the step's other expectations fail.
+
+Accounts (`catalog/service-accounts.yaml`, listed in the matrix): control-developers (Control Developers / Rafael
+Gallardo) is the default in qa1 and qa2. company-p (CompanyP, RTPE-Performance-Testing; user decision 2026-11-27) runs
+the companyp-default tests (sweep values in `catalog/sweep.yaml`, `recipes/companyp-smoke.yaml`) and, chosen with
+`--service-account company-p`, the run-tagged lifecycles, never the heavy ones. Ids that differ by realm live in
+`by_realm` (CompanyP's qa2 environment was read with `rtpe-qa whoami`; qa1 is a TODO: no live calls there yet).
+An explicitly chosen EC account means the heavy target; disruptive steps still run only in heavy recipes. Recipes with
+alternative datasets (`datasets`) read the values of the chosen account's dataset. Account gaps are permissions of an
+account, not product findings: a lifecycle's `account_gap` (conversion-units: control-developers and rtpe-ec answer 403
+on unit categories, so it plans and runs with company-p) and an account's `denied_services` per realm (company-p has no
+grant for the rtpe application in qa2: no token is requested, health, sweep and leftovers skip prontoui, recipes that
+call it are refused for that account).
 
 Recipes blocked by a finding (`blocked:` in the recipe or the lifecycle model) are counted in the matrix as blocked,
 never offered by the planner and never sent live. Since 2026-11-27 (finding conversion-delete-currency-500, user
 decision: create no more currencies) e2e-mini and lifecycle-conversion-currencies are blocked, and the lookup fixture
-prices its records in dataset1's CURR1, read-only.
+prices its records in an existing currency of the account's dataset (dataset1's CURR1, CompanyP's USD), read-only.
 
 Excluded by rule (`rtpe_qa.policy`): forbidden bulk/tenant-wide deletes, tenant-wide configuration writes
 (`tenant_wide_paths`), writes that cannot be tied to run-tagged objects, and routes the service does not serve

@@ -105,6 +105,7 @@ approvals:
     - 'delete (once): 204 after 135 ms'
     - 'read after: 200'
     result: 'fail: NOT deleted: the object remains'
+    converged: 'H and its dimension answered 404 at HIGHEST at 04:37 UTC and the list was clean (rtpe-qa call and leftovers, read-only); no further DELETE of H was sent'
 - id: standing-QA202611280420OBIZ_D
   approved_by: standing approval (user decision 2026-11-27)
   reason: the cleanup of run QA202611280420OBIZ (recipe-lifecycle-dimension-index) failed or answered 404 while the object
@@ -134,3 +135,33 @@ approvals:
     - 'delete (once): 204 after 115 ms'
     - 'read after: 404'
     result: 'pass: deleted (DELETE 2xx, then 404)'
+- id: standing-QA2026112805405VD3_D
+  approved_by: standing approval (user decision 2026-11-27)
+  reason: the cleanup of run QA2026112805405VD3 (recipe-lifecycle-dimension-structure) failed or answered 404 while the object
+    remained; runs/QA2026112805405VD3/recipe-lifecycle-dimension-structure.json records the create (step create_dimension,
+    dimension.createDimension, 201)
+  realm: staging
+  namespace: PODPPS
+  tenant: bdd00000-0000-0000-0000-bdd000000000
+  environment: bdd00000-0000-0000-0000-bdd000000000
+  service_account: company-p
+  suite: functional
+  run_tag: QA2026112805405VD3
+  object: QA2026112805405VD3_D
+  read:
+    call: dimension.getDimensionMetadata_1
+    path:
+      dimName: QA2026112805405VD3_D
+  delete:
+    call: dimension.deleteDimension_1
+    path:
+      dimName: QA2026112805405VD3_D
+  executed:
+    testid: QA20261128054290SB
+    when_utc: '2026-11-28T05:42:20+00:00'
+    requests:
+    - 'read before: 200'
+    - 'delete (once): 204 after 127 ms'
+    - 'read after: 200'
+    result: 'fail: NOT deleted: the object remains'
+    converged: 'rtpe-qa leftovers --run-tag QA2026112805405VD3 (read-only) at 05:44:55 UTC: no object carries the tag; no further DELETE was sent'

@@ -25,6 +25,7 @@ steps:
     path: {dimName: '${D}'}
     expect:
       status: [204, 404]
+    retry: {attempts: 4, delay_s: 5}
   critical: true
 - id: create_level_L1
   call: dimension.createAspect_1

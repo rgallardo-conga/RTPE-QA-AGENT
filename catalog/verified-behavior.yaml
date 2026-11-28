@@ -249,7 +249,12 @@
   observed: >
     Right after a rename (204), renaming back to the old name answers 409 DIM-001012 "that name is already used" for a
     few seconds, while a GET by the new name already answers 200. The lifecycle recipes retry the rename back.
-  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-dimension-structure --live (QA202611280249N9OG)"}
+    CompanyP (QA2026112805405VD3, 05:40-05:44 UTC): after renaming D to D_R19 and back, GET by D_R19 (HIGHEST) kept
+    answering 200 with D's content while DELETE by D_R19 answered 404; the dimension's own DELETE right after the
+    renames answered 409 DIM-001010 "modified by another operation" (DIM-b453faca487c00da). The one standing cleanup
+    (QA20261128054290SB) got 204, a GET right after still 200 at HIGHEST, and 404 (nothing tagged) three minutes later:
+    a dimension without versions lags too. The fixtures now send their own dimension delete again on 409 (same run).
+  verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-dimension-structure --live (QA202611280249N9OG; CompanyP QA2026112805405VD3)"}
 
 - id: dimension-delete-label-500
   services: [dimension]

@@ -20,6 +20,10 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    throttling) use an EC account (qa2 only), one per concurrent run. Recorded user exceptions
    (`rule7_exception` in `catalog/executors.yaml`, e.g. k6 high-create/high-delete on the default account) stand:
    do not raise them again.
+   User decision 2026-11-27: company-p (CompanyP) serves the companyp-default tests and, chosen explicitly, the
+   run-tagged lifecycles; never heavy (heavy stays on the EC pool in qa2). No live calls in qa1 for now, not even token
+   requests. A permission an account lacks is an account gap, not a product finding: record it in the catalog
+   (`account_gap` in `catalog/lifecycles.yaml`, `denied_services` in `catalog/service-accounts.yaml`).
 3. Never write credentials (PEM, secrets, tokens) to the repo, chat, logs or reports. Redact before logging.
    Credentials come from an ADO secret/secure file or a git-ignored local PEM.
 4. Cataloged datasets (`catalog/datasets.yaml`) are READ-ONLY. Read them and evaluate against them
