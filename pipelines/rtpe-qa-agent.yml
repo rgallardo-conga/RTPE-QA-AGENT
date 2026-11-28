@@ -65,6 +65,10 @@ parameters:
     displayName: Send requests (false = rehearsal)
     type: boolean
     default: false
+  - name: ALLOW_LONG
+    displayName: Allow a load run longer than 10 min (only on the user's explicit request for a long test)
+    type: boolean
+    default: false
 
 variables:
   - group: rtpe-qa-agent-observability   # PROM_TOKEN, GRAFANA_TOKEN (read-only); optional
@@ -76,6 +80,11 @@ variables:
   - name: LIVE_ARG
     ${{ if eq(parameters.LIVE, true) }}:
       value: --live
+    ${{ else }}:
+      value: ''
+  - name: LONG_ARG   # user decision 2026-11-28: no long tests; load-type runs > 10 min are refused without --allow-long
+    ${{ if eq(parameters.ALLOW_LONG, true) }}:
+      value: --allow-long
     ${{ else }}:
       value: ''
   - name: TESTID
@@ -111,14 +120,14 @@ stages:
               OP_ARG=""
               if [ "${{ parameters.OPERATION }}" != "-" ]; then OP_ARG="--operation ${{ parameters.OPERATION }}"; fi
               case "${{ parameters.TEST }}" in
-                test)       uv run rtpe-qa test --service ${{ parameters.TEST_SERVICE }} $OP_ARG --type ${{ parameters.TEST_TYPE }} $COMMON ;;
+                test)       uv run rtpe-qa test --service ${{ parameters.TEST_SERVICE }} $OP_ARG --type ${{ parameters.TEST_TYPE }} $COMMON $(LONG_ARG) ;;
                 health)     uv run rtpe-qa health --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) ;;
                 sweep)      uv run rtpe-qa sweep $COMMON ;;
                 security)   uv run rtpe-qa security $COMMON ;;
                 recipe)     uv run rtpe-qa recipe run ${{ parameters.RECIPE }} $COMMON ;;
-                load)       uv run rtpe-qa load --profile ${{ parameters.PROFILE }} --workload ${{ parameters.WORKLOAD }} --rate ${{ parameters.RATE }} --duration ${{ parameters.DURATION }} $COMMON ;;
-                k6-suite)   uv run rtpe-qa k6-suite ${{ parameters.SCENARIO }} $COMMON ;;
-                k6-legacy)  uv run rtpe-qa k6-legacy ${{ parameters.SCENARIO }} --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) ;;
+                load)       uv run rtpe-qa load --profile ${{ parameters.PROFILE }} --workload ${{ parameters.WORKLOAD }} --rate ${{ parameters.RATE }} --duration ${{ parameters.DURATION }} $COMMON $(LONG_ARG) ;;
+                k6-suite)   uv run rtpe-qa k6-suite ${{ parameters.SCENARIO }} $COMMON $(LONG_ARG) ;;
+                k6-legacy)  uv run rtpe-qa k6-legacy ${{ parameters.SCENARIO }} --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) $(LONG_ARG) ;;
                 playwright) uv run rtpe-qa playwright ${{ parameters.SCENARIO }} $COMMON ;;
                 compare)    uv run rtpe-qa compare --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} --baseline 26h..24h --current 2h ;;
               esac

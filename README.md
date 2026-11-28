@@ -75,16 +75,16 @@ uv run rtpe-qa preflight --realm qa2 --live              # noise control (exit 3
 uv run rtpe-qa load-plan --realm qa2                     # read load of every service: endpoints, rates vs budget, durations, requests (dry run)
 uv run rtpe-qa load --realm qa2 --service dimension --profile baseline   # performance: every read endpoint at ~0.2 rps, p95/p99 per endpoint
 uv run rtpe-qa load --realm qa2 --service dimension --profile stepped    # load: x1.5 per step from the p95 rate to the ceiling, gated per step
-uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --live --record-baseline   # record the per-endpoint baseline
+uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --live --record-baseline --allow-long   # 11 min: long, only on the user's explicit request
 uv run rtpe-qa load --realm qa2 --profile sanity --workload evaluation-dataset1 --live
-uv run rtpe-qa load --realm qa2 --profile b2bl3-10596 --live       # 29 -> 106 rps evaluation PODPPS
+uv run rtpe-qa load --realm qa2 --profile b2bl3-10596 --live --allow-long   # 29 -> 106 rps evaluation PODPPS, 27 min: long
 uv run rtpe-qa load --realm qa2 --profile spike --workload evaluation-dataset1 --rate 60
-uv run rtpe-qa load --realm qa2 --profile soak --workload lookup-dataset1 --rate 5 --duration 4h
+uv run rtpe-qa load --realm qa2 --profile soak --workload lookup-dataset1 --rate 5 --duration 4h   # dry run (live: long)
 uv run rtpe-qa k6-suite high-evaluate --realm qa2        # existing k6 suite with the agent's target
-uv run rtpe-qa k6-suite heavy-create heavy-evaluate --realm qa2 --service-account rtpe-ec2 --live   # heavy-delete always runs after
+uv run rtpe-qa k6-suite heavy-create heavy-evaluate --realm qa2 --service-account rtpe-ec2 --live --allow-long   # load scenarios: long; heavy-delete always runs after
 uv run rtpe-qa k6-legacy --list                          # legacy tools/k6 scripts: status, types, flows
 uv run rtpe-qa k6-legacy evaluation/evaluate-price-items.js --realm qa2 --env RATE=20 --env DURATION=5
-uv run rtpe-qa k6-legacy rtpe-e2e --realm qa2 --service-account rtpe-ec --live   # create -> use -> delete, one new CODE
+uv run rtpe-qa k6-legacy rtpe-e2e --realm qa2 --service-account rtpe-ec --live --allow-long   # create -> use -> delete, one new CODE (its read steps are load scripts: long)
 uv run rtpe-qa playwright load verify --realm qa2 --service-account rtpe-ec --live   # delete always runs after load
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --urls   # browser mode: prints URLs, no token
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --baseline-json b1.json --baseline-json b2.json --current-json c1.json --current-json c2.json
@@ -171,6 +171,14 @@ k6 gets whole requests per minute (it rejects fractional rates) and runs with `-
 `runs/<testid>/`; nothing is written to Prometheus unless `--prom-rw` is passed. Writes under load stay with the k6
 suites on an EC account. `rtpe-qa load-plan` prints the whole plan without sending anything: endpoints, rates against
 the budget, durations, requests, k6 presence and the window to avoid scheduled qa2 jobs.
+
+No long tests (user decision 2026-11-28, enforced by `rtpe_qa.longrun`): a live load-type run planned longer than
+10 min is refused before anything is sent (no token, fixture or process) unless `--allow-long` is given, and the agent
+gives it only when the user explicitly asks for a long test in that same request. This covers `load` (baseline 11 min,
+load, stepped, breakpoint, soak, b2bl3-10596), `test` (the plan shows each step's duration and marks long steps;
+`load-plan` marks them with `*`), and the k6-suite and legacy k6 load scenarios, whose duration the external script
+sets: unknown, so long. Sanity (30 s), spike (about 6 min), dry runs and the other commands are not affected. The ADO
+pipeline has `ALLOW_LONG` (default false). The 2026-11-28 qa2 load plan and its approval are cancelled and void.
 
 Lifecycle recipes: `catalog/lifecycles.yaml` describes fixtures (own dimension; own lookup table priced in dataset1's
 CURR1) and families of operations (create, read back, update, read back, delete, one variant per addressing form of the

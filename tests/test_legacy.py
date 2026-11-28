@@ -179,7 +179,7 @@ def test_run_always_runs_cleanups_and_passes_secrets_only_in_the_child_env(monke
     monkeypatch.setattr(legacy, "root", lambda: catalog.root())  # an existing folder; nothing is executed
     monkeypatch.setattr(report, "runs_dir", lambda: tmp_path / "runs")
     plan = legacy.plan(ec(), ["rtpe-e2e"])
-    code = legacy.run(plan, {"PRIVATE_KEY_PATH": "C:/keys/privatekey.pem"})
+    code = legacy.run(plan, {"PRIVATE_KEY_PATH": "C:/keys/privatekey.pem"}, allow_long=True)  # load-type steps: long
     assert code == 1
     assert [c[0] for c in calls] == ["RTPE-E2E/create-currency-data.js", "RTPE-E2E/create-dimension-data.js",
                                      "RTPE-E2E/delete-rtpe-data.js"]  # stops at the failure, cleanup still runs
@@ -187,11 +187,43 @@ def test_run_always_runs_cleanups_and_passes_secrets_only_in_the_child_env(monke
     assert all(Path(c[4]) == tmp_path / "runs" / plan.run_tag / "outputs" for c in calls)  # k6 runs from runs/<tag>
     assert all(plan.run_tag in " ".join(step.command) or "PRIVATE_KEY" not in " ".join(step.command) for step in plan.steps)
     with pytest.raises(GuardError, match="PRIVATE_KEY_PATH"):
-        legacy.run(plan, {})
+        legacy.run(plan, {}, allow_long=True)
     calls.clear()
     tokens = legacy.plan(resolve_target("qa2", suite="performance", dataset="dataset2", env={}), ["evaluation/large-batch-size-QA.js"])
-    assert legacy.run(tokens, {}, token_for=lambda service: f"tok-{service}") == 0
+    assert legacy.run(tokens, {}, token_for=lambda service: f"tok-{service}", allow_long=True) == 0
     assert [c[:4] for c in calls] == [("evaluation/large-batch-size-QA.js", None, None, "tok-evaluation")]
+
+
+def test_external_load_scenarios_count_as_long(monkeypatch, capsys):
+    """User decision 2026-11-28: no long tests. The external suites set their own durations (unknown to the agent), so a
+    live load-type k6 scenario or legacy script is refused before anything starts unless --allow-long; health and the
+    k6 suite's own DRY_RUN rehearsal are not load runs."""
+    import httpx
+
+    from rtpe_qa import cli, longrun
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a refused run starts nothing and sends nothing")
+
+    monkeypatch.setattr(httpx.Client, "send", refuse)
+    for module in (executors, legacy):
+        monkeypatch.setattr(module.subprocess, "run", refuse)
+        monkeypatch.setattr(module.shutil, "which", lambda exe: None)  # past the long-run guard: refused as not installed
+    env = {"PRIVATE_KEY_PATH": "C:/keys/privatekey.pem"}
+    for argv in (["k6-suite", "high-evaluate", "--realm", "qa2"], ["k6-legacy", "rtpe-load", "--realm", "qa2", "--service-account", "rtpe-ec"]):
+        assert cli.main(argv + ["--live"], env=env) == 2
+        err = capsys.readouterr().err
+        assert "planned duration unknown (the external script sets it), counted as longer than 10 min" in err and "--allow-long" in err
+        assert cli.main(argv + ["--live", "--allow-long"], env=env) == 2 and "not installed" in capsys.readouterr().err, argv
+    assert cli.main(["k6-suite", "health", "--realm", "qa2", "--live"], env=env) == 2 and "not installed" in capsys.readouterr().err
+    target = resolve_target("qa2", suite="performance", env={})
+    with pytest.raises(longrun.LongRunError, match="k6 scenario high-evaluate"):
+        executors.run(executors.k6_suite_plan(target, "high-evaluate", live=True, out_id=TAG), env)
+    with pytest.raises(GuardError, match="not installed"):  # DRY_RUN=true: the suite's own rehearsal sends no load
+        executors.run(executors.k6_suite_plan(target, "high-evaluate", live=False, out_id=TAG), env)
+    tokens = legacy.plan(resolve_target("qa2", suite="performance", dataset="dataset2", env={}), ["evaluation/large-batch-size-QA.js"])
+    with pytest.raises(longrun.LongRunError, match="evaluation/large-batch-size-QA.js"):
+        legacy.run(tokens, {}, token_for=refuse)
 
 
 def test_external_executors_write_only_under_runs(monkeypatch):

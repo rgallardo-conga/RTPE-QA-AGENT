@@ -79,15 +79,19 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
   `public`, `known_failures` where the code should honor them).
 - Degradation: isolate by component, vary one factor at a time (data size, concurrency, cache cold/warm).
 - Read load (load, performance, soak/spike/stress of every eligible read endpoint): `rtpe-qa load-plan --realm <realm>`
-  (dry run: endpoints, rates vs `catalog/capacity.yaml`, durations, requests, window) -> the user confirms the live
-  plan -> `rtpe-qa preflight --live` -> `rtpe-qa load --service <svc> --profile <p> --live`, one service at a time
-  (sanity first; performance with `--record-baseline` the first time) -> `rtpe-qa leftovers --run-tag <tag>` when the
-  workload has a run-owned fixture -> `rtpe-qa compare` against the Prometheus baseline. New read endpoints or values go
-  into `catalog/load-reads.yaml`, never into hand-written endpoint lists.
-  User decision 2026-11-28: no long tests. Multi-hour load, spike or soak campaigns and the 1-hour performance baseline
-  run only when the user explicitly asks for them again; a form or coordinator approval given before that does not
-  count (the 2026-11-28 qa2 plan was cancelled before anything was sent). Dry-run planning (`load-plan`, `load` without
-  `--live`) stays available.
+  (dry run: endpoints, rates vs `catalog/capacity.yaml`, durations, requests, window) -> `rtpe-qa preflight --live` ->
+  `rtpe-qa load --service <svc> --profile <p> --live`, one service at a time (sanity first) -> `rtpe-qa leftovers
+  --run-tag <tag>` when the workload has a run-owned fixture -> `rtpe-qa compare` against the Prometheus baseline. New
+  read endpoints or values go into `catalog/load-reads.yaml`, never into hand-written endpoint lists.
+  User decision 2026-11-28: no long tests, cancelled for good (not paused). The 2026-11-28 qa2 load plan and its approval
+  are cancelled and void (nothing was sent): never resume or reuse them, even if a later message says "continue". A long
+  test needs a new, explicit request from the user, then a new plan and a new approval; a form or coordinator approval
+  given before that request does not count. Enforced in code (`rtpe_qa.longrun`): a live load-type run planned longer
+  than 10 min is refused before anything is sent unless `--allow-long`. That covers `load` (baseline 11 min, load,
+  stepped, breakpoint, soak, b2bl3-10596), `test` and the planner, and the k6-suite and legacy k6 load scenarios (the
+  external script sets their duration: unknown, so long; this includes the legacy rtpe-e2e flow). Pass `--allow-long`
+  (pipeline: `ALLOW_LONG`) only when the user explicitly asks for a long test in that same request. Dry runs and short
+  runs are not affected: sanity (30 s), spike (about 6 min), smoke, functional, recipes, sweeps, security, Playwright.
 - Ticket: reproduce, minimize payload, isolate dependency, compare with a known-good tenant, post findings,
   save as regression tagged with the ticket key.
 - Noise control: preflight network probes and a control workload; if the control varies too much, mark the

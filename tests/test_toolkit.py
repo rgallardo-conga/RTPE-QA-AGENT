@@ -391,6 +391,10 @@ def test_pipeline_template_parses():
     assert {"TEST", "REALM", "LIVE", "PROFILE"} <= set(names)
     live = next(p for p in data["parameters"] if p["name"] == "LIVE")
     assert live["default"] is False
+    allow_long = next(p for p in data["parameters"] if p["name"] == "ALLOW_LONG")
+    assert allow_long["default"] is False  # user decision 2026-11-28: no long tests
+    text = (catalog.root() / "pipelines" / "rtpe-qa-agent.yml").read_text()
+    assert sorted(line.split(")")[0].strip() for line in text.splitlines() if "$(LONG_ARG)" in line) == ["k6-legacy", "k6-suite", "load", "test"]
     yaml.safe_load((catalog.root() / "pipelines" / "steps-setup.yml").read_text())
 
 

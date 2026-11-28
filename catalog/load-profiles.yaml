@@ -6,6 +6,8 @@
 # gate: overall (error rate, --p99-ms, dropped iterations) | step (each step is its own k6 run, gated before the next:
 # the first failed gate stops the ramp) | drift (each soak segment vs the first) | per_endpoint (p95/p99 per endpoint vs
 # the recorded baseline) | spike (recovery stage vs base stage). Thresholds: catalog/load-reads.yaml gates.
+# A live run planned longer than 10 min (with their defaults: baseline, load, stepped, breakpoint, soak, b2bl3-10596) is
+# refused unless --allow-long, passed only on the user's explicit request (user decision 2026-11-28: no long tests).
 profiles:
   sanity:     {description: "1 rps for 30 s: checks k6, tokens and URLs before any real load",
                stages: [{target: 1, duration: 30s}], start_rate: 1, error_rate: 0.01, gate: overall}

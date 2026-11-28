@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-from . import catalog
+from . import catalog, longrun
 from .auth import TokenProvider
 from .generic import GenericClient, parse_kv
 from .http import Http
@@ -76,6 +76,9 @@ def add_parsers(sub: Any) -> None:
     ld.add_argument("--allow-above-budget", action="store_true", help="exceed the capacity ceiling (you take responsibility)")
     ld.add_argument("--prom-rw", action="store_true", help="send k6 metrics to the realm's Prometheus remote write")
     ld.add_argument("--record-baseline", action="store_true", help="baseline profile: record the per-endpoint p95/p99 of a passing run")
+    ld.add_argument("--allow-long", action="store_true",
+                    help="allow a live run planned longer than 10 min: only when the user explicitly asks for a long test "
+                         "in that request (user decision 2026-11-28: no long tests)")
 
     lp = sub.add_parser("load-plan", help="dry run of the read load of every service: endpoints, rates vs budget, durations, requests")
     _target_args(lp, live=False)
@@ -88,6 +91,9 @@ def add_parsers(sub: Any) -> None:
     _target_args(ks)
     ks.add_argument("--run-tag", help="RESOURCE_PREFIX of an earlier run, only for scenarios that read its data (never deletes)")
     ks.add_argument("--env", action="append", metavar="K=V", help="extra k6 variable (repeatable), e.g. RATE=10")
+    ks.add_argument("--allow-long", action="store_true",
+                    help="allow live load-type scenarios (their duration is set by the script, so they count as long): only "
+                         "when the user explicitly asks for a long test in that request (user decision 2026-11-28)")
 
     kl = sub.add_parser("k6-legacy", help="run legacy k6 scripts or flows (tools/k6) with the agent's guards; --list shows them")
     kl.add_argument("items", nargs="*", help="script paths relative to tools/k6, or flow names (catalog/legacy-k6.yaml)")
@@ -99,6 +105,9 @@ def add_parsers(sub: Any) -> None:
     kl.add_argument("--run-tag", help="CODE of an earlier run, only for scripts that read its data (never writes or deletes)")
     kl.add_argument("--env", action="append", metavar="K=V", help="tuning knob for the scripts (rate, duration, sizes)")
     kl.add_argument("--live", action="store_true", help="really start k6 (default is a dry run)")
+    kl.add_argument("--allow-long", action="store_true",
+                    help="allow live load-type scripts (their duration is set by the script, so they count as long): only "
+                         "when the user explicitly asks for a long test in that request (user decision 2026-11-28)")
 
     inv = sub.add_parser("inventory", help="static-analysis snapshot of the external suites (catalog/suite-routes.yaml)")
     inv.add_argument("--refresh", action="store_true", help="rescan the suite folders and rewrite the snapshot")
@@ -124,6 +133,9 @@ def add_parsers(sub: Any) -> None:
     ts.add_argument("--dataset", help="dataset the test must use (catalog/datasets.yaml)")
     ts.add_argument("--run-tag", help="reuse the run tag of an earlier run")
     ts.add_argument("--executor", help="force one executor id (rtpe-qa matrix --executors)")
+    ts.add_argument("--allow-long", action="store_true",
+                    help="allow a live load-type run planned longer than 10 min (or of unknown duration): only when the user "
+                         "explicitly asks for a long test in that request (user decision 2026-11-28)")
 
     pw = sub.add_parser("playwright", help="run groups of the Playwright RTPE-API-Test-Suite (verify, gateway, load, delete)")
     pw.add_argument("group", nargs="+", help="one or more groups; load is always followed by delete (same CODE)")
@@ -404,13 +416,18 @@ def _k6_legacy(args, env) -> int:
     plan = legacy.plan(target, args.items, run_tag=args.run_tag, extra=parse_kv(args.env))
     print()
     print(plan.describe())
+    long_items = [p.label for p in plan.steps + plan.cleanups if p.long]
+    if long_items:
+        print(f"\nnote             : {longrun.note(None, allow_long=args.allow_long)} [{', '.join(long_items)}]")
     if not _is_live(args, env):
         print("\nDRY_RUN: k6 was not started. Re-run with --live (key path only from PRIVATE_KEY_PATH; tokens requested at run time).")
         return 0
+    if long_items:  # before any token request or step, so a cleanup is never blocked after its creator ran
+        longrun.check(None, allow_long=args.allow_long, what="k6-legacy " + ", ".join(long_items))
     http = Http(dry_run=False)
     try:
         tokens = TokenProvider(target, http, dry_run=False, env=env)
-        return legacy.run(plan, env, token_for=tokens.token)
+        return legacy.run(plan, env, token_for=tokens.token, allow_long=args.allow_long)
     finally:
         http.close()
 
@@ -475,18 +492,25 @@ def _test(args, env) -> int:
     print(planner.format_plan(plan))
     if plan.chosen is None:
         return 2
-    if not _is_live(args, env):
-        print("\nDRY_RUN: nothing was sent and nothing was started. Re-run with --live to run the command above.")
-        return 0
     steps = plan.cover if plan.service_wide else [plan.chosen]
+    if not _is_live(args, env):
+        long = [s.asset.id for s in steps if s.long]
+        print("\nDRY_RUN: nothing was sent and nothing was started. Re-run with --live to run the command above."
+              + (f" {', '.join(long)} is long: a live run also needs {longrun.FLAG}, only when the user explicitly asks for "
+                 f"a long test ({longrun.DECISION})." if long and not args.allow_long else ""))
+        return 0
     for step in steps:
         if step.account_choice and not args.service_account:
             raise GuardError(f"{step.asset.id}: more than one service account is valid; choose one with --service-account "
                              "before a live run.")
+    for step in steps:  # every step, before any of them runs (user decision 2026-11-28: no long tests)
+        if step.long:
+            longrun.check(step.duration_s, allow_long=args.allow_long, what=f"{step.asset.id} (rtpe-qa {' '.join(step.argv)})")
     worst = 0
     for step in steps:
-        print(f"\nRunning: rtpe-qa {' '.join(step.argv)} --live\n")
-        worst = max(worst, cli.main(step.argv + ["--live"], env))
+        argv = step.argv + ["--live"] + ([longrun.FLAG] if step.long and args.allow_long and step.argv[0] in longrun.COMMANDS else [])
+        print(f"\nRunning: rtpe-qa {' '.join(argv)}\n")
+        worst = max(worst, cli.main(argv, env))
     return worst
 
 
@@ -754,6 +778,10 @@ def _load(args, env) -> int:
                           testid=testid, allow_above_budget=args.allow_above_budget, p99_ms=args.p99_ms)
     print()
     print(plan.describe())
+    seconds = load.total_seconds(plan.stages)
+    long_note = longrun.note(seconds, allow_long=args.allow_long)
+    if long_note:
+        print(f"note             : {long_note}")
     prom_rw = None
     if args.prom_rw:
         domain = "proscloud.com" if client.target.cloud == "proscloud" else "congacloud.com"
@@ -761,6 +789,8 @@ def _load(args, env) -> int:
     if not live:
         _load_dry_run(plan, client, testid, prom_rw)
         return 0
+    # before anything is sent: no discovery read, no token, no fixture, no k6 (user decision 2026-11-28)
+    longrun.check(seconds, allow_long=args.allow_long, what=f"rtpe-qa load --profile {args.profile} ({plan.workload})")
 
     def fetch(service: str, op_id: str, path: dict[str, str]) -> Any:
         res = client.call(client.plan(service, op_id, path=path), max_chars=200)
@@ -771,7 +801,8 @@ def _load(args, env) -> int:
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
         result = load.execute(plan, client, run_dir=runs_dir() / testid, env=env,
-                              live_resolver=Resolver(client.target, fetch) if generated else None, prom_rw=prom_rw)
+                              live_resolver=Resolver(client.target, fetch) if generated else None, prom_rw=prom_rw,
+                              allow_long=args.allow_long)
     finally:
         client.http.close()
     ok = not result.problems
@@ -853,12 +884,14 @@ def _load_plan(args, env) -> int:
             totals[p][1] += reqs
             rates = sorted({s["target"] for s in plan.stages})
             rate = f"{rates[0]:g}" if len(rates) == 1 else f"{rates[0]:g}->{rates[-1]:g}"
-            cells.append(f"{rate + ' rps':<14} {load.human(secs):<9} {reqs:>9,}")
+            cells.append(f"{rate + ' rps':<14} {load.human(secs) + ('*' if longrun.is_long(secs) else ''):<9} {reqs:>9,}")
         print(f"{service:<11} {counts:<18} {len(first.excluded):>8}  {budget:<29} " + "  ".join(f"{c:<34}" for c in cells))
     print(f"{'total':<11} {'':<18} {'':>8}  {'(one service at a time)':<29} "
           + "  ".join(f"{'':<14} {load.human(totals[p][0]):<9} {totals[p][1]:>9,}".ljust(34) for p in profiles))
     print("\nendpoints: d = dataset (GETs and read-only POSTs), n = negative (expected error answer), o = run-owned fixture "
           "(created before the load, deleted after it). Not sent: known failures and endpoints the dataset cannot parameterize.")
+    print(f"* longer than {longrun.LIMIT_S // 60} min: a live run is refused unless the user explicitly asks for a long test in "
+          f"that request ({longrun.FLAG}; {longrun.DECISION}).")
     k6 = shutil.which("k6")
     print(f"\nk6               : {k6 or 'NOT installed: live load cannot run (the agent never installs it)'}")
     print("Prometheus       : nothing is written by the agent (k6 runs without --prom-rw; results stay in runs/<testid>/). "
@@ -925,21 +958,27 @@ def _suite(args, env) -> int:
         print(f"\nstep {i}: {steps[i - 1]}\n{plan.describe()}")
     for i, plan in enumerate(cleanup_plans, 1):
         print(f"\ncleanup {i}: {cleanups[i - 1]} (always runs, after the steps)\n{plan.describe()}")
+    allow_long = bool(getattr(args, "allow_long", False))
+    long_items = [p.label for p in plans + cleanup_plans if p.long]
+    if long_items:
+        print(f"\nnote             : {longrun.note(None, allow_long=allow_long)} [{', '.join(long_items)}]")
     if not live:
         print("\nDRY_RUN: not started (k6 runs its own DRY_RUN rehearsal with DRY_RUN=true). Re-run with --live.")
         if env.get("PRIVATE_KEY_PATH") and all(_has(p) for p in plans + cleanup_plans):
             return max(executors.run(p, env) for p in plans + cleanup_plans)
         return 0
+    if long_items:  # before any step starts, so a cleanup is never blocked after its create ran
+        longrun.check(None, allow_long=allow_long, what="k6-suite " + ", ".join(long_items))
     worst = 0
     try:
         for plan in plans:
-            code = executors.run(plan, env)
+            code = executors.run(plan, env, allow_long=allow_long)
             worst = max(worst, code)
             if code != 0:
                 break
     finally:
         for plan in cleanup_plans:
-            worst = max(worst, executors.run(plan, env))
+            worst = max(worst, executors.run(plan, env, allow_long=allow_long))
     return worst
 
 

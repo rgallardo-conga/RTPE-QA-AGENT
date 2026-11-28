@@ -8,7 +8,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from rtpe_qa import cli, coverage, load, openapi, planner, policy, readload, verified
+from rtpe_qa import cli, coverage, load, longrun, openapi, planner, policy, readload, verified
 from rtpe_qa.auth import TokenProvider
 from rtpe_qa.generic import GenericClient
 from rtpe_qa.http import Http
@@ -154,7 +154,7 @@ def test_owned_fixture_is_created_before_the_load_and_deleted_after_it(key_path,
         plan = load.plan_load(client, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration=None, testid=TAG)
         assert plan.fixture and plan.owned_count == 42 and not plan.excluded
         run = lambda: load.execute(plan, client, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls, [outcome], log),
-                                   sleep=lambda s: None)
+                                   sleep=lambda s: None, allow_long=True)
         if outcome:
             with pytest.raises(RuntimeError):
                 run()
@@ -196,7 +196,8 @@ def test_verification_pass_keeps_only_endpoints_that_answer_as_expected(key_path
     calls = []
     client = _mock_client(key_path, handler)
     plan = load.plan_load(client, "baseline", workload="reads-evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
-    result = load.execute(plan, client, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
+    result = load.execute(plan, client, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None,
+                          allow_long=True)
     bad = [r for r in result.verification if not r["ok"]]
     assert [r["key"] for r in bad] == ["evaluation.getDetailedFunctions"] and bad[0]["status"] == 500
     loaded = {e.key for e in result.endpoints}
@@ -209,13 +210,53 @@ def test_stepped_load_stops_at_the_first_failed_gate(key_path, tmp_path, monkeyp
     client = _mock_client(key_path, lambda request: httpx.Response(200, json={}))
     plan = load.plan_load(client, "stepped", workload="reads-evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
     outcomes = [{"p99": 100}, {"p99": 110}, {"p99": 400}, {"p99": 100}]  # step 3: p99 > 1.2 x 100 ms (+50 ms)
-    result = load.execute(plan, client, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls, outcomes), sleep=lambda s: None)
+    result = load.execute(plan, client, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls, outcomes), sleep=lambda s: None,
+                          allow_long=True)
     assert len(calls) == 3 and result.passed_rate() == 43.5
     assert result.problems and "the first step" in result.problems[0]
     errors = [{"unexpected": 0.0}, {"unexpected": 0.05}]
     calls.clear()
-    result = load.execute(plan, client, run_dir=tmp_path / "runs" / "B", env={}, runner=_fake_k6(calls, errors), sleep=lambda s: None)
+    result = load.execute(plan, client, run_dir=tmp_path / "runs" / "B", env={}, runner=_fake_k6(calls, errors), sleep=lambda s: None,
+                          allow_long=True)
     assert len(calls) == 2 and result.passed_rate() == 29.0 and "error rate" in result.problems[0]
+
+
+def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_path, tmp_path, monkeypatch, capsys):
+    """User decision 2026-11-28: no long tests. A live load planned longer than 10 min is refused before anything is
+    sent (no token, no fixture, no k6, no run folder) unless --allow-long; sanity and spike stay short; dry runs are
+    never refused."""
+    client = _dry_client()
+    seconds = {p: load.total_seconds(load.plan_load(client, p, workload="reads-evaluation-dataset1", rate=None, base=None,
+                                                     duration=None, testid=TAG).stages)
+               for p in ("sanity", "spike", "baseline", "load", "stepped", "breakpoint", "soak")}
+    assert [p for p, s in seconds.items() if longrun.is_long(s)] == ["baseline", "load", "stepped", "breakpoint", "soak"]
+    ten = load.plan_load(client, "baseline", workload="reads-evaluation-dataset1", rate=None, base=None, duration="9m", testid=TAG)
+    longrun.check(load.total_seconds(ten.stages), allow_long=False, what="exactly 10 min")  # the limit itself is allowed
+
+    monkeypatch.setattr(httpx.Client, "send", lambda *a, **k: pytest.fail("a refused run sends nothing"))
+    calls = []
+    live = _mock_client(key_path, lambda request: httpx.Response(200, json={}))
+    owned = load.plan_load(live, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration=None, testid=TAG)
+    with pytest.raises(longrun.LongRunError, match="planned duration 11m is longer than 10 min"):
+        load.execute(owned, live, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
+    assert calls == [] and not (tmp_path / "runs").exists()
+
+    def reached(*args, **kwargs):
+        raise GuardError("reached load.execute")
+
+    monkeypatch.setattr(load, "execute", reached)
+    env = {"PRIVATE_KEY_PATH": key_path}
+    argv = ["load", "--realm", "qa2", "--service", "evaluation", "--live", "--profile"]
+    assert cli.main(argv + ["baseline"], env=env) == 2
+    err = capsys.readouterr().err
+    assert "planned duration 11m is longer than 10 min" in err and "--allow-long" in err and "Nothing was sent" in err
+    for allowed in (["baseline", "--allow-long"], ["sanity"], ["spike"]):  # the user asked for a long test; short runs
+        assert cli.main(argv + allowed, env=env) == 2 and "reached load.execute" in capsys.readouterr().err, allowed
+    assert cli.main(["load", "--realm", "qa2", "--service", "evaluation", "--profile", "soak"], env={}) == 0
+    assert "long run: planned duration 4h2m is longer than 10 min: --live is refused" in capsys.readouterr().out
+    assert cli.main(["load-plan", "--realm", "qa2", "--service", "evaluation", "--profile", "spike", "--profile", "baseline"], env={}) == 0
+    out = capsys.readouterr().out
+    assert " 6m20s " in out and " 11m* " in out and "* longer than 10 min: a live run is refused" in out
 
 
 def test_performance_gates_per_endpoint_and_the_recorded_baseline(tmp_path):

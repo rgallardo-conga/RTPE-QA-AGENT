@@ -180,11 +180,19 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
 
 - Elegido por el usuario: carga, rendimiento y soak/spike para todos los endpoints de lectura (GET y los POST de solo
   lectura de `catalog/generic-client.yaml`), dentro del presupuesto de `catalog/capacity.yaml`: empezar en la tasa p95 y
-  subir x1,5 por escalón hasta el techo o hasta la primera puerta que falle. Primero dry run; la carga en vivo en qa2
-  espera la confirmación del usuario. Las escrituras bajo carga siguen en la suite k6 con una cuenta EC (regla 7).
-- Decisión del usuario (2026-11-28): no hay pruebas largas. Las campañas de varias horas (carga, spike, soak) y la línea
-  base de rendimiento de una hora solo se ejecutan si el usuario las vuelve a pedir expresamente. El plan de qa2 del
-  2026-11-28 se canceló antes de enviar nada; la planificación en dry run sigue disponible.
+  subir x1,5 por escalón hasta el techo o hasta la primera puerta que falle. Primero dry run. Las escrituras bajo carga
+  siguen en la suite k6 con una cuenta EC (regla 7).
+- Decisión del usuario (2026-11-28): no hay pruebas largas; cancelado del todo, no en pausa. El plan de carga de qa2 del
+  2026-11-28 y su aprobación están cancelados y anulados (no se llegó a enviar nada): no se reanudan ni se reutilizan,
+  aunque un mensaje posterior diga "continúa". Una prueba larga necesita una petición nueva y expresa del usuario, un
+  plan nuevo y una aprobación nueva. La planificación en dry run sigue disponible.
+- El código lo impone (`rtpe_qa.longrun`): una ejecución en vivo de tipo carga planificada para más de 10 min se rechaza
+  antes de enviar nada (ni token, ni fixture, ni proceso) salvo con `--allow-long`, que el agente solo pasa cuando el
+  usuario pide expresamente una prueba larga en esa misma petición. Cubre `load` (baseline 11 min, load, stepped,
+  breakpoint, soak, b2bl3-10596), `test` y el planificador (muestran la duración y marcan los pasos largos), y los
+  escenarios de carga de la suite k6 y de los scripts k6 heredados: su duración la fija el script externo, es
+  desconocida y cuenta como larga. El pipeline de ADO tiene `ALLOW_LONG` (false por defecto). No afecta a los dry runs
+  ni a las ejecuciones cortas: sanity (30 s), spike (unos 6 min), smoke, funcional.
 - `catalog/load-reads.yaml` es el modelo; `rtpe_qa.readload` genera una carga por servicio y dataset,
   `reads-<servicio>-<dataset>`, sin listas a mano:
   - GET con los valores del sweep del dataset;

@@ -11,6 +11,8 @@
   are split into segments shorter than the token lifetime. Each k6 run gets fresh tokens.
 - Results: k6 --summary-export JSON with per-endpoint and per-stage metrics, gated with catalog/load-reads.yaml
   gates and, for performance runs, the recorded per-endpoint baseline (catalog/perf-baselines.yaml, --record-baseline).
+- A live run planned longer than 10 minutes is refused unless the user explicitly asked for a long test in that request
+  (--allow-long; user decision 2026-11-28: no long tests; rtpe_qa.longrun).
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ from typing import Any, Callable, Mapping
 import httpx
 import yaml
 
-from . import capacity, catalog, readload
+from . import capacity, catalog, longrun, readload
 from .generic import GenericClient
 from .readload import Endpoint
 from .sweep import Resolver
@@ -55,10 +57,7 @@ def fmt(sec: int) -> str:
 
 
 def human(sec: float) -> str:
-    sec = int(round(sec))
-    h, rest = divmod(sec, 3600)
-    m, s = divmod(rest, 60)
-    return "".join(part for part in (f"{h}h" if h else "", f"{m}m" if m else "", f"{s}s" if s or not sec else ""))
+    return longrun.human(sec)
 
 
 def profile(name: str) -> dict[str, Any]:
@@ -517,9 +516,11 @@ class LoadResult:
 
 def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mapping[str, str], live_resolver: Resolver | None = None,
             prom_rw: str | None = None, k6: str = "k6", runner: Callable[..., Any] = subprocess.run,
-            sleep: Callable[[float], None] = time.sleep) -> LoadResult:
+            sleep: Callable[[float], None] = time.sleep, allow_long: bool = False) -> LoadResult:
     """Live run: discovery (generated workloads), the run-owned fixture, the verification pass, k6, the fixture's
-    cleanups (always, reverse order, also when the load fails)."""
+    cleanups (always, reverse order, also when the load fails). A run planned longer than 10 min is refused first
+    unless allow_long (user decision 2026-11-28: no long tests; rtpe_qa.longrun)."""
+    longrun.check(total_seconds(plan.stages), allow_long=allow_long, what=f"load {plan.profile} ({plan.workload})")
     if shutil.which(k6) is None:
         raise GuardError("k6 is not installed or not on PATH (the agent never installs it).")
     result = LoadResult()

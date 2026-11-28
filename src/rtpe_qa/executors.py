@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from . import catalog
+from . import catalog, longrun
 from .protected import RUN_TAG_RE, new_run_tag
 from .target import GuardError, Target
 
@@ -32,6 +32,8 @@ class ExecPlan:
     secret_env: dict[str, str]   # names -> source description (values never shown)
     writes: bool
     out_dir: str = ""            # every file the child writes goes here: runs/<id>/outputs, inside the agent's folder
+    long: bool = False           # a load-type scenario or script: its duration is set by the script (unknown), so long
+    label: str = ""              # scenario or script name, for messages
 
     def describe(self) -> str:
         shown = " ".join(f"{k}={v}" for k, v in self.env.items())
@@ -186,7 +188,8 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
     env.update(_output_env(out))
     path = ex["k6_modern"]["path"]
     return ExecPlan("k6", str(out), ["k6", "run", str(Path(path) / sc["file"])], env,
-                    {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")), str(out))
+                    {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")), str(out),
+                    long=longrun.is_load_type(sc.get("types") or ()), label=f"k6 scenario {scenario}")
 
 
 def playwright_sequence(groups: list[str], *, code: str | None) -> tuple[list[str], list[str], list[str]]:
@@ -281,7 +284,11 @@ def playwright_installed() -> bool:
     return (Path(catalog.load("executors")["playwright_api"]["path"]) / PLAYWRIGHT_CLI).is_file()
 
 
-def run(plan: ExecPlan, env: Mapping[str, str]) -> int:
+def run(plan: ExecPlan, env: Mapping[str, str], *, allow_long: bool = False) -> int:
+    """Start one external suite run. A live load-type step (duration set by the script: unknown, so long) is refused
+    first unless allow_long (user decision 2026-11-28: no long tests); the suite's own DRY_RUN rehearsal is not a load run."""
+    if plan.long and str(plan.env.get("DRY_RUN", "false")).lower() != "true":
+        longrun.check(None, allow_long=allow_long, what=plan.label or " ".join(plan.command))
     exe = plan.command[0]
     if shutil.which(exe) is None:
         raise GuardError(f"{exe} is not installed or not on PATH.")

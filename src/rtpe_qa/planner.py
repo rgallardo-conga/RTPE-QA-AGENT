@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Mapping
 
-from . import capacity, catalog, coverage, executors, legacy, manifests, openapi, policy, readload
+from . import capacity, catalog, coverage, executors, legacy, longrun, manifests, openapi, policy, readload
 from .coverage import Asset
 from .load import workload_spec as load_workload_spec
 from .recipe import account_gap, dataset_for, load_recipe, recipe_datasets
@@ -36,6 +36,8 @@ class Choice:
     account_choice: list[str] = field(default_factory=list)  # valid accounts when the user must choose
     underlying: str = ""
     notes: list[str] = field(default_factory=list)
+    long: bool = False  # a live load-type run longer than 10 min (or of unknown duration): needs --allow-long (rtpe_qa.longrun)
+    duration_s: float | None = None  # planned duration of a load run (None: not a load run, or set by an external script)
 
 
 @dataclass
@@ -208,6 +210,8 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                 raise GuardError(f"account gap: {choice.target.service_account.name} may not call {spec['service']} here ({gap})")
             choice.argv = ["load", "--profile", profile, "--workload", name] + _load_rates(ctx, asset, test_type, bool(spec.get("generated")))
             choice.dataset = ds
+            choice.duration_s = _load_duration(choice.target, profile, name, choice.argv)
+            choice.long = longrun.is_long(choice.duration_s)
             if spec.get("generated"):
                 choice.notes.append("generated read workload: every eligible read endpoint of the service; rates from the budget "
                                     "(catalog/capacity.yaml); a verification pass sends each endpoint once before k6")
@@ -225,6 +229,7 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             choice.underlying = "\n".join(f"[{s}] cd {p.cwd}; {' '.join(p.command)}  env: " + " ".join(f"{k}={v}" for k, v in p.env.items())
                                           for s, p in zip(steps + cleanups, step_plans + cleanup_plans))
             choice.argv = ["k6-suite", *items] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
+            choice.long = any(p.long for p in step_plans + cleanup_plans)  # duration set by the script: unknown
             if cleanups:
                 choice.notes.append(f"cleanup always runs at the end: {', '.join(cleanups)}")
             exception = _rule7_exception(asset)
@@ -242,6 +247,7 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                                           + f"  secrets: {', '.join(p.secret_env)}" for p in plan.steps + plan.cleanups)
             choice.argv = ["k6-legacy", *items] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
             choice.dataset = ds
+            choice.long = any(p.long for p in plan.steps + plan.cleanups)  # duration set by the script: unknown
             if plan.cleanups:
                 choice.notes.append(f"cleanup always runs at the end: {', '.join(p.command[-1] for p in plan.cleanups)}")
         elif kind == "playwright":
@@ -281,8 +287,29 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
         return retry
     except (GuardError, KeyError) as exc:
         choice.problem = str(exc.args[0] if exc.args else exc)
+    if choice.long and choice.problem is None:
+        choice.notes.append(longrun.note(choice.duration_s, allow_long=False))
     choice.argv = choice.argv + _target_argv(ctx) if choice.argv else []
     return choice
+
+
+def _load_duration(target: Target, profile: str, workload: str, argv: list[str]) -> float:
+    """Planned duration of the load command: the same plan `rtpe-qa load` builds (nothing is sent)."""
+    from .auth import TokenProvider
+    from .generic import GenericClient
+    from .http import Http
+    from .load import plan_load, total_seconds
+    from .protected import DataGuard, new_run_tag
+
+    def value(flag: str) -> str | None:
+        return argv[argv.index(flag) + 1] if flag in argv else None
+
+    http = Http(dry_run=True)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(new_run_tag()))
+    rate, base = value("--rate"), value("--base")
+    plan = plan_load(client, profile, workload=workload, rate=float(rate) if rate else None, base=float(base) if base else None,
+                     duration=value("--duration"), testid=client.guard.run_tag)
+    return float(total_seconds(plan.stages))
 
 
 def _canonical(realm: str) -> str:
@@ -477,6 +504,10 @@ def format_plan(plan: TestPlan) -> str:
     if c.target is not None:
         lines.append(c.target.describe())
     lines.append(_line("dataset", (c.dataset or "-") + (" (read-only, catalog/datasets.yaml)" if c.dataset else "")))
+    if c.duration_s is not None or c.long:
+        lines.append(_line("duration", longrun.human(c.duration_s) + (
+            "" if not c.long else f" (long: > {longrun.LIMIT_S // 60} min, live only with {longrun.FLAG})" if c.duration_s is not None
+            else f": counted as long, live only with {longrun.FLAG}")))
     lines.append(_line("command", "rtpe-qa " + " ".join(c.argv)))
     lines.append(INDENT + "(dry run: nothing is sent; `rtpe-qa test ... --live` runs this command with --live)")
     if c.underlying:
@@ -496,7 +527,8 @@ def format_plan(plan: TestPlan) -> str:
         lines.append(_line("whole service", f"{len(plan.cover)} executors cover the {reach} coverable operations "
                                             "(run in this order; with --live all of them run):"))
         for i, step in enumerate(plan.cover, 1):
-            lines.append(f"  {i}) rtpe-qa {' '.join(step.argv)}   [{step.asset.id}, {step.covers} operations]")
+            long = f", long: live only with {longrun.FLAG}" if step.long else ""
+            lines.append(f"  {i}) rtpe-qa {' '.join(step.argv)}   [{step.asset.id}, {step.covers} operations{long}]")
     if plan.alternatives:
         lines.append(_line("alternatives", ""))
         for alt in plan.alternatives[:6]:

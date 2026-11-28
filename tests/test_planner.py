@@ -3,6 +3,7 @@
 import pytest
 
 from rtpe_qa import cli, cli_more, planner
+from rtpe_qa.longrun import LongRunError
 from rtpe_qa.target import GuardError
 
 
@@ -125,6 +126,34 @@ def test_live_runs_the_planned_command(monkeypatch):
     assert cli_more.run(args, {}) == 0
     assert seen == [["sweep", "--service", "lookup", "--operation", "getTableMetadataByName", "--realm", "qa2",
                      "--namespace", "PODPPS", "--live"]]
+
+
+def test_long_load_steps_need_the_users_explicit_request(monkeypatch):
+    """User decision 2026-11-28: no long tests. The plan shows the duration; a live step longer than 10 min, or of
+    unknown duration (external load scenarios), is refused before any step runs; --allow-long reaches only that step."""
+    perf = plan(service="evaluation", operation_id="getValues", test_type="performance")
+    assert perf.chosen.long and perf.chosen.duration_s == 660 and any("long run" in n for n in perf.chosen.notes)
+    assert "\nduration         : 11m (long: > 10 min, live only with --allow-long)" in planner.format_plan(perf)
+    spike = plan(service="evaluation", operation_id="getValues", test_type="spike")
+    assert not spike.chosen.long and spike.chosen.duration_s == 380
+    heavy = plan(service="dimension", operation_id="createDimension", test_type="load", service_account="rtpe-ec")
+    assert heavy.chosen.long and heavy.chosen.duration_s is None  # the external script sets it: unknown, so long
+    seen = []
+    monkeypatch.setattr(cli, "main", lambda argv, env=None: seen.append(argv) or 0)
+
+    def live(*extra, service="evaluation", op="getValues", test_type="performance"):
+        argv = ["test", "--service", service, "--operation", op, "--type", test_type, "--realm", "qa2", "--live", *extra]
+        return cli_more.run(cli.build_parser().parse_args(argv), {})
+
+    with pytest.raises(LongRunError, match="planned duration 11m is longer than 10 min"):
+        live()
+    with pytest.raises(LongRunError, match="counted as longer than 10 min"):
+        live("--service-account", "rtpe-ec", service="dimension", op="createDimension", test_type="load")
+    with pytest.raises(LongRunError):  # service-wide: every step is checked before the first one runs
+        cli_more.run(cli.build_parser().parse_args(["test", "--service", "uom", "--type", "performance", "--realm", "qa2", "--live"]), {})
+    assert seen == []
+    assert live("--allow-long") == 0 and seen[-1][:3] == ["load", "--profile", "baseline"] and seen[-1][-2:] == ["--live", "--allow-long"]
+    assert live("--allow-long", test_type="spike") == 0 and seen[-1][-1] == "--live"  # short: the flag is not forwarded
 
 
 def test_pipeline_offers_the_planner_with_every_test_type():

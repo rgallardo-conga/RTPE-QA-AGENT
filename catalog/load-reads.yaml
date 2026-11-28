@@ -196,7 +196,9 @@ gates:
 performance:
   per_endpoint_rps: 0.2        # with the 10 min hold of the baseline profile: about 120 samples per endpoint
 
-# When to run live in qa2 (shared environment). Scheduled jobs found in pronto-azure-devops (read-only, 2026-11-28):
+# When to run live in qa2 (shared environment). Scheduled jobs found in pronto-azure-devops (read-only, 2026-11-28).
+# Long runs (live, > 10 min) also need the user's explicit request and --allow-long (user decision 2026-11-28: no long
+# tests; rtpe_qa.longrun); the 2026-11-28 qa2 load plan is cancelled and void.
 window:
   avoid_utc:
     - {days: Mon-Fri, from: "04:30", to: "06:00", what: "qa-warm-up-rtpe-services (04:45 UTC)"}

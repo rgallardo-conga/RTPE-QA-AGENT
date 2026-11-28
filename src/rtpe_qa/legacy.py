@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
-from . import catalog, inventory, openapi
+from . import catalog, inventory, longrun, openapi
 from .executors import ExecPlan
 from .protected import RUN_TAG_RE, ProtectedDataError, new_run_tag
 from .target import GuardError, Target
@@ -275,7 +275,8 @@ def _exec_plan(script: Script, target: Target, run_tag: str, extra: Mapping[str,
         secret = {"TOKEN": f"{service} access token requested at run time"}
     # k6 runs from the agent's outputs folder with the absolute script path: open() and imports resolve next to the
     # script, anything the script writes (handleSummary) lands under runs/ (user decision 2026-11-27)
-    return ExecPlan("k6-legacy", str(out), ["k6", "run", str(root() / script.name)], env, secret, script.writes, str(out))
+    return ExecPlan("k6-legacy", str(out), ["k6", "run", str(root() / script.name)], env, secret, script.writes, str(out),
+                    long=longrun.is_load_type(script.types), label=script.name)
 
 
 def plan(target: Target, items: list[str], *, run_tag: str | None = None, extra: Mapping[str, str] | None = None) -> LegacyPlan:
@@ -332,8 +333,13 @@ def plan(target: Target, items: list[str], *, run_tag: str | None = None, extra:
 _TOKEN_NOTE = re.compile(r"^(\w+) access token")
 
 
-def run(plan_: LegacyPlan, env: Mapping[str, str], *, token_for=None, k6: str = "k6") -> int:
-    """Run the steps (stop at the first failure), then every cleanup. Returns the worst exit code."""
+def run(plan_: LegacyPlan, env: Mapping[str, str], *, token_for=None, k6: str = "k6", allow_long: bool = False) -> int:
+    """Run the steps (stop at the first failure), then every cleanup. Returns the worst exit code. A sequence with a
+    load-type script (its duration is set by the script: unknown, so long) is refused before anything starts unless
+    allow_long (user decision 2026-11-28: no long tests), so a cleanup is never blocked after its creator ran."""
+    long = [s.label or s.command[-1] for s in plan_.steps + plan_.cleanups if s.long]
+    if long:
+        longrun.check(None, allow_long=allow_long, what="k6-legacy " + ", ".join(long))
     if shutil.which(k6) is None:
         raise GuardError("k6 is not installed or not on PATH.")
     if not root().is_dir():
