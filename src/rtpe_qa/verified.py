@@ -80,6 +80,11 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
         asset = f"recipe:{kind[len('recipe-'):]}"
         for r in data:
             add(r.get("call"), asset, "pass" if r.get("ok") else "fail")
+    elif kind == "approved-cleanup" and isinstance(data, dict):
+        for r in data.get("requests") or []:
+            if r.get("method") == "DELETE":
+                good = isinstance(r.get("status"), int) and 200 <= r["status"] < 300
+                add(r.get("call"), "approved-cleanup", "pass" if good else "fail")
     return out
 
 

@@ -33,6 +33,7 @@ CATALOG_FILES = (
     "lifecycles",
     "leftovers",
     "verified-live",
+    "approved-cleanups",
 )
 
 

@@ -18,6 +18,7 @@ import string
 import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
+from typing import Iterable
 
 from . import catalog
 
@@ -66,16 +67,31 @@ def protected_match(kind: str, name: str) -> str | None:
 
 class DataGuard:
     """reused=True: the tag was passed in (an earlier run's tag), not created by this run. Objects carrying it are
-    existing data (user decision 2026-11-27): such a guard refuses every write and delete; it can only read."""
+    existing data (user decision 2026-11-27): such a guard refuses every write and delete; it can only read.
+    approved_cleanup(): owns exactly the leftover names the user approved (catalog/approved-cleanups.yaml), nothing else."""
 
     def __init__(self, run_tag: str, *, reused: bool = False):
         if not RUN_TAG_RE.fullmatch(run_tag or ""):
             raise ValueError(f"Invalid run tag {run_tag!r}: expected QA<yyyymmddHHMM><4 chars>.")
         self.run_tag = run_tag
         self.reused = reused
+        self.only: frozenset[str] | None = None
+
+    @classmethod
+    def approved_cleanup(cls, run_tag: str, names: Iterable[str]) -> "DataGuard":
+        names = frozenset(names)
+        if not names or any(run_tag not in n for n in names):
+            raise ProtectedDataError(f"An approved cleanup names objects of run {run_tag} exactly: {sorted(names)}.")
+        guard = cls(run_tag)
+        guard.only = names
+        return guard
 
     def owns(self, name: str) -> bool:
-        return not self.reused and self.run_tag in (name or "")
+        if self.reused:
+            return False
+        if self.only is not None:
+            return name in self.only
+        return self.run_tag in (name or "")
 
     def check_reuse(self, op: str) -> None:
         if self.reused:

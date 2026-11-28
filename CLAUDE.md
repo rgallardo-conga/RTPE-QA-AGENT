@@ -35,6 +35,8 @@ Read first: `docs/design.md`, then `catalog/*.yaml`.
    existing data: never deleted, updated or renamed, only reported. No target is ever taken from a list or search
    result. A delete runs only in the invocation that created the data; a tag passed in (--run-tag, --code) only reads.
    Leftover checks (`rtpe-qa leftovers`) are read-only: found objects stay until the user approves that specific cleanup.
+   An approved cleanup is recorded in `catalog/approved-cleanups.yaml` (who, when, the exact object) and runs once with
+   `rtpe-qa approved-cleanup <id>`: GET, exactly one DELETE (never retried), GET; then the entry gets `executed:`.
    Operations excluded by rule (`rtpe_qa.policy`: forbidden, tenant-wide, not served) are never sent, not even as
    security probes; security probes on writes and deletes carry no valid token and only run-tagged names.
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new

@@ -1,0 +1,20 @@
+# Cleanups the user approved for specific leftovers. User decision 2026-11-27: the agent deletes only what it creates in
+# the same run; a leftover (an object whose cleanup failed in its own run) stays until the user approves that specific
+# cleanup. One entry = one object, one execution: `rtpe-qa approved-cleanup <id> --realm <realm> [--live]` refuses
+# anything that differs from the entry (target, run tag, object, operations), needs the run's live leftover report
+# (runs/<run_tag>/leftovers.json) to list the object, and sends GET, exactly one DELETE (never retried) and GET. After
+# the live run the entry gets `executed:` and is never run again. rtpe_qa.approved reads this file.
+approvals:
+  - id: e2e-mini-currency-QA202611272317CRRZ
+    approved_by: "user, via coordinator form, 2026-11-27, this object only"
+    reason: "the cleanup of run QA202611272317CRRZ (recipe e2e-mini) answered 500 (verified-behavior conversion-delete-currency-500)"
+    realm: staging
+    namespace: PODPPS
+    tenant: 16ec632f-7bb3-4b3d-8af8-d332088b9f2d
+    environment: d783b71e-5977-481e-8bd8-e7bb1e2c5384
+    service_account: control-developers
+    suite: e2e
+    run_tag: QA202611272317CRRZ
+    object: QA202611272317CRRZ_C
+    read: {call: conversion.currencyOne, path: {id: QA202611272317CRRZ_C}}
+    delete: {call: conversion.deleteCurrency, path: {id: QA202611272317CRRZ_C}}

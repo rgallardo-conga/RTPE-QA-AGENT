@@ -276,3 +276,94 @@ def test_leftover_checks_only_read_and_report_tagged_objects(key_path):
     text = leftovers.summarize(checks, TAG)
     assert "DIM1" not in text and "left in place" in text
     assert cli.main(["leftovers", "--realm", "qa2", "--run-tag", TAG], env={}) == 0  # dry run
+
+
+# ----------------------------------------------------------------------------- approved cleanups (one object, once)
+
+def _approval(**over):
+    e = {"id": "test-approval", "approved_by": "user, test", "realm": "staging", "namespace": "PODPPS",
+         "tenant": "16ec632f-7bb3-4b3d-8af8-d332088b9f2d", "environment": "d783b71e-5977-481e-8bd8-e7bb1e2c5384",
+         "service_account": "control-developers", "suite": "e2e", "run_tag": TAG, "object": f"{TAG}_C",
+         "read": {"call": "conversion.currencyOne", "path": {"id": f"{TAG}_C"}},
+         "delete": {"call": "conversion.deleteCurrency", "path": {"id": f"{TAG}_C"}}}
+    return {**e, **over}
+
+
+def _leftover_report(folder, names):
+    (folder / TAG).mkdir(exist_ok=True)
+    (folder / TAG / "leftovers.json").write_text(json.dumps({"live": True, "data": [{"call": "conversion.currencyList", "found": names}]}))
+
+
+def test_approved_cleanup_refuses_anything_not_approved(tmp_path, monkeypatch, capsys):
+    """User decision 2026-11-27: a leftover is deleted only with the user's approval of that specific cleanup, once."""
+    from rtpe_qa import approved, report
+    from rtpe_qa.protected import ProtectedDataError
+    from rtpe_qa.target import GuardError
+
+    for e in approved.entries().values():  # the committed approvals are well formed
+        approved.validate(e)
+    monkeypatch.setattr(report, "runs_dir", lambda: tmp_path)
+    target = resolve_target("qa2", suite="e2e", service_account="control-developers", env={})
+    with pytest.raises(GuardError, match="No leftover report"):
+        approved.check_target(_approval(), target)
+    _leftover_report(tmp_path, [f"{TAG}_C2"])
+    with pytest.raises(GuardError, match="not in the live leftover report"):
+        approved.check_target(_approval(), target)
+    _leftover_report(tmp_path, [f"{TAG}_C"])
+    assert approved.check_target(_approval(), target).endswith("leftovers.json")
+    other = {"call": "conversion.deleteCurrency", "path": {"id": "CURR1"}}
+    refused = [
+        _approval(object="CURR1", read={"call": "conversion.currencyOne", "path": {"id": "CURR1"}}, delete=other),  # dataset
+        _approval(object="QA202611271200WXYZ_C"),                                                      # another run
+        _approval(delete={"call": "conversion.deleteCurrency", "path": {"id": f"{TAG}_C2"}}),         # another object
+        _approval(delete={"call": "conversion.currencyOne", "path": {"id": f"{TAG}_C"}}),             # not a delete
+        _approval(tenant="00000000-0000-0000-0000-000000000000"),                                     # another target
+        _approval(executed={"testid": "QA202611280230ABCD"}),                                         # used already
+    ]
+    for e in refused:
+        with pytest.raises((GuardError, ProtectedDataError)):
+            approved.check_target(e, target)
+    (tmp_path / "QA202611280230ABCD").mkdir()
+    (tmp_path / "QA202611280230ABCD" / "approved-cleanup.json").write_text(
+        json.dumps({"live": True, "data": {"approval": {"id": "test-approval"}}}))
+    with pytest.raises(GuardError, match="already executed"):
+        approved.check_target(_approval(), target)
+    with pytest.raises(ProtectedDataError):
+        DataGuard.approved_cleanup(TAG, ["CURR1"])
+    exact = DataGuard.approved_cleanup(TAG, [f"{TAG}_C"])
+    assert exact.owns(f"{TAG}_C") and not exact.owns(f"{TAG}_C2") and not exact.owns(f"{TAG}_D")
+    monkeypatch.setattr(approved, "entries", lambda: {"test-approval": _approval()})
+    assert cli.main(["approved-cleanup", "test-approval", "--realm", "qa2"], env={}) == 2  # executed (report above)
+    assert "already executed" in capsys.readouterr().err
+    assert cli.main(["approved-cleanup", "nope", "--realm", "qa2"], env={}) == 2
+    assert "No approval 'nope'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("before, deleted, after, ok, methods", [
+    (200, 500, 200, False, ["GET", "DELETE", "GET"]),   # qa2 2026-11-27: the DELETE answered 500, the object stayed
+    (200, 204, 404, True, ["GET", "DELETE", "GET"]),
+    (404, None, None, True, ["GET"]),                    # already absent: no DELETE
+])
+def test_approved_cleanup_sends_one_delete_and_never_retries(key_path, tmp_path, monkeypatch, capsys,
+                                                            before, deleted, after, ok, methods):
+    from rtpe_qa import approved, report
+
+    seen = []
+    reads = iter([before, after])
+
+    def handler(request):
+        seen.append(request.method)
+        if request.method == "DELETE":
+            return httpx.Response(deleted, json={"code": deleted, "message": "logged (ID abc)"})
+        return httpx.Response(next(reads), json={"id": f"{TAG}_C"})
+
+    client = _live_client(handler, key_path, suite="e2e")
+    client.guard = DataGuard.approved_cleanup(TAG, [f"{TAG}_C"])
+    result, rows, note = approved.run(_approval(), client, approved.plan(_approval(), client))
+    assert result is ok and seen == methods and len(rows) == len(methods)
+    assert "approved by: user, test" in approved.summarize(_approval(), rows, result, note)
+    monkeypatch.setattr(report, "runs_dir", lambda: tmp_path)
+    _leftover_report(tmp_path, [f"{TAG}_C"])
+    monkeypatch.setattr(approved, "entries", lambda: {"t": _approval(id="t")})
+    assert cli.main(["approved-cleanup", "t", "--realm", "qa2"], env={}) == 0  # dry run: nothing sent
+    assert "DRY_RUN" in capsys.readouterr().out

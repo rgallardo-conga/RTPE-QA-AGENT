@@ -154,9 +154,14 @@ def add_parsers(sub: Any) -> None:
     vf.add_argument("--record", nargs="*", metavar="TESTID",
                     help="record these live runs (runs/<TESTID>/); no TESTID = every live report under runs/")
 
+    ac = sub.add_parser("approved-cleanup",
+                        help="delete ONE leftover the user approved (catalog/approved-cleanups.yaml): GET, one DELETE, GET")
+    ac.add_argument("approval", help="approval id in catalog/approved-cleanups.yaml")
+    _target_args(ac)
+
 
 COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
-            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified")
+            "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified", "approved-cleanup")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
@@ -223,7 +228,46 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _leftovers(args, env)
     if cmd == "verified":
         return _verified(args)
+    if cmd == "approved-cleanup":
+        return _approved_cleanup(args, env)
     raise GuardError(f"Unknown command {cmd}")
+
+
+def _approved_cleanup(args, env) -> int:
+    from . import approved, report
+
+    e = approved.entry(args.approval)
+    target = resolve_target(args.realm, suite=e["suite"], namespace=args.namespace,
+                            service_account=args.service_account or e["service_account"], cloud=args.cloud, env=env)
+    print(target.describe())
+    evidence = approved.check_target(e, target)
+    live = _is_live(args, env)
+    http = Http(dry_run=not live)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=not live, env=env),
+                           guard=DataGuard.approved_cleanup(e["run_tag"], [e["object"]]))
+    print(f"approval         : {e['id']} ({e['approved_by']})")
+    print(f"object           : {e['object']} (created by run {e['run_tag']}; reported by {evidence})\n")
+    steps = approved.plan(e, client)
+    if not live:
+        print("DRY_RUN: nothing was sent. Planned, each sent once and never retried (no DELETE if the read says 404):")
+        for label, p in steps:
+            print(f"  {label:<14} {p.describe()}")
+        print("\nRe-run with --live to send them.")
+        return 0
+    try:
+        ok, rows, note = approved.run(e, client, steps)
+    finally:
+        http.close()
+    text = approved.summarize(e, rows, ok, note)
+    print(text)
+    testid = args.testid or new_run_tag()
+    path = report.write(testid, "approved-cleanup", target, live=True, summary_text=text,
+                        data={"approval": {k: v for k, v in e.items() if k != "executed"}, "evidence": evidence,
+                              "requests": rows, "result": "pass" if ok else "fail", "note": note},
+                        ok=ok, next_step=f"record `executed: {testid}` in catalog/approved-cleanups.yaml ({e['id']}); "
+                                         + ("nothing else" if ok else "report the finding; the object stays until the user decides"))
+    print(f"\nReport: {path}")
+    return 0 if ok else 1
 
 
 def _verified(args) -> int:
