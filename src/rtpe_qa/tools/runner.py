@@ -121,6 +121,10 @@ def close(session: Session, *, live: bool, env: Mapping[str, str] | None = None,
             settle = {"seen_after_delete": sorted(set(first) & deleted), "waited_s": waited,
                       "converged": not set(check.outputs.get("found") or []) & deleted}
     if not live:
+        if not session.live:  # a dry session sent nothing and holds nothing: closing it only plans, then ends it
+            session.meta.update(state=CLOSED, closed_utc=now_utc())
+            session.save()
+            session.append({"type": "close", "when": session.meta["closed_utc"], "planned": True})
         return {"session": session.tag, "live": False, "planned_cleanups": [c.as_dict() for c in cleanups],
                 "leftovers": check.as_dict() if check else None}
     session.meta.update(state=CLOSED, closed_utc=now_utc())

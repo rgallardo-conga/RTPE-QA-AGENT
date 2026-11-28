@@ -294,7 +294,10 @@ def _session(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         print(f"DRY RUN: close of {s.tag} would run {len(report['planned_cleanups'])} cleanup(s):")
         for c in report["planned_cleanups"]:
             print(format_result(c))
-        print("\nNothing was sent. Re-run with --live (live session) to clean up for real.")
+        if s.live:
+            print("\nNothing was sent. Re-run with --live to clean up for real.")
+        else:
+            print("\nNothing was sent. A dry session holds nothing: it is closed now.")
     else:
         print((s.folder / "report.md").read_text(encoding="utf-8"))
         print(f"Report: runs/{s.tag}/report.json, report.md, metrics.csv")

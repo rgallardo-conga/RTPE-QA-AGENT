@@ -261,6 +261,8 @@ def test_dry_session_chains_plans_and_refuses_what_it_does_not_own():
     assert runner.execute("create_dimension", {}, session=s, live=True, env={}).error.startswith(f"Session {tag} is a dry session")
     planned = runner.close(s, live=False, env={})
     assert [c["tool"] for c in planned["planned_cleanups"]] == ["delete_pricing_method", "delete_lookup_table", "delete_dimension"]
+    assert sessions.Session.load(tag).closed  # a dry session ends with its planned close
+    assert runner.execute("create_dimension", {}, session=sessions.Session.load(tag), live=False, env={}).status == "refused"
 
 
 def test_session_client_refuses_tagged_anchors_the_ledger_does_not_hold(env):
