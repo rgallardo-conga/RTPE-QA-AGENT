@@ -75,3 +75,33 @@ approvals:
     - 'delete (once): 204 after 127 ms'
     - 'read after: 404'
     result: 'pass: deleted (DELETE 2xx, then 404)'
+- id: standing-QA202611280420OBIZ_H
+  approved_by: standing approval (user decision 2026-11-27)
+  reason: 'the cleanup of run QA202611280420OBIZ (recipe-lifecycle-dimension-index) failed or answered 404 while the object
+    remained; runs/QA202611280420OBIZ/recipe-lifecycle-dimension-index.json records the create (step create_hierarchy, dimension.createHierarchy_1,
+    201); own route: a hierarchy is a dimension (read and listed through its own name); after a version activation its parent
+    route answers 404 and it outlives the dimension (verified-behavior dimension-hierarchy-outlives-dimension)'
+  realm: staging
+  namespace: PODPPS
+  tenant: d4b397ad-4a63-4dc7-83f3-af27853ffa53
+  environment: d4b397ad-4a63-4dc7-83f3-af27853ffa53
+  service_account: rtpe-ec
+  suite: heavy
+  run_tag: QA202611280420OBIZ
+  object: QA202611280420OBIZ_H
+  read:
+    call: dimension.getDimensionMetadata_1
+    path:
+      dimName: QA202611280420OBIZ_H
+  delete:
+    call: dimension.deleteDimension_1
+    path:
+      dimName: QA202611280420OBIZ_H
+  executed:
+    testid: QA2026112804279MEW
+    when_utc: '2026-11-28T04:27:00+00:00'
+    requests:
+    - 'read before: 200'
+    - 'delete (once): 204 after 135 ms'
+    - 'read after: 200'
+    result: 'fail: NOT deleted: the object remains'

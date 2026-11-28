@@ -147,9 +147,10 @@ def _cmd_call(args: argparse.Namespace, env: Mapping[str, str]) -> int:
             "own objects and deletes them in the same run (CLAUDE.md rule 4; user decision 2026-11-27). Start from "
             f"`rtpe-qa example {op.service} {op.operation_id}`."
         )
-    target = resolve_target(
-        args.realm, suite="health", namespace=args.namespace, service_account=args.service_account, cloud=args.cloud, env=env
-    )
+    from .executors import suite_target
+
+    target = suite_target("health", args.realm, namespace=args.namespace, service_account=args.service_account,
+                          cloud=args.cloud, env=env)  # reads only: an explicit EC account resolves to its heavy target
     http = Http(dry_run=not is_live(args, env))
     tokens = TokenProvider(target, http, dry_run=http.dry_run, env=env)
     client = generic.GenericClient(target, http, tokens)

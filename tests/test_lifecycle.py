@@ -549,6 +549,10 @@ def test_standing_approval_deletes_an_orphaned_hierarchy_through_its_declared_ow
     assert approved.check_target(e, target)["ledger"]["own_route"]
     d = approved.ledger(TAG, f"{TAG}_D")  # the dimension's own cleanup, never the hierarchy's
     assert d["step"] == "create_dimension" and d["delete"] == {"call": "dimension.deleteDimension_1", "path": {"dimName": f"{TAG}_D"}}
+    client = _dry_client("e2e")
+    client.guard = DataGuard.approved_cleanup(TAG, [f"{TAG}_H"])
+    steps = approved.plan(e, client)  # reads at the strongest declared consistency
+    assert steps[0][1].headers == {"pros-dimension-consistency": "HIGHEST"} and not steps[1][1].headers
     with pytest.raises(ProtectedDataError):
         approved.check_target({**e, "delete": {"call": "dimension.deleteHierarchyByName",
                                                "path": {"dimName": f"{TAG}_D", "hierarchyName": f"{TAG}_H"}}}, target)

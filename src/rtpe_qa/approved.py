@@ -255,10 +255,14 @@ def check_target(e: dict[str, Any], target: Target) -> dict[str, Any]:
 # ------------------------------------------------------------------------------------------------ execution
 
 def plan(e: dict[str, Any], client: GenericClient) -> list[tuple[str, PlannedCall]]:
-    """The client's guard must be DataGuard.approved_cleanup(run_tag, [object]): it owns that name only."""
+    """The client's guard must be DataGuard.approved_cleanup(run_tag, [object]): it owns that name only. The reads ask
+    for the strongest consistency the operation declares (qa2 2026-11-28: a default-consistency read 0.1 s after a 204
+    still saw the object)."""
     def planned(step: str) -> PlannedCall:
         service, _, op_id = e[step]["call"].partition(".")
-        return client.plan(service, op_id, path=e[step]["path"])
+        op = openapi.find(service, op_id)
+        headers = {p.name: "HIGHEST" for p in op.params if p.where == "header" and p.name.lower().endswith("-consistency")}
+        return client.plan(service, op_id, path=e[step]["path"], headers=headers if step == "read" else None)
 
     read = planned("read")
     return [("read before", read), ("delete (once)", planned("delete")), ("read after", read)]
