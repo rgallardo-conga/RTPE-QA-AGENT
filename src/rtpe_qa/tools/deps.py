@@ -27,6 +27,9 @@ PRODUCER = {
     "product_dimension_setting": "configure_product_dimension", "uom_category": "create_uom_category",
     "uom_unit": "create_uom_units", "product_uom": "create_product_uoms",
     "link": "create_link", "attribute": "set_attributes", "dimension_index": "index_dimension", "user_data": "save_user_data",
+    "label": "set_labels", "dimension_version": "create_dimension_version", "level_dataset": "map_level_dataset",
+    "credential": "create_credential", "preprocessor": "create_preprocessor", "unit_category": "upsert_unit_category",
+    "unit": "upsert_units", "unit_conversion": "upsert_unit_conversion",
 }
 
 # parameters of a run-tagged mini fixture, per tool (${tag} is the session's run tag)
@@ -75,6 +78,27 @@ FIXTURE = {
     "bff_evaluate_debug": {"method": "${tag}_PM", "dimension": "${tag}_D", "nodes": ["1", "2", "3"], "expected": [10, 20, 30]},
     "save_user_data": {"service": "prontoui", "name": "${tag}_UD", "value": "1"},
     "delete_user_data": {"service": "prontoui", "name": "${tag}_UD"},
+    # dimension metadata (labels, level datasets, renames); versions are EC only and take the id create_dimension_version returns
+    "set_labels": {"target": "dimension", "dimension": "${tag}_D", "labels": {"en": "${tag}_D", "es": "${tag} es"}},
+    "delete_label": {"target": "dimension", "dimension": "${tag}_D", "locale": "es"},
+    "create_dimension_version": {"dimension": "${tag}_D"},
+    "map_level_dataset": {"dimension": "${tag}_D", "level": "L1", "dataset": "${tag}_DS"},
+    "unmap_level_dataset": {"dimension": "${tag}_D", "level": "L1"},
+    "rename_dimension": {"dimension": "${tag}_D", "new_name": "${tag}_DR"},
+    "rename_lookup_table": {"table": "${tag}_L", "new_name": "${tag}_LR"},
+    # evaluation tenant configuration (EC accounts only)
+    "create_credential": {"name": "${tag}_CR"}, "update_credential": {"name": "${tag}_CR"},
+    "delete_credential": {"name": "${tag}_CR"},
+    "create_preprocessor": {"method": "${tag}_PM"}, "update_preprocessor": {"method": "${tag}_PM"},
+    "delete_preprocessor": {"method": "${tag}_PM"},
+    # conversion units (company-p only: account gap of the other accounts; ask the user first)
+    "upsert_unit_category": {"category": "${tag}_UC", "default_unit": "${tag}_UA"},
+    "upsert_units": {"category": "${tag}_UC", "units": ["${tag}_UA", "${tag}_UB"]},
+    "upsert_unit_conversion": {"origin": "${tag}_UA", "target": "${tag}_UB"},
+    "fetch_unit_conversions": {"pairs": ["${tag}_UA/${tag}_UB"]},
+    "delete_unit_conversion": {"origin": "${tag}_UA", "target": "${tag}_UB"},
+    "delete_unit": {"unit": "${tag}_UB"}, "delete_unit_category": {"category": "${tag}_UC"},
+    "read_units": {"category": "${tag}_UC", "unit": "${tag}_UA"},
 }
 
 # read-only goals against a cataloged dataset (catalog/datasets.yaml): never written
@@ -164,10 +188,14 @@ def plan_prerequisites(goal: str, *, mode: str = "write", dataset: str | None = 
             entry = {"tool": undo, "params": FIXTURE.get(undo, {})}
             if entry not in cleanup and undo in ("delete_pricing_method", "delete_lookup_table", "delete_hierarchy",
                                                  "delete_dimension", "delete_conversion", "delete_currency",
-                                                 "delete_product_uoms", "delete_uom_category", "restore_product_dimension") \
+                                                 "delete_product_uoms", "delete_uom_category", "restore_product_dimension",
+                                                 "delete_credential", "delete_preprocessor", "delete_unit_conversion",
+                                                 "delete_unit", "delete_unit_category") \
                     and step["tool"] in ("create_pricing_method", "create_lookup_table", "create_hierarchy", "create_dimension",
                                          "upsert_currency_pair", "upsert_currency", "create_product_uoms",
-                                         "create_uom_category", "configure_product_dimension"):
+                                         "create_uom_category", "configure_product_dimension", "create_credential",
+                                         "create_preprocessor", "upsert_unit_conversion", "upsert_units",
+                                         "upsert_unit_category"):
                 cleanup.append(entry)
     return {"goal": goal_name, "mode": "write", "steps": steps, "cleanup": cleanup,
             "note": "session close runs the cleanup from the ledger in this order (reverse creation order)"}

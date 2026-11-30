@@ -238,6 +238,27 @@ def _delete_link(ctx: ToolContext) -> None:
     ctx.deleted("link", name, out, gone=None if not ctx.live else bool(gone and gone.ok))
 
 
+def _rename_lookup_table(ctx: ToolContext) -> None:
+    """Rename a table this session created, by its id (the only rename route; text body). The new name keeps the run
+    tag; the ledger follows it, so later tools and the cleanup use the new name."""
+    p = ctx.params
+    old, new = p["table"], p["new_name"]
+    found = ctx.require("lookup_table", old)
+    if new == old:
+        raise ToolError("rename_lookup_table: the new name is the current one.")
+    table_id = found.get("id")
+    if not table_id:
+        raise ToolError(f"rename_lookup_table: the ledger has no id for {old} (its create answered without one).")
+    ctx.claim(new)
+    must(ctx, ctx.call("lookup.renameTableMetadata", path={"table-id": table_id}, body=new, expect=(204,), retry_on=(409,),
+                       attempts=p["attempts"], delay_s=3), f"rename {old} -> {new}")
+    ctx.session.append({"type": "rename", "kind": "lookup_table", "name": old, "new": new, "tool": ctx.spec.name,
+                        "invocation": ctx.invocation, "planned": not ctx.live})
+    ctx.output("renamed", {old: new})
+    ctx.poll("lookup", "lookup.getTableMetadataByName", path={"table-name": new}, timeout_s=p["timeout_s"], label=f"renamed {new}",
+             until=lambda o: o.status == 200 and (o.data or {}).get("id") == table_id)
+
+
 TOOLS_MORE = [
     ToolSpec("update_lookup_records", "lookup", "New values for keys this session loaded (batch upsert again), read until "
              "visible.",
@@ -264,6 +285,14 @@ TOOLS_MORE = [
              "write-own", (Param("name", "string", "link name (ledger)"), TIMEOUT),
              _delete_link, requires=("link",), operations=("lookup.deleteLinkByName", "lookup.getLinkByName"),
              types=("e2e", "functional")),
+    ToolSpec("rename_lookup_table", "lookup", "Rename a lookup table this session created (by its id); the new name keeps "
+             "the run tag and the ledger follows it.",
+             "write-own", (Param("table", "string", "table name (ledger)"),
+                           Param("new_name", "string", "new name (must carry the run tag)", "${tag}_LR"),
+                           Param("attempts", "integer", "sends while the name is reserved (409)", 5, minimum=1, maximum=20),
+                           TIMEOUT),
+             _rename_lookup_table, requires=("lookup_table",),
+             operations=("lookup.renameTableMetadata", "lookup.getTableMetadataByName"), types=("e2e", "functional")),
 ]
 
 TOOLS = [

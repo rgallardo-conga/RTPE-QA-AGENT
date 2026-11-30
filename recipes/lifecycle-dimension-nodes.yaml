@@ -16,6 +16,7 @@ steps:
   body:
     name: ${D}
     defaultLocale: en
+    locales: [en, es]
     labels:
     - {locale: en, value: '${D}'}
   expect:

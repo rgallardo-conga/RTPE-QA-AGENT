@@ -66,13 +66,19 @@ def _leftovers(ctx: ToolContext) -> None:
             ctx.result.requests.append({"label": f"leftovers:{kind}", "request": f"GET {planned.url}"})
         return
     checks = leftover_checks.run(ctx.client, tag, services)
-    found = sorted({s for c in checks for s in c.found})
+    every = sorted({s for c in checks for s in c.found})
+    target = ctx.client.target
+    accepted = leftover_checks.accepted(tag, every, account=target.service_account.name, realm=target.realm)
+    found = [s for s in every if s not in accepted]
     unsure = [c.call for c in checks if c.verdict in ("unknown", "error")]
     ctx.output("found", found)
+    if accepted:
+        ctx.output("accepted_permanent", accepted)
     ctx.output("inconclusive", unsure)
     ctx.output("checks", len(checks))
     ctx.check("leftovers:none", not found, f"{len(found)} object(s) carry {tag}: {', '.join(found[:20])}" if found else
-              f"no object carries {tag} ({len(checks)} read-only checks)")
+              f"no object carries {tag} ({len(checks)} read-only checks)"
+              + (f"; accepted permanent leftovers: {', '.join(sorted(accepted))}" if accepted else ""))
     if unsure:
         ctx.note(f"inconclusive checks: {', '.join(unsure)}")
 

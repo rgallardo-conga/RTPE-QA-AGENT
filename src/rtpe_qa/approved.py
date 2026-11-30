@@ -208,16 +208,26 @@ def _session_evidence(run_tag: str, obj: str, unanswered_ok: bool) -> dict[str, 
         return None
     records = [json.loads(line) for line in ledger_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     records = [r for r in records if not r.get("planned")]
+    renames = [r for r in records if r.get("type") == "rename" and r.get("kind") in ("dimension", "lookup_table")]
+
+    def now(kind: str, name: str) -> str:  # the name the object has after the session's renames
+        for r in renames:
+            if r.get("kind") == kind and r.get("name") == name:
+                name = r.get("new")
+        return name
+
     base = {"report": f"runs/{run_tag}/ledger.jsonl", "kind": "tools-session",
             "who": {"service_account": meta.get("account"), "service_account_id": meta.get("account_id"),
                     "tenant": meta.get("tenant_id"), "environment": meta.get("environment_id")},
             "where": {"realm": meta.get("realm"), "namespace": meta.get("namespace"), "suite": meta.get("suite")}}
     for rec in records:
         status = rec.get("status")
-        if (rec.get("type") != "create" or rec.get("name") != obj or not rec.get("delete")
+        if (rec.get("type") != "create" or not rec.get("delete") or now(rec.get("kind", ""), rec.get("name", "")) != obj
                 or not isinstance(status, int) or not 200 <= status < 300):
             continue
-        delete = {"call": rec["delete"]["call"], "path": {k: str(v) for k, v in (rec["delete"].get("path") or {}).items()}}
+        old = rec.get("name")
+        delete = {"call": rec["delete"]["call"],
+                  "path": {k: obj if v == old else str(v) for k, v in (rec["delete"].get("path") or {}).items()}}
         tried = next((d for d in records if d.get("type") == "delete" and d.get("name") == obj), None)
         return {**base, "when_utc": rec.get("when"), "step": rec.get("tool"), "call": rec.get("op"), "status": status,
                 "cleanup": {**delete, "status": tried.get("status") if tried else None}, "delete": delete}

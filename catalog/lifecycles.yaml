@@ -46,7 +46,10 @@ fixtures:
     steps:
       - id: create_dimension
         call: dimension.createDimension
-        body: {name: "${D}", defaultLocale: en, labels: [{locale: en, value: "${D}"}]}
+        # locales: the label families set and delete `es` labels. A dimension that does not declare a locale drops its
+        # labels (204) and a DELETE of that missing label answers 500 (verified-behavior dimension-delete-label-500,
+        # qa2 2026-11-30): the dimension declares es.
+        body: {name: "${D}", defaultLocale: en, locales: [en, es], labels: [{locale: en, value: "${D}"}]}
         expect: {status: [201]}
         capture: {dim_id: id}
         # 409 DIM-001010 'modified by another operation' right after renames (CompanyP, qa2 2026-11-28): the run's own
@@ -946,7 +949,13 @@ lifecycles:
     blocked: >
       a currency code cannot be deleted (the conversion API has no DELETE route for codes): creating one leaves
       permanent data, and deleting its currency (204) leaves the code pointing to a missing currency (finding
-      conversion-currency-code-undeletable, RTPE-EC qa2 2026-11-28: QA202611281620SMV8_K remains). Needs a user decision.
+      conversion-currency-code-undeletable, RTPE-EC qa2 2026-11-28: QA202611281620SMV8_K remains). Lifted only for the
+      accounts of unblocked_for (user decision 2026-11-30).
+    # unblocked_for: user decision 2026-11-30 (form, relayed by the coordinator): "Probarlos en RTPE-EC, aceptando que cada
+    # corrida deja un código permanente". rtpe-ec in qa2 only (its currency deletes work: B7, 2026-11-28). Each run leaves
+    # exactly one permanent code, ${tag}_K: the leftover check reports it as an accepted permanent leftover
+    # (catalog/leftovers.yaml permanent.rules currency-code-per-run). Run it only to verify a change: never in a loop.
+    unblocked_for: [{account: rtpe-ec, realm: staging}]
     description: >
       Own currency and currency code (run tag): code create and read back; the currency is deleted at the end; the
       code stays (no delete route).

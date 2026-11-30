@@ -16,8 +16,10 @@ DIM = Param("dimension", "string", "name of a dimension this session created (le
 def _create_dimension(ctx: ToolContext) -> None:
     p = ctx.params
     name, locale = p["name"], p["locale"]
-    out = must(ctx, ctx.call("dimension.createDimension", body={"name": name, "defaultLocale": locale,
-                                                                 "labels": labels(name, locale)}, expect=(201,)), "create dimension")
+    body = {"name": name, "defaultLocale": locale, "labels": labels(name, locale)}
+    if p["locales"]:  # labels in a locale the dimension does not declare are dropped (qa2 2026-11-30)
+        body["locales"] = list(dict.fromkeys([locale, *p["locales"]]))
+    out = must(ctx, ctx.call("dimension.createDimension", body=body, expect=(201,)), "create dimension")
     dim_id = ctx.capture(out, "id", "dim_id", required=False)
     ctx.created("dimension", name, out, id=dim_id, cleanup=("delete_dimension", {"name": name}),
                 delete={"call": "dimension.deleteDimension_1", "path": {"dimName": name}})
@@ -166,7 +168,8 @@ def _own_nodes(ctx: ToolContext, dim: str, names: list[str]) -> None:
     mine = {n for r in ledger.creates() if r.get("kind") == "nodes" and (r.get("parent") or {}).get("name") == dim
             for n in r.get("names") or []}
     for r in ledger.records:
-        if r.get("type") == "rename" and r.get("kind") == "node" and (r.get("parent") or {}).get("name") == dim \
+        if r.get("type") == "rename" and r.get("kind") == "node" \
+                and ledger.current("dimension", (r.get("parent") or {}).get("name") or "") == dim \
                 and (r.get("planned") is True) == (not ledger.live) and r.get("name") in mine:
             mine = (mine - {r["name"]}) | {r["new"]}
     missing = [n for n in names if n not in mine]
@@ -297,6 +300,8 @@ TOOLS = [
              "write-own", (Param("name", "string", "dimension name (must carry the run tag)", "${tag}_D"),
                            Param("levels", "array", "level names, upper level first", ["L1"], items="string"),
                            LOCALE,
+                           Param("locales", "array", "locales the dimension declares besides the default (labels in other "
+                                 "locales are dropped)", None, items="string"),
                            Param("wait_for", "array", "consumer services to wait for (prontoui)", [], items="string"), TIMEOUT),
              _create_dimension, produces=("dimension", "level"), cleanup="delete_dimension",
              operations=("dimension.createDimension", "dimension.createAspect_1", "dimension.getDimensionMetadata_1",

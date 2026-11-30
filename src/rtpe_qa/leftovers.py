@@ -44,6 +44,40 @@ def config() -> dict[str, Any]:
     return catalog.load("leftovers")
 
 
+def accepted(tag: str | None, found: Any, *, account: str, realm: str) -> dict[str, str]:
+    """name -> why, for found objects that are accepted permanent leftovers (catalog/leftovers.yaml permanent): listed
+    by exact name with accepted: true, or left by design by a run of `tag` whose own live report (same account and
+    realm) records the object's 2xx create (a rule, under a user decision). Everything else found stays a leftover."""
+    perm = config().get("permanent") or {}
+    found = set(found or ())
+    out: dict[str, str] = {}
+    for entry in perm.get("objects") or []:
+        if entry.get("accepted") and entry.get("object") in found:
+            out[entry["object"]] = f"accepted permanent leftover: {entry.get('decision') or entry.get('why')}"
+    for rule in perm.get("rules") or [] if tag else []:
+        name = str(rule["object"]).replace("${tag}", tag)
+        if name in found and name not in out and realm in ((rule.get("accounts") or {}).get(account) or []) \
+                and _run_created(tag, rule, account, realm):
+            out[name] = f"accepted permanent leftover (rule {rule['id']}): {rule['decision']}"
+    return out
+
+
+def _run_created(tag: str, rule: dict[str, Any], account: str, realm: str) -> bool:
+    """The live report of the rule's recipe for this run tag records a 2xx create of the object (same account, realm)."""
+    import json
+
+    from .report import runs_dir
+
+    path = runs_dir() / tag / f"recipe-{rule['recipe']}.json"
+    if not path.is_file():
+        return False
+    rep = json.loads(path.read_text(encoding="utf-8"))
+    if not rep.get("live") or (rep.get("who") or {}).get("service_account") != account \
+            or (rep.get("where") or {}).get("realm") != realm:
+        return False
+    return any(isinstance(r, dict) and r.get("call") == rule["create_call"] and r.get("ok") for r in rep.get("data") or [])
+
+
 def candidate_names(tag: str) -> dict[str, set[str]]:
     """operation key of a by_name check -> names the recipes (and the security probes) give such objects, for `tag`,
     plus the names a tool session ledger of that tag recorded (runs/<tag>/ledger.jsonl, by object kind)."""
@@ -85,11 +119,12 @@ def ledger_names(tag: str) -> dict[str, set[str]]:
         if not line.strip():
             continue
         rec = json.loads(line)
-        if rec.get("type") != "create" or rec.get("planned"):
+        if rec.get("type") not in ("create", "rename") or rec.get("planned"):
             continue
         check = by_kind.get(rec.get("kind", ""))
-        if check and tag in str(rec.get("name", "")):
-            out.setdefault(check, set()).add(rec["name"])
+        name = rec.get("new") if rec["type"] == "rename" else rec.get("name")  # a renamed object is read under both names
+        if check and tag in str(name or ""):
+            out.setdefault(check, set()).add(name)
     return out
 
 
@@ -144,6 +179,21 @@ def _strings(data: Any) -> list[str]:
     return []
 
 
+def _field_strings(data: Any, keys: set[str]) -> list[str]:
+    """Strings under the given keys only (a list entry's own identifier, not the ids it references)."""
+    if isinstance(data, list):
+        return [s for v in data for s in _field_strings(v, keys)]
+    if isinstance(data, dict):
+        out: list[str] = []
+        for key, value in data.items():
+            if key in keys:
+                out += _strings(value)
+            elif isinstance(value, (list, dict)):
+                out += _field_strings(value, keys)
+        return out
+    return []
+
+
 def plan(client: GenericClient, tag: str | None, services: list[str] | None = None) -> list[tuple[PlannedCall, str]]:
     """[(planned GET, kind)] kind = list | name. tag None = any run tag (lists only: names need a tag). Services the
     account may not call here (account gap, catalog/service-accounts.yaml) are skipped: they cannot hold its objects."""
@@ -175,6 +225,7 @@ def plan(client: GenericClient, tag: str | None, services: list[str] | None = No
 def run(client: GenericClient, tag: str | None, services: list[str] | None = None) -> list[Check]:
     match = _matcher(tag)
     known = {e["call"]: e.get("known") for e in config()["lists"]}
+    fields = {e["call"]: set(e["fields"]) for e in config()["lists"] if e.get("fields")}
     checks = []
     for planned, kind in plan(client, tag, services):
         key = planned.operation.key
@@ -188,7 +239,8 @@ def run(client: GenericClient, tag: str | None, services: list[str] | None = Non
         check.status = res.status
         if kind == "list":
             if 200 <= res.status < 300:
-                check.found = sorted({s for s in _strings(res.data) if match(s)})
+                strings = _field_strings(res.data, fields[key]) if key in fields else _strings(res.data)
+                check.found = sorted({s for s in strings if match(s)})
             elif known.get(key) and res.status >= 500:
                 check.note = f"KNOWN ({known[key]})"
         elif 200 <= res.status < 300 and res.data not in (None, "", [], {}):
@@ -197,7 +249,7 @@ def run(client: GenericClient, tag: str | None, services: list[str] | None = Non
     return checks
 
 
-def summarize(checks: list[Check], tag: str | None) -> str:
+def summarize(checks: list[Check], tag: str | None, accepted_: dict[str, str] | None = None) -> str:
     what = f"run tag {tag}" if tag else "any run tag"
     lines = [f"Leftover check ({what}): read-only, nothing is deleted."]
     for c in checks:
@@ -205,11 +257,17 @@ def summarize(checks: list[Check], tag: str | None) -> str:
         status = c.status if c.status is not None else "-"
         detail = ", ".join(c.found[:12]) + (f" (+{len(c.found) - 12})" if len(c.found) > 12 else "") if c.found else c.note
         lines.append(f"  {mark:<6}{status!s:>4}  {c.call:<36} {detail}")
-    found = sorted({s for c in checks for s in c.found})
+    accepted_ = accepted_ or {}
+    found = sorted({s for c in checks for s in c.found} - set(accepted_))
     unsure = [c for c in checks if c.verdict in ("unknown", "error")]
+    if accepted_:
+        lines.append("")
+        lines += [f"  ACCEPTED {name}: {why}" for name, why in sorted(accepted_.items())]
     if found:
         lines.append(f"\n{len(found)} objects carry the tag. They are left in place: deleting them needs the user's approval of "
                      "that specific cleanup.")
     else:
-        lines.append("\nNo object carries the tag." + (f" {len(unsure)} checks were inconclusive." if unsure else ""))
+        lines.append(("\nNo other object carries the tag: the accepted permanent leftovers above are not a failure."
+                      if accepted_ else "\nNo object carries the tag.")
+                     + (f" {len(unsure)} checks were inconclusive." if unsure else ""))
     return "\n".join(lines)

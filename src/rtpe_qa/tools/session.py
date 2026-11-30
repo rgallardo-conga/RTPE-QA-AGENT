@@ -15,6 +15,7 @@ records only what the services answered. Planned objects never count in a live s
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from dataclasses import dataclass
@@ -31,6 +32,7 @@ from . import tenancy
 from .core import now_utc
 
 OPEN, CLOSED = "open", "closed"
+RENAMED_KINDS = ("dimension", "lookup_table")  # renames the ledger follows (rename_dimension, rename_lookup_table)
 
 
 def runs_dir() -> Path:
@@ -67,7 +69,23 @@ class Ledger:
         return isinstance(status, int) and 200 <= status < 300
 
     def creates(self) -> list[dict[str, Any]]:
-        return [r for r in self.records if r.get("type") == "create" and self._counts(r)]
+        """Objects this session created, under their current names: a rename of a dimension or a lookup table of this
+        session (rename_dimension, rename_lookup_table) is followed by the object, its children and their cleanups."""
+        found = [r for r in self.records if r.get("type") == "create" and self._counts(r)]
+        renames = self.renames()
+        return [_follow(r, renames) for r in found] if renames else found
+
+    def renames(self) -> list[dict[str, Any]]:
+        """Renames of this session's dimensions and lookup tables, in order (live: after a 2xx; dry: planned)."""
+        return [r for r in self.records if r.get("type") == "rename" and r.get("kind") in RENAMED_KINDS
+                and (r.get("planned") is True) == (not self.live)]
+
+    def current(self, kind: str, name: str) -> str:
+        """The name an object of this session has now (its renames followed)."""
+        for r in self.renames():
+            if r["kind"] == kind and r["name"] == name:
+                name = r["new"]
+        return name
 
     def deletes(self) -> list[dict[str, Any]]:
         return [r for r in self.records if r.get("type") == "delete" and (r.get("planned") is True) == (not self.live)]
@@ -145,6 +163,26 @@ class Ledger:
             out.add(rec["name"])
             out.update(rec.get("names") or [])
         return out
+
+
+def _follow(rec: dict[str, Any], renames: list[dict[str, Any]]) -> dict[str, Any]:
+    """A create record under the current names. Names carry the session's run tag and are unique, so the exact old name
+    is replaced wherever the record refers to the renamed object: its own name, its parent and the parameters of the
+    cleanup and of the single DELETE that remove it."""
+    rec = copy.deepcopy(rec)
+    for r in renames:
+        old, new, kind = r["name"], r["new"], r["kind"]
+        if rec.get("kind") == kind and rec.get("name") == old:
+            rec["name"] = new
+        parent = rec.get("parent")
+        if isinstance(parent, dict) and parent.get("kind") == kind and parent.get("name") == old:
+            parent["name"] = new
+        for holder in ((rec.get("cleanup") or {}).get("params"), (rec.get("delete") or {}).get("path")):
+            if isinstance(holder, dict):
+                for key, value in holder.items():
+                    if value == old:
+                        holder[key] = new
+    return rec
 
 
 class SessionClient(GenericClient):

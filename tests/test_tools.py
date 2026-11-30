@@ -600,3 +600,223 @@ def test_a_qa1_session_writes_only_little_data(env):
     small = runner.execute("add_nodes", {"dimension": f"{s.tag}_D", "level": "L1", "names": ["1", "2", "3"]}, session=s,
                            live=False, env=env)
     assert small.status == "planned"
+
+
+# ----------------------------------------------------------------------------- 2026-11-30: metadata, configuration, units
+
+class FakeMeta(FakeRtpe):
+    """FakeRtpe plus dimension and table renames, dimension labels (their DELETE answers 500 with a logged id, as
+    qa2 2026-11-28: dimension-delete-label-500) and the version list."""
+
+    def __init__(self):
+        super().__init__()
+        self.labels: dict[str, dict[str, str]] = {}
+
+    def __call__(self, request):
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        method = request.method
+        text = request.content.decode() if request.content else ""
+        m = re.fullmatch(r"/api/dimensions/name/([^/]+)/(name|labels(/([^/]+))?|versions)", path)
+        if m and m.group(1) in self.dims:
+            dim = m.group(1)
+            self.sent.append((method, "dimension", path))
+            if m.group(2) == "name" and method == "PUT":
+                if text in self.dims:
+                    return httpx.Response(409, json={"errorID": "DIM-001012"})
+                self.dims[text] = self.dims.pop(dim)
+                self.labels[text] = self.labels.pop(dim, {})
+                return httpx.Response(204)
+            if m.group(2) == "labels" and method == "POST":
+                self.labels.setdefault(dim, {}).update({i["locale"]: i["value"] for i in json.loads(text)})
+                return httpx.Response(204)
+            if m.group(4) and method == "DELETE":
+                return httpx.Response(500, json={"code": 500, "message": "There was an error processing your request. It has "
+                                                                         "been logged (ID 0907bcee90fb66d3)."})
+        m = re.fullmatch(r"/api/dimensions/id/([^/]+)(/labels(/[^/]+)?)?", path)
+        dim = next((n for n, d in self.dims.items() if m and d["id"] == m.group(1)), None)
+        if dim is not None:  # the by-id routes: the label DELETE answers 500 (qa2 2026-11-30, QA202611301607L7VG)
+            self.sent.append((method, "dimension", path))
+            if m.group(3) and method == "DELETE":
+                return httpx.Response(500, json={"code": 500, "message": "There was an error processing your request. It has "
+                                                                         "been logged (ID 3a80160b9eaefb40)."})
+            if m.group(2) and method == "POST":
+                self.labels.setdefault(dim, {}).update({i["locale"]: i["value"] for i in json.loads(text)})
+                return httpx.Response(204)
+            if not m.group(2) and method == "GET":
+                path = f"/api/dimensions/name/{dim}"
+        if method == "GET" and path.startswith("/api/dimensions/name/") and path.count("/") == 4 and path.rsplit("/", 1)[1] in self.dims:
+            dim = path.rsplit("/", 1)[1]
+            self.sent.append((method, "dimension", path))
+            d = self.dims[dim]
+            return httpx.Response(200, json={"id": d["id"], "name": dim, "aspects": [{"name": a, "id": i} for a, i in d["aspects"].items()],
+                                             "labels": [{"locale": k, "value": v} for k, v in self.labels.get(dim, {}).items()]})
+        m = re.fullmatch(r"/api/table/id/([^/]+)/name", path)
+        if m and method == "PUT":
+            self.sent.append((method, "lookup", path))
+            old = next(n for n, i in self.tables.items() if i == m.group(1))
+            self.tables[text] = self.tables.pop(old)
+            return httpx.Response(204)
+        return super().__call__(request)
+
+
+def test_renames_keep_the_run_tag_and_the_ledger_follows_them(env, isolated_runs):
+    """rename_dimension and rename_lookup_table: the new name must carry the run tag; afterwards the ledger, the
+    ownership checks, the cleanup at close, the leftover names and the standing-cleanup evidence use the new name."""
+    from rtpe_qa import approved, leftovers
+
+    fake = FakeMeta()
+    s = sessions.Session.open("qa2", live=True, env={})
+    for name, params in [("create_dimension", {"levels": ["L1"]}),
+                         ("add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["1"]}),
+                         ("create_lookup_table", {"dimension": "${tag}_D", "level": "L1"})]:
+        assert live(fake, s, name, params, env).status == "ok", name
+    refused = live(fake, s, "rename_dimension", {"dimension": "${tag}_D", "new_name": "NOT_TAGGED"}, env)
+    assert refused.status == "refused" and "run tag" in refused.error
+    assert live(fake, s, "rename_dimension", {"dimension": "${tag}_D", "new_name": "${tag}_DR"}, env).status == "ok"
+    assert live(fake, s, "rename_lookup_table", {"table": "${tag}_L", "new_name": "${tag}_LR"}, env).status == "ok"
+    ledger = s.ledger()
+    assert ledger.find("dimension", f"{s.tag}_DR") and ledger.find("dimension", f"{s.tag}_D") is None
+    assert {r["name"]: r["cleanup"]["params"] for r in ledger.pending()} == {
+        f"{s.tag}_LR": {"name": f"{s.tag}_LR"}, f"{s.tag}_DR": {"name": f"{s.tag}_DR"}}
+    old = live(fake, s, "add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["2"]}, env)
+    assert old.status == "refused"  # the old name is no longer this session's object
+    assert live(fake, s, "add_nodes", {"dimension": "${tag}_DR", "level": "L1", "names": ["2"]}, env).status == "ok"
+    names = leftovers.ledger_names(s.tag)
+    assert {f"{s.tag}_D", f"{s.tag}_DR"} <= names["dimension.getDimensionMetadata_1"]
+    assert {f"{s.tag}_L", f"{s.tag}_LR"} <= names["lookup.getTableMetadataByName"]
+    evidence = approved._session_evidence(s.tag, f"{s.tag}_DR", False)
+    assert evidence["delete"] == {"call": "dimension.deleteDimension_1", "path": {"dimName": f"{s.tag}_DR"}}
+    assert approved._session_evidence(s.tag, f"{s.tag}_D", False) is None
+    fake.sent.clear()
+    rep = runner.close(s, live=True, env=env, http=Http(dry_run=False, transport=httpx.MockTransport(fake)), **NOSLEEP)
+    assert [(m, p) for m, _, p in fake.sent if m == "DELETE"] == [
+        ("DELETE", f"/api/table/name/{s.tag}_LR"), ("DELETE", f"/api/dimensions/name/{s.tag}_DR")]
+    assert rep["cleanup"]["failed"] == [] and rep["leftovers"]["found"] == []
+
+
+def test_labels_are_set_and_a_delete_500_is_the_reported_known_finding(env):
+    fake = FakeMeta()
+    s = sessions.Session.open("qa2", live=True, env={})
+    assert live(fake, s, "create_dimension", {}, env).status == "ok"
+    labels = live(fake, s, "set_labels", {"dimension": "${tag}_D", "labels": {"en": "x", "es": "y"}}, env)
+    assert labels.status == "ok" and fake.labels[f"{s.tag}_D"] == {"en": "x", "es": "y"}
+    result = live(fake, s, "delete_label", {"dimension": "${tag}_D", "locale": "es"}, env)
+    assert result.status == "ok" and result.outputs["finding"] == "dimension-delete-label-500"
+    assert result.outputs["label_stayed"] is True and result.outputs["error_id"] == "0907bcee90fb66d3"
+    assert any("KNOWN dimension-delete-label-500" in c["detail"] for c in result.checks)
+    verdicts = {(d["op"], d["tool"]): d["verdict"] for d in runner.build_report(s)["data"]}
+    assert verdicts[("dimension.deleteNodeLabel_17", "delete_label")] == "known"  # reported, not hidden as a pass
+    again = live(fake, s, "delete_label", {"dimension": "${tag}_D", "locale": "es"}, env)
+    assert again.status == "refused" and "already sent" in again.error  # every delete is sent once
+    never = live(fake, s, "delete_label", {"dimension": "${tag}_D", "locale": "fr"}, env)
+    assert never.status == "refused" and "not in the ledger" in never.error  # only labels this session set
+
+
+def test_dimension_labels_by_id_use_the_id_from_the_ledger_and_the_same_label(env):
+    """by=id sends the dimension's own label routes with the id its create returned; the label is the same object
+    through either route, so its one DELETE is not sent again by name; other targets have no by-id variant here."""
+    fake = FakeMeta()
+    s = sessions.Session.open("qa2", live=True, env={})
+    assert live(fake, s, "create_dimension", {}, env).status == "ok"
+    dim_id = s.ledger().find("dimension", f"{s.tag}_D")["id"]
+    fake.sent.clear()
+    assert live(fake, s, "set_labels", {"dimension": "${tag}_D", "labels": {"es": "y"}, "by": "id"}, env).status == "ok"
+    assert fake.labels[f"{s.tag}_D"] == {"es": "y"}
+    result = live(fake, s, "delete_label", {"dimension": "${tag}_D", "locale": "es", "by": "id"}, env)
+    assert result.outputs["finding"] == "dimension-delete-label-500" and result.outputs["error_id"] == "3a80160b9eaefb40"
+    assert result.outputs["label_stayed"] is True
+    assert [(m, p) for m, _, p in fake.sent if m != "GET"] == [
+        ("POST", f"/api/dimensions/id/{dim_id}/labels"), ("DELETE", f"/api/dimensions/id/{dim_id}/labels/es")]
+    again = live(fake, s, "delete_label", {"dimension": "${tag}_D", "locale": "es"}, env)
+    assert again.status == "refused" and "already sent" in again.error
+    level = live(fake, s, "set_labels", {"target": "level", "dimension": "${tag}_D", "level": "L1", "labels": {"es": "n"},
+                                         "by": "id"}, env)
+    assert level.status == "refused" and "target dimension" in level.error
+
+
+class FakeStaleLabels(FakeMeta):
+    """The by-name label DELETE answers 204, the first read shows the label gone and every second read after it comes
+    from a stale copy that still holds it (qa2 2026-11-30: dimension-label-delete-stale-reads)."""
+
+    ghost: dict[str, str] = {}
+    reads = 0
+
+    def __call__(self, request):
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        m = re.fullmatch(r"/api/dimensions/name/([^/]+)/labels/([^/]+)", path)
+        if m and request.method == "DELETE":
+            self.sent.append(("DELETE", "dimension", path))
+            self.ghost = {m.group(2): self.labels[m.group(1)].pop(m.group(2))}
+            self.reads = 0
+            return httpx.Response(204)
+        if request.method == "GET" and self.ghost and path.startswith("/api/dimensions/name/") and path.count("/") == 4:
+            self.reads += 1
+            if self.reads % 2 == 0:
+                dim = path.rsplit("/", 1)[1]
+                saved = dict(self.labels[dim])
+                self.labels[dim].update(self.ghost)
+                try:
+                    return super().__call__(request)
+                finally:
+                    self.labels[dim] = saved
+        return super().__call__(request)
+
+
+def test_a_deleted_label_read_again_is_the_reported_known_finding(env):
+    fake = FakeStaleLabels()
+    s = sessions.Session.open("qa2", live=True, env={})
+    assert live(fake, s, "create_dimension", {}, env).status == "ok"
+    assert live(fake, s, "set_labels", {"dimension": "${tag}_D", "labels": {"es": "y"}}, env).status == "ok"
+    result = live(fake, s, "delete_label", {"dimension": "${tag}_D", "locale": "es"}, env)
+    assert result.status == "ok" and result.outputs["delete_status"] == 204 and result.outputs["stale_reads"] == 2
+    assert any("KNOWN dimension-label-delete-stale-reads" in c["detail"] for c in result.checks)
+    assert not any("label es gone" in c["detail"] for c in result.checks if c["check"] == "delete_label:es")
+
+
+def test_new_tools_plan_through_the_guards_and_keep_their_accounts(env):
+    """Every new tool plans in a dry EC session; EC-only tools are refused for the default account; a version is not
+    activated while the session holds a hierarchy (it would outlive the dimension); a credential value is always a
+    placeholder; unit writes are refused live for the accounts of the conversion-units account gap before anything is
+    sent (company-p needs the user's approval)."""
+    s = sessions.Session.open("qa2", service_account="rtpe-ec", live=False, env=env)
+    t = s.tag
+    chain = [("create_dimension", {"name": f"{t}_D", "levels": ["L1", "L2"]}),
+             ("add_nodes", {"dimension": f"{t}_D", "level": "L1", "names": ["P1", "P2"]}),
+             ("add_nodes", {"dimension": f"{t}_D", "level": "L2", "names": ["N1"], "parent_level": "L1", "parents": ["P1"]}),
+             ("set_labels", {"target": "node", "dimension": f"{t}_D", "level": "L2", "node": "N1", "labels": {"es": "n"}}),
+             ("delete_label", {"target": "node", "dimension": f"{t}_D", "level": "L2", "node": "N1", "locale": "es"}),
+             ("move_node", {"dimension": f"{t}_D", "level": "L2", "node": "N1", "parent_level": "L1", "parent": "P2"}),
+             ("map_level_dataset", {"dimension": f"{t}_D", "level": "L2"}),
+             ("unmap_level_dataset", {"dimension": f"{t}_D", "level": "L2"}),
+             ("create_hierarchy", {"dimension": f"{t}_D", "name": f"{t}_H", "levels": ["L2"]}),
+             ("create_dimension_version", {"dimension": f"{t}_D"})]
+    for name, params in chain:
+        assert runner.execute(name, params, session=s, live=False, env=env).status == "planned", name
+    version = next(c["name"] for c in s.ledger().creates() if c["kind"] == "dimension_version")
+    early = runner.execute("activate_dimension_version", {"dimension": f"{t}_D", "version": version}, session=s, live=False, env=env)
+    assert early.status == "refused" and "outlive the dimension" in early.error
+    later = [("delete_hierarchy", {"dimension": f"{t}_D", "name": f"{t}_H"}),
+             ("activate_dimension_version", {"dimension": f"{t}_D", "version": version}),
+             ("delete_dimension_version", {"dimension": f"{t}_D", "version": version}),
+             ("create_pricing_method", {"name": f"{t}_PM", "elements": [{"kind": "formula", "formula": "1"}]}),
+             ("create_credential", {}), ("update_credential", {"name": f"{t}_CR"}),
+             ("create_preprocessor", {"method": f"{t}_PM"}), ("update_preprocessor", {"method": f"{t}_PM", "request": "{} // x"}),
+             ("delete_preprocessor", {"method": f"{t}_PM"}), ("delete_credential", {"name": f"{t}_CR"}),
+             ("upsert_unit_category", {}), ("upsert_units", {"category": f"{t}_UC"}),
+             ("upsert_unit_conversion", {"origin": f"{t}_UA", "target": f"{t}_UB"}),
+             ("fetch_unit_conversions", {"pairs": [f"{t}_UA/{t}_UB"]}), ("read_units", {"category": f"{t}_UC", "lists": True}),
+             ("delete_unit_conversion", {"origin": f"{t}_UA", "target": f"{t}_UB"}), ("delete_unit", {"unit": f"{t}_UB"}),
+             ("delete_unit_category", {"category": f"{t}_UC"})]
+    for name, params in later:
+        assert runner.execute(name, params, session=s, live=False, env=env).status == "planned", name
+    secret = runner.execute("create_credential", {"name": f"{t}_CR2", "value": "s3cr3t"}, session=s, live=False, env=env)
+    assert secret.status == "refused" and "placeholder" in secret.error
+    cd = sessions.Session.open("qa2", live=False, env=env)
+    runner.execute("create_dimension", {"name": f"{cd.tag}_D"}, session=cd, live=False, env=env)
+    for name, params in (("create_dimension_version", {"dimension": f"{cd.tag}_D"}), ("create_credential", {})):
+        assert runner.execute(name, params, session=cd, live=False, env=env).status == "refused", name
+    assert runner.execute("upsert_unit_category", {}, session=cd, live=False, env=env).status == "planned"  # dry: any account
+    fake = FakeRtpe()
+    gap = sessions.Session.open("qa2", live=True, env=env)
+    refused = live(fake, gap, "upsert_unit_category", {}, env)
+    assert refused.status == "refused" and "account gap" in refused.error and not fake.sent

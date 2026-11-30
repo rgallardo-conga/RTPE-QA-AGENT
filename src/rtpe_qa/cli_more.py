@@ -396,9 +396,11 @@ def _leftovers(args, env) -> int:
         checks = leftovers.run(client, tag, args.service)
     finally:
         http.close()
-    text = leftovers.summarize(checks, tag)
+    every = {s for c in checks for s in c.found}
+    accepted = leftovers.accepted(tag, every, account=target.service_account.name, realm=target.realm)
+    text = leftovers.summarize(checks, tag, accepted)
     print(text)
-    found = any(c.found for c in checks)
+    found = bool(every - set(accepted))
     unsure = any(c.verdict in ("unknown", "error") for c in checks)
     testid = getattr(args, "testid", None) or (args.run_tag or new_run_tag())
     _report("leftovers", client, live, testid, text, checks, not found,

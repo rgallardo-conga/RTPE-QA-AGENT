@@ -5,7 +5,9 @@ description: 'Own currency and currency code (run tag): code create and read bac
   route).'
 blocked: 'a currency code cannot be deleted (the conversion API has no DELETE route for codes): creating one leaves permanent data, and deleting
   its currency (204) leaves the code pointing to a missing currency (finding conversion-currency-code-undeletable, RTPE-EC qa2 2026-11-28: QA202611281620SMV8_K
-  remains). Needs a user decision.'
+  remains). Lifted only for the accounts of unblocked_for (user decision 2026-11-30).'
+unblocked_for:
+- {account: rtpe-ec, realm: staging}
 suite: functional
 types: [e2e, functional, contract]
 writes: true

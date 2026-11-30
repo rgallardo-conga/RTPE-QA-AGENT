@@ -161,13 +161,15 @@ def test_recipes_blocked_by_a_finding_are_counted_but_never_sent_live(capsys):
     from rtpe_qa import coverage, manifests
     from rtpe_qa.target import GuardError
 
-    # unblocked_for (reproduction 2026-11-28): runnable only with rtpe-ec in qa2, still blocked for every other account
-    for rid in ("recipe:lifecycle-conversion-currencies", "recipe:e2e-mini"):
+    # unblocked_for (reproduction 2026-11-28; currency codes: user decision 2026-11-30): runnable only with rtpe-ec in
+    # qa2, still blocked for every other account
+    for rid in ("recipe:lifecycle-conversion-currencies", "recipe:e2e-mini", "recipe:lifecycle-conversion-currency-codes"):
         a = coverage.asset(rid)
         assert a.blocked is None and "runs only with rtpe-ec (staging)" in (a.account_gap or ""), rid
-    assert "conversion-currency-code-undeletable" in (coverage.asset("recipe:lifecycle-conversion-currency-codes").blocked or "")
-    assert manifests.executor_blocked("recipe", "lifecycle-conversion-currency-codes#upsertCurrencyCode")
+    assert not manifests.executor_blocked("recipe", "lifecycle-conversion-currency-codes#upsertCurrencyCode")
     assert not manifests.executor_blocked("recipe", "e2e-mini#create_currency")
+    assert cli.main(["recipe", "run", "lifecycle-conversion-currency-codes", "--realm", "qa2", "--live"], env={}) == 2
+    assert "is blocked" in capsys.readouterr().err  # each run leaves a permanent code: rtpe-ec only
     assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa2", "--live"], env={}) == 2
     assert "is blocked" in capsys.readouterr().err  # the default account (control-developers) is not in unblocked_for
     assert cli.main(["recipe", "run", "lifecycle-conversion-currencies", "--realm", "qa1", "--live"], env={}) == 2
@@ -382,6 +384,9 @@ def test_leftover_checks_only_read_and_report_tagged_objects(key_path):
             return httpx.Response(200, json=[{"name": f"{TAG}_D", "id": "d1"}, {"name": "DIM1", "id": "d2"}])
         if request.url.path.endswith("/api/table"):
             return httpx.Response(500, json={"message": "error processing your request"})
+        if request.url.path.endswith("/currency/code"):  # a code names its currency, which may be deleted already
+            return httpx.Response(200, json=[{"code": f"{TAG}_K", "currency": f"{TAG}_C1",
+                                              "labels": [{"locale": "und", "value": f"{TAG}_C1"}]}])
         if request.url.path.endswith(f"/table/name/{TAG}_L"):
             return httpx.Response(200, json={"id": "t1", "name": f"{TAG}_L"})
         if request.method == "GET" and "/name/" in request.url.path or "/user/data/" in request.url.path:
@@ -391,12 +396,49 @@ def test_leftover_checks_only_read_and_report_tagged_objects(key_path):
     client = _live_client(handler, key_path, suite="health")
     checks = leftovers.run(client, TAG)
     found = sorted({s for c in checks for s in c.found})
-    assert found == [f"{TAG}_D", f"{TAG}_L"]
+    assert found == [f"{TAG}_D", f"{TAG}_K", f"{TAG}_L"]  # the code, not the currency it names
     assert {c.call: c.verdict for c in checks}["lookup.getAllIdAndNames"] == "known"
     assert all(method == "GET" for method, path in seen if "oauth2" not in path)
     text = leftovers.summarize(checks, TAG)
     assert "DIM1" not in text and "left in place" in text
     assert cli.main(["leftovers", "--realm", "qa2", "--run-tag", TAG], env={}) == 0  # dry run
+
+
+def test_a_currency_code_run_leaves_one_accepted_permanent_code(tmp_path, monkeypatch):
+    """User decision 2026-11-30: lifecycle conversion-currency-codes runs on RTPE-EC (rtpe-ec, qa2) and each run leaves
+    exactly one permanent code. The leftover check accepts <tag>_K only when that run's own live report records the
+    code's 2xx create with the same account and realm; anything else it finds stays a leftover."""
+    from rtpe_qa import leftovers, recipe as rec, report
+
+    monkeypatch.setattr(report, "runs_dir", lambda: tmp_path)
+    (tmp_path / TAG).mkdir()
+    path = tmp_path / TAG / "recipe-lifecycle-conversion-currency-codes.json"
+
+    def write(ok=True, account="rtpe-ec", realm="staging", live=True):
+        path.write_text(json.dumps({"live": live, "who": {"service_account": account}, "where": {"realm": realm},
+                                    "data": [{"call": "conversion.upsertCurrencyOne", "ok": True},
+                                             {"call": "conversion.upsertCurrencyCode", "ok": ok}]}), encoding="utf-8")
+
+    found = {f"{TAG}_K", f"{TAG}_C1"}
+    assert leftovers.accepted(TAG, found, account="rtpe-ec", realm="staging") == {}  # no report of the run: nothing accepted
+    write()
+    accepted = leftovers.accepted(TAG, found, account="rtpe-ec", realm="staging")
+    assert list(accepted) == [f"{TAG}_K"] and "currency-code-per-run" in accepted[f"{TAG}_K"]
+    assert leftovers.accepted(TAG, found, account="control-developers", realm="staging") == {}
+    assert leftovers.accepted(TAG, found, account="rtpe-ec", realm="qa1s1") == {}
+    for broken in ({"ok": False}, {"account": "rtpe-ec2"}, {"live": False}):
+        write(**broken)
+        assert leftovers.accepted(TAG, found, account="rtpe-ec", realm="staging") == {}, broken
+    write()
+    checks = [leftovers.Check("conversion.currencyCodeList", "u", 200, [f"{TAG}_K"])]
+    text = leftovers.summarize(checks, TAG, leftovers.accepted(TAG, {f"{TAG}_K"}, account="rtpe-ec", realm="staging"))
+    assert f"ACCEPTED {TAG}_K" in text and "not a failure" in text and "left in place" not in text
+    listed = {o["object"]: o for o in leftovers.config()["permanent"]["objects"]}
+    assert listed["QA202611281620SMV8_K"]["accepted"] is False  # before the decision: reported, never accepted by rule
+    assert listed["QA202611301609Z4ZJ_K"]["accepted"] is True  # the one verification run after the decision
+    assert leftovers.accepted("QA202611281620SMV8", {"QA202611281620SMV8_K"}, account="rtpe-ec", realm="staging") == {}
+    data = rec.load_recipe("lifecycle-conversion-currency-codes")
+    assert rec.blocked_for(data, "rtpe-ec", "staging") is None and rec.blocked_for(data, "control-developers", "staging")
 
 
 # ----------------------------------------------------------------------------- approved cleanups (one object, once)

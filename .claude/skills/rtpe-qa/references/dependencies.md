@@ -23,47 +23,76 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | attribute | `set_attributes` | `delete_dimension` |
 | dimension_index | `index_dimension` | `delete_dimension_index` |
 | user_data | `save_user_data` | `delete_user_data` |
+| label | `set_labels` | `delete_dimension` |
+| dimension_version | `create_dimension_version` | `delete_dimension` |
+| level_dataset | `map_level_dataset` | `delete_dimension` |
+| credential | `create_credential` | `delete_credential` |
+| preprocessor | `create_preprocessor` | `delete_preprocessor` |
+| unit_category | `upsert_unit_category` | `delete_unit_category` |
+| unit | `upsert_units` | `delete_unit` |
+| unit_conversion | `upsert_unit_conversion` | `delete_unit_conversion` |
 
 | tool | requires |
 |---|---|
+| `activate_dimension_version` | dimension_version |
 | `add_nodes` | dimension, level |
 | `configure_product_dimension` | dimension, nodes |
+| `create_dimension_version` | dimension |
 | `create_hierarchy` | dimension, level, nodes |
 | `create_link` | lookup_table |
 | `create_lookup_table` | dimension, level |
+| `create_preprocessor` | pricing_method |
 | `create_pricing_method` | lookup_table |
 | `create_product_uoms` | product_dimension_setting, uom_unit |
 | `create_uom_units` | uom_category |
 | `delete_conversion` | conversion |
+| `delete_credential` | credential |
 | `delete_currency` | currency |
 | `delete_dimension` | dimension |
 | `delete_dimension_index` | dimension_index |
+| `delete_dimension_version` | dimension_version |
 | `delete_hierarchy` | hierarchy |
+| `delete_label` | label |
 | `delete_link` | link |
 | `delete_lookup_records` | records |
 | `delete_lookup_table` | lookup_table |
 | `delete_nodes` | nodes |
+| `delete_preprocessor` | preprocessor |
 | `delete_pricing_method` | pricing_method |
 | `delete_product_uoms` | product_uom |
+| `delete_unit` | unit |
+| `delete_unit_category` | unit_category |
+| `delete_unit_conversion` | unit_conversion |
 | `delete_uom_category` | uom_category |
 | `delete_uom_units` | uom_unit |
 | `delete_user_data` | user_data |
 | `evaluate_price_items` | nodes, records, pricing_method |
 | `fetch_conversions` | conversion |
+| `fetch_unit_conversions` | unit_conversion |
 | `index_dimension` | dimension, nodes |
 | `load_lookup_records` | lookup_table, nodes, currency |
+| `map_level_dataset` | dimension, level |
+| `move_node` | nodes |
 | `read_currency` | currency |
 | `read_dimension` | dimension |
 | `read_pricing_method` | pricing_method |
+| `rename_dimension` | dimension |
+| `rename_lookup_table` | lookup_table |
 | `rename_nodes` | nodes |
 | `restore_product_dimension` | product_dimension_setting |
 | `retrieve_lookup_records` | records |
 | `search_nodes` | hierarchy |
 | `set_attributes` | nodes |
+| `set_labels` | dimension |
+| `unmap_level_dataset` | level_dataset |
+| `update_credential` | credential |
 | `update_lookup_records` | records |
+| `update_preprocessor` | preprocessor |
 | `update_pricing_method` | pricing_method |
 | `update_product_uom` | product_uom |
 | `upsert_currency_pair` | currency |
+| `upsert_unit_conversion` | unit |
+| `upsert_units` | unit_category |
 
 ## Chains (write mode, run-tagged mini fixture)
 

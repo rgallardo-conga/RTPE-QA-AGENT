@@ -8,6 +8,19 @@ Side effects: `read`; `write-own` (run-tagged objects, or inside objects the ses
 
 ## dimension
 
+### `activate_dimension_version` (write-own, EC only)
+
+EC accounts only: activate a version this session created; refused while the session holds a hierarchy of the dimension (it would outlive the dimension).
+
+- requires: dimension_version; manifest: - (new)
+- sends: `dimension.activateVersion_1`, `dimension.getDimensionMetadata_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `version` | string | **required** | version id (ledger: create_dimension_version) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `add_nodes` (write-own)
 
 Add n nodes (or the given names) to one level of a dimension of this session; child levels name their parent nodes (create the parents first).
@@ -41,7 +54,20 @@ Create one dimension and its levels (aspects), named with the run tag.
 | `name` | string | `'${tag}_D'` | dimension name (must carry the run tag) |
 | `levels` | array | `['L1']` | level names, upper level first |
 | `locale` | string | `'en'` | label locale |
+| `locales` | array | `None` | locales the dimension declares besides the default (labels in other locales are dropped) |
 | `wait_for` | array | `[]` | consumer services to wait for (prontoui) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `create_dimension_version` (write-own, EC only)
+
+EC accounts only: create a version of a dimension of this session (bare version id) and read the version list; the version goes with its dimension.
+
+- requires: dimension; produces: dimension_version; cleanup: `delete_dimension`; manifest: - (new)
+- sends: `dimension.createVersion_1`, `dimension.getAllVersions_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `create_hierarchy` (write-own)
@@ -82,6 +108,19 @@ EC accounts only: delete the search index this session built (sent once).
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 
+### `delete_dimension_version` (write-own, EC only)
+
+EC accounts only: delete a version this session created (sent once) and read the version list until it is gone.
+
+- requires: dimension_version; manifest: - (new)
+- sends: `dimension.deleteDimensionVersion_1`, `dimension.getAllVersions_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `version` | string | **required** | version id (ledger: create_dimension_version) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `delete_hierarchy` (write-own)
 
 Delete a hierarchy this session created (sent once) and check it is gone.
@@ -93,6 +132,24 @@ Delete a hierarchy this session created (sent once) and check it is gone.
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `name` | string | **required** | hierarchy name (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_label` (write-own)
+
+Delete one locale's label of a dimension, level, node or attribute of this session (sent once); a 500 is the known finding dimension-delete-label-500, reported with its error id; three confirming reads report a deleted label read again (dimension-label-delete-stale-reads).
+
+- requires: label; manifest: - (new)
+- sends: `dimension.deleteNodeLabel_17`, `dimension.getDimensionMetadata_1`, `dimension.deleteNodeLabel_12`, `dimension.getAspectMetadata_3`, `dimension.deleteNodeLabel_14`, `dimension.getNodeMetadata_9`, `dimension.deleteNodeLabels_3`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.deleteNodeLabel_8`, `dimension.getDimensionMetadata`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `target` | string | `'dimension'` | object whose labels change: dimension, level, node or attribute (all this session's) |
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | `None` | level (aspect) name |
+| `node` | string | `None` | node name (target node) |
+| `attribute` | string | `None` | node attribute name (target attribute) |
+| `locale` | string | `'es'` | locale of the label |
+| `by` | string | `'name'` | address the dimension by name or by id (the id its create returned; target dimension only) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `delete_nodes` (write-own)
@@ -123,6 +180,38 @@ EC accounts only: build the search index of a dimension of this session (and ind
 | `nodes` | array | `None` | node names to index (202 each) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `map_level_dataset` (write-own)
+
+Map a level of a dimension of this session to run-tagged data-platform dataset columns (privileged) and read the mapping back.
+
+- requires: dimension, level; produces: level_dataset; cleanup: `delete_dimension`; manifest: - (new)
+- sends: `dimension.upsertAspectDataset_3`, `dimension.getAspectDataset_3`, `dimension.getDimensionDatasets_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | **required** | level (aspect) name |
+| `dataset` | string | `'${tag}_DS'` | dataset name (must carry the run tag) |
+| `node_column` | string | `'NODE'` | column of the node names |
+| `label_column` | string | `'LABEL'` | column of the labels |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `move_node` (write-own)
+
+Give a node this session added another parent (a node of this session on the upper level) and read until its ancestors show it.
+
+- requires: nodes; manifest: - (new)
+- sends: `dimension.updateNodeAncestor_9`, `dimension.updateNodeAncestor_11`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | `None` | level of the node (None: the dimension-level route) |
+| `node` | string | **required** | node to move (this session's) |
+| `parent_level` | string | **required** | upper level of the new parent |
+| `parent` | string | **required** | new parent node (this session's) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `read_dimension` (read)
 
 Read a dimension (and optionally one node) at the chosen consistency.
@@ -137,6 +226,20 @@ Read a dimension (and optionally one node) at the chosen consistency.
 | `node` | string | `None` | node name |
 | `consistency` | string | `'HIGHEST'` | pros-dimension-consistency |
 | `expect_status` | array | `[200]` | accepted statuses |
+
+### `rename_dimension` (write-own)
+
+Rename a dimension this session created; the new name keeps the run tag. A 409 right after an earlier rename (old name reserved) is sent again; the ledger follows the new name.
+
+- requires: dimension; manifest: - (new)
+- sends: `dimension.renameDimension_1`, `dimension.getDimensionMetadata_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `new_name` | string | `'${tag}_DR'` | new name (must carry the run tag) |
+| `attempts` | integer | `10` | sends while the name is reserved (409) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `rename_nodes` (write-own)
 
@@ -183,6 +286,37 @@ Define an integer node attribute on a dimension of this session and set it on no
 | `values` | object | **required** | {node name: integer value} |
 | `define` | boolean | `True` | create the attribute definition first |
 | `locale` | string | `'en'` | label locale |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `set_labels` (write-own)
+
+Set labels (one per locale) of a dimension, level, node or node attribute this session created, and read them back with allLocales.
+
+- requires: dimension; produces: label; cleanup: `delete_dimension`; manifest: - (new)
+- sends: `dimension.updateDimensionLabels_1`, `dimension.getDimensionMetadata_1`, `dimension.updateAspectLabels_3`, `dimension.getAspectMetadata_3`, `dimension.updateNodeLabels_11`, `dimension.getNodeMetadata_9`, `dimension.updateNodeLabels_13`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.updateDimensionLabels`, `dimension.getDimensionMetadata`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `target` | string | `'dimension'` | object whose labels change: dimension, level, node or attribute (all this session's) |
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | `None` | level (aspect) name |
+| `node` | string | `None` | node name (target node) |
+| `attribute` | string | `None` | node attribute name (target attribute) |
+| `labels` | object | `{'en': '${tag} en', 'es': '${tag} es'}` | {locale: value} |
+| `by` | string | `'name'` | address the dimension by name or by id (the id its create returned; target dimension only) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `unmap_level_dataset` (write-own)
+
+Delete a level dataset mapping this session made (sent once) and read until the level has none.
+
+- requires: level_dataset; manifest: - (new)
+- sends: `dimension.deleteAspectDataset_3`, `dimension.getAspectDataset_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | **required** | level (aspect) name |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ## lookup
@@ -285,6 +419,20 @@ Load n records (one per node key) into a table of this session: values from a li
 | `batch_size` | integer | `100` | records per request |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `rename_lookup_table` (write-own)
+
+Rename a lookup table this session created (by its id); the new name keeps the run tag and the ledger follows it.
+
+- requires: lookup_table; manifest: - (new)
+- sends: `lookup.renameTableMetadata`, `lookup.getTableMetadataByName`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `table` | string | **required** | table name (ledger) |
+| `new_name` | string | `'${tag}_LR'` | new name (must carry the run tag) |
+| `attempts` | integer | `5` | sends while the name is reserved (409) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `retrieve_lookup_records` (read)
 
 Read the records of some keys (optionally until they hold the expected values).
@@ -362,6 +510,44 @@ Delete a currency this session created: one DELETE (never retried), then read un
 | `require_gone` | boolean | `True` | fail when it is still there after timeout_s |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `delete_unit` (write-own)
+
+Delete a unit this session created (sent once) and read until 404.
+
+- requires: unit; manifest: - (new)
+- sends: `conversion.deleteUom`, `conversion.getUom`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `unit` | string | **required** | unit name (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_unit_category` (write-own)
+
+Delete a unit category this session created (sent once) and read until 404.
+
+- requires: unit_category; manifest: - (new)
+- sends: `conversion.deleteCategory`, `conversion.getCategory`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `category` | string | **required** | unit category (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_unit_conversion` (write-own)
+
+Delete a unit conversion this session created (POST delete, sent once) and fetch until it no longer resolves.
+
+- requires: unit_conversion; manifest: - (new)
+- sends: `conversion.delete`, `conversion.fetch`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `origin` | string | **required** | origin unit |
+| `target` | string | **required** | target unit |
+| `effective` | string | `'2025-01-01T12:00'` | effective date and time of the conversion |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `fetch_conversions` (read)
 
 Fetch conversions for BASE/QUOTE pairs (direct), optionally checking rates.
@@ -377,6 +563,18 @@ Fetch conversions for BASE/QUOTE pairs (direct), optionally checking rates.
 | `deprecated` | boolean | `False` | use the deprecated batch endpoint |
 | `expected` | object | `None` | expected rate per pair {'B/Q': '1/2'} |
 | `consistency` | string | `None` | pros-conv-consistency header (default: none sent = NORMAL) |
+
+### `fetch_unit_conversions` (read)
+
+Read-only: fetch unit conversions for ORIGIN/TARGET pairs.
+
+- requires: unit_conversion; manifest: - (new)
+- sends: `conversion.fetch`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `pairs` | array | **required** | pairs 'ORIGIN/TARGET' |
+| `expect_found` | boolean | `True` | check every pair resolves without an item error |
 
 ### `read_currency` (read)
 
@@ -400,6 +598,19 @@ Read-only: is a product dimension configured for the tenant (200) or not (404 CO
 
 | parameter | type | default | description |
 |---|---|---|---|
+
+### `read_units` (read)
+
+Read-only: a unit category and its units, a unit (current and legacy route), or the tenant's category and unit lists.
+
+- manifest: - (new)
+- sends: `conversion.getCategory`, `conversion.getUnitsByCategory`, `conversion.getUom`, `conversion.getUomLegacy`, `conversion.listCategories`, `conversion.listUom`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `category` | string | `None` | category name |
+| `unit` | string | `None` | unit name |
+| `lists` | boolean | `False` | also read the category and unit lists |
 
 ### `restore_product_dimension` (tenant-wide, EC only)
 
@@ -448,7 +659,77 @@ Create the conversions of one base currency against n quote currencies (all crea
 | `consistency` | string | `None` | pros-conv-consistency header (default: none sent = NORMAL) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `upsert_unit_category` (write-own)
+
+Create a run-tagged unit category (its default unit is named; create it with upsert_units); read it back.
+
+- produces: unit_category; cleanup: `delete_unit_category`; manifest: - (new)
+- sends: `conversion.upsertCategory`, `conversion.getCategory`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `category` | string | `'${tag}_UC'` | category name (must carry the run tag) |
+| `default_unit` | string | `'${tag}_UA'` | default unit name (must carry the run tag) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `upsert_unit_conversion` (write-own)
+
+Create a unit conversion between two units of this session (one operation with a fraction) and fetch it until it resolves.
+
+- requires: unit; produces: unit_conversion; cleanup: `delete_unit_conversion`; manifest: - (new)
+- sends: `conversion.upsert`, `conversion.fetch`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `origin` | string | **required** | origin unit (ledger) |
+| `target` | string | **required** | target unit (ledger) |
+| `operation` | string | `'MULTIPLY'` | operation (spec Adjustment.operation) |
+| `numerator` | integer | `1` | fraction numerator |
+| `denominator` | integer | `100` | fraction denominator |
+| `effective` | string | `'2025-01-01T12:00'` | effective date and time of the conversion |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `upsert_units` (write-own)
+
+Create run-tagged units in a unit category of this session; read each back and the category's units.
+
+- requires: unit_category; produces: unit; cleanup: `delete_unit`; manifest: - (new)
+- sends: `conversion.upsertUom`, `conversion.getUom`, `conversion.getUnitsByCategory`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `category` | string | **required** | unit category (ledger) |
+| `units` | array | `['${tag}_UA', '${tag}_UB']` | unit names (must carry the run tag) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ## evaluation
+
+### `create_credential` (write-own, EC only)
+
+EC accounts only: create a run-tagged credential entry with a placeholder value (never a real secret) and read it back; its delete is the cleanup.
+
+- produces: credential; cleanup: `delete_credential`; manifest: - (new)
+- sends: `evaluation.create`, `evaluation.get`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | `'${tag}_CR'` | credential name (must carry the run tag) |
+| `value` | string | `'rtpe-qa-placeholder-not-a-secret'` | placeholder value (must start with 'rtpe-qa-placeholder'; never a real secret) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `create_preprocessor` (write-own, EC only)
+
+EC accounts only: a request preprocessor (transform stages) for a method this session created; read back by the method's name; its delete is the cleanup.
+
+- requires: pricing_method; produces: preprocessor; cleanup: `delete_preprocessor`; manifest: - (new)
+- sends: `evaluation.create_1`, `evaluation.get_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `method` | string | **required** | pricing method name (ledger) |
+| `request` | string | `'{ "batchItems": [for (.batchItems) { * - "overrides": . }] } // drop overrides'` | request transform of a single transform stage |
+| `stages` | array | `None` | full stages [{type, request}] instead of request |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `create_pricing_method` (write-own)
 
@@ -466,6 +747,30 @@ Create a pricing method from element templates (lookup result, dimension value, 
 | `effective_start` | string | `'2025-01-01'` | effective start |
 | `effective_end` | string | `'2035-12-31'` | effective end |
 | `description` | string | `None` | description |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_credential` (write-own, EC only)
+
+EC accounts only: delete a credential this session created (sent once) and read until 404.
+
+- requires: credential; manifest: - (new)
+- sends: `evaluation.delete`, `evaluation.get`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | **required** | credential name (ledger) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_preprocessor` (write-own, EC only)
+
+EC accounts only: delete a preprocessor this session created (sent once) and read until 404.
+
+- requires: preprocessor; manifest: - (new)
+- sends: `evaluation.delete_2`, `evaluation.get_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `method` | string | **required** | pricing method name of the preprocessor (ledger) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `delete_pricing_method` (write-own)
@@ -527,6 +832,33 @@ Read a pricing method (and its versions).
 | `name` | string | **required** | method name |
 | `versions` | boolean | `False` | also read the versions |
 | `expect_status` | array | `[200]` | accepted statuses |
+
+### `update_credential` (write-own, EC only)
+
+EC accounts only: give a credential this session created another placeholder value (values are obfuscated on read: the name is checked).
+
+- requires: credential; manifest: - (new)
+- sends: `evaluation.update`, `evaluation.get`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | **required** | credential name (ledger) |
+| `value` | string | `'rtpe-qa-placeholder-2'` | placeholder value (must start with 'rtpe-qa-placeholder') |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `update_preprocessor` (write-own, EC only)
+
+EC accounts only: replace the stages of a preprocessor this session created and read until they show.
+
+- requires: preprocessor; manifest: - (new)
+- sends: `evaluation.update_2`, `evaluation.get_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `method` | string | **required** | pricing method name of the preprocessor (ledger) |
+| `request` | string | `'{ "batchItems": [for (.batchItems) { * - "overrides": . }] } // drop overrides'` | request transform of a single transform stage |
+| `stages` | array | `None` | full stages [{type, request}] instead of request |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `update_pricing_method` (write-own)
 

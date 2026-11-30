@@ -184,6 +184,109 @@ def _formula_catalog(ctx: ToolContext) -> None:
         ctx.output("details", len(details.data) if isinstance(details.data, list) else None)
 
 
+# ------------------------------------------------------------------------------------------------ tenant configuration (EC)
+# Credentials and request preprocessors live under /configure (tenant settings): EC accounts in qa2 only (user decision
+# 2026-11-27, disruptive-on-run-owned-objects in catalog/lifecycles.yaml). Payloads of lifecycle evaluation-configuration
+# (verified live on RTPE-EC, QA2026112804444HNA).
+
+PLACEHOLDER = "rtpe-qa-placeholder"
+DROP_OVERRIDES = '{ "batchItems": [for (.batchItems) { * - "overrides": . }] } // drop overrides'
+
+
+def _placeholder(ctx: ToolContext, value: str) -> str:
+    """A credential value is always a placeholder: a real secret never goes into a request, a ledger or a report."""
+    if not str(value).startswith(PLACEHOLDER):
+        raise ToolError(f"{ctx.spec.name}: the value must start with {PLACEHOLDER!r} (never a real secret).")
+    return str(value)
+
+
+def _create_credential(ctx: ToolContext) -> None:
+    p = ctx.params
+    name = p["name"]
+    out = must(ctx, ctx.call("evaluation.create", body={"name": name, "value": _placeholder(ctx, p["value"])}, expect=(200, 201)),
+               "create credential")
+    ctx.created("credential", name, out, cleanup=("delete_credential", {"name": name}),
+                delete={"call": "evaluation.delete", "path": {"name": name}})
+    ctx.output("name", name)
+    ctx.poll("evaluation", "evaluation.get", path={"name": name}, timeout_s=p["timeout_s"], label="credential",
+             until=lambda o: o.status == 200 and (o.data or {}).get("name") == name)
+
+
+def _update_credential(ctx: ToolContext) -> None:
+    p = ctx.params
+    name = p["name"]
+    ctx.require("credential", name)
+    must(ctx, ctx.call("evaluation.update", path={"name": name}, body={"name": name, "value": _placeholder(ctx, p["value"])},
+                       expect=(200,)), "update credential")
+    ctx.output("updated", name)  # the service obfuscates values on read: only the name is checked
+    ctx.poll("evaluation", "evaluation.get", path={"name": name}, timeout_s=p["timeout_s"], label="credential",
+             until=lambda o: o.status == 200 and (o.data or {}).get("name") == name)
+
+
+def _delete_credential(ctx: ToolContext) -> None:
+    name = ctx.params["name"]
+    ctx.require("credential", name, delete=True)
+    out = must(ctx, ctx.call("evaluation.delete", path={"name": name}, expect=(204,), once=True), "delete credential")
+    gone = ctx.poll("evaluation", "evaluation.get", path={"name": name}, until=lambda o: o.status == 404,
+                    timeout_s=ctx.params["timeout_s"], label="gone", soft=True)
+    ctx.deleted("credential", name, out, gone=None if not ctx.live else bool(gone and gone.ok))
+
+
+def _stages(p: dict[str, Any]) -> list[dict[str, Any]]:
+    return p["stages"] or [{"type": "transform", "request": p["request"]}]
+
+
+def _first_request(data: Any) -> Any:
+    stages = (data or {}).get("stages") if isinstance(data, dict) else None
+    return stages[0].get("request") if stages and isinstance(stages[0], dict) else None
+
+
+def _create_preprocessor(ctx: ToolContext) -> None:
+    """A request preprocessor for a method this session created (it is addressed by the method's name)."""
+    p = ctx.params
+    method = p["method"]
+    ctx.require("pricing_method", method)
+    stages = _stages(p)
+    out = must(ctx, ctx.call("evaluation.create_1", body={"methodName": method, "stages": stages}, expect=(201,)),
+               "create preprocessor")
+    ctx.created("preprocessor", method, out, parent={"kind": "pricing_method", "name": method},
+                cleanup=("delete_preprocessor", {"method": method}),
+                delete={"call": "evaluation.delete_2", "path": {"methodName": method}})
+    ctx.output("method", method)
+    ctx.poll("evaluation", "evaluation.get_3", path={"methodName": method}, timeout_s=p["timeout_s"], label="preprocessor",
+             until=lambda o: o.status == 200 and (o.data or {}).get("methodName") == method)
+
+
+def _update_preprocessor(ctx: ToolContext) -> None:
+    p = ctx.params
+    method = p["method"]
+    ctx.require("preprocessor", method)
+    stages = _stages(p)
+    must(ctx, ctx.call("evaluation.update_2", path={"methodName": method}, body={"methodName": method, "stages": stages},
+                       expect=(200,)), "update preprocessor")
+    want = stages[0].get("request")
+    ctx.poll("evaluation", "evaluation.get_3", path={"methodName": method}, timeout_s=p["timeout_s"], label="updated",
+             until=lambda o: o.status == 200 and _first_request(o.data) == want)
+    ctx.output("stages", len(stages))
+
+
+def _delete_preprocessor(ctx: ToolContext) -> None:
+    method = ctx.params["method"]
+    ctx.require("preprocessor", method, delete=True)
+    out = must(ctx, ctx.call("evaluation.delete_2", path={"methodName": method}, expect=(204,), once=True), "delete preprocessor")
+    gone = ctx.poll("evaluation", "evaluation.get_3", path={"methodName": method}, until=lambda o: o.status == 404,
+                    timeout_s=ctx.params["timeout_s"], label="gone", soft=True)
+    ctx.deleted("preprocessor", method, out, gone=None if not ctx.live else bool(gone and gone.ok),
+                parent={"kind": "pricing_method", "name": method})
+
+
+CREDENTIAL_VALUE = Param("value", "string", f"placeholder value (must start with {PLACEHOLDER!r}; never a real secret)",
+                         f"{PLACEHOLDER}-not-a-secret")
+STAGES = (Param("request", "string", "request transform of a single transform stage", DROP_OVERRIDES),
+          Param("stages", "array", "full stages [{type, request}] instead of request", None, items="object"))
+CONFIG_NOTE = "EC accounts in qa2 only: /configure is tenant configuration (lifecycle evaluation-configuration)"
+
+
 TOOLS_MORE = [
     ToolSpec("update_pricing_method", "evaluation", "Replace the elements of a method this session created and read until "
              "they show.",
@@ -198,6 +301,38 @@ TOOLS_MORE = [
                       Param("details", "array", "function names to read in detail", ["SUM"], items="string")),
              _formula_catalog, operations=("evaluation.getFunctions", "evaluation.getOperators", "evaluation.getDetailedFunctions",
                                            "evaluation.getFunctionByName"), types=("functional", "smoke", "e2e")),
+    ToolSpec("create_credential", "evaluation", "EC accounts only: create a run-tagged credential entry with a placeholder "
+             "value (never a real secret) and read it back; its delete is the cleanup.",
+             "write-own", (Param("name", "string", "credential name (must carry the run tag)", "${tag}_CR"), CREDENTIAL_VALUE, TIMEOUT),
+             _create_credential, produces=("credential",), cleanup="delete_credential", ec_only=True,
+             operations=("evaluation.create", "evaluation.get"), types=("e2e", "functional"), notes=CONFIG_NOTE),
+    ToolSpec("update_credential", "evaluation", "EC accounts only: give a credential this session created another placeholder "
+             "value (values are obfuscated on read: the name is checked).",
+             "write-own", (Param("name", "string", "credential name (ledger)"),
+                           Param("value", "string", f"placeholder value (must start with {PLACEHOLDER!r})", f"{PLACEHOLDER}-2"),
+                           TIMEOUT),
+             _update_credential, requires=("credential",), ec_only=True, operations=("evaluation.update", "evaluation.get"),
+             types=("e2e", "functional"), notes=CONFIG_NOTE),
+    ToolSpec("delete_credential", "evaluation", "EC accounts only: delete a credential this session created (sent once) and "
+             "read until 404.",
+             "write-own", (Param("name", "string", "credential name (ledger)"), TIMEOUT), _delete_credential,
+             requires=("credential",), ec_only=True, operations=("evaluation.delete", "evaluation.get"),
+             types=("e2e", "functional"), notes=CONFIG_NOTE),
+    ToolSpec("create_preprocessor", "evaluation", "EC accounts only: a request preprocessor (transform stages) for a method "
+             "this session created; read back by the method's name; its delete is the cleanup.",
+             "write-own", (Param("method", "string", "pricing method name (ledger)"), *STAGES, TIMEOUT),
+             _create_preprocessor, requires=("pricing_method",), produces=("preprocessor",), cleanup="delete_preprocessor",
+             ec_only=True, operations=("evaluation.create_1", "evaluation.get_3"), types=("e2e", "functional"), notes=CONFIG_NOTE),
+    ToolSpec("update_preprocessor", "evaluation", "EC accounts only: replace the stages of a preprocessor this session created "
+             "and read until they show.",
+             "write-own", (Param("method", "string", "pricing method name of the preprocessor (ledger)"), *STAGES, TIMEOUT),
+             _update_preprocessor, requires=("preprocessor",), ec_only=True,
+             operations=("evaluation.update_2", "evaluation.get_3"), types=("e2e", "functional"), notes=CONFIG_NOTE),
+    ToolSpec("delete_preprocessor", "evaluation", "EC accounts only: delete a preprocessor this session created (sent once) "
+             "and read until 404.",
+             "write-own", (Param("method", "string", "pricing method name of the preprocessor (ledger)"), TIMEOUT),
+             _delete_preprocessor, requires=("preprocessor",), ec_only=True,
+             operations=("evaluation.delete_2", "evaluation.get_3"), types=("e2e", "functional"), notes=CONFIG_NOTE),
 ]
 
 TOOLS = [
