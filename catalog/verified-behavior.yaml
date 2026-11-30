@@ -493,7 +493,10 @@
     (QA202611301608ML2R) read its deleted dimension again at the first leftover check and 0 at 16:10 UTC; the read-load
     performance run QA2026113022056M98 deleted its fixture dimension QA2026113022056M98_D with 204 at 22:10:43 UTC, then
     the read-only leftover checks saw it in GET /dimensions at 22:10:47 (by name 404), by name 200 at 22:11:29 and
-    22:13:25 (no longer listed), and nothing from 22:19:24 on (under 9 min). Nothing else was sent to it.
+    22:13:25 (no longer listed), and nothing from 22:19:24 on (under 9 min). Nothing else was sent to it. RTPE-EC again the
+    same evening (session QA202611302253IJ8H, an indexed dimension whose hierarchy was deleted first): its delete answered
+    204 at about 22:53:47, the session close's read-only re-checks still saw it after 210 s, and a read-only check at
+    22:58:45 found nothing (under 5 min).
 
 - id: dimension-default-hierarchy-404
   services: [dimension]

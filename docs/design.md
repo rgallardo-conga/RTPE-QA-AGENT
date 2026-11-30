@@ -55,10 +55,20 @@ Estado al 2026-11-30 (lo que sigue abierto; el detalle está en las secciones de
 `docs/work-log-2026-11-28.md` y `docs/work-log-2026-11-30.md`, los registros del trabajo de herramientas y cobertura):
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
-- Prometheus, Loki y Grafana: desde la red del agente Prometheus y Grafana responden 403 (Cloudflare en qa1s1, BIG-IP en
-  grafana.proscloud.com) y Loki pide inicio de sesión. Hace falta la red corporativa o un token de solo lectura
-  (`PROM_TOKEN`, `GRAFANA_TOKEN`). Sin eso no se puede comprobar si qa1 y qa2 comparten cómputo
-  (`realm-twins-share-data`, `not_verified`) ni comparar con la línea base.
+- Prometheus, Loki y Grafana: desde el 2026-11-30 (~21:00 UTC) el proxy de Prometheus de grafana.proscloud.com
+  responde 200 sin token desde la red del agente y `rtpe-qa compare` corre en qa2, pero sus consultas (métricas Jetty de
+  Dropwizard) marcan los servicios como inactivos durante las cargas (evaluation: 2,9 rps del lado del servidor mientras
+  se enviaban 27,6): falta dar con la métrica del handler de la API; hasta entonces la comparación es inconclusa. qa1s1
+  (Cloudflare, 403) y Loki (pide inicio de sesión) no se volvieron a probar. Sin eso no se puede comprobar si qa1 y qa2
+  comparten cómputo (`realm-twins-share-data`, `not_verified`).
+- Carga y performance de lecturas (cargas cortas del 2026-11-30): verificadas 191 y 170 operaciones. Sin verificar:
+  soak/spike/stress (carga larga o alta: necesita un pedido explícito del usuario); la performance de prontoui (sin
+  corrida aprobada; p99 530 ms a 1 rps); uom `GetUomCategoryById` y `GetUomById` (el descubrimiento de dataset1 no
+  encuentra id ni código en Control Developers: revisar los cuerpos de las listas, solo lectura); lookup `GET /table` y
+  prontoui `getLookups` (500 conocido en Control Developers; solo los tiene el workload companyp-default, con
+  aprobación); 16 escrituras que solo cubren los escenarios heavy y high de la suite k6 (EC, carga alta).
+- Dimension sin herramienta propia: `batchResolve`, `getIndex`, `updateHierarchyLevels` (y _1) y las 4 altas de nodo
+  a nivel de dimensión (400 DIM-001207, documentado; las cubren las recetas).
 - Instalación personal de la skill: la ejecuta el usuario (`uv run rtpe-qa skill install --personal --yes`).
 - Hallazgos abiertos para los equipos de producto (ids de error en `catalog/verified-behavior.yaml`, todas las entradas
   con `status: open`): `conversion-delete-currency-500`, `conversion-currency-code-undeletable`, `uom-batch-delete-500`,
@@ -347,3 +357,29 @@ Detalle, corridas y cifras en `docs/work-log-2026-11-30.md`.
   informa ese código como resto permanente aceptado (no como fallo) solo si el informe de esa ejecución registra su
   creación 2xx con la misma cuenta y realm. Se ejecutó una vez (QA202611301609Z4ZJ). La lista de códigos también lleva el
   id de la divisa (ya borrada) a la que apunta el código: la comprobación lee solo los códigos.
+
+## Cargas cortas de lectura y variantes de ruta de dimension (2026-11-30, noche)
+
+Detalle, corridas y cifras en `docs/work-log-2026-11-30.md` (segunda parte).
+- Pedido del usuario (formulario, ~17:00 UTC): cargas cortas para verificar carga y performance de las lecturas con
+  control-developers en qa2, un servicio a la vez, 5 min como máximo por corrida y tasa baja; y herramientas para las
+  variantes de dimension que solo cubrían las recetas. Después (~21:10 UTC) aprobó cuatro corridas de performance
+  (perfil `baseline`, 0,2 rps por endpoint, 5 min) para conversion, dimension, lookup y uom; prontoui no.
+- Perfil nuevo `short`: la tasa p95 (nunca más) durante 5 min. Cada perfil declara las columnas que verifica (`types`):
+  un veredicto por endpoint y tipo (`load:<workload>@<tipo>` en `catalog/verified-live.yaml`) cuenta solo en su
+  columna; soak/spike/stress queda sin verificar (necesita carga larga o alta).
+- Resultado (≈50 min de carga en 11 corridas, todas pasan salvo la primera de dimension, abortada por un error
+  nuestro): carga verificada 0 → 191 operaciones y performance 0 → 170; primeras líneas base en
+  `catalog/perf-baselines.yaml`. Ningún fallo del producto bajo carga.
+- Arreglos de nuestras herramientas: k6 no enviaba `Accept-Encoding` (el listUom de Control Developers pesa 3,56 MB sin
+  comprimir y 0,23 MB con gzip); las lecturas por lote de nodos (formulario) salían como JSON; `verified --record` fallaba
+  con el `targets.json` de las corridas.
+- Herramientas de dimension: cada una llega a todas las variantes de ruta del spec con `by=name|id` o `address` por
+  objeto; sin `level`, las herramientas de nodos usan las rutas a nivel de dimensión. 5 herramientas nuevas (88 en
+  total): borrar valores de atributo, renombrar y borrar niveles, renombrar y borrar definiciones de atributo. 293 de las
+  301 operaciones elegibles de dimension tienen herramienta propia, todas verificadas en vivo (control-developers y
+  rtpe-ec, 0 restos).
+- Aprendido en vivo: `GET .../hierarchies` es la jerarquía por defecto, no una lista (404 DIM-010006 si no hay una
+  configurada, aunque la dimensión tenga jerarquías: `dimension-default-hierarchy-404`); un valor de atributo borrado se
+  lee con 204 (como dice el spec); una tabla y un vínculo de lookup borrados se leen con 200 hasta ~2 min
+  (`lookup-deleted-table-read-lag`).
