@@ -6,7 +6,8 @@ components and executors, and the small executable tools (`rtpe_qa.tools`, skill
 Also: analyze degradations and find root cause of failures and B2BL3 tickets.
 
 Read first: `docs/design.md` (history; open items under "Pendientes"), `docs/work-log-2026-11-28.md` (the tools and
-coverage work: the user's request verbatim, decisions and who made them, runs, findings, coverage), then
+coverage work: the user's request verbatim, decisions and who made them, runs, findings, coverage),
+`docs/work-log-2026-11-30.md` (re-verifications, the metadata, configuration and unit tools, currency codes), then
 `catalog/*.yaml`. The spec the tools and the skill were built from: `docs/agent-prompt.md`.
 
 ## Rules (non-negotiable)
@@ -44,6 +45,9 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    sessions and recipes in the smoke, e2e and functional suites, at most 100 items per tool list or count) and the k6
    suite's smoke scenario; no load of any kind, no security write probes, no other external writers. Reads and dry runs
    are not limited. This replaces the coordinator's interim "reads only in qa1" (2026-11-28).
+   Since 2026-11-30 the k6 suite's smoke scenario runs live only with rtpe-ec in qa2 (`unblocked_for` in
+   `catalog/executors.yaml`; coordinator, 2026-11-30): it creates and deletes currencies, which stay restricted (rule 4),
+   and the stricter rule wins over its listing above.
 3. Never write credentials (PEM, secrets, tokens) to the repo, chat, logs or reports. Redact before logging.
    Credentials come from an ADO secret/secure file or a git-ignored local PEM.
 4. Cataloged datasets (`catalog/datasets.yaml`) are READ-ONLY. Read them and evaluate against them
@@ -87,6 +91,12 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    excluded. Creating currencies stays restricted (2026-11-27) except for the reproduction of
    `conversion-delete-currency-500` (approval `currency-delete-500-repro`: rtpe-ec, rtpe-ec2 in qa2; control-developers
    in qa1; company-p and smoke-test in qa2 and qa1, step 1 only; never Global_Platform_QE).
+   User decision 2026-11-30 (form, relayed by the coordinator): currency codes are tested on RTPE-EC, accepting that each
+   run leaves one permanent code (no API deletes a code: `conversion-currency-code-undeletable`). Lifecycle
+   conversion-currency-codes runs live only with rtpe-ec in qa2 (`unblocked_for` in `catalog/lifecycles.yaml`); the
+   leftover check reports the run's `<tag>_K` as an accepted permanent leftover, not a failure, only when that run's live
+   report records the code's 2xx create by the same account and realm (`permanent` in `catalog/leftovers.yaml`, which
+   also names every such code). Run it to verify, never in a loop.
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new
    difference, add it there.
 6. Prefer an existing executor (see `catalog/executors.yaml`, `catalog/legacy-k6.yaml`) over writing a new test.
@@ -111,7 +121,8 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
   tenant, environment, account) -> `rtpe-qa plan-prerequisites <goal> --session <tag>` -> `rtpe-qa tool <name> --session
   <tag> --set k=v [--live]` -> `rtpe-qa session close <tag> [--live]` (cleanup in reverse order, read-only leftovers
   must be 0, `runs/<tag>/report.json|md`, `metrics.csv`). After changing tools: `rtpe-qa tools validate`,
-  `rtpe-qa skill generate`, `rtpe-qa components --validate`, `rtpe-qa matrix --write`.
+  `rtpe-qa skill generate`, `rtpe-qa components --validate`, `rtpe-qa matrix --write`. Live commands read the key path
+  from `PRIVATE_KEY_PATH` or the git-ignored `rtpe-qa.local.yaml` (dry runs never load a key).
 - Intent -> `rtpe-qa test --service <svc> [--operation <id>] --type <type> --realm <realm>` (dry run: realm, account,
   dataset, executor, exact command) -> check dataset exists (read-only) -> run with --live -> collect ->
   compare with Prometheus baseline -> report (what ran, where, result, evidence, next step).

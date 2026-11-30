@@ -51,8 +51,8 @@ Si la variación de la carga de control es alta, la corrida se marca inconclusa 
 5. Plantilla ADO unificada con preflight.
 
 ## Pendientes
-Estado al 2026-11-28 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
-`docs/work-log-2026-11-28.md`, el registro del trabajo de herramientas y cobertura):
+Estado al 2026-11-30 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
+`docs/work-log-2026-11-28.md` y `docs/work-log-2026-11-30.md`, los registros del trabajo de herramientas y cobertura):
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
 - Prometheus, Loki y Grafana: desde la red del agente Prometheus y Grafana responden 403 (Cloudflare en qa1s1, BIG-IP en
@@ -62,15 +62,19 @@ Estado al 2026-11-28 (lo que sigue abierto; el detalle está en las secciones de
 - Instalación personal de la skill: la ejecuta el usuario (`uv run rtpe-qa skill install --personal --yes`).
 - Hallazgos abiertos para los equipos de producto (ids de error en `catalog/verified-behavior.yaml`, todas las entradas
   con `status: open`): `conversion-delete-currency-500`, `conversion-currency-code-undeletable`, `uom-batch-delete-500`,
-  `uom-create-category-500-companyp`, `lookup-list-500-control-developers`, `dimension-delete-label-500`,
-  `dimension-hierarchy-outlives-dimension`, `evaluation-deleted-method-reappears` (necesita una segunda reproducción) y,
-  menor, `prontoui-resources-empty-key`.
+  `uom-create-category-500-companyp`, `lookup-list-500-control-developers`, `dimension-label-delete-stale-reads` (nuevo
+  el 2026-11-30, dos tenants), `dimension-delete-label-500` (reclasificado: etiqueta en un locale no declarado
+  descartada con 204, y DELETE de una etiqueta inexistente con 500), `dimension-hierarchy-outlives-dimension`,
+  `evaluation-deleted-method-reappears` (reproducido en dos tenants el 2026-11-30) y, menor,
+  `prontoui-resources-empty-key`.
 - Objetos que quedan para siempre (sin ruta de borrado o con su única limpieza usada): divisas QA202611272317CRRZ_C y
-  QA202611281624WB5D_C1 (Control Developers) y el código de divisa QA202611281620SMV8_K (RTPE-EC).
-- Sin construir: herramientas para las unidades del servicio conversion (`/unit/...`: categorías y conversiones de
-  unidades; solo company-p tiene el permiso: necesita aprobación; las unidades del servicio uom ya tienen herramientas),
-  renombrar dimensión o tabla como herramienta (las recetas lo cubren) y envoltorios MCP de sweep, security, load y
-  compare (los comandos CLI existen).
+  QA202611281624WB5D_C1 (Control Developers) y el código de divisa QA202611281620SMV8_K (RTPE-EC). Aceptado por la
+  decisión del usuario del 2026-11-30: QA202611301609Z4ZJ_K (RTPE-EC), un código por cada ejecución de
+  `lifecycle-conversion-currency-codes` (`permanent` en `catalog/leftovers.yaml`).
+- Sin construir: envoltorios MCP de sweep, security, load y compare (los comandos CLI existen). Las herramientas de
+  unidades del servicio conversion ya existen y se validaron en vivo una vez con company-p (aprobación de un solo uso,
+  consumida): otro uso de company-p necesita una aprobación nueva.
+- Smoke sin verificar: `lookup.getTableMetadataByName` (el smoke de k6 solo la lee antes de crear la tabla: 404).
 - Suites externas: la lista de realms de Playwright (env.ts) no tiene `qa1` (tiene `qa1s1`) y trata `qa2` como realm
   propio (`todo` en `catalog/realms.yaml`); se cambia allí, con revisión (el agente no escribe fuera del repo).
 
@@ -318,3 +322,28 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
 - Inventario de los scripts locales de `C:\RAFA\SCRIPTS\K6` (`rtpe-qa inventory --local-k6`,
   `catalog/local-k6.yaml`): 266 scripts; los archivos con tokens no se leen. Casi todas sus operaciones ya las envía
   alguna herramienta.
+
+## Re-verificaciones, herramientas de metadatos y unidades, códigos de divisa (2026-11-30)
+
+Detalle, corridas y cifras en `docs/work-log-2026-11-30.md`.
+- Re-verificaciones en qa2: las 24 operaciones `dimension.updateAttributeValue*` (antes `warn` por un 415 de text/plain)
+  pasan 96 de 96 sondas de seguridad (`security --operations --match`). El escenario smoke de la suite k6 corre en
+  vivo solo con rtpe-ec (crea y borra divisas, que siguen restringidas; queda por encima de lo que la decisión de qa1
+  listaba): 31 de 31 checks y un informe por operación (`k6-suite`). Las tres herramientas que fallaron por espera
+  pasan; `evaluate_price_items` ya no envía `on` salvo que se pida (`on=<fecha>` es la medianoche de ese día y una
+  actualización crea una versión efectiva desde ahora: `evaluation-method-update-effective-now`).
+- Herramientas nuevas (83 en total): etiquetas (dimensión, nivel, nodo, atributo; la dimensión por nombre o por id),
+  versiones de dimensión (solo EC), datasets de nivel, mover nodos, renombrar dimensión y tabla (el ledger sigue el
+  nombre nuevo), credenciales y preprocesadores de evaluation (solo EC; los valores son siempre marcadores) y las 8 de
+  unidades de conversion (solo company-p tiene el permiso; validadas en vivo una vez con la aprobación de un solo uso
+  `conversion-units-tools-companyp`, del usuario).
+- Etiquetas: la causa de `dimension-delete-label-500` es que una dimensión creada sin `locales` solo declara su locale
+  por defecto: la etiqueta `es` se acepta con 204 y se descarta, y su DELETE da 500. Con `locales [en, es]` los borrados
+  dan 204 (el fixture de los ciclos ya los declara). Hallazgo nuevo `dimension-label-delete-stale-reads`: tras un DELETE
+  204, las lecturas con HIGHEST alternan durante unos 5 min entre las etiquetas actuales y un conjunto viejo que aún tiene
+  las borradas (Control Developers y RTPE-EC). `delete_label` relee 3 veces y lo informa.
+- Decisión del usuario (2026-11-30): los códigos de divisa se prueban en RTPE-EC aceptando que cada ejecución deja un
+  código permanente. `lifecycle-conversion-currency-codes` corre solo con rtpe-ec en qa2; la comprobación de restos
+  informa ese código como resto permanente aceptado (no como fallo) solo si el informe de esa ejecución registra su
+  creación 2xx con la misma cuenta y realm. Se ejecutó una vez (QA202611301609Z4ZJ). La lista de códigos también lleva el
+  id de la divisa (ya borrada) a la que apunta el código: la comprobación lee solo los códigos.
