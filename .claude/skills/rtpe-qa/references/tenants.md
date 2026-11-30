@@ -30,6 +30,13 @@ one read-only whoami with company-p in qa1, to record its qa1 environment id (it
 - accounts: company-p (qa1s1)
 - tools: whoami
 
+### `conversion-units-tools-companyp` (2026-11-30, user, form in the coordinator conversation, 2026-11-30 ~16:10 UTC; one-time, consumed by QA2026113016315VCC: refused now)
+
+Only this session, in qa2, with company-p and these 8 tools ("No cubre otros usos de CompanyP"): validate the conversion unit tools live with the one account that holds the /unit privilege. One run-tagged unit category, two run-tagged units and one unit conversion between them, read back, then all deleted (each DELETE sent once) and the leftover check (must be 0). About 22 requests; nothing tenant-wide; outside 08:00-09:30 UTC (CompanyP daily runs).
+
+- accounts: company-p (staging)
+- tools: upsert_unit_category, upsert_units, upsert_unit_conversion, fetch_unit_conversions, read_units, delete_unit_conversion, delete_unit, delete_unit_category
+
 ## Restricted tools
 
 - `upsert_currency`: create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed: finding conversion-delete-currency-500); lifted 2026-11-28 only for the reproduction of that finding, in the tenants of approval currency-delete-500-repro

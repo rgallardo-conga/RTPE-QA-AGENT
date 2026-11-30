@@ -47,3 +47,18 @@ approvals:
     accounts:
       company-p: [qa1s1]
     tools: [whoami]
+
+  - id: conversion-units-tools-companyp
+    date: 2026-11-30
+    by: "user, form in the coordinator conversation, 2026-11-30 ~16:10 UTC"
+    scope: >-
+      Only this session, in qa2, with company-p and these 8 tools ("No cubre otros usos de CompanyP"): validate the
+      conversion unit tools live with the one account that holds the /unit privilege. One run-tagged unit category, two
+      run-tagged units and one unit conversion between them, read back, then all deleted (each DELETE sent once) and the
+      leftover check (must be 0). About 22 requests; nothing tenant-wide; outside 08:00-09:30 UTC (CompanyP daily runs).
+    once: true   # one-time: the live session consumes it
+    consumed_by: QA2026113016315VCC   # 2026-11-30 16:31 UTC: 10 of 10 tool calls, 23 requests, leftovers 0
+    accounts:
+      company-p: [staging]
+    tools: [upsert_unit_category, upsert_units, upsert_unit_conversion, fetch_unit_conversions, read_units,
+            delete_unit_conversion, delete_unit, delete_unit_category]

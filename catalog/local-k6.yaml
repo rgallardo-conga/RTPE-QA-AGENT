@@ -33,8 +33,8 @@ summary:
   EventBasedCacheEviction:
     scripts: 44
     operations: 18
-    covered_by_tools: 14
-    uncovered_by_tools: [dimension.createDimensionNode_4, dimension.renameDimension_1, dimension.renameNode_11, lookup.renameTableMetadata]
+    covered_by_tools: 16
+    uncovered_by_tools: [dimension.createDimensionNode_4, dimension.renameNode_11]
   LargeBatchSize:
     scripts: 7
     operations: 2
@@ -733,8 +733,8 @@ entries:
     modules: [EventBasedCacheEviction/Dimensio2/auth.js, EventBasedCacheEviction/Dimensio2/dimension.js, EventBasedCacheEviction/Dimensio2/env.js, EventBasedCacheEviction/Dimensio2/evaluation.js,
       EventBasedCacheEviction/Dimensio2/rename-dimension.js]
     accounts: {139327cd-16e8-48ff-9354-6d104d02b246: default}
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache]
-    uncovered_by_tools: [dimension.renameDimension_1]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache, rename_dimension]
+    uncovered_by_tools: []
   EventBasedCacheEviction/Dimension/delete-dim-nodes.js:
     ops: [dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1, dimension.deleteNode_9, evaluation.add, evaluation.deleteByName,
       evaluation.getValues]
@@ -825,7 +825,7 @@ entries:
     executors: [ramping-arrival-rate]
     modules: [EventBasedCacheEviction/Dimension/auth.js, EventBasedCacheEviction/Dimension/dimension.js, EventBasedCacheEviction/Dimension/env.js, EventBasedCacheEviction/Dimension/only-delete-dim-nodes-2.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
-    tools: [add_nodes, create_dimension, delete_dimension, delete_nodes, read_dimension, rename_nodes]
+    tools: [add_nodes, create_dimension, delete_dimension, delete_label, delete_nodes, move_node, read_dimension, rename_nodes, set_labels]
     uncovered_by_tools: []
   EventBasedCacheEviction/Dimension/only-delete-dim-nodes.js:
     ops: [dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1, dimension.deleteNode_9, dimension.getNodeMetadata_9, evaluation.add,
@@ -837,7 +837,8 @@ entries:
     modules: [EventBasedCacheEviction/Dimension/auth.js, EventBasedCacheEviction/Dimension/dimension.js, EventBasedCacheEviction/Dimension/env.js, EventBasedCacheEviction/Dimension/evaluation.js,
       EventBasedCacheEviction/Dimension/only-delete-dim-nodes.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_nodes, delete_pricing_method, read_dimension, rename_nodes]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_label, delete_nodes, delete_pricing_method, move_node, read_dimension, rename_nodes,
+      set_labels]
     uncovered_by_tools: []
   EventBasedCacheEviction/Dimension/only-rename-dim-nodes.js:
     ops: [dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1, dimension.getNodeMetadata_9, dimension.renameNode_11, evaluation.add,
@@ -849,7 +850,8 @@ entries:
     modules: [EventBasedCacheEviction/Dimension/auth.js, EventBasedCacheEviction/Dimension/dimension.js, EventBasedCacheEviction/Dimension/env.js, EventBasedCacheEviction/Dimension/evaluation.js,
       EventBasedCacheEviction/Dimension/only-rename-dim-nodes.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_nodes, delete_pricing_method, read_dimension, rename_nodes]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_label, delete_nodes, delete_pricing_method, move_node, read_dimension, rename_nodes,
+      set_labels]
     uncovered_by_tools: [dimension.renameNode_11]
   EventBasedCacheEviction/Dimension/rename-dim-nodes.js:
     ops: [dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1, dimension.renameNode_11, evaluation.add, evaluation.deleteByName,
@@ -897,8 +899,8 @@ entries:
     modules: [EventBasedCacheEviction/Dimension/auth.js, EventBasedCacheEviction/Dimension/dimension.js, EventBasedCacheEviction/Dimension/env.js, EventBasedCacheEviction/Dimension/evaluation.js,
       EventBasedCacheEviction/Dimension/rename-dimension.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache]
-    uncovered_by_tools: [dimension.renameDimension_1]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache, rename_dimension]
+    uncovered_by_tools: []
   EventBasedCacheEviction/NewTests1/Mitchel/update-lookup-items-reusing.js:
     ops: [lookup.upsertMultipleScopeBatchRecords]
     env: [BATCH_SIZE, EXTRA_DURATION, LOGS, MAX_VUS, NAMESPACE, NEW_COL_VALUE1, NEW_COL_VALUE2, NEW_COL_VALUE3, NUM_LOOKUP_ITEMS, PRIVATE_KEY, RATE, SERVICE_ACCOUNT_ID,
@@ -962,8 +964,8 @@ entries:
     modules: [EventBasedCacheEviction/NewTests1/auth.js, EventBasedCacheEviction/NewTests1/conversion.js, EventBasedCacheEviction/NewTests1/dimension.js, EventBasedCacheEviction/NewTests1/evaluation.js,
       EventBasedCacheEviction/NewTests1/rename-dim-nodes-x-1vu.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: fixed}
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache]
-    uncovered_by_tools: [dimension.renameDimension_1]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache, rename_dimension]
+    uncovered_by_tools: []
   EventBasedCacheEviction/NewTests1/rename-dim-nodes-x.js:
     ops: [conversion.deleteVersion, dimension.clearCache, dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1, dimension.renameDimension_1,
       evaluation.add, evaluation.deleteByName, evaluation.getValues]
@@ -975,8 +977,8 @@ entries:
     modules: [EventBasedCacheEviction/NewTests1/auth.js, EventBasedCacheEviction/NewTests1/conversion.js, EventBasedCacheEviction/NewTests1/dimension.js, EventBasedCacheEviction/NewTests1/evaluation.js,
       EventBasedCacheEviction/NewTests1/rename-dim-nodes-x.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: fixed}
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache]
-    uncovered_by_tools: [dimension.renameDimension_1]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache, rename_dimension]
+    uncovered_by_tools: []
   EventBasedCacheEviction/NewTests1/rename-dim.js:
     ops: [conversion.deleteVersion, dimension.clearCache, dimension.createDimension, dimension.createDimensionNode_4, dimension.deleteDimension_1, dimension.renameDimension_1,
       evaluation.add, evaluation.deleteByName, evaluation.getValues]
@@ -987,8 +989,8 @@ entries:
     modules: [EventBasedCacheEviction/NewTests1/auth.js, EventBasedCacheEviction/NewTests1/conversion.js, EventBasedCacheEviction/NewTests1/dimension.js, EventBasedCacheEviction/NewTests1/evaluation.js,
       EventBasedCacheEviction/NewTests1/rename-dim.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: fixed}
-    tools: [create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache]
-    uncovered_by_tools: [dimension.createDimensionNode_4, dimension.renameDimension_1]
+    tools: [create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, invalidate_cache, rename_dimension]
+    uncovered_by_tools: [dimension.createDimensionNode_4]
   EventBasedCacheEviction/NewTests1/rename-lookup-x.js:
     ops: [evaluation.add, evaluation.deleteByName, evaluation.getValues, lookup.createTableMetadata, lookup.deleteTableMetadataByName, lookup.renameTableMetadata,
       lookup.upsertMultipleScopeBatchRecords]
@@ -999,8 +1001,9 @@ entries:
     executors: [per-vu-iterations]
     modules: [EventBasedCacheEviction/NewTests1/auth.js, EventBasedCacheEviction/NewTests1/evaluation.js, EventBasedCacheEviction/NewTests1/lookups.js, EventBasedCacheEviction/NewTests1/rename-lookup-x.js]
     accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: fixed}
-    tools: [create_lookup_table, create_pricing_method, delete_lookup_table, delete_pricing_method, evaluate_price_items, load_lookup_records, update_lookup_records]
-    uncovered_by_tools: [lookup.renameTableMetadata]
+    tools: [create_lookup_table, create_pricing_method, delete_lookup_table, delete_pricing_method, evaluate_price_items, load_lookup_records, rename_lookup_table,
+      update_lookup_records]
+    uncovered_by_tools: []
   EventBasedCacheEviction/NewTests1/upd-lup-items-x-no-verify-new-dims.js:
     ops: [conversion.deleteVersion, dimension.clearCache, lookup.upsertMultipleScopeBatchRecords]
     env: [BATCH_SIZE_10, BATCH_SIZE_100, BATCH_SIZE_20, EXTRA_DURATION, LOGS, MAX_TEST_DURATION, MAX_VUS, NAMESPACE, NEW_COL_VALUE1, NEW_COL_VALUE2, NEW_COL_VALUE3,
@@ -1081,8 +1084,8 @@ entries:
     fixed_hosts: [conversion-pps.staging.proscloud.com, dimension-pps.staging.proscloud.com, evaluation-pps.staging.proscloud.com]
     opens: [./auth.json]
     modules: [EventBasedCacheEviction/TestMultiUsers/rename-dim-nodes-x.js, EventBasedCacheEviction/TestMultiUsers/utils.js]
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items]
-    uncovered_by_tools: [dimension.renameDimension_1]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, rename_dimension]
+    uncovered_by_tools: []
   EventBasedCacheEviction/delete-dim-nodes-x.js:
     ops: [dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1, evaluation.add, evaluation.deleteByName, evaluation.getValues]
     teardown_ops: [evaluation.deleteByName]
@@ -1140,8 +1143,8 @@ entries:
     fixed_hosts: [conversion-pps.staging.proscloud.com, dimension-pps.staging.proscloud.com, evaluation-pps.staging.proscloud.com]
     opens: [./auth.json]
     modules: [EventBasedCacheEviction/rename-dim-nodes-x.js, EventBasedCacheEviction/utils.js]
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items]
-    uncovered_by_tools: [dimension.renameDimension_1]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, rename_dimension]
+    uncovered_by_tools: []
   EventBasedCacheEviction/rename-dim-nodes-xs.js:
     ops: [dimension.createDimension, dimension.createDimensionNodesBatch_4, dimension.deleteDimension_1, dimension.renameDimension_1, evaluation.add, evaluation.deleteByName,
       evaluation.getValues]
@@ -1149,8 +1152,8 @@ entries:
     fixed_hosts: [conversion-pps.staging.proscloud.com, dimension-pps.staging.proscloud.com, evaluation-pps.staging.proscloud.com]
     opens: [./auth.json]
     modules: [EventBasedCacheEviction/rename-dim-nodes-xs.js, EventBasedCacheEviction/utils.js]
-    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items]
-    uncovered_by_tools: [dimension.renameDimension_1]
+    tools: [add_nodes, create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, rename_dimension]
+    uncovered_by_tools: []
   EventBasedCacheEviction/rename-dim-nodes10.js:
     ops: [dimension.createDimension, dimension.createDimensionNode_4, dimension.deleteDimension_1, dimension.renameDimension_1, evaluation.add, evaluation.deleteByName,
       evaluation.getValues]
@@ -1158,8 +1161,8 @@ entries:
     fixed_hosts: [conversion-pps.staging.proscloud.com, dimension-pps.staging.proscloud.com, evaluation-pps.staging.proscloud.com]
     opens: [./auth.json]
     modules: [EventBasedCacheEviction/rename-dim-nodes10.js, EventBasedCacheEviction/utils.js]
-    tools: [create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items]
-    uncovered_by_tools: [dimension.createDimensionNode_4, dimension.renameDimension_1]
+    tools: [create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, rename_dimension]
+    uncovered_by_tools: [dimension.createDimensionNode_4]
   EventBasedCacheEviction/rename-dim.js:
     ops: [dimension.createDimension, dimension.createDimensionNode_4, dimension.deleteDimension_1, dimension.renameDimension_1, evaluation.add, evaluation.deleteByName,
       evaluation.getValues]
@@ -1167,14 +1170,14 @@ entries:
     fixed_hosts: [conversion-pps.staging.proscloud.com, dimension-pps.staging.proscloud.com, evaluation-pps.staging.proscloud.com]
     opens: [./auth.json]
     modules: [EventBasedCacheEviction/rename-dim.js, EventBasedCacheEviction/utils.js]
-    tools: [create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items]
-    uncovered_by_tools: [dimension.createDimensionNode_4, dimension.renameDimension_1]
+    tools: [create_dimension, create_pricing_method, delete_dimension, delete_pricing_method, evaluate_price_items, rename_dimension]
+    uncovered_by_tools: [dimension.createDimensionNode_4]
   EventBasedCacheEviction/temp.js:
     ops: [dimension.getDimensionMetadata_1, evaluation.getValues]
     fixed_hosts: [dimension-pps.staging.proscloud.com, evaluation-pps.staging.proscloud.com, lookup-pps.staging.proscloud.com]
     opens: [./auth.json]
     modules: [EventBasedCacheEviction/temp.js]
-    tools: [create_dimension, delete_dimension, evaluate_price_items, read_dimension]
+    tools: [activate_dimension_version, create_dimension, delete_dimension, delete_label, evaluate_price_items, read_dimension, rename_dimension, set_labels]
     uncovered_by_tools: []
   LargeBatchSize/QA-CompanyP/large-batch-size-1.js:
     ops: [evaluation.getValues]
