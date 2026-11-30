@@ -105,6 +105,10 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
     elif kind == "tools-session":  # rtpe_qa.tools.runner: per operation and tool, the worst answer of the session
         for r in data:
             add(r.get("op"), f"tool:{r.get('tool')}", r.get("verdict") if r.get("verdict") in ORDER else None)
+    elif kind == "k6-suite" and isinstance(data, dict):  # live k6 suite runs: per operation, from k6's own JSON points
+        for sc in data.get("scenarios") or []:
+            for key, r in (sc.get("operations") or {}).items():
+                add(key, f"k6:{sc.get('scenario')}", r.get("verdict") if r.get("verdict") in ORDER else None)
     return out
 
 

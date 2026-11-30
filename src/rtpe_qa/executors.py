@@ -36,6 +36,7 @@ class ExecPlan:
     label: str = ""              # scenario or script name, for messages
     realm: str = ""              # canonical realm of the target (rtpe_qa.pause)
     smoke: bool = False          # a smoke scenario (or its cleanup): writes allowed where only smoke tests write
+    points: str = ""             # live smoke k6 runs: k6's JSON output (per-request points) for the run report
 
     def describe(self) -> str:
         shown = " ".join(f"{k}={v}" for k, v in self.env.items())
@@ -80,6 +81,27 @@ def k6_scenario_suite(scenario: str) -> str:
     """Suite used to resolve the account of a k6 RTPEPerformanceTestSuite scenario (heavy = EC account)."""
     sc = catalog.load("executors")["k6_modern_runner"]["scenarios"].get(scenario) or {}
     return sc.get("suite") or ("smoke" if scenario.startswith("smoke") else "health" if not sc.get("writes") else "functional")
+
+
+def k6_unblocked_for(scenario: str) -> list[dict[str, str]]:
+    """[{account, realm}] where a restricted scenario (creates_currencies) may run live."""
+    sc = catalog.load("executors")["k6_modern_runner"]["scenarios"].get(scenario) or {}
+    return list(sc.get("unblocked_for") or []) if sc.get("creates_currencies") else []
+
+
+def k6_restricted(scenario: str, account: str, realm: str) -> str | None:
+    """Why a live run of this scenario is refused for the account and realm, or None. A scenario that creates currencies
+    runs live only where `unblocked_for` lifts the restriction (user decision 2026-11-27, finding
+    conversion-delete-currency-500: a failed currency DELETE leaves the currency in place)."""
+    sc = catalog.load("executors")["k6_modern_runner"]["scenarios"].get(scenario) or {}
+    if not sc.get("creates_currencies"):
+        return None
+    allowed = sc.get("unblocked_for") or []
+    if any(e.get("account") == account and e.get("realm") == realm for e in allowed):
+        return None
+    where = ", ".join(f"{e['account']} ({e['realm']})" for e in allowed) or "no account"
+    return (f"k6 {scenario} creates currencies, which is restricted (user decision 2026-11-27, finding "
+            f"conversion-delete-currency-500): live only with {where}; {account} in {realm} is not one of them.")
 
 
 def suite_target(suite: str, realm: str, *, namespace: str = "PODPPS", service_account: str | None = None,
@@ -162,6 +184,9 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
         raise GuardError(f"k6 {scenario} writes data: only in safe realms.")
     if sc.get("suite") == "heavy" and target.suite != "heavy":
         raise GuardError(f"k6 {scenario} is heavy: it needs an EC account (qa2), i.e. --service-account rtpe-ec|rtpe-ec2|rtpe-ec3.")
+    restricted = k6_restricted(scenario, target.service_account.name, target.realm) if live else None
+    if restricted:
+        raise GuardError(restricted)
     sa = target.service_account
     env = {
         "CLOUD": runner["cloud_value"][target.cloud],
@@ -191,10 +216,16 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
     path = ex["k6_modern"]["path"]
     creator = next((c for c in runner["scenarios"].values() if c.get("cleanup") == scenario), None)  # a cleanup scenario
     smoke = "smoke" in (sc.get("types") or ()) or bool(creator and "smoke" in (creator.get("types") or ()))
-    return ExecPlan("k6", str(out), ["k6", "run", str(Path(path) / sc["file"])], env,
+    smoke = smoke and not longrun.is_load_type(sc.get("types") or ())
+    command = ["k6", "run"]
+    points = ""
+    if live and smoke:  # one short iteration: k6's per-request points give the run report its per-operation verdicts
+        points = str(out / f"k6-{scenario}.json")
+        command += ["--summary-export", str(out / f"summary-{scenario}.json"), "--out", f"json={points}"]
+    return ExecPlan("k6", str(out), command + [str(Path(path) / sc["file"])], env,
                     {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")), str(out),
                     long=longrun.is_load_type(sc.get("types") or ()), label=f"k6 scenario {scenario}", realm=target.realm,
-                    smoke=smoke and not longrun.is_load_type(sc.get("types") or ()))
+                    smoke=smoke, points=points)
 
 
 def playwright_sequence(groups: list[str], *, code: str | None) -> tuple[list[str], list[str], list[str]]:
@@ -318,3 +349,54 @@ def run(plan: ExecPlan, env: Mapping[str, str], *, allow_long: bool = False) -> 
     else:
         child["PRIVATE_KEY"] = Path(key_path).read_text(encoding="utf-8")
     return subprocess.run(plan.command, cwd=plan.cwd, env=child).returncode
+
+
+SERVICES = ("conversion", "dimension", "evaluation", "lookup", "prontoui", "uom")
+
+
+def k6_operation_results(points: str | Path, target: Target) -> tuple[dict[str, dict], dict[str, int]]:
+    """Per operation of the specs, the answers a live k6 run got, from its JSON output (one `http_reqs` point per
+    request; tags carry method, url and status, never headers): count, statuses and the last status. Verdict: pass when
+    the last answer was a 2xx (earlier 'not yet' answers of a step that waits for propagation are expected), absent when a
+    read only ever answered 404 (the suite checks that an object does not exist before creating it: no verdict), else
+    fail. Token requests are not RTPE operations; requests no operation matches are returned apart."""
+    import json
+
+    from . import openapi
+
+    bases = sorted(((target.service_base_url(s), s) for s in SERVICES), key=lambda b: -len(b[0]))
+    per: dict[str, dict] = {}
+    unmatched: dict[str, int] = {}
+    for line in Path(points).read_text(encoding="utf-8").splitlines():
+        if '"http_reqs"' not in line:
+            continue
+        try:
+            point = json.loads(line)
+        except ValueError:
+            continue
+        if point.get("type") != "Point" or point.get("metric") != "http_reqs":
+            continue
+        tags = (point.get("data") or {}).get("tags") or {}
+        url, method = str(tags.get("url") or ""), str(tags.get("method") or "")
+        if url.startswith(target.auth_url):
+            continue
+        try:
+            status = int(tags.get("status") or 0)
+        except ValueError:
+            status = 0
+        found = next(((b, s) for b, s in bases if url.startswith(b + "/")), None)
+        path = url[len(found[0]):].split("?", 1)[0] if found else url.split("?", 1)[0]
+        op = openapi.match_concrete(found[1], method, path) if found else None
+        if op is None:
+            unmatched[f"{method} {path}"] = unmatched.get(f"{method} {path}", 0) + 1
+            continue
+        entry = per.setdefault(op.key, {"count": 0, "statuses": {}, "last": None, "method": op.method})
+        entry["count"] += 1
+        entry["statuses"][str(status)] = entry["statuses"].get(str(status), 0) + 1
+        entry["last"] = status
+    for entry in per.values():
+        if entry["method"] == "GET" and set(entry["statuses"]) == {"404"}:
+            entry["verdict"] = "absent"  # only 'not there yet' answers (a check before the create): proves nothing either way
+        else:
+            entry["verdict"] = "pass" if isinstance(entry["last"], int) and 200 <= entry["last"] < 300 else "fail"
+    return dict(sorted(per.items())), unmatched

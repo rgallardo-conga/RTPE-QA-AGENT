@@ -226,6 +226,62 @@ def test_external_load_scenarios_count_as_long(monkeypatch, capsys):
         legacy.run(tokens, {}, token_for=refuse)
 
 
+def test_k6_smoke_creates_currencies_so_it_runs_live_only_on_rtpe_ec():
+    """User decision 2026-11-27 (create no more currencies) and the user's choice of 2026-11-30 (k6 smoke on rtpe-ec,
+    never control-developers): refused live elsewhere before anything starts; the suite's own DRY_RUN rehearsal runs
+    anywhere. Every teardown DELETE is sent once and --env cannot change that."""
+    default = resolve_target("qa2", suite="smoke", env={})
+    with pytest.raises(GuardError, match="creates currencies"):
+        executors.k6_suite_plan(default, "smoke", live=True, out_id=TAG)
+    rehearsal = executors.k6_suite_plan(default, "smoke", live=False, out_id=TAG)
+    assert rehearsal.env["DRY_RUN"] == "true" and not rehearsal.points
+    target = executors.suite_target("smoke", "qa2", service_account="rtpe-ec", env={})
+    plan = executors.k6_suite_plan(target, "smoke", live=True, out_id=TAG)
+    assert plan.env["RTPE_SMOKE_DELETE_MAX_RETRIES"] == "1" and plan.points.endswith("k6-smoke.json")
+    assert plan.command[2:6] == ["--summary-export", str(Path(plan.out_dir) / "summary-smoke.json"), "--out", f"json={plan.points}"]
+    assert Path(plan.points).resolve().is_relative_to(report.runs_dir().resolve())
+    with pytest.raises(GuardError, match="not allowed"):
+        executors.k6_suite_plan(target, "smoke", live=True, extra={"RTPE_SMOKE_DELETE_MAX_RETRIES": "3"}, out_id=TAG)
+
+
+def test_k6_smoke_results_per_operation_feed_verified_live(tmp_path, monkeypatch):
+    """A live k6 smoke run writes k6's per-request points; each operation's last answer decides (earlier 'not yet'
+    answers are expected), a read that only answered 404 before its create gets no verdict, token requests and unknown
+    routes are not operations."""
+    import json
+
+    from rtpe_qa import cli_more, verified
+
+    monkeypatch.setattr(report, "runs_dir", lambda: tmp_path / "runs")
+    target = executors.suite_target("smoke", "qa2", service_account="rtpe-ec", env={})
+    dim, lookup = target.service_base_url("dimension"), target.service_base_url("lookup")
+
+    def point(method, url, status):
+        return json.dumps({"type": "Point", "metric": "http_reqs",
+                           "data": {"time": "t", "value": 1, "tags": {"method": method, "url": url, "status": str(status)}}})
+
+    out = tmp_path / "runs" / TAG / "outputs"
+    out.mkdir(parents=True)
+    batch = f"{dim}/dimensions/name/{TAG}_DIM_1/aspects/name/LEVEL1/nodes/batch"
+    (out / "k6-smoke.json").write_text("\n".join([
+        point("POST", f"{target.auth_url}/api/login/oauth2/token", 200), point("POST", f"{dim}/dimensions", 201),
+        point("GET", f"{lookup}/table/name/{TAG}_LOOKUP_1", 404), point("POST", batch, 404), point("POST", batch, 200),
+        point("DELETE", f"{dim}/dimensions/name/{TAG}_DIM_1", 500), point("GET", f"{dim}/not-a-route", 404),
+        json.dumps({"type": "Metric", "metric": "http_reqs", "data": {}})]) + "\n", encoding="utf-8")
+    ops, unmatched = executors.k6_operation_results(out / "k6-smoke.json", target)
+    assert {k: v["verdict"] for k, v in ops.items()} == {
+        "dimension.createDimension": "pass", "dimension.createDimensionNodesBatch_4": "pass",
+        "dimension.deleteDimension_1": "fail", "lookup.getTableMetadataByName": "absent"}
+    assert unmatched == {"GET /not-a-route": 1} and ops["dimension.createDimensionNodesBatch_4"]["statuses"] == {"404": 1, "200": 1}
+    plan = executors.ExecPlan("k6", str(out), [], {}, {}, True, str(out), points=str(out / "k6-smoke.json"))
+    cli_more._k6_report(target, TAG, [("smoke", plan, 0)])
+    rep = json.loads((tmp_path / "runs" / TAG / "k6-suite.json").read_text(encoding="utf-8"))
+    assert rep["result"] == "fail" and rep["live"] and rep["who"]["service_account"] == "rtpe-ec"
+    assert verified.extract(rep) == {"dimension.createDimension": {"k6:smoke": "pass"},
+                                     "dimension.createDimensionNodesBatch_4": {"k6:smoke": "pass"},
+                                     "dimension.deleteDimension_1": {"k6:smoke": "fail"}}
+
+
 def test_external_executors_write_only_under_runs(monkeypatch):
     """User decision 2026-11-27: every file an external suite writes (reports, summaries, temp files) lands under the
     agent's runs/ folder; the suites' own folders are only read."""

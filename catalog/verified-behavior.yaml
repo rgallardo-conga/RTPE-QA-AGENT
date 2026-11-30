@@ -476,9 +476,33 @@
     RTPE-EC (rtpe-ec, qa2), session QA202611281559GJFQ: DELETE /method/name/<own method> answered 204 at 16:02:00 UTC
     and GET /method/name/<method> answered 404 right after; a read-only leftover check at about 16:03:20 UTC got 200
     for the same GET (runs/QA202611281559GJFQ-left2), and it answered 404 again at 16:04:02. Nothing re-created it.
+    Second reproduction, another tenant (Control Developers, qa2, 2026-11-30), session QA202611301519OLBF:
+    DELETE /method/name/QA202611301519OLBF_PM answered 204 at about 15:19:29 UTC and the delete tool read 404; the
+    session close's leftover checks found it again and it did not converge during the 210 s of read-only re-checks;
+    GET answered 404 (EVAL-011011, requestID EVAL-a3074fd1420385ca) at 15:24:33 and the leftover check at 15:25 found
+    nothing: about 4-5 minutes. The method had two versions (created, then updated). Other runs with a deleted method
+    that day converged within the close's re-checks (QA20261130144721WC: the method, the table and the dimension).
   hypothesis: "Not verified: replicas or caches of the evaluation service see the delete at different times (a read can hit a stale one)."
-  verified: {date: 2026-11-28, realm: staging (RTPE-EC), tool: "rtpe-qa tool delete_pricing_method --live; rtpe-qa leftovers --live; rtpe-qa call evaluation getByName --live"}
-  status: "open: a read-after-delete consistency gap of about 1-2 minutes. Needs a second reproduction (timestamps above)."
+  verified: {date: 2026-11-30, realm: staging (RTPE-EC 2026-11-28, Control Developers 2026-11-30), tool: "rtpe-qa tool delete_pricing_method --live; rtpe-qa session close --live; rtpe-qa leftovers --live; rtpe-qa call evaluation getByName --live"}
+  status: "open product finding, reproduced in two tenants: a read-after-delete consistency gap of 1 to 5 minutes (timestamps above)."
+
+- id: evaluation-method-update-effective-now
+  services: [evaluation, prontoui]
+  observed: >
+    POST /method/name/{name} (updateByName) adds a method version whose effectiveStart is the moment of the update:
+    QA202611301511CJWI (Control Developers, qa2, 2026-11-30) read history [{effectiveStart 2026-11-30T15:12:01, the
+    update}, {the create's version, effective 2025-01-01}]. An evaluation dated with a date alone (on=2026-11-30, i.e.
+    midnight) keeps answering the previous version: after the update, evaluation values (v1 and v2) returned the old
+    element value for 12 minutes in Control Developers (QA202611301457VJR7) and 3 minutes in RTPE-EC
+    (QA20261130144721WC), until the checks gave up, while getByName (125 ms) and the gateway's debug evaluation
+    (prontoui methodEvaluateByNameDebug, about 0.7-1.1 s) showed the new formula. The same session evaluated on the next
+    day (on=2026-12-01) and got the new value in 1.6 s; without `on` (QA202611301519OLBF) v1 and v2 answered the new value
+    in 0.5 s.
+  classification: "our request: documented effective dating, not a product bug. The spec: an omitted `on` defaults to the server's current date and time."
+  verified: {date: 2026-11-30, realm: staging (Control Developers, RTPE-EC), tool: "rtpe-qa tool update_pricing_method / evaluate_price_items / bff_evaluate_debug --live"}
+  status: >
+    documented. evaluate_price_items no longer sends `on` unless it is given (the service then evaluates now). An
+    evaluation dated with a date alone still uses the version effective at that midnight; the k6 suites send on=<date>.
 
 - id: conversion-unit-category-account-gap
   services: [conversion]

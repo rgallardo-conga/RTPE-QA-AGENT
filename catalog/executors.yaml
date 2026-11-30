@@ -71,14 +71,22 @@ k6_modern_runner:
   cloud_value: {proscloud: pros, congacloud: conga}
   region_value: {staging: staging, qa1s1: staging, us0s1: us1-preview, eu0s1: eu1-preview, us1s1: us1, eu1s1: eu1, au1s1: au1}
   # RESOURCE_PREFIX names the objects of a run (the agent sets it to the run tag for scenarios with own_data).
-  forbidden_env: [ALLOW_HOST_OVERRIDE, LOGIN_HOST_OVERRIDE, REALM_FRAGMENT_OVERRIDE, SERVICE_HOST_TEMPLATE_OVERRIDE, PRIVATE_KEY_PATH, DRY_RUN, RESOURCE_PREFIX]
+  forbidden_env: [ALLOW_HOST_OVERRIDE, LOGIN_HOST_OVERRIDE, REALM_FRAGMENT_OVERRIDE, SERVICE_HOST_TEMPLATE_OVERRIDE, PRIVATE_KEY_PATH, DRY_RUN, RESOURCE_PREFIX,
+                  RTPE_SMOKE_DELETE_MAX_RETRIES]
   forbidden_env_pattern: '(?i)(NAMES?|CODE|PREFIX)$'   # variables that name objects never come from --env
   # A delete scenario runs only as the cleanup of its create in the same invocation; --run-tag (an earlier run's prefix)
   # only for scenarios that read (user decision 2026-11-27: objects of earlier runs are existing data, never deleted).
   scenarios:   # types: catalog/test-types.yaml (matrix and `rtpe-qa test`); role cleanup = deletes what a create left
     health:          {file: scenarios/read-only/service-health-check.js, writes: false, types: [smoke]}
     get-data:        {file: scenarios/high/get-rtpe-data.js, writes: false, types: [load]}
-    smoke:           {file: scenarios/smoke/smoke-test.js, writes: true, own_data: true, cleanup: self, types: [smoke, e2e]}
+    # smoke creates 3 currencies (and deletes them in its teardown): creating currencies is restricted (user decision
+    # 2026-11-27, finding conversion-delete-currency-500), so it runs live only where unblocked_for lifts it: rtpe-ec in
+    # qa2, the user's choice of 2026-11-30 (relayed by the coordinator: "never control-developers"); its dry-run rehearsal
+    # runs anywhere. RTPE_SMOKE_DELETE_MAX_RETRIES=1 (attempts): every teardown DELETE is sent once (user decisions
+    # 2026-11-27); --env cannot change it. Live smoke runs write k6's JSON points and a k6-suite report (per operation).
+    smoke:           {file: scenarios/smoke/smoke-test.js, writes: true, own_data: true, cleanup: self, types: [smoke, e2e],
+                      env: {RTPE_SMOKE_DELETE_MAX_RETRIES: "1"}, creates_currencies: true,
+                      unblocked_for: [{account: rtpe-ec, realm: staging}]}
     smoke-cleanup:   {file: scenarios/smoke/delete-smoke-data.js, writes: true, own_data: true, types: [e2e], role: cleanup,
                       blocked: "deletes the smoke data of an earlier run (objects of earlier runs are existing data, user decision 2026-11-27); smoke cleans up in its own teardown"}
     # high-create/high-delete mass-create and mass-delete their own data under load. CLAUDE.md rule 7 would put them

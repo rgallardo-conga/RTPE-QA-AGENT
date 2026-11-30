@@ -53,3 +53,20 @@ def for_realm(env: Mapping[str, str], realm: str) -> Mapping[str, str]:
     if specific:
         return {**env, "PRIVATE_KEY_PATH": specific}
     return env
+
+
+def for_live_run(env: Mapping[str, str], *, live: bool, realm: str | None) -> Mapping[str, str]:
+    """The environment of a CLI command: a live run also gets the key PATH of this file (the environment wins;
+    PRIVATE_KEY_PATH_<REALM> overrides it for the command's realm). Dry runs get the environment unchanged, so they never
+    pick up a key (and never start an external suite's own rehearsal because of one)."""
+    if not live:
+        return env
+    merged: Mapping[str, str] = environment(env)
+    if realm:
+        from .target import GuardError, canonical_realm
+
+        try:
+            merged = for_realm(merged, canonical_realm(realm)[0])
+        except GuardError:
+            pass  # an unknown realm is refused later, with its own message
+    return merged

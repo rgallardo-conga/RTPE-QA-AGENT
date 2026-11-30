@@ -62,6 +62,9 @@ def add_parsers(sub: Any) -> None:
     sec.add_argument("--retry-from", metavar="TESTID",
                      help="with --operations: probe only the operations that did not pass in that earlier report "
                           "(runs/<TESTID>/security-operations.json); the probes get a new run tag")
+    sec.add_argument("--match", metavar="REGEX",
+                     help="with --operations: only operationIds matching this regex, e.g. '^updateAttributeValue' "
+                          "(combines with --service and --retry-from)")
 
     ld = sub.add_parser("load", help="load / stepped / spike / soak / breakpoint / baseline runs with k6 (read requests only)")
     _target_args(ld)
@@ -622,8 +625,8 @@ def _recipe(args, env) -> int:
 def _security(args, env) -> int:
     from . import security
 
-    if (args.service or args.operation or args.retry_from) and not args.operations:
-        raise GuardError("--service/--operation/--retry-from select operations for --operations (per-operation auth probes).")
+    if (args.service or args.operation or args.retry_from or args.match) and not args.operations:
+        raise GuardError("--service/--operation/--retry-from/--match select operations for --operations (per-operation auth probes).")
     client, live, testid = _client(args, env, suite="health")
     print(client.target.describe())
     if client.target.tier != "safe":
@@ -668,6 +671,14 @@ def _security_operations(args, client: GenericClient, live: bool, testid: str) -
     only = _not_passed(args.retry_from) if args.retry_from else None
     if only is not None:
         print(f"retry            : {len(only)} operations that did not pass in {args.retry_from}\n")
+    if args.match:
+        try:
+            pattern = re.compile(args.match)
+        except re.error as exc:
+            raise GuardError(f"--match: invalid regex {args.match!r} ({exc}).") from None
+        matched = {op.key for op in security.probe_operations(args.service, args.operation) if pattern.search(op.operation_id)}
+        only = matched if only is None else only & matched
+        print(f"match            : {len(only)} operations whose operationId matches {args.match!r}\n")
     if not live:
         planned = [p for p in security.plan_operation_probes(client, args.service, args.operation)
                    if only is None or p[0].key in only]
@@ -681,7 +692,7 @@ def _security_operations(args, client: GenericClient, live: bool, testid: str) -
                 print(f"  refused  {op.key}: {reason}")
         for service, n in sorted(Counter(op.service for op, p, _ in ok).items()):
             print(f"  {service:<11}{n:>4} operations")
-        if args.operation:
+        if args.operation or args.match:
             for _, p, _ in ok:
                 print(f"  {p.describe()}")
         print("\nRe-run with --live to send them.")
@@ -993,16 +1004,59 @@ def _suite(args, env) -> int:
     if long_items:  # before any step starts, so a cleanup is never blocked after its create ran
         longrun.check(None, allow_long=allow_long, what="k6-suite " + ", ".join(long_items))
     worst = 0
+    rows: list[tuple[str, Any, int]] = []
     try:
-        for plan in plans:
+        for name, plan in zip(steps, plans):
             code = executors.run(plan, env, allow_long=allow_long)
+            rows.append((name, plan, code))
             worst = max(worst, code)
             if code != 0:
                 break
     finally:
-        for plan in cleanup_plans:
-            worst = max(worst, executors.run(plan, env, allow_long=allow_long))
+        for name, plan in zip(cleanups, cleanup_plans):
+            code = executors.run(plan, env, allow_long=allow_long)
+            rows.append((name, plan, code))
+            worst = max(worst, code)
+        if rows:
+            _k6_report(target, tag, rows)
     return worst
+
+
+def _k6_report(target, tag: str | None, rows: list[tuple[str, Any, int]]) -> None:
+    """Run report of a live k6 suite run (runs/<id>/k6-suite.json|md): per scenario its exit code and k6's summary;
+    for smoke scenarios the answers per operation from k6's own JSON points, which `rtpe-qa verified --record` keeps as
+    the k6:<scenario> results."""
+    from . import executors, report
+
+    testid = tag or Path(rows[0][1].out_dir).parent.name
+    data: dict[str, Any] = {"run_tag": tag, "scenarios": []}
+    lines = []
+    for name, plan, code in rows:
+        entry: dict[str, Any] = {"scenario": name, "exit": code}
+        summary = Path(plan.out_dir) / f"summary-{name}.json"
+        if summary.is_file():
+            metrics = json.loads(summary.read_text(encoding="utf-8")).get("metrics") or {}
+            entry["checks"] = {k: (metrics.get("checks") or {}).get(k) for k in ("passes", "fails")}
+            entry["counters"] = {k: m.get("count") for k, m in metrics.items()
+                                 if k.endswith("_total") and isinstance(m, dict) and "count" in m}
+        if plan.points and Path(plan.points).is_file():
+            entry["operations"], entry["unmatched"] = executors.k6_operation_results(plan.points, target)
+        data["scenarios"].append(entry)
+        ops = entry.get("operations") or {}
+        bad = [k for k, r in ops.items() if r["verdict"] == "fail"]
+        absent = [k for k, r in ops.items() if r["verdict"] == "absent"]
+        lines.append(f"k6 {name}: exit {code}" + (f", checks {entry['checks']['passes']} passed / {entry['checks']['fails']} failed"
+                                                   if entry.get("checks") else "")
+                     + (f", operations: {len(ops) - len(bad) - len(absent)} pass, {len(bad)} fail, {len(absent)} only 404 "
+                        "before their create (no verdict)" if ops else ""))
+        lines += [f"  fail {k}: last {ops[k]['last']} ({ops[k]['statuses']})" for k in bad]
+        lines += [f"  no verdict {k}: {ops[k]['statuses']}" for k in absent]
+    ok = all(code == 0 for _, _, code in rows) and all(r["verdict"] != "fail" for s in data["scenarios"]
+                                                        for r in (s.get("operations") or {}).values())
+    nxt = (f"rtpe-qa leftovers --run-tag {tag} --realm {target.alias or target.realm} --service-account "
+           f"{target.service_account.name} --live (read-only, must be 0)" if tag else "")
+    path = report.write(testid, "k6-suite", target, live=True, summary_text="\n".join(lines), data=data, ok=ok, next_step=nxt)
+    print("\n" + "\n".join(lines) + f"\n\nReport: {path}")
 
 
 def _has(plan) -> bool:

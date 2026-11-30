@@ -88,12 +88,22 @@ def candidates(keys: set[str], test_type: str) -> list[Asset]:
 
 
 def _switches_account(asset: Asset, service_account: str | None) -> bool:
-    """A recipe blocked by a finding that runs only with its `unblocked_for` accounts moves the plan off the default
-    account (rule 7): it comes after every executor that runs on the requested account."""
-    if asset.kind != "recipe" or service_account:
+    """A recipe blocked by a finding that runs only with its `unblocked_for` accounts (or a k6 scenario that creates
+    currencies) moves the plan off the default account (rule 7): it comes after every executor that runs on the
+    requested account."""
+    if service_account:
+        return False
+    if asset.kind == "k6":
+        return bool(_k6_currency_scenarios(_k6_items(asset)))
+    if asset.kind != "recipe":
         return False
     data = load_recipe(asset.id.split(":", 1)[1])
     return bool(data.get("blocked") and data.get("unblocked_for"))
+
+
+def _k6_currency_scenarios(items: list[str]) -> list[str]:
+    known = catalog.load("executors")["k6_modern_runner"]["scenarios"]
+    return [s for s in items if (known.get(s) or {}).get("creates_currencies")]
 
 
 # ----------------------------------------------------------------------------- per executor: command and target
@@ -247,7 +257,20 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             steps, cleanups = executors.k6_sequence(items, run_tag=ctx.get("run_tag"))
             suite = next(s for s in ("heavy", "performance", "functional", "smoke", "health")
                          if s in {executors.k6_scenario_suite(x) for x in steps + cleanups})
+            currency = _k6_currency_scenarios(steps)
+            if currency and not ctx.get("service_account"):
+                allowed = [e["account"] for s in currency for e in executors.k6_unblocked_for(s)
+                           if e.get("realm") == _canonical(ctx["realm"])]
+                if not allowed:
+                    raise GuardError(executors.k6_restricted(currency[0], "the default account", _canonical(ctx["realm"])))
+                ctx = {**ctx, "service_account": allowed[0]}
+                choice.notes.append(f"creates currencies (restricted, user decision 2026-11-27): planned with {allowed[0]}, "
+                                    "where it may run live (unblocked_for, catalog/executors.yaml)")
             choice.target = _suite_target(ctx, env, suite)
+            for s in currency:
+                reason = executors.k6_restricted(s, choice.target.service_account.name, choice.target.realm)
+                if reason:
+                    raise GuardError(reason)
             _tag, step_plans, cleanup_plans = executors.k6_plans(choice.target, steps, cleanups, live=False, run_tag=ctx.get("run_tag"))
             choice.underlying = "\n".join(f"[{s}] cd {p.cwd}; {' '.join(p.command)}  env: " + " ".join(f"{k}={v}" for k, v in p.env.items())
                                           for s, p in zip(steps + cleanups, step_plans + cleanup_plans))

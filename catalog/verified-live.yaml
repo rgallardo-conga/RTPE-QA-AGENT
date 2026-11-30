@@ -6,7 +6,6 @@ runs:
   QA202611272235XHWI: {kind: security, when_utc: '2026-11-27T22:36:15+00:00', realm: staging, account: control-developers}
   QA202611272243A2FT: {kind: security-operations, when_utc: '2026-11-27T22:48:52+00:00', realm: staging, account: control-developers}
   QA202611272307NYQM: {kind: security-operations, when_utc: '2026-11-27T23:10:54+00:00', realm: staging, account: control-developers}
-  QA202611272313LNZ5: {kind: security-operations, when_utc: '2026-11-27T23:13:36+00:00', realm: staging, account: control-developers}
   QA2026112723168V7P: {kind: recipe-dataset1-functional, when_utc: '2026-11-27T23:16:20+00:00', realm: staging, account: control-developers}
   QA202611272316R3HS: {kind: recipe-negative-reads, when_utc: '2026-11-27T23:16:39+00:00', realm: staging, account: control-developers}
   QA202611272328V34F: {kind: sweep, when_utc: '2026-11-27T23:29:09+00:00', realm: staging, account: control-developers}
@@ -58,9 +57,16 @@ runs:
   QA2026112818055TPH: {kind: recipe-lifecycle-dimension-index, when_utc: '2026-11-28T18:05:37+00:00', realm: staging, account: rtpe-ec}
   QA202611281835ZKKH: {kind: tools-session, when_utc: '2026-11-28T18:49:47.593+00:00', realm: staging, account: rtpe-ec}
   QA202611282215O0LA: {kind: approved-cleanup, when_utc: '2026-11-28T22:15:21+00:00', realm: staging, account: rtpe-ec2}
-  QA202611282222YHJA: {kind: tools-session, when_utc: '2026-11-28T22:23:02.736+00:00', realm: qa1s1, account: control-developers}
+  QA202611301431YSJU: {kind: security-operations, when_utc: '2026-11-30T14:31:22+00:00', realm: staging, account: control-developers}
+  QA202611301439VP8U: {kind: k6-suite, when_utc: '2026-11-30T14:42:51+00:00', realm: staging, account: rtpe-ec}
+  QA202611301444RW9J: {kind: tools-session, when_utc: '2026-11-30T14:44:26.658+00:00', realm: staging, account: control-developers}
+  QA20261130144721WC: {kind: tools-session, when_utc: '2026-11-30T14:55:37.886+00:00', realm: staging, account: rtpe-ec}
+  QA202611301457VJR7: {kind: tools-session, when_utc: '2026-11-30T15:10:07.553+00:00', realm: staging, account: control-developers}
+  QA202611301511CJWI: {kind: tools-session, when_utc: '2026-11-30T15:17:37.135+00:00', realm: staging, account: control-developers}
+  QA202611301519OLBF: {kind: tools-session, when_utc: '2026-11-30T15:24:06.989+00:00', realm: staging, account: control-developers}
 operations:
   conversion.conversionFetch:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:lifecycle-conversion-currencies: {verdict: pass, run: QA202611281624WB5D}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     tool:fetch_conversions: {verdict: pass, run: QA202611281559GJFQ}
@@ -87,7 +93,7 @@ operations:
     security: {verdict: pass, run: QA202611272235XHWI}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
-    tool:read_currency: {verdict: pass, run: QA202611281559GJFQ}
+    tool:read_currency: {verdict: pass, run: QA202611301519OLBF}
   conversion.delete:
     recipe:lifecycle-conversion-units: {verdict: pass, run: QA202611280600G93R}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -100,6 +106,7 @@ operations:
     tool:delete_conversion: {verdict: pass, run: QA202611281559GJFQ}
   conversion.deleteCurrency:
     approved-cleanup: {verdict: fail, run: QA202611281628H8AM}
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-conversion-currencies: {verdict: fail, run: QA202611281624WB5D}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -112,6 +119,7 @@ operations:
   conversion.deprecatedConversionBatch:
     recipe:lifecycle-conversion-currencies: {verdict: pass, run: QA202611281624WB5D}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
+    tool:fetch_conversions: {verdict: pass, run: QA202611301444RW9J}
   conversion.deprecatedUpsertConversion:
     recipe:lifecycle-conversion-currencies: {verdict: pass, run: QA202611281624WB5D}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -167,10 +175,12 @@ operations:
     recipe:lifecycle-conversion-units: {verdict: pass, run: QA202611280600G93R}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
   conversion.upsertConversion:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:lifecycle-conversion-currencies: {verdict: pass, run: QA202611281624WB5D}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     tool:upsert_currency_pair: {verdict: pass, run: QA202611281559GJFQ}
   conversion.upsertCurrency:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:lifecycle-conversion-currencies: {verdict: pass, run: QA202611281624WB5D}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     tool:upsert_currency: {verdict: pass, run: QA202611281559GJFQ}
@@ -193,6 +203,8 @@ operations:
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
+    tool:create_hierarchy: {verdict: pass, run: QA20261130144721WC}
+    tool:delete_hierarchy: {verdict: pass, run: QA20261130144721WC}
   dimension.activateVersion:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -246,6 +258,7 @@ operations:
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
   dimension.createAspect_1:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
     recipe:lifecycle-dimension-datasets: {verdict: pass, run: QA202611280554ZX3A}
@@ -258,7 +271,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_dimension: {verdict: pass, run: QA202611282222YHJA}
+    tool:create_dimension: {verdict: pass, run: QA20261130144721WC}
   dimension.createAttributeDefinition:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -267,6 +280,7 @@ operations:
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     tool:set_attributes: {verdict: pass, run: QA202611281835ZKKH}
   dimension.createDimension:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
     recipe:lifecycle-dimension-datasets: {verdict: pass, run: QA202611280554ZX3A}
@@ -279,7 +293,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_dimension: {verdict: pass, run: QA202611282222YHJA}
+    tool:create_dimension: {verdict: pass, run: QA20261130144721WC}
   dimension.createDimensionNode:
     recipe:lifecycle-dimension-nodes: {verdict: pass, run: QA202611280548HLHK}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -315,6 +329,7 @@ operations:
     recipe:lifecycle-dimension-nodes: {verdict: pass, run: QA202611280548HLHK}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
   dimension.createDimensionNodesBatch_4:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
     recipe:lifecycle-dimension-datasets: {verdict: pass, run: QA202611280554ZX3A}
@@ -327,7 +342,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:add_nodes: {verdict: pass, run: QA202611282222YHJA}
+    tool:add_nodes: {verdict: pass, run: QA20261130144721WC}
   dimension.createDimensionNodesBatch_5:
     recipe:lifecycle-dimension-nodes: {verdict: pass, run: QA202611280548HLHK}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -335,10 +350,11 @@ operations:
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
   dimension.createHierarchy_1:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_hierarchy: {verdict: pass, run: QA202611281835ZKKH}
+    tool:create_hierarchy: {verdict: pass, run: QA20261130144721WC}
   dimension.createVersion:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -462,7 +478,7 @@ operations:
   dimension.deleteDimensionIndex_1:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_dimension_index: {verdict: pass, run: QA202611281835ZKKH}
+    tool:delete_dimension_index: {verdict: pass, run: QA20261130144721WC}
   dimension.deleteDimensionVersion:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -471,6 +487,7 @@ operations:
     security-operations: {verdict: pass, run: QA202611272243A2FT}
   dimension.deleteDimension_1:
     approved-cleanup: {verdict: pass, run: QA20261128054290SB}
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
     recipe:lifecycle-dimension-datasets: {verdict: pass, run: QA202611280554ZX3A}
@@ -483,12 +500,13 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_dimension: {verdict: pass, run: QA202611282222YHJA}
+    tool:delete_dimension: {verdict: pass, run: QA20261130144721WC}
   dimension.deleteHierarchyByName:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_hierarchy: {verdict: pass, run: QA202611281835ZKKH}
+    tool:delete_hierarchy: {verdict: pass, run: QA20261130144721WC}
   dimension.deleteNode:
     recipe:lifecycle-dimension-nodes: {verdict: pass, run: QA202611280548HLHK}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -737,6 +755,7 @@ operations:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
+    tool:index_dimension: {verdict: pass, run: QA20261130144721WC}
   dimension.getDimensionMetadata:
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -749,6 +768,8 @@ operations:
     security: {verdict: pass, run: QA202611272235XHWI}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
+    tool:create_dimension: {verdict: pass, run: QA20261130144721WC}
+    tool:delete_dimension: {verdict: pass, run: QA20261130144721WC}
     tool:read_dimension: {verdict: pass, run: QA202611281548K90Q}
   dimension.getIndex:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
@@ -813,6 +834,7 @@ operations:
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
+    tool:add_nodes: {verdict: pass, run: QA20261130144721WC}
     tool:read_dimension: {verdict: pass, run: QA202611281548K90Q}
   dimension.getUser:
     security-operations: {verdict: warn, run: QA202611272243A2FT}
@@ -856,7 +878,7 @@ operations:
   dimension.indexNodeEndpoint_9:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:index_dimension: {verdict: pass, run: QA202611281835ZKKH}
+    tool:index_dimension: {verdict: pass, run: QA20261130144721WC}
   dimension.listAspects:
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -1011,9 +1033,10 @@ operations:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
   dimension.searchAdvanced_4:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:search_nodes: {verdict: pass, run: QA202611281835ZKKH}
+    tool:search_nodes: {verdict: pass, run: QA20261130144721WC}
   dimension.searchAdvanced_5:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1055,77 +1078,77 @@ operations:
     security-operations: {verdict: pass, run: QA202611272243A2FT}
   dimension.updateAttributeValue:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_1:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_10:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_11:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_12:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_13:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_14:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_15:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_16:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_17:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_18:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_19:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
     tool:set_attributes: {verdict: pass, run: QA202611281835ZKKH}
   dimension.updateAttributeValue_2:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_20:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_21:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_22:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_23:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: pass, run: QA202611272313LNZ5}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_3:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_4:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_5:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_6:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_7:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_8:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateAttributeValue_9:
     recipe:lifecycle-dimension-attributes: {verdict: pass, run: QA202611280552J3SK}
-    security-operations: {verdict: warn, run: QA202611272307NYQM}
+    security-operations: {verdict: pass, run: QA202611301431YSJU}
   dimension.updateDimensionLabels:
     recipe:lifecycle-dimension-structure: {verdict: pass, run: QA20261128060578D5}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
@@ -1238,16 +1261,18 @@ operations:
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
   dimension.upsertDimensionIndexV2_1:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:lifecycle-dimension-index: {verdict: pass, run: QA2026112818055TPH}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:index_dimension: {verdict: pass, run: QA202611281835ZKKH}
+    tool:index_dimension: {verdict: pass, run: QA20261130144721WC}
   evaluation.add:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_pricing_method: {verdict: pass, run: QA202611282222YHJA}
+    tool:create_pricing_method: {verdict: pass, run: QA202611301519OLBF}
   evaluation.create:
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1264,12 +1289,13 @@ operations:
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
   evaluation.deleteByName:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_pricing_method: {verdict: pass, run: QA202611282222YHJA}
+    tool:delete_pricing_method: {verdict: pass, run: QA202611301519OLBF}
   evaluation.delete_2:
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1303,6 +1329,7 @@ operations:
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
   evaluation.getByName:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:companyp-smoke: {verdict: pass, run: QA202611280535EZUQ}
     recipe:dataset1-functional: {verdict: pass, run: QA2026112723168V7P}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
@@ -1310,7 +1337,10 @@ operations:
     security: {verdict: pass, run: QA202611272235XHWI}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
-    tool:read_pricing_method: {verdict: pass, run: QA202611281548K90Q}
+    tool:create_pricing_method: {verdict: pass, run: QA202611301519OLBF}
+    tool:delete_pricing_method: {verdict: pass, run: QA202611301519OLBF}
+    tool:read_pricing_method: {verdict: pass, run: QA202611301511CJWI}
+    tool:update_pricing_method: {verdict: pass, run: QA202611301519OLBF}
   evaluation.getDetailedFunctions:
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1355,17 +1385,20 @@ operations:
     security-operations: {verdict: pass, run: QA202611272307NYQM}
   evaluation.getValues:
     eval-smoke: {verdict: pass, run: QA202611272330CJTE}
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:companyp-smoke: {verdict: pass, run: QA202611280535EZUQ}
     recipe:dataset1-functional: {verdict: pass, run: QA2026112723168V7P}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:negative-reads: {verdict: pass, run: QA202611272316R3HS}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
+    tool:evaluate_price_items: {verdict: pass, run: QA202611301519OLBF}
   evaluation.getValuesV2:
     recipe:dataset1-functional: {verdict: pass, run: QA2026112723168V7P}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
+    tool:evaluate_price_items: {verdict: pass, run: QA202611301519OLBF}
   evaluation.getVersionById:
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1382,7 +1415,7 @@ operations:
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
-    tool:read_pricing_method: {verdict: pass, run: QA202611281548K90Q}
+    tool:read_pricing_method: {verdict: pass, run: QA202611301511CJWI}
   evaluation.get_1:
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
@@ -1425,7 +1458,7 @@ operations:
   evaluation.updateByName:
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:update_pricing_method: {verdict: pass, run: QA202611281835ZKKH}
+    tool:update_pricing_method: {verdict: pass, run: QA202611301519OLBF}
   evaluation.update_2:
     recipe:lifecycle-evaluation-configuration: {verdict: pass, run: QA2026112804444HNA}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1446,6 +1479,7 @@ operations:
     recipe:lifecycle-lookup-records: {verdict: pass, run: QA202611280557RSIC}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
   lookup.createTableMetadata:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:lifecycle-lookup-links: {verdict: pass, run: QA202611280557TIAV}
@@ -1453,7 +1487,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:create_lookup_table: {verdict: pass, run: QA202611282222YHJA}
+    tool:create_lookup_table: {verdict: pass, run: QA20261130144721WC}
   lookup.deleteLinkByID:
     recipe:lifecycle-lookup-links: {verdict: pass, run: QA202611280557TIAV}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1467,12 +1501,13 @@ operations:
   lookup.deleteRecord_2:
     recipe:lifecycle-lookup-records: {verdict: pass, run: QA202611280557RSIC}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
-    tool:delete_lookup_records: {verdict: fail, run: QA202611281835ZKKH}
+    tool:delete_lookup_records: {verdict: known, run: QA20261130144721WC}
   lookup.deleteTableMetadataByID:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
   lookup.deleteTableMetadataByName:
     approved-cleanup: {verdict: pass, run: QA2026112804067R93}
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:lifecycle-lookup-links: {verdict: pass, run: QA202611280557TIAV}
@@ -1480,7 +1515,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: fail, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
-    tool:delete_lookup_table: {verdict: pass, run: QA202611282222YHJA}
+    tool:delete_lookup_table: {verdict: pass, run: QA20261130144721WC}
   lookup.deleteUserData:
     recipe:lifecycle-user-data: {verdict: fail, run: QA202611280407RY1S}
     security-operations: {verdict: warn, run: QA202611272307NYQM}
@@ -1522,6 +1557,8 @@ operations:
     security: {verdict: pass, run: QA202611272235XHWI}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611280531SY8U}
+    tool:create_lookup_table: {verdict: pass, run: QA20261130144721WC}
+    tool:delete_lookup_table: {verdict: pass, run: QA20261130144721WC}
   lookup.getUser:
     security-operations: {verdict: warn, run: QA202611272243A2FT}
     sweep: {verdict: fail, run: QA202611272233V0GA}
@@ -1542,6 +1579,7 @@ operations:
     security-operations: {verdict: pass, run: QA202611272307NYQM}
     sweep: {verdict: pass, run: QA202611280531SY8U}
   lookup.retrieveRecord_2:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:dataset1-functional: {verdict: pass, run: QA2026112723168V7P}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
@@ -1551,6 +1589,8 @@ operations:
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
     sweep: {verdict: pass, run: QA202611280531SY8U}
+    tool:load_lookup_records: {verdict: pass, run: QA20261130144721WC}
+    tool:update_lookup_records: {verdict: pass, run: QA20261130144721WC}
   lookup.saveUserData:
     recipe:lifecycle-user-data: {verdict: fail, run: QA202611280407RY1S}
     security-operations: {verdict: warn, run: QA202611272307NYQM}
@@ -1573,6 +1613,7 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
   lookup.upsertMultipleScopeBatchRecords:
+    k6:smoke: {verdict: pass, run: QA202611301439VP8U}
     recipe:e2e-mini: {verdict: pass, run: QA202611281623BONB}
     recipe:lifecycle-evaluation-methods: {verdict: pass, run: QA202611280558CLBU}
     recipe:lifecycle-lookup-links: {verdict: pass, run: QA202611280557TIAV}
@@ -1580,8 +1621,8 @@ operations:
     recipe:lifecycle-lookup-tables: {verdict: pass, run: QA202611280554SU3N}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272307NYQM}
-    tool:load_lookup_records: {verdict: pass, run: QA202611282222YHJA}
-    tool:update_lookup_records: {verdict: pass, run: QA202611281835ZKKH}
+    tool:load_lookup_records: {verdict: pass, run: QA20261130144721WC}
+    tool:update_lookup_records: {verdict: pass, run: QA20261130144721WC}
   lookup.upsertMultipleScopeBatchRecords_1:
     recipe:lifecycle-lookup-records: {verdict: pass, run: QA202611280557RSIC}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1657,6 +1698,7 @@ operations:
   prontoui.methodEvaluateByNameDebug:
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
+    tool:bff_evaluate_debug: {verdict: pass, run: QA202611301457VJR7}
   prontoui.retrieveDimensionById:
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1674,6 +1716,7 @@ operations:
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611272328V34F}
+    tool:bff_dimension: {verdict: pass, run: QA202611301444RW9J}
   prontoui.retrieveDimensionByNameAndNodeById:
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
@@ -1682,6 +1725,7 @@ operations:
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}
     security-operations: {verdict: pass, run: QA202611272243A2FT}
     sweep: {verdict: pass, run: QA202611272328V34F}
+    tool:bff_dimension: {verdict: pass, run: QA202611301444RW9J}
   prontoui.retrieveDimensions:
     health: {verdict: pass, run: QA202611272330IHIB}
     recipe:lifecycle-prontoui-gateway: {verdict: pass, run: QA202611280338RVQX}

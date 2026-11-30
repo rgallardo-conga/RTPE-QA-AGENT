@@ -8,7 +8,6 @@ by the service with the tenant's conversions (query parameter cur).
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from .common import chunks, must
@@ -88,7 +87,9 @@ def _evaluate_price_items(ctx: ToolContext) -> None:
     if expected and len(expected) != len(nodes):
         raise ToolError("evaluate_price_items: one expected value per node.")
     op = "evaluation.getValuesV2" if p["version"] == "v2" else "evaluation.getValues"
-    query = {"on": p["on"] or date.today().isoformat()}
+    # without `on` the service evaluates at its own current date and time; a date alone means midnight, so a method
+    # updated today would be evaluated with its previous version (verified-behavior evaluation-method-update-effective-now)
+    query = {"on": p["on"]} if p["on"] else {}
     if p["currency"]:
         if p["version"] == "v2":
             raise ToolError("evaluate_price_items: the v2 batch takes no target currency (cur); use version v1.")
@@ -220,7 +221,8 @@ TOOLS = [
                       Param("extra_key", "array", "fixed key parts [{dimension, node}]", None, items="object"),
                       Param("version", "string", "v1 (batch) or v2", "v1", enum=("v1", "v2")),
                       Param("currency", "string", "target currency (cur)", None),
-                      Param("on", "string", "evaluation date (default today)", None),
+                      Param("on", "string", "evaluation date and time, ISO 8601 (2026-11-30 or 2026-11-30T13:45:26); default: "
+                            "not sent = the service's current date and time (a date alone means midnight)", None),
                       Param("expected", "array", "expected value of the element per node", None, items="any"),
                       Param("element", "integer", "element index whose value is checked", -1),
                       Param("tolerance", "number", "numeric tolerance", 1e-6, minimum=0),

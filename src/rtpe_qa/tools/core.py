@@ -423,10 +423,11 @@ class ToolContext:
         return outcome
 
     def _send(self, planned: PlannedCall, label: str, attempt: int, once: bool, max_chars: int,
-              statuses: tuple[int, ...] | None = None) -> tuple[ApiResult | None, str]:
+              statuses: tuple[int, ...] | None = None, met: Callable[[ApiResult], bool] | None = None
+              ) -> tuple[ApiResult | None, str]:
         try:
             res = self.client.call(planned, max_chars=max_chars)
-            self._record(planned, label, attempt, res, "", statuses)
+            self._record(planned, label, attempt, res, "", statuses, met)
             return res, ""
         except httpx.TransportError as exc:
             first = type(exc).__name__
@@ -437,7 +438,7 @@ class ToolContext:
             try:
                 res = self.client.call(planned, max_chars=max_chars)
                 note = f"{first}, sent again on a new connection"
-                self._record(planned, label, attempt, res, note, statuses)
+                self._record(planned, label, attempt, res, note, statuses, met)
                 return res, note
             except httpx.HTTPError as again:
                 note = f"{first}, then {type(again).__name__} on a new connection"
@@ -448,19 +449,22 @@ class ToolContext:
             return None, type(exc).__name__
 
     def _record(self, planned: PlannedCall, label: str, attempt: int, res: ApiResult | None, note: str,
-                statuses: tuple[int, ...] | None = None) -> None:
+                statuses: tuple[int, ...] | None = None, met: Callable[[ApiResult], bool] | None = None) -> None:
         """One call metric (result, ledger). ok: the answer was one the call expects (None for readiness reads, whose
-        'not yet' answers are not failures; a timeout is a failed check of the tool)."""
+        'not yet' answers are not failures; a timeout is a failed check of the tool). A readiness read whose answer met
+        the tool's condition (`met`) is ok: the operation answered as the tool expects, so it counts as verified."""
         rid, eid = evidence_ids(res)
         last = self.client.http.calls[-1] if self.client.http.calls else None
+        ok = None if statuses is None else (res is not None and res.status in statuses)
+        if ok is None and met is not None and res is not None and met(res):
+            ok = True
         metric = {
             "when": now_utc(), "tool": self.spec.name, "invocation": self.invocation, "label": label,
             "op": planned.operation.key, "method": planned.operation.method, "route": planned.operation.path,
             "status": res.status if res is not None else None,
             "ms": round(res.elapsed_ms, 1) if res is not None else (round(last.elapsed_ms, 1) if last else None),
             "bytes": res.size if res is not None else None, "attempt": attempt,
-            "request_id": rid, "error_id": eid, "note": note,
-            "ok": None if statuses is None else (res is not None and res.status in statuses),
+            "request_id": rid, "error_id": eid, "note": note, "ok": ok,
         }
         known, covers = self._known, self._known_if or (lambda r: r.status >= 500)
         if known and statuses is not None and not metric["ok"] and res is not None and covers(res):
@@ -497,7 +501,13 @@ class ToolContext:
         polls = 0
         while True:
             polls += 1
-            res, note = self._send(planned, label, polls, False, 300)
+
+            def met(res: ApiResult, n: int = polls) -> bool:
+                rid_, eid_ = evidence_ids(res)
+                return bool(until(Outcome(planned.operation.key, res.status, False, res.elapsed_ms, n, res.data, res.body,
+                                          rid_, eid_, planned=planned, size=res.size)))
+
+            res, note = self._send(planned, label, polls, False, 300, met=met)
             if res is not None:
                 rid, eid = evidence_ids(res)
                 last = Outcome(planned.operation.key, res.status, False, res.elapsed_ms, polls, res.data, res.body, rid, eid,

@@ -165,6 +165,18 @@ def test_long_load_steps_need_the_users_explicit_request(monkeypatch):
     assert live("--allow-long", test_type="spike") == 0 and seen[-1][-2:] == ["--live", "--allow-long"]
 
 
+def test_k6_smoke_is_planned_with_rtpe_ec_because_it_creates_currencies():
+    """The k6 suite's smoke scenario creates currencies: planned with the account its unblocked_for names (rtpe-ec,
+    qa2), never the default; in qa1 nothing lifts the restriction."""
+    p = plan(service="dimension", operation_id="upsertDimensionIndexV2_1", test_type="smoke")
+    assert p.chosen.asset.id == "k6:smoke" and p.chosen.target.service_account.name == "rtpe-ec"
+    assert p.chosen.argv[-2:] == ["--service-account", "rtpe-ec"] and any("creates currencies" in n for n in p.chosen.notes)
+    qa1 = plan(service="dimension", operation_id="upsertDimensionIndexV2_1", test_type="smoke", realm="qa1")
+    assert any(c.asset.id == "k6:smoke" and "creates currencies" in c.problem for c in qa1.unusable)
+    mine = plan(service="dimension", operation_id="upsertDimensionIndexV2_1", test_type="smoke", service_account="control-developers")
+    assert any(c.asset.id == "k6:smoke" and "creates currencies" in c.problem for c in mine.unusable)
+
+
 def test_pipeline_offers_the_planner_with_every_test_type():
     import yaml
 

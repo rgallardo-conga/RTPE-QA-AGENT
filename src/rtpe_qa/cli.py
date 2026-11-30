@@ -347,6 +347,10 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     env = os.environ if env is None else env
     _use_os_trust_store()
     args = build_parser().parse_args(argv)
+    from .localsettings import for_live_run
+
+    live = bool(getattr(args, "live", False)) or (env.get("DRY_RUN") or "").strip().lower() == "false"
+    env = for_live_run(env, live=live, realm=getattr(args, "realm", None))
     try:
         if args.cmd == "realms":
             return _cmd_realms()

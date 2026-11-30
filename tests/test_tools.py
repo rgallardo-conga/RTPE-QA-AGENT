@@ -408,6 +408,11 @@ def test_local_settings_hold_key_paths_only(tmp_path, monkeypatch):
     assert env["PRIVATE_KEY_PATH"] == "C:\\keys\\k.pem"
     assert localsettings.environment({"PRIVATE_KEY_PATH": "x"})["PRIVATE_KEY_PATH"] == "x"  # the environment wins
     assert localsettings.for_realm(env, "qa1s1")["PRIVATE_KEY_PATH"] == "C:\\keys\\q1.pem"
+    # every live CLI command reads the file too (dry runs never pick up a key: no external rehearsal starts because of it)
+    assert localsettings.for_live_run({}, live=False, realm="qa2") == {}
+    assert localsettings.for_live_run({}, live=True, realm="qa2")["PRIVATE_KEY_PATH"] == "C:\\keys\\k.pem"
+    assert localsettings.for_live_run({}, live=True, realm="qa1")["PRIVATE_KEY_PATH"] == "C:\\keys\\q1.pem"
+    assert localsettings.for_live_run({"PRIVATE_KEY_PATH": "x"}, live=True, realm="qa2")["PRIVATE_KEY_PATH"] == "x"
     marker = "-" * 5 + "BEGIN PRIVATE KEY" + "-" * 5  # built from parts: the repo hygiene test scans for the literal
     (tmp_path / "rtpe-qa.local.yaml").write_text(f"PRIVATE_KEY_PATH: '{marker}'\n", encoding="utf-8")
     with pytest.raises(ValueError, match="never the key itself"):
@@ -422,6 +427,28 @@ def test_session_reports_feed_verified_live():
                        {"op": "conversion.deleteCurrency", "tool": "delete_currency", "verdict": "fail"}]}
     assert verified.extract(report) == {"dimension.createDimension": {"tool:create_dimension": "pass"},
                                         "conversion.deleteCurrency": {"tool:delete_currency": "fail"}}
+
+
+def test_a_read_that_meets_the_tools_condition_is_verified_and_evaluation_dates_are_optional(env):
+    """A readiness read that met its condition is a pass for its operation (it used to leave no verdict); evaluations
+    send `on` only when asked: without it the service evaluates now (qa2 2026-11-30: a date alone means midnight, so a
+    method updated today was evaluated with its previous version, evaluation-method-update-effective-now)."""
+    fake = FakeRtpe()
+    s = sessions.Session.open("qa2", live=True, env={})
+    for name, params in [("create_dimension", {"levels": ["L1"]}),
+                         ("add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["1"]}),
+                         ("create_lookup_table", {"dimension": "${tag}_D", "level": "L1"}),
+                         ("load_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"], "values": [10]}),
+                         ("create_pricing_method", {"lookups": ["${tag}_L"]}),
+                         ("evaluate_price_items", {"method": "${tag}_PM", "dimension": "${tag}_D", "nodes": ["1"], "expected": [10]})]:
+        assert live(fake, s, name, params, env).status == "ok", name
+    verdicts = {(d["op"], d["tool"]): d["verdict"] for d in runner.build_report(s)["data"]}
+    assert verdicts[("evaluation.getValues", "evaluate_price_items")] == "pass"
+    assert verdicts[("dimension.getDimensionMetadata_1", "create_dimension")] == "pass"
+    params = {"method": "PM3", "dimension": "DIM1", "nodes": ["7"]}
+    plain = runner.execute("evaluate_price_items", params, session=s, live=False, env={})
+    dated = runner.execute("evaluate_price_items", {**params, "on": "2026-12-01T10:00:00"}, session=s, live=False, env={})
+    assert "on=" not in plain.requests[0]["request"] and "?on=2026-12-01T10:00:00" in dated.requests[0]["request"]
 
 
 class FakeUom(FakeRtpe):

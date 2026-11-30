@@ -495,7 +495,7 @@ Evaluate a pricing method for node keys (v1 or v2, batches, optional target curr
 | `extra_key` | array | `None` | fixed key parts [{dimension, node}] |
 | `version` | string | `'v1'` | v1 (batch) or v2 |
 | `currency` | string | `None` | target currency (cur) |
-| `on` | string | `None` | evaluation date (default today) |
+| `on` | string | `None` | evaluation date and time, ISO 8601 (2026-11-30 or 2026-11-30T13:45:26); default: not sent = the service's current date and time (a date alone means midnight) |
 | `expected` | array | `None` | expected value of the element per node |
 | `element` | integer | `-1` | element index whose value is checked |
 | `tolerance` | number | `1e-06` | numeric tolerance |

@@ -419,6 +419,11 @@ def test_cli_dry_runs(capsys, monkeypatch):
     assert cli.main(["playwright", "verify", "--realm", "qa2", "--service-account", "rtpe-ec"], env={}) == 0
     assert cli.main(["example", "evaluation", "add"], env={}) == 0
     assert cli.main(["load", "--realm", "us1s1", "--profile", "sanity", "--workload", "metadata-reads"], env={"ALLOW_PROD": "true"}) == 2
+    capsys.readouterr()
+    argv = ["security", "--realm", "qa2", "--operations", "--service", "dimension", "--match", "^updateAttributeValue"]
+    assert cli.main(argv, env={}) == 0
+    assert "24 operations whose operationId matches" in capsys.readouterr().out
+    assert cli.main(["security", "--realm", "qa2", "--match", "^update"], env={}) == 2  # --match selects for --operations
 
 
 def test_browser_mode_queries_and_parse():
