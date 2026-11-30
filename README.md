@@ -95,6 +95,8 @@ uv run rtpe-qa verified --record                       # record the live run rep
 uv run rtpe-qa preflight --realm qa2 --live              # noise control (exit 3 = inconclusive)
 uv run rtpe-qa load-plan --realm qa2                     # read load of every service: endpoints, rates vs budget, durations, requests (dry run)
 uv run rtpe-qa load --realm qa2 --service dimension --profile baseline   # performance: every read endpoint at ~0.2 rps, p95/p99 per endpoint
+uv run rtpe-qa load --realm qa2 --service lookup --profile short        # load (and performance with >= 50 samples): the p95 rate for 5 min
+uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --duration 4m --record-baseline   # performance within 5 min
 uv run rtpe-qa load --realm qa2 --service dimension --profile stepped    # load: x1.5 per step from the p95 rate to the ceiling, gated per step
 uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --live --record-baseline --allow-long   # 11 min: long, only on the user's explicit request
 uv run rtpe-qa load --realm qa2 --profile sanity --workload evaluation-dataset1 --live
@@ -187,11 +189,21 @@ sent. Before k6, a verification pass sends every endpoint once; what does not an
 come from `catalog/capacity.yaml`:
 - performance (`baseline` profile): about 0.2 rps per endpoint for 10 min; per-endpoint p95/p99 gated at 1.2x the
   baseline recorded with `--record-baseline`, or an absolute ceiling until one exists;
+- short load and performance check (`short`): the p95 rate (never above it) for 5 min (30 s ramp, 270 s hold), within
+  control-developers' 5-min limit. Load verdicts for every loaded endpoint; performance verdicts only for endpoints with
+  at least 50 samples (at 1 rps that is evaluation's 29 rps only; `baseline` --duration 4m gives the others 0.2 rps per
+  endpoint in 5 min);
 - load (`stepped`): from the p95 rate, x1.5 per step up to the budget ceiling. Each step is its own k6 run and is gated
   before the next one, so the first failed gate stops the ramp;
 - soak: the p95 rate for 4 h in 80-minute segments, with a drift gate;
 - spike: from the p95 rate to the highest rate a load run passed, with a recovery gate;
 - stress (`breakpoint`): capped at the ceiling unless the user allows more.
+
+Each profile declares the matrix columns it verifies (`types` in `catalog/load-profiles.yaml`); a run records a verdict
+per endpoint and type (`load:<workload>@<type>` in `catalog/verified-live.yaml`), so a short run verifies the load column
+and a baseline run the performance column, never soak/spike/stress. k6 picks endpoints round-robin (even samples) and
+sends `Accept-Encoding: gzip, deflate` as browsers and the agent's client do (uncompressed lists such as conversion's
+listUom take several times longer).
 
 k6 gets whole requests per minute (it rejects fractional rates) and runs with `--no-usage-report`. Its metrics stay in
 `runs/<testid>/`; nothing is written to Prometheus unless `--prom-rw` is passed. Writes under load stay with the k6

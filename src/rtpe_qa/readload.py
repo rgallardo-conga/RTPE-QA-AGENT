@@ -127,6 +127,8 @@ def k6_variant(planned: PlannedCall) -> dict[str, Any]:
     if planned.body is not None:
         if planned.media == "text/plain":
             body, headers["Content-Type"] = str(planned.body), "text/plain"
+        elif planned.media == "application/x-www-form-urlencoded":  # as the agent's client sends it (lists: repeated keys)
+            body, headers["Content-Type"] = urlencode(planned.body, doseq=True), planned.media
         else:
             body, headers["Content-Type"] = json.dumps(planned.body, separators=(",", ":")), planned.media or "application/json"
     return {"url": url, "body": body, "headers": headers}

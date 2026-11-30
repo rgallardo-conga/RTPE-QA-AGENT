@@ -404,6 +404,17 @@
   contract:
     - {service: lookup, ops: [create], error: "^\\$: required property '[A-Za-z]+' missing$"}
 
+- id: lookup-deleted-table-read-lag
+  services: [lookup]
+  observed: >
+    Control Developers (qa2), the run-owned fixture of the read-load performance run QA202611302152O3FP: right after
+    DELETE /link/name (204) and DELETE /table/name (204) at about 21:57:35 UTC, GET /table/name and GET /link/name by the
+    same names still answered 200 (read-only leftover check at 21:57:38); at 21:59:20 both answered 404. The short run's
+    identical fixture (QA202611302124C3V6) read 404 right away.
+  classification: "Environment fact: read-after-delete lag of up to about 2 minutes (one sighting); like dimension and evaluation deletes."
+  verified: {date: 2026-11-30, realm: staging, tool: "rtpe-qa load --service lookup --profile baseline --live; rtpe-qa leftovers --live"}
+  status: "watch: after a load run, repeat the read-only leftover check a few minutes later before calling it a leftover (the session close does it on its own: settle_s)."
+
 - id: uom-resolve-product-no-names
   services: [uom]
   spec_says: "ResolveProductUom answers with a required productNames"
@@ -477,6 +488,12 @@
     dimension 204 at 16:02:36 UTC and a HIGHEST read 404 right after; then HIGHEST reads answered 200 at about 16:03,
     16:04:02 and 16:04:56, and 404 from 16:05:49 on (about 3 min). Nothing else was sent to it. The session close now
     repeats its read-only leftover check while only such objects are seen (rtpe_qa.tools.runner.close, settle_s).
+  cd_2026_11_30: >
+    Also in Control Developers (qa2), plain dimensions without versions or hierarchy: lifecycle-dimension-attributes
+    (QA202611301608ML2R) read its deleted dimension again at the first leftover check and 0 at 16:10 UTC; the read-load
+    performance run QA2026113022056M98 deleted its fixture dimension QA2026113022056M98_D with 204 at 22:10:43 UTC, then
+    the read-only leftover checks saw it in GET /dimensions at 22:10:47 (by name 404), by name 200 at 22:11:29 and
+    22:13:25 (no longer listed), and nothing from 22:19:24 on (under 9 min). Nothing else was sent to it.
 
 - id: realm-twins-share-data
   services: [conversion, dimension, evaluation, uom, lookup]

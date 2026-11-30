@@ -85,18 +85,13 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
         for r in data:
             add(r.get("call"), asset, "pass" if r.get("ok") else "fail")
     elif kind.startswith("load-") and isinstance(data, dict) and data.get("workload"):
-        asset = f"load:{data['workload']}"
-        limit = float((catalog.load("load-reads").get("gates") or {}).get("error_rate_max", 0.01))
-        worst: dict[str, float] = {}
-        for s in data.get("summaries") or []:
-            for key, m in (s.get("per_op") or {}).items():
-                worst[key] = max(worst.get(key, 0.0), float(m.get("unexpected_rate") or 0.0))
-        for row in data.get("verification") or []:
-            if not row.get("ok"):
-                add(row.get("key"), asset, "fail")
-        for e in data.get("endpoints") or []:
-            if e.get("key") in worst:
-                add(e["key"], asset, "pass" if worst[e["key"]] <= limit else "fail")
+        asset = f"load:{data['workload']}"  # recorded per test type: a run verifies only its profile's columns
+        verdicts = data.get("verdicts")
+        if verdicts is None:
+            verdicts = _load_verdicts_before_types(data, data.get("profile") or kind[len("load-"):])
+        for key, per in verdicts.items():
+            for test_type, verdict in per.items():
+                add(key, f"{asset}@{test_type}", verdict)
     elif kind == "approved-cleanup" and isinstance(data, dict):
         for r in data.get("requests") or []:
             if r.get("method") == "DELETE":
@@ -110,6 +105,27 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
             for key, r in (sc.get("operations") or {}).items():
                 add(key, f"k6:{sc.get('scenario')}", r.get("verdict") if r.get("verdict") in ORDER else None)
     return out
+
+
+def _load_verdicts_before_types(data: dict[str, Any], profile_name: str) -> dict[str, dict[str, str]]:
+    """Load reports written before verdicts per type (2026-11-30): per endpoint, the worst unexpected rate, under the
+    profile's load-type types (no performance verdict: those reports did not keep it)."""
+    from .load import profile_types
+
+    types = [t for t in profile_types(profile_name) if t != "performance"]
+    limit = float((catalog.load("load-reads").get("gates") or {}).get("error_rate_max", 0.01))
+    worst: dict[str, float] = {}
+    for s in data.get("summaries") or []:
+        for key, m in (s.get("per_op") or {}).items():
+            worst[key] = max(worst.get(key, 0.0), float(m.get("unexpected_rate") or 0.0))
+    out: dict[str, dict[str, str]] = {}
+    for row in data.get("verification") or []:
+        if not row.get("ok") and row.get("key"):
+            out[row["key"]] = {t: "fail" for t in types}
+    for e in data.get("endpoints") or []:
+        if e.get("key") in worst:
+            out[e["key"]] = {t: "pass" if worst[e["key"]] <= limit else "fail" for t in types}
+    return {k: v for k, v in out.items() if v}
 
 
 def load(path: Path | None = None) -> dict[str, Any]:
@@ -131,7 +147,7 @@ def live_reports(testids: Iterable[str] | None = None) -> list[dict[str, Any]]:
             raise FileNotFoundError(f"No run folder {folder}.")
         for f in sorted(folder.glob("*.json")):
             data = json.loads(f.read_text(encoding="utf-8"))
-            if data.get("live") and extract(data):
+            if isinstance(data, dict) and data.get("live") and extract(data):  # not a report: k6 targets, summaries
                 reports.append(data)
     return reports
 

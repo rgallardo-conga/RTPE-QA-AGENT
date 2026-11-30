@@ -1,8 +1,9 @@
 // Load template driven by the RTPE QA agent (rtpe-qa load). Read-only requests only: the agent plans every request
 // through its guards and writes the endpoint list to TARGETS_FILE (no tokens inside). Tokens come from the OS
 // environment (RTPE_TOKEN_<SERVICE>), never from the command line. Rates are whole requests per TIME_UNIT: k6 only
-// accepts integers, so the agent passes requests per minute (TIME_UNIT=1m). Endpoints are picked uniformly (then one of
-// their request variants), so every endpoint gets the same share of the rate. Every endpoint has its own metrics
+// accepts integers, so the agent passes requests per minute (TIME_UNIT=1m). Endpoints are taken in turn (round-robin over
+// the scenario's iterations, which are numbered across all VUs), so every endpoint gets the same share of the rate even
+// at 1 rps; a request variant is picked at random. Every endpoint has its own metrics
 // (rtpe_op_<service>_<operationId>_ms / _ok) and so does every stage (rtpe_stage_<n>_ms / _ok): p95/p99 and the rate
 // of expected answers come out per endpoint and per stage in the summary export. An endpoint's expected answers are
 // its `accept` list (2xx, or a documented error of a negative endpoint): anything else is unexpected.
@@ -81,10 +82,12 @@ function token(service) {
 }
 
 export default function () {
-  const e = ENDPOINTS[Math.floor(Math.random() * ENDPOINTS.length)];
+  const e = ENDPOINTS[exec.scenario.iterationInTest % ENDPOINTS.length];
   const v = e.variants[Math.floor(Math.random() * e.variants.length)];
+  // Accept-Encoding as browsers and the agent's own client send it (k6 decompresses the answer): without it a tenant's
+  // big lists travel uncompressed (conversion listUom, Control Developers 2026-11-30: 3.56 MB in 4.2 s vs 0.23 MB in 1.2 s)
   const params = {
-    headers: Object.assign({ Authorization: `Bearer ${token(e.service)}` }, v.headers || {}),
+    headers: Object.assign({ Authorization: `Bearer ${token(e.service)}`, 'Accept-Encoding': 'gzip, deflate' }, v.headers || {}),
     tags: { service: e.service, op: e.op, source: e.source },
     timeout: '60s',
     responseCallback: callbacks[e.key],

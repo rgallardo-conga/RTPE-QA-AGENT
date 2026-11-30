@@ -260,7 +260,7 @@ def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_p
         assert cli.main(argv + refused, env=env) == 2
         err = capsys.readouterr().err
         assert "is longer than 5 min" in err and "--allow-long" in err and "Nothing was sent" in err, refused
-    for allowed in (["baseline", "--allow-long"], ["spike", "--allow-long"], ["sanity"]):  # the user asked for it; short runs
+    for allowed in (["baseline", "--allow-long"], ["spike", "--allow-long"], ["sanity"], ["short"]):  # asked for; short runs
         assert cli.main(argv + allowed, env=env) == 2 and "reached load.execute" in capsys.readouterr().err, allowed
     assert cli.main(["load", "--realm", "qa2", "--service", "evaluation", "--profile", "soak"], env={}) == 0
     assert "long run: planned duration 4h2m is longer than 5 min: --live is refused" in capsys.readouterr().out
@@ -272,6 +272,7 @@ def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_p
 def test_performance_gates_per_endpoint_and_the_recorded_baseline(tmp_path):
     client = _dry_client()
     plan = load.plan_load(client, "baseline", workload="reads-lookup-dataset1", rate=None, base=None, duration=None, testid=TAG)
+    plan.baseline = {}  # the first run, whatever catalog/perf-baselines.yaml holds by now
     summary = {"segment": 1, "rate_rps": 2.4, "requests": 1500, "p99_ms": 300, "unexpected_rate": 0, "dropped_iterations": 0,
                "per_op": {"lookup.retrieveRecord_2": {"count": 120, "p95_ms": 900, "p99_ms": 6000, "unexpected_rate": 0},
                           "lookup.getTableMetadataByName": {"count": 120, "p95_ms": 80, "p99_ms": 120, "unexpected_rate": 0.05},
@@ -316,15 +317,79 @@ def test_matrix_counts_load_types_for_every_eligible_read_endpoint():
     assert "fixture only" in coverage.matrix_markdown(m)
 
 
-def test_verified_live_reads_per_endpoint_results_of_load_reports():
+def test_verified_live_reads_per_endpoint_results_of_load_reports(tmp_path, monkeypatch):
+    """Per endpoint and per test type of the run's profile (a stepped run verifies the load column only); reports
+    written before the verdicts per type are read with the profile's load-type types. The run folder's k6 files
+    (targets.json is a list) are not reports."""
     report = {"live": True, "kind": "load-stepped", "testid": TAG, "when_utc": "2026-11-28T00:00:00+00:00",
               "data": {"workload": "reads-uom-dataset1", "endpoints": [{"key": "uom.GetUom"}, {"key": "uom.GetUomCategory"}],
                        "verification": [{"key": "uom.SearchProduct", "ok": False}],
                        "summaries": [{"per_op": {"uom.GetUom": {"unexpected_rate": 0}, "uom.GetUomCategory": {"unexpected_rate": 0.2}}}]}}
-    assert verified.extract(report) == {"uom.GetUom": {"load:reads-uom-dataset1": "pass"},
-                                        "uom.GetUomCategory": {"load:reads-uom-dataset1": "fail"},
-                                        "uom.SearchProduct": {"load:reads-uom-dataset1": "fail"}}
+    assert verified.extract(report) == {"uom.GetUom": {"load:reads-uom-dataset1@load": "pass"},
+                                        "uom.GetUomCategory": {"load:reads-uom-dataset1@load": "fail"},
+                                        "uom.SearchProduct": {"load:reads-uom-dataset1@load": "fail"}}
     assert verified.extract({**report, "kind": "recipe-loadfix-reads-uom-dataset1", "data": [{"call": "uom.saveUserData", "ok": True}]}) == {}
+    from rtpe_qa import report as report_mod
+
+    run = tmp_path / TAG
+    run.mkdir()
+    (run / "load-stepped.json").write_text(json.dumps(report), encoding="utf-8")
+    (run / "targets.json").write_text(json.dumps([{"key": "uom.GetUom", "variants": []}]), encoding="utf-8")
+    monkeypatch.setattr(report_mod, "runs_dir", lambda: tmp_path)
+    assert verified.live_reports() == [report]
+
+
+def test_short_load_verifies_load_and_performance_at_the_p95_rate_within_5_minutes():
+    """User request 2026-11-30: short loads (at most 5 min, low rate) for load and performance of the read endpoints.
+    The short profile runs at the p95 start rate and never above it; load verdicts for every endpoint that got samples,
+    performance only with min_samples; the matrix counts them in those two columns, never in soak/spike/stress."""
+    client = _dry_client()
+    plan = load.plan_load(client, "short", workload="reads-uom-dataset1", rate=None, base=None, duration=None, testid=TAG)
+    assert load.peak(plan.stages) == 1 and load.total_seconds(plan.stages) == 300  # uom: p95 start 1 rps
+    assert not longrun.is_long(300, longrun.limit_for("control-developers"))  # the 5-min limit itself is allowed
+    evaluation = load.plan_load(client, "short", workload="reads-evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
+    assert load.peak(evaluation.stages) == 29
+    with pytest.raises(GuardError, match="at most at the p95 start rate"):
+        load.plan_load(client, "short", workload="reads-uom-dataset1", rate=2, base=None, duration=None, testid=TAG)
+    e1, e2, e3, e4, e5 = plan.targets[:5]
+    m = lambda n, p99=200, bad=0.0: {"count": n, "p95_ms": 100, "p99_ms": p99, "unexpected_rate": bad}  # noqa: E731
+    run = {"segment": 1, "exit_code": 0, "dropped_iterations": 0, "requests": 300,
+           "per_op": {e1.key: m(60), e2.key: m(20), e3.key: m(60, p99=9000), e5.key: m(20, bad=0.5)}}
+    result = load.LoadResult(endpoints=[e1, e2, e3, e5], summaries=[run],
+                             verification=[{"key": e.key, "ok": e is not e4} for e in (e1, e2, e3, e4, e5)])
+    assert load.endpoint_verdicts(plan, result) == {
+        e1.key: {"load": "pass", "performance": "pass"},
+        e2.key: {"load": "pass"},  # 20 samples: latency reported, not judged
+        e3.key: {"load": "pass", "performance": "fail"},  # p99 9000 ms > 5000 ms without a baseline
+        e4.key: {"load": "fail", "performance": "fail"},  # rejected by the verification pass
+        e5.key: {"load": "fail"}}
+    saturated = load.endpoint_verdicts(plan, load.LoadResult(endpoints=[e1, e2], summaries=[{**run, "dropped_iterations": 3}]))
+    assert saturated == {e1.key: {"load": "fail", "performance": "fail"}, e2.key: {"load": "fail"}}
+    aborted = load.endpoint_verdicts(plan, load.LoadResult(endpoints=[e1, e5], summaries=[{**run, "exit_code": 99}]))
+    assert aborted == {e5.key: {"load": "fail"}}  # an incomplete run verifies nothing; the endpoint that failed still fails
+    report = {"live": True, "kind": "load-short", "data": {"workload": "reads-uom-dataset1", "profile": "short",
+                                                           "verdicts": {e1.key: {"load": "pass", "performance": "pass"}}}}
+    assert verified.extract(report) == {e1.key: {"load:reads-uom-dataset1@load": "pass",
+                                                 "load:reads-uom-dataset1@performance": "pass"}}
+    type_cols = {t: v["column"] for t, v in coverage.type_catalog()["types"].items()}
+    good = {"load:reads-uom-dataset1@load", "load:reads-uom-dataset1@performance", "sweep"}
+    assert coverage._good_for_column(good, "load", type_cols) == {"load:reads-uom-dataset1", "sweep"}
+    assert coverage._good_for_column(good, "performance", type_cols) == {"load:reads-uom-dataset1", "sweep"}
+    assert coverage._good_for_column(good, "soak/spike/stress", type_cols) == {"sweep"}
+    assert load.profile_types("sanity") == () and load.profile_types("baseline") == ("performance",)
+
+
+def test_k6_targets_send_form_bodies_as_the_agent_sends_them():
+    """Form-encoded reads (dimension batchRetrieveNodesByName/ById) reach k6 form-encoded, as the agent's client sends
+    them (qa2 2026-11-30, QA2026113021410NCE: a JSON string under the form content type answered unexpectedly and k6
+    aborted); DIM1's advanced searches accept the documented 404 DIM-010006 (no search index)."""
+    client = _dry_client()
+    planned = client.plan("dimension", "batchRetrieveNodesByName_5", path={"dimName": "DIM1"}, body={"name": ["7", "8"]})
+    variant = readload.k6_variant(planned)
+    assert variant["headers"]["Content-Type"] == "application/x-www-form-urlencoded" and variant["body"] == "name=7&name=8"
+    plan = load.plan_load(client, "short", workload="reads-dimension-dataset1", rate=None, base=None, duration=None, testid=TAG)
+    search = {e.key: e for e in plan.targets}["dimension.searchAdvanced_4"]
+    assert search.accepts(404) and search.accepts(200)
 
 
 def test_cli_load_and_load_plan_dry_runs(capsys):

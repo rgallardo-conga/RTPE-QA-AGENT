@@ -158,7 +158,8 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
   stepped, breakpoint, soak, b2bl3-10596), `test` and the planner, and the k6-suite and legacy k6 load scenarios (the
   external script sets their duration: unknown, so long; this includes the legacy rtpe-e2e flow). Pass `--allow-long`
   (pipeline: `ALLOW_LONG`) only when the user explicitly asks for a long test in that same request. Dry runs and short
-  runs are not affected: sanity (30 s), spike (about 6 min), smoke, functional, recipes, sweeps, security, Playwright.
+  runs are not affected: sanity (30 s), short (5 min), spike (about 6 min), smoke, functional, recipes, sweeps,
+  security, Playwright.
 - Ticket: reproduce, minimize payload, isolate dependency, compare with a known-good tenant, post findings,
   save as regression tagged with the ticket key.
 - Noise control: preflight network probes and a control workload; if the control varies too much, mark the

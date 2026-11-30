@@ -372,6 +372,20 @@ def _asset_rank(a: Asset) -> tuple:
     return (a.blocked is not None, KIND_ORDER.index(a.kind), a.id)
 
 
+def _good_for_column(good: set[str], column: str, type_cols: dict[str, str]) -> set[str]:
+    """Executors whose latest live verdict is good for this column. A load run's verdict carries its test type
+    (`load:<workload>@<type>`, rtpe_qa.verified): it counts only in that type's column (a short load run verifies load and
+    performance, never soak/spike/stress)."""
+    out = set()
+    for g in good:
+        asset_id, sep, test_type = g.partition("@")
+        if not sep or not asset_id.startswith("load:"):
+            out.add(g)
+        elif type_cols.get(test_type) == column:
+            out.add(asset_id)
+    return out
+
+
 def build_matrix(service: str | None = None) -> dict:
     from . import inventory, manifests, verified
 
@@ -421,7 +435,7 @@ def build_matrix(service: str | None = None) -> dict:
             elif ids:
                 row["columns"][c]["blocked_only"] += 1
                 blocked_any = True
-            if good & set(ids):
+            if _good_for_column(good, c, type_cols) & set(ids):
                 row["columns"][c]["verified"] += 1
                 verified_any = True
         row["any"] += runnable_any

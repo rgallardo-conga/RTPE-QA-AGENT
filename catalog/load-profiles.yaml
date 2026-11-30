@@ -8,27 +8,39 @@
 # the recorded baseline) | spike (recovery stage vs base stage). Thresholds: catalog/load-reads.yaml gates.
 # A live run planned longer than 10 min (with their defaults: baseline, load, stepped, breakpoint, soak, b2bl3-10596) is
 # refused unless --allow-long, passed only on the user's explicit request (user decision 2026-11-28: no long tests).
+# types: the test types a live run of the profile verifies (`rtpe-qa verified --record` records each endpoint's verdict per
+# type, so a run verifies only its own matrix columns); sanity verifies none.
 profiles:
   sanity:     {description: "1 rps for 30 s: checks k6, tokens and URLs before any real load",
-               stages: [{target: 1, duration: 30s}], start_rate: 1, error_rate: 0.01, gate: overall}
+               stages: [{target: 1, duration: 30s}], start_rate: 1, error_rate: 0.01, gate: overall, types: []}
+  # short: user request 2026-11-30 ("Cargas cortas para verificar carga y performance de las 195 lecturas ... cada corrida
+  # de 5 min como máximo y tasa baja"). One k6 run per service at the p95 start rate, never above it: load = that rate
+  # sustained with expected answers (the first step of `stepped`); performance = per-endpoint p95/p99 only where an
+  # endpoint got min_samples (fewer: measured and reported, not judged).
+  short:      {description: "load and performance check: the p95 start rate (never above it), 30 s ramp, 4m30s hold (5 min);
+                load = the gates at that rate, performance = per-endpoint p95/p99 where an endpoint got min_samples",
+               stages: [{target: RATE, duration: 30s}, {target: RATE, duration: DURATION}], start_rate: 1,
+               default_duration: 270s, max_rate: p95, error_rate: 0.01, gate: per_endpoint, types: [load, performance]}
   baseline:   {description: "performance: every endpoint at about 0.2 rps (rate = endpoints x 0.2, at least 1 rps, within the budget),
                 1 min ramp, 10 min hold; per-endpoint p95/p99 at a low steady rate, gated at 1.2x the recorded baseline",
                stages: [{target: RATE, duration: 1m}, {target: RATE, duration: DURATION}], start_rate: 1,
-               default_duration: 10m, error_rate: 0.01, gate: per_endpoint}
+               default_duration: 10m, error_rate: 0.01, gate: per_endpoint, types: [performance]}
   load:       {description: "ramp to RATE in 2 min, hold DURATION (default 10 min)",
-               stages: [{target: RATE, duration: 2m}, {target: RATE, duration: DURATION}], start_rate: 1, error_rate: 0.01, gate: overall}
+               stages: [{target: RATE, duration: 2m}, {target: RATE, duration: DURATION}], start_rate: 1, error_rate: 0.01, gate: overall,
+               types: [load]}
   stepped:    {description: "load: steps x1.5 from the capacity start rate (p95) up to RATE or the budget ceiling, STEP each; every
                 step is its own k6 run, gated before the next (the first failed gate stops the ramp)",
-               stepped: true, step: 5m, ramp_between: 30s, error_rate: 0.01, gate: step}
+               stepped: true, step: 5m, ramp_between: 30s, error_rate: 0.01, gate: step, types: [load]}
   spike:      {description: "baseline BASE for 2 min, jump to RATE in 10 s, hold 1 min, back to BASE, recover 3 min",
                stages: [{target: BASE, duration: 2m}, {target: RATE, duration: 10s}, {target: RATE, duration: 1m},
-                        {target: BASE, duration: 10s}, {target: BASE, duration: 3m}], start_rate: BASE, error_rate: 0.02, gate: spike}
+                        {target: BASE, duration: 10s}, {target: BASE, duration: 3m}], start_rate: BASE, error_rate: 0.02, gate: spike,
+               types: [spike]}
   soak:       {description: "hold RATE for DURATION (default 4 h); split in segments of at most 80 min (token lifetime)",
                stages: [{target: RATE, duration: 2m}, {target: RATE, duration: DURATION}], start_rate: 1,
-               default_duration: 240m, segment_max: 80m, error_rate: 0.005, gate: drift}
+               default_duration: 240m, segment_max: 80m, error_rate: 0.005, gate: drift, types: [soak]}
   breakpoint: {description: "stress: stepped x1.5 with shorter steps until a gate breaks; capped at the budget ceiling unless
                 --allow-above-budget (going past the ceiling needs the user's explicit approval)",
-               stepped: true, step: 3m, ramp_between: 20s, until_gate: true, error_rate: 0.02, gate: step}
+               stepped: true, step: 3m, ramp_between: 20s, until_gate: true, error_rate: 0.02, gate: step, types: [stress]}
   b2bl3-10596:
     description: "Reproduction of B2BL3-10596: evaluation PODPPS qa2, 29 -> 44 -> 65 -> 98 -> 106 rps, 5 min each"
     realm: qa2
@@ -38,6 +50,7 @@ profiles:
     step: 5m
     ramp_between: 30s
     error_rate: 0.01
+    types: [load]
 
 # Workloads: the read requests a load run rotates through. Built with the generic client (guards apply). The
 # generated read workloads reads-<service>-<dataset> (every eligible read endpoint) come from catalog/load-reads.yaml.

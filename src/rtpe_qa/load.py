@@ -67,6 +67,12 @@ def profile(name: str) -> dict[str, Any]:
     return copy.deepcopy(profiles[name])
 
 
+def profile_types(name: str) -> tuple[str, ...]:
+    """Test types a live run of this profile verifies (catalog/load-profiles.yaml `types`): `rtpe-qa verified --record`
+    records each endpoint's verdict per type, so a run verifies only its own matrix columns."""
+    return tuple((catalog.load("load-profiles")["profiles"].get(name) or {}).get("types") or ())
+
+
 def gates() -> dict[str, Any]:
     return dict(readload.model().get("gates") or {})
 
@@ -345,7 +351,7 @@ def default_rates(name: str, workload: str, target: Target, *, rate: float | Non
         per = float((readload.model().get("performance") or {}).get("per_endpoint_rps", 0.2))
         rate = round(min(top, max(1.0, per * endpoints)), 1)
         notes.append(f"rate {rate:g} rps = {endpoints} endpoints x {per:g} rps (at least 1, at most the ceiling)")
-    elif name in ("load", "soak") and rate is None:
+    elif name in ("load", "soak", "short") and rate is None:
         rate = start
         notes.append(f"rate {rate:g} rps = the p95 rate of the last month (budget start_rps)")
     elif name == "spike":
@@ -405,6 +411,9 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
         pass
     rate, base, notes = default_rates(profile_name, workload, target, rate=rate, base=base, start=start, ceiling=limit,
                                       endpoints=len(targets) + owned_count)
+    if prof.get("max_rate") == "p95" and rate is not None and rate > start:
+        raise GuardError(f"Profile {profile_name} runs at most at the p95 start rate of the budget ({start:g} rps, "
+                         f"catalog/capacity.yaml); {rate:g} rps is above it.")
     stages = build_stages(prof, rate=rate, base=base, duration=duration, start=start, ceiling=limit or (rate or 1))
     top = peak(stages)
     for s in services:
@@ -654,21 +663,75 @@ def gate_segment(plan: LoadPlan, s: dict[str, Any], reference: dict[str, Any] | 
 def gate_endpoints(plan: LoadPlan, s: dict[str, Any]) -> list[str]:
     """Performance: per endpoint with enough samples, unexpected answers and p95/p99 vs the recorded baseline (or the
     absolute ceiling of catalog/load-reads.yaml when there is none yet)."""
-    g = gates()
-    slow = g.get("slow_p99_ms") or {}
     out = []
     for key, m in sorted((s.get("per_op") or {}).items()):
-        if (m.get("count") or 0) < int(g.get("min_samples", 50)):
+        out += endpoint_latency_problems(key, m, plan.baseline) or []
+    return out
+
+
+def endpoint_latency_problems(key: str, m: dict[str, Any], baseline: dict[str, Any] | None) -> list[str] | None:
+    """Performance problems of one endpoint in one k6 run; None when it got fewer than min_samples samples (its latency is
+    reported, not judged)."""
+    g = gates()
+    slow = g.get("slow_p99_ms") or {}
+    if (m.get("count") or 0) < int(g.get("min_samples", 50)):
+        return None
+    out = []
+    if (m.get("unexpected_rate") or 0) > float(g.get("error_rate_max", 0.01)):
+        out.append(f"{key}: {100 * m['unexpected_rate']:.1f} % unexpected answers")
+    ref = (baseline or {}).get(key)
+    if ref:
+        for q in ("p95_ms", "p99_ms"):
+            if _slower(m.get(q), ref.get(q), g):
+                out.append(f"{key}: {q[:3]} {m[q]:.0f} ms > {g.get('p99_ratio_max', 1.2)} x baseline {ref[q]:.0f} ms")
+    elif m.get("p99_ms") and m["p99_ms"] > float(slow.get(key, g.get("absolute_p99_ms", 5000))):
+        out.append(f"{key}: p99 {m['p99_ms']:.0f} ms > {slow.get(key, g.get('absolute_p99_ms', 5000))} ms (no baseline yet)")
+    return out
+
+
+def endpoint_verdicts(plan: LoadPlan, result: LoadResult) -> dict[str, dict[str, str]]:
+    """{endpoint: {test type: verdict}} of a live run, per type of its profile (`rtpe-qa verified --record`).
+    - An endpoint the verification pass rejected fails every type.
+    - Load-type types: fail when the endpoint's unexpected answers pass error_rate_max in any k6 run, or when the first
+      k6 run (the rate every later step is judged from) dropped iterations (the rate was not sustained); no verdict when
+      that run was aborted or wrote no summary (the run did not complete), unless the endpoint itself failed.
+    - performance: only endpoints with min_samples in the first k6 run (fewer: no verdict), judged as gate_endpoints."""
+    types = profile_types(plan.profile)
+    out: dict[str, dict[str, str]] = {}
+    if not types:
+        return out
+    limit = float(gates().get("error_rate_max", 0.01))
+    for row in result.verification:
+        if not row.get("ok"):
+            out[row["key"]] = {t: "fail" for t in types}
+    first = result.summaries[0] if result.summaries else None
+    if first is None:
+        return out
+    aborted = "error" in first or first.get("exit_code") not in (0, None)
+    saturated = bool(first.get("dropped_iterations"))
+    worst: dict[str, float] = {}
+    for s in result.summaries:
+        for key, m in (s.get("per_op") or {}).items():
+            if m.get("count"):
+                worst[key] = max(worst.get(key, 0.0), float(m.get("unexpected_rate") or 0.0))
+    for e in result.endpoints:
+        if e.key not in worst:  # no sample: nothing to judge
             continue
-        if (m.get("unexpected_rate") or 0) > float(g.get("error_rate_max", 0.01)):
-            out.append(f"{key}: {100 * m['unexpected_rate']:.1f} % unexpected answers")
-        ref = (plan.baseline or {}).get(key)
-        if ref:
-            for q in ("p95_ms", "p99_ms"):
-                if _slower(m.get(q), ref.get(q), g):
-                    out.append(f"{key}: {q[:3]} {m[q]:.0f} ms > {g.get('p99_ratio_max', 1.2)} x baseline {ref[q]:.0f} ms")
-        elif m.get("p99_ms") and m["p99_ms"] > float(slow.get(key, g.get("absolute_p99_ms", 5000))):
-            out.append(f"{key}: p99 {m['p99_ms']:.0f} ms > {slow.get(key, g.get('absolute_p99_ms', 5000))} ms (no baseline yet)")
+        verdicts: dict[str, str] = {}
+        for t in types:
+            if t == "performance":
+                problems = endpoint_latency_problems(e.key, (first.get("per_op") or {}).get(e.key) or {}, plan.baseline)
+                if problems is None:
+                    continue
+                bad = bool(problems)
+            else:
+                bad = worst[e.key] > limit
+            if bad or saturated:
+                verdicts[t] = "fail"
+            elif not aborted:
+                verdicts[t] = "pass"
+        if verdicts:
+            out[e.key] = verdicts
     return out
 
 

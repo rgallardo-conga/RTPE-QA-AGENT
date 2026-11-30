@@ -851,6 +851,13 @@ def _load(args, env) -> int:
     lines.append(load.format_summaries(result.summaries))
     if passed:
         lines.append(f"Highest step that passed its gates: {passed:g} rps")
+    verdicts = load.endpoint_verdicts(plan, result)
+    for t in load.profile_types(plan.profile):
+        got = [v.get(t) for v in verdicts.values()]
+        judged = got.count("pass") + got.count("fail")
+        lines.append(f"Verdicts ({t}): {got.count('pass')} pass, {got.count('fail')} fail"
+                     + (f"; {len(result.endpoints) - judged} loaded endpoints without a {t} verdict"
+                        + (" (fewer than min_samples samples)" if t == "performance" else "") if len(result.endpoints) > judged else ""))
     lines.append("Gates: PASS" if ok else "Gates: FAIL\n  " + "\n  ".join(result.problems))
     lines.append(f"\nCompare with the server side: rtpe-qa compare --realm {args.realm} --namespace {client.target.namespace} "
                  f"--baseline 26h..24h --current {started}/{datetime.now(timezone.utc).isoformat(timespec='seconds')}")
@@ -867,7 +874,8 @@ def _load(args, env) -> int:
     data = {"workload": plan.workload, "profile": plan.profile, "dataset": plan.dataset, "plan": plan.describe(), "passed_rate": passed,
             "endpoints": [{"key": e.key, "source": e.source, "accept": e.accept_text()} for e in result.endpoints],
             "excluded": [{"key": k, "reason": r} for k, r in plan.excluded], "verification": result.verification,
-            "summaries": result.summaries, "fixture_completed": result.fixture_completed, "problems": result.problems}
+            "summaries": result.summaries, "fixture_completed": result.fixture_completed, "problems": result.problems,
+            "verdicts": verdicts}
     _report(f"load-{args.profile}", client, live, testid, text, data, ok,
             "compare with the Prometheus baseline; if degraded, isolate by service and vary one factor")
     if plan.fixture:

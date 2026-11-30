@@ -78,6 +78,14 @@ skip:
 expect:
   - {service: dimension,  op: accessDefaultHierarchy,   status: 404, error: DIM-010006,  reason: "DIM1 has no default hierarchy configured"}
   - {service: dimension,  op: accessDefaultHierarchy_1, status: 404, error: DIM-010006,  reason: "DIM1 has no default hierarchy configured"}
+  # advanced search reads a built search index and DIM1 has none (verified-behavior dimension-search-needs-index). POST
+  # reads: only the read load sends them (accepted answers); qa2 2026-11-30, verification pass of QA2026113021410NCE
+  - {service: dimension,  op: searchAdvanced,           status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
+  - {service: dimension,  op: searchAdvanced_1,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
+  - {service: dimension,  op: searchAdvanced_2,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
+  - {service: dimension,  op: searchAdvanced_3,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
+  - {service: dimension,  op: searchAdvanced_4,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
+  - {service: dimension,  op: searchAdvanced_5,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
   - {service: evaluation, op: get_1,                    status: 404, error: EVAL-016011, reason: "iteration limits are not configured for the tenant"}
   - {service: evaluation, op: get_3,                    status: 404, error: EVAL-017002, reason: "PM1 has no preprocessor"}
   # CompanyP (company-p), qa2 2026-11-28, run QA202611280456272F: Control Developers answers 200
