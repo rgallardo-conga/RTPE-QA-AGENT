@@ -495,6 +495,19 @@
     the read-only leftover checks saw it in GET /dimensions at 22:10:47 (by name 404), by name 200 at 22:11:29 and
     22:13:25 (no longer listed), and nothing from 22:19:24 on (under 9 min). Nothing else was sent to it.
 
+- id: dimension-default-hierarchy-404
+  services: [dimension]
+  spec_says: "GET /dimensions/{id|name}/hierarchies (accessDefaultHierarchy, _1) answers 200 with one hierarchy; no other answer is documented"
+  observed: >
+    The route returns the dimension's default hierarchy, not a list. Without a configured default it answers 404
+    DIM-010006 ("Hierarchy for '<dimension>' not found"): DIM1 in every sweep, the run's own dimension before any
+    hierarchy (QA2026113022274WBA, 8 reads by name and by id, e.g. request DIM-960407c02524ffd7), and the same right after
+    POST .../hierarchies created one (QA2026113022516BJF, by name and by id): creating a hierarchy does not make it the
+    default.
+  classification: "Contract difference (undocumented 404). Our request until 2026-11-30: read_dimension list=hierarchies took the route for a list."
+  verified: {date: 2026-11-30, realm: staging (Control Developers), tool: "rtpe-qa tool read_dimension list=hierarchies (QA2026113022274WBA, QA2026113022516BJF); rtpe-qa sweep (catalog/sweep.yaml expect)"}
+  status: "documented: read_dimension reports 404 DIM-010006 as 'none configured' (output None); any other 404 fails the read."
+
 - id: realm-twins-share-data
   services: [conversion, dimension, evaluation, uom, lookup]
   spec_says: "qa1 (qa1s1, congacloud) and qa2 (staging, proscloud) are listed as two realms"

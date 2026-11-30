@@ -32,7 +32,8 @@ from . import tenancy
 from .core import now_utc
 
 OPEN, CLOSED = "open", "closed"
-RENAMED_KINDS = ("dimension", "lookup_table")  # renames the ledger follows (rename_dimension, rename_lookup_table)
+RENAMED_KINDS = ("dimension", "lookup_table", "level", "attribute")  # renames the ledger follows (rename_dimension,
+# rename_lookup_table, rename_level, rename_attribute); level and attribute renames are scoped to their dimension
 
 
 def runs_dir() -> Path:
@@ -81,14 +82,20 @@ class Ledger:
                 and (r.get("planned") is True) == (not self.live)]
 
     def current(self, kind: str, name: str) -> str:
-        """The name an object of this session has now (its renames followed)."""
+        """The name an object of this session has now (its renames followed). Dimensions and lookup tables only: level
+        and attribute names are unique within their dimension, not in the session."""
         for r in self.renames():
-            if r["kind"] == kind and r["name"] == name:
+            if r["kind"] == kind and r["name"] == name and not r.get("parent"):
                 name = r["new"]
         return name
 
     def deletes(self) -> list[dict[str, Any]]:
         return [r for r in self.records if r.get("type") == "delete" and (r.get("planned") is True) == (not self.live)]
+
+    def known_ids(self) -> list[dict[str, Any]]:
+        """Ids read once from objects by their exact names (rtpe_qa.tools.dim_routes): the by-id routes of nodes, whose
+        batch create returns no ids. They address an object; ownership still comes from its create record."""
+        return [r for r in self.records if r.get("type") == "id" and (r.get("planned") is True) == (not self.live)]
 
     def _gone(self) -> set[tuple[str, str]]:
         return {(r["kind"], r["name"]) for r in self.deletes() if r.get("gone") or (r.get("planned") and not self.live)}
@@ -168,10 +175,16 @@ class Ledger:
 def _follow(rec: dict[str, Any], renames: list[dict[str, Any]]) -> dict[str, Any]:
     """A create record under the current names. Names carry the session's run tag and are unique, so the exact old name
     is replaced wherever the record refers to the renamed object: its own name, its parent and the parameters of the
-    cleanup and of the single DELETE that remove it."""
+    cleanup and of the single DELETE that remove it. A level or attribute rename names its dimension (`parent`): it
+    applies only to that dimension's object of that name (their names are unique only within the dimension)."""
     rec = copy.deepcopy(rec)
     for r in renames:
         old, new, kind = r["name"], r["new"], r["kind"]
+        scope = (r.get("parent") or {}).get("name")
+        if scope is not None:
+            if rec.get("kind") == kind and rec.get("name") == old and (rec.get("parent") or {}).get("name") == scope:
+                rec["name"] = new
+            continue
         if rec.get("kind") == kind and rec.get("name") == old:
             rec["name"] = new
         parent = rec.get("parent")

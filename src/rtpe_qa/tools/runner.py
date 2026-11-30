@@ -146,6 +146,30 @@ def close(session: Session, *, live: bool, env: Mapping[str, str] | None = None,
     return report
 
 
+def call_verdicts(calls: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
+    """Per operation and tool, the worst answer of the session (what `rtpe-qa verified --record` keeps). A call the tool
+    sent again (attempt 2, 3...: a documented retryable answer such as 409 DIM-001010) counts by its last attempt."""
+    final: list[dict[str, Any]] = []
+    index: dict[tuple, int] = {}
+    for c in calls:
+        key = (c.get("invocation"), c.get("op"), c.get("label"))
+        if (c.get("attempt") or 1) > 1 and key in index:
+            final[index[key]] = c
+        else:
+            index[key] = len(final)
+            final.append(c)
+    order = {"pass": 0, "known": 1, "fail": 2}
+    verdicts: dict[tuple[str, str], str] = {}
+    for c in final:
+        if c.get("ok") is None or not c.get("op") or "." not in c["op"]:
+            continue
+        key = (c["op"], c["tool"])
+        verdict = "pass" if c["ok"] else ("known" if c.get("known") else "fail")
+        if key not in verdicts or order[verdict] > order[verdicts[key]]:
+            verdicts[key] = verdict
+    return verdicts
+
+
 def build_report(session: Session, cleanups: list[ToolResult] | None = None, check: ToolResult | None = None) -> dict[str, Any]:
     ledger = session.ledger()
     calls = ledger.calls()
@@ -162,15 +186,7 @@ def build_report(session: Session, cleanups: list[ToolResult] | None = None, che
     seconds = _seconds(started, ended)
     working = [c for c in calls if not str(c.get("label", "")).startswith(READY_PREFIX)]
     m = session.meta
-    verdicts: dict[tuple[str, str], str] = {}
-    for c in calls:  # per operation and tool: the worst answer (what `rtpe-qa verified --record` keeps)
-        if c.get("ok") is None or not c.get("op") or "." not in c["op"]:
-            continue
-        key = (c["op"], c["tool"])
-        verdict = "pass" if c["ok"] else ("known" if c.get("known") else "fail")
-        order = {"pass": 0, "known": 1, "fail": 2}
-        if key not in verdicts or order[verdict] > order[verdicts[key]]:
-            verdicts[key] = verdict
+    verdicts = call_verdicts(calls)
     return {
         "testid": session.tag, "session": session.tag, "kind": "tools-session", "live": session.live,
         "when_utc": ended or now_utc(), "where": session.where(),

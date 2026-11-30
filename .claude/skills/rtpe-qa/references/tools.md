@@ -10,23 +10,25 @@ Side effects: `read`; `write-own` (run-tagged objects, or inside objects the ses
 
 ### `activate_dimension_version` (write-own, EC only)
 
-EC accounts only: activate a version this session created; refused while the session holds a hierarchy of the dimension (it would outlive the dimension).
+EC accounts only: activate a version this session created (by name or id); refused while the session holds a hierarchy of the dimension (it would outlive the dimension).
 
 - requires: dimension_version; manifest: - (new)
-- sends: `dimension.activateVersion_1`, `dimension.getDimensionMetadata_1`
+- sends: `dimension.activateVersion_1`, `dimension.activateVersion`, `dimension.getDimensionMetadata_1`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `version` | string | **required** | version id (ledger: create_dimension_version) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `add_nodes` (write-own)
 
-Add n nodes (or the given names) to one level of a dimension of this session; child levels name their parent nodes (create the parents first).
+Add n nodes (or the given names) to one level of a dimension of this session (batch, or one request per node with single; by name or id); child levels name their parent nodes (create the parents first). Creating nodes needs a level (the dimension-level create routes answer 400 DIM-001207).
 
 - requires: dimension, level; produces: nodes; cleanup: `delete_dimension`; manifest: `components/add_nodes_batch.yaml`
-- sends: `dimension.createDimensionNodesBatch_4`, `dimension.getNodeMetadata_9`
+- sends: `dimension.createDimensionNodesBatch_4`, `dimension.createDimensionNodesBatch_3`, `dimension.createDimensionNodesBatch_1`, `dimension.createDimensionNodesBatch`, `dimension.createDimensionNode_4`, `dimension.createDimensionNode_3`, `dimension.createDimensionNode_1`, `dimension.createDimensionNode`, `dimension.getNodeMetadata_9`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -39,6 +41,9 @@ Add n nodes (or the given names) to one level of a dimension of this session; ch
 | `parent_level` | string | `None` | upper level of the parents |
 | `parents` | array | `None` | parent node names, assigned round-robin |
 | `batch_size` | integer | `100` | nodes per request |
+| `single` | boolean | `False` | one request per node (the single-node route; at most 100 nodes) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `locale` | string | `'en'` | label locale |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
@@ -47,7 +52,7 @@ Add n nodes (or the given names) to one level of a dimension of this session; ch
 Create one dimension and its levels (aspects), named with the run tag.
 
 - produces: dimension, level; cleanup: `delete_dimension`; manifest: `components/create_dimension.yaml`
-- sends: `dimension.createDimension`, `dimension.createAspect_1`, `dimension.getDimensionMetadata_1`, `prontoui.retrieveDimensionByName`
+- sends: `dimension.createDimension`, `dimension.createAspect_1`, `dimension.createAspect`, `dimension.getDimensionMetadata_1`, `prontoui.retrieveDimensionByName`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -56,69 +61,113 @@ Create one dimension and its levels (aspects), named with the run tag.
 | `locale` | string | `'en'` | label locale |
 | `locales` | array | `None` | locales the dimension declares besides the default (labels in other locales are dropped) |
 | `wait_for` | array | `[]` | consumer services to wait for (prontoui) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `create_dimension_version` (write-own, EC only)
 
-EC accounts only: create a version of a dimension of this session (bare version id) and read the version list; the version goes with its dimension.
+EC accounts only: create a version of a dimension of this session (bare version id; by name or id) and read the version list; the version goes with its dimension.
 
 - requires: dimension; produces: dimension_version; cleanup: `delete_dimension`; manifest: - (new)
-- sends: `dimension.createVersion_1`, `dimension.getAllVersions_1`
+- sends: `dimension.createVersion_1`, `dimension.createVersion`, `dimension.getAllVersions_1`, `dimension.getAllVersions`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `create_hierarchy` (write-own)
 
-Create a hierarchy over levels of a dimension of this session.
+Create a hierarchy over levels of a dimension of this session (by name or id).
 
 - requires: dimension, level, nodes; produces: hierarchy; cleanup: `delete_hierarchy`; manifest: `components/create_hierarchy.yaml`
-- sends: `dimension.createHierarchy_1`, `dimension.accessDefaultHierarchy_1`
+- sends: `dimension.createHierarchy_1`, `dimension.createHierarchy`, `dimension.accessDefaultHierarchy_1`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `name` | string | `'${tag}_H'` | hierarchy name (must carry the run tag) |
 | `levels` | array | **required** | levels of the hierarchy (levels of the dimension) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `locale` | string | `'en'` | label locale |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
-### `delete_dimension` (write-own)
+### `delete_attribute` (write-own)
 
-Delete a dimension this session created (its levels and nodes go with it) and check it is gone at HIGHEST.
+Delete an attribute definition of this session (sent once; by name or id) and read until 404.
 
-- requires: dimension; manifest: `components/delete_dimension.yaml`
-- sends: `dimension.deleteDimension_1`, `dimension.getDimensionMetadata_1`
-
-| parameter | type | default | description |
-|---|---|---|---|
-| `name` | string | **required** | dimension name (ledger) |
-| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
-
-### `delete_dimension_index` (write-own, EC only)
-
-EC accounts only: delete the search index this session built (sent once).
-
-- requires: dimension_index; manifest: - (new)
-- sends: `dimension.deleteDimensionIndex_1`
+- requires: attribute; manifest: - (new)
+- sends: `dimension.deleteAttribute_3`, `dimension.deleteAttribute_2`, `dimension.deleteAttribute_1`, `dimension.deleteAttribute`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `attribute` | string | **required** | attribute (this session's) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_attribute_values` (write-own)
+
+Delete the value of an attribute on nodes of this session (each DELETE sent once; level or dimension-level route; by name or id) and read until it is gone.
+
+- requires: attribute_value; manifest: - (new)
+- sends: `dimension.deleteAttributeValue_19`, `dimension.deleteAttributeValue_18`, `dimension.deleteAttributeValue_17`, `dimension.deleteAttributeValue_16`, `dimension.deleteAttributeValue_15`, `dimension.deleteAttributeValue_14`, `dimension.deleteAttributeValue_13`, `dimension.deleteAttributeValue_12`, `dimension.deleteAttributeValue_7`, `dimension.deleteAttributeValue_6`, `dimension.deleteAttributeValue_5`, `dimension.deleteAttributeValue_4`, `dimension.deleteAttributeValue_3`, `dimension.deleteAttributeValue_2`, `dimension.deleteAttributeValue_1`, `dimension.deleteAttributeValue`, `dimension.deleteAttributeValue_23`, `dimension.deleteAttributeValue_22`, `dimension.deleteAttributeValue_21`, `dimension.deleteAttributeValue_20`, `dimension.deleteAttributeValue_11`, `dimension.deleteAttributeValue_10`, `dimension.deleteAttributeValue_9`, `dimension.deleteAttributeValue_8`, `dimension.getAttributeValue_19`, `dimension.getAttributeValue_23`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | `None` | level (aspect) name; without it the dimension-level node routes are used |
+| `attribute` | string | `'A1'` | attribute name (this session's) |
+| `nodes` | array | **required** | nodes whose value is deleted (set by set_attributes) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_dimension` (write-own)
+
+Delete a dimension this session created (its levels and nodes go with it; by name or id) and check it is gone at HIGHEST.
+
+- requires: dimension; manifest: `components/delete_dimension.yaml`
+- sends: `dimension.deleteDimension_1`, `dimension.deleteDimension`, `dimension.getDimensionMetadata_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | **required** | dimension name (ledger) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_dimension_index` (write-own, EC only)
+
+EC accounts only: delete the search index this session built (sent once; by name or id).
+
+- requires: dimension_index; manifest: - (new)
+- sends: `dimension.deleteDimensionIndex_1`, `dimension.deleteDimensionIndex`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 
 ### `delete_dimension_version` (write-own, EC only)
 
-EC accounts only: delete a version this session created (sent once) and read the version list until it is gone.
+EC accounts only: delete a version this session created (sent once; by name or id) and read the version list until it is gone.
 
 - requires: dimension_version; manifest: - (new)
-- sends: `dimension.deleteDimensionVersion_1`, `dimension.getAllVersions_1`
+- sends: `dimension.deleteDimensionVersion_1`, `dimension.deleteDimensionVersion`, `dimension.getAllVersions_1`, `dimension.getAllVersions`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `version` | string | **required** | version id (ledger: create_dimension_version) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `delete_hierarchy` (write-own)
@@ -136,56 +185,77 @@ Delete a hierarchy this session created (sent once) and check it is gone.
 
 ### `delete_label` (write-own)
 
-Delete one locale's label of a dimension, level, node or attribute of this session (sent once); a 500 is the known finding dimension-delete-label-500, reported with its error id; three confirming reads report a deleted label read again (dimension-label-delete-stale-reads).
+Delete one locale's label of a dimension, level, node or attribute of this session (sent once; by name or id); a 500 is the known finding dimension-delete-label-500, reported with its error id; three confirming reads report a deleted label read again (dimension-label-delete-stale-reads).
 
 - requires: label; manifest: - (new)
-- sends: `dimension.deleteNodeLabel_17`, `dimension.getDimensionMetadata_1`, `dimension.deleteNodeLabel_12`, `dimension.getAspectMetadata_3`, `dimension.deleteNodeLabel_14`, `dimension.getNodeMetadata_9`, `dimension.deleteNodeLabels_3`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.deleteNodeLabel_8`, `dimension.getDimensionMetadata`
+- sends: `dimension.deleteNodeLabel_17`, `dimension.deleteNodeLabel_8`, `dimension.deleteNodeLabel_12`, `dimension.deleteNodeLabel_9`, `dimension.deleteNodeLabel_3`, `dimension.deleteNodeLabel`, `dimension.deleteNodeLabel_14`, `dimension.deleteNodeLabel_13`, `dimension.deleteNodeLabel_11`, `dimension.deleteNodeLabel_10`, `dimension.deleteNodeLabel_5`, `dimension.deleteNodeLabel_4`, `dimension.deleteNodeLabel_2`, `dimension.deleteNodeLabel_1`, `dimension.deleteNodeLabel_16`, `dimension.deleteNodeLabel_15`, `dimension.deleteNodeLabel_7`, `dimension.deleteNodeLabel_6`, `dimension.deleteNodeLabels_3`, `dimension.deleteNodeLabels_2`, `dimension.deleteNodeLabels_1`, `dimension.deleteNodeLabels`, `dimension.getDimensionMetadata_1`, `dimension.getDimensionMetadata`, `dimension.getAspectMetadata_3`, `dimension.getAspectMetadata_2`, `dimension.getAspectMetadata_1`, `dimension.getAspectMetadata`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_8`, `dimension.getNodeMetadata_7`, `dimension.getNodeMetadata_6`, `dimension.getNodeMetadata_3`, `dimension.getNodeMetadata_2`, `dimension.getNodeMetadata_1`, `dimension.getNodeMetadata`, `dimension.getNodeMetadata_11`, `dimension.getNodeMetadata_10`, `dimension.getNodeMetadata_5`, `dimension.getNodeMetadata_4`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.getAttributeDefinitionMetadata_2`, `dimension.getAttributeDefinitionMetadata_1`, `dimension.getAttributeDefinitionMetadata`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `target` | string | `'dimension'` | object whose labels change: dimension, level, node or attribute (all this session's) |
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
-| `level` | string | `None` | level (aspect) name |
+| `level` | string | `None` | level (aspect) name; a node without it uses the dimension-level node routes |
 | `node` | string | `None` | node name (target node) |
 | `attribute` | string | `None` | node attribute name (target attribute) |
 | `locale` | string | `'es'` | locale of the label |
-| `by` | string | `'name'` | address the dimension by name or by id (the id its create returned; target dimension only) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `delete_level` (write-own)
+
+Delete a level of a dimension of this session (sent once; by name or id) and read until 404.
+
+- requires: level; manifest: - (new)
+- sends: `dimension.deleteAspect_3`, `dimension.deleteAspect_2`, `dimension.deleteAspect_1`, `dimension.deleteAspect`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | **required** | level (this session's) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `delete_nodes` (write-own)
 
-Delete nodes this session added (each DELETE sent once) and read until 404.
+Delete nodes this session added (each DELETE sent once; level or dimension-level route; by name or id) and read until 404.
 
 - requires: nodes; manifest: - (new)
-- sends: `dimension.deleteNode_9`, `dimension.getNodeMetadata_9`
+- sends: `dimension.deleteNode_9`, `dimension.deleteNode_8`, `dimension.deleteNode_7`, `dimension.deleteNode_6`, `dimension.deleteNode_3`, `dimension.deleteNode_2`, `dimension.deleteNode_1`, `dimension.deleteNode`, `dimension.deleteNode_11`, `dimension.deleteNode_10`, `dimension.deleteNode_5`, `dimension.deleteNode_4`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
-| `level` | string | **required** | level (aspect) name |
+| `level` | string | `None` | level (aspect) name; without it the dimension-level node routes are used |
 | `names` | array | **required** | node names (this session's) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `index_dimension` (write-own, EC only)
 
-EC accounts only: build the search index of a dimension of this session (and index nodes); its delete is the session's cleanup.
+EC accounts only: build the search index of a dimension of this session (and index nodes: level or dimension-level route; by name or id); its delete is the session's cleanup.
 
 - requires: dimension, nodes; produces: dimension_index; cleanup: `delete_dimension_index`; manifest: - (new)
-- sends: `dimension.upsertDimensionIndexV2_1`, `dimension.getDimensionIndex_1`, `dimension.indexNodeEndpoint_9`
+- sends: `dimension.upsertDimensionIndexV2_1`, `dimension.upsertDimensionIndexV2`, `dimension.getDimensionIndex_1`, `dimension.getDimensionIndex`, `dimension.indexNodeEndpoint_9`, `dimension.indexNodeEndpoint_8`, `dimension.indexNodeEndpoint_7`, `dimension.indexNodeEndpoint_6`, `dimension.indexNodeEndpoint_3`, `dimension.indexNodeEndpoint_2`, `dimension.indexNodeEndpoint_1`, `dimension.indexNodeEndpoint`, `dimension.indexNodeEndpoint_11`, `dimension.indexNodeEndpoint_10`, `dimension.indexNodeEndpoint_5`, `dimension.indexNodeEndpoint_4`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
-| `level` | string | `None` | level of the nodes to index |
+| `level` | string | `None` | level of the nodes to index (None: the dimension-level route) |
 | `nodes` | array | `None` | node names to index (202 each) |
+| `build` | boolean | `True` | build the dimension index first (false: index more nodes of a dimension this session indexed) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `map_level_dataset` (write-own)
 
-Map a level of a dimension of this session to run-tagged data-platform dataset columns (privileged) and read the mapping back.
+Map a level of a dimension of this session to run-tagged data-platform dataset columns (privileged; by name or id) and read the mapping back.
 
 - requires: dimension, level; produces: level_dataset; cleanup: `delete_dimension`; manifest: - (new)
-- sends: `dimension.upsertAspectDataset_3`, `dimension.getAspectDataset_3`, `dimension.getDimensionDatasets_1`
+- sends: `dimension.upsertAspectDataset_3`, `dimension.upsertAspectDataset_2`, `dimension.upsertAspectDataset_1`, `dimension.upsertAspectDataset`, `dimension.getAspectDataset_3`, `dimension.getAspectDataset_2`, `dimension.getAspectDataset_1`, `dimension.getAspectDataset`, `dimension.getDimensionDatasets_1`, `dimension.getDimensionDatasets`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -194,14 +264,16 @@ Map a level of a dimension of this session to run-tagged data-platform dataset c
 | `dataset` | string | `'${tag}_DS'` | dataset name (must carry the run tag) |
 | `node_column` | string | `'NODE'` | column of the node names |
 | `label_column` | string | `'LABEL'` | column of the labels |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `move_node` (write-own)
 
-Give a node this session added another parent (a node of this session on the upper level) and read until its ancestors show it.
+Give a node this session added another parent (a node of this session on the upper level; level or dimension-level route; by name or id) and read until its ancestors show it.
 
 - requires: nodes; manifest: - (new)
-- sends: `dimension.updateNodeAncestor_9`, `dimension.updateNodeAncestor_11`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`
+- sends: `dimension.updateNodeAncestor_9`, `dimension.updateNodeAncestor_8`, `dimension.updateNodeAncestor_7`, `dimension.updateNodeAncestor_6`, `dimension.updateNodeAncestor_3`, `dimension.updateNodeAncestor_2`, `dimension.updateNodeAncestor_1`, `dimension.updateNodeAncestor`, `dimension.updateNodeAncestor_11`, `dimension.updateNodeAncestor_10`, `dimension.updateNodeAncestor_5`, `dimension.updateNodeAncestor_4`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_8`, `dimension.getNodeMetadata_7`, `dimension.getNodeMetadata_6`, `dimension.getNodeMetadata_3`, `dimension.getNodeMetadata_2`, `dimension.getNodeMetadata_1`, `dimension.getNodeMetadata`, `dimension.getNodeMetadata_11`, `dimension.getNodeMetadata_10`, `dimension.getNodeMetadata_5`, `dimension.getNodeMetadata_4`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -210,113 +282,164 @@ Give a node this session added another parent (a node of this session on the upp
 | `node` | string | **required** | node to move (this session's) |
 | `parent_level` | string | **required** | upper level of the new parent |
 | `parent` | string | **required** | new parent node (this session's) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `read_dimension` (read)
 
-Read a dimension (and optionally one node) at the chosen consistency.
+Read a dimension and, on request, a level, a node (level or dimension-level route), an attribute definition or a node's attribute value, lists (levels, attributes, values, hierarchies) and a batch of nodes by names or ids; every object by name or by id, at the chosen consistency.
 
 - requires: dimension; manifest: `components/read_dimension.yaml`
-- sends: `dimension.getDimensionMetadata_1`, `dimension.getNodeMetadata_9`
+- sends: `dimension.getDimensionMetadata_1`, `dimension.getDimensionMetadata`, `dimension.getAspectMetadata_3`, `dimension.getAspectMetadata_2`, `dimension.getAspectMetadata_1`, `dimension.getAspectMetadata`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_8`, `dimension.getNodeMetadata_7`, `dimension.getNodeMetadata_6`, `dimension.getNodeMetadata_3`, `dimension.getNodeMetadata_2`, `dimension.getNodeMetadata_1`, `dimension.getNodeMetadata`, `dimension.getNodeMetadata_11`, `dimension.getNodeMetadata_10`, `dimension.getNodeMetadata_5`, `dimension.getNodeMetadata_4`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.getAttributeDefinitionMetadata_2`, `dimension.getAttributeDefinitionMetadata_1`, `dimension.getAttributeDefinitionMetadata`, `dimension.getAttributeValue_19`, `dimension.getAttributeValue_18`, `dimension.getAttributeValue_17`, `dimension.getAttributeValue_16`, `dimension.getAttributeValue_15`, `dimension.getAttributeValue_14`, `dimension.getAttributeValue_13`, `dimension.getAttributeValue_12`, `dimension.getAttributeValue_7`, `dimension.getAttributeValue_6`, `dimension.getAttributeValue_5`, `dimension.getAttributeValue_4`, `dimension.getAttributeValue_3`, `dimension.getAttributeValue_2`, `dimension.getAttributeValue_1`, `dimension.getAttributeValue`, `dimension.getAttributeValue_23`, `dimension.getAttributeValue_22`, `dimension.getAttributeValue_21`, `dimension.getAttributeValue_20`, `dimension.getAttributeValue_11`, `dimension.getAttributeValue_10`, `dimension.getAttributeValue_9`, `dimension.getAttributeValue_8`, `dimension.listAspects_1`, `dimension.listAspects`, `dimension.listNodeAttributeDefinition_1`, `dimension.listNodeAttributeDefinition`, `dimension.accessDefaultHierarchy_1`, `dimension.accessDefaultHierarchy`, `dimension.listAttributeValues_9`, `dimension.listAttributeValues_8`, `dimension.listAttributeValues_7`, `dimension.listAttributeValues_6`, `dimension.listAttributeValues_3`, `dimension.listAttributeValues_2`, `dimension.listAttributeValues_1`, `dimension.listAttributeValues`, `dimension.listAttributeValues_11`, `dimension.listAttributeValues_10`, `dimension.listAttributeValues_5`, `dimension.listAttributeValues_4`, `dimension.batchRetrieveNodesByName_4`, `dimension.batchRetrieveNodesByName_3`, `dimension.batchRetrieveNodesByName_1`, `dimension.batchRetrieveNodesByName`, `dimension.batchRetrieveNodesById_4`, `dimension.batchRetrieveNodesById_3`, `dimension.batchRetrieveNodesById_1`, `dimension.batchRetrieveNodesById`, `dimension.batchRetrieveNodesByName_5`, `dimension.batchRetrieveNodesByName_2`, `dimension.batchRetrieveNodesById_5`, `dimension.batchRetrieveNodesById_2`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `name` | string | **required** | dimension name (any: datasets are read-only, reading is fine) |
-| `level` | string | `None` | level of the node |
+| `level` | string | `None` | level (read it alone, or the level of the node) |
 | `node` | string | `None` | node name |
+| `attribute` | string | `None` | attribute definition (with node: that node's value) |
+| `list` | array | `None` | lists to read: levels, attributes, values (of node), hierarchies (the default hierarchy; none configured: 404 DIM-010006, output None) |
+| `nodes` | array | `None` | node names to read in one batch (by names, or by ids with node addressed by id) |
 | `consistency` | string | `'HIGHEST'` | pros-dimension-consistency |
 | `expect_status` | array | `[200]` | accepted statuses |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
+
+### `rename_attribute` (write-own)
+
+Rename an attribute definition of this session (text body; by name or id); the ledger follows the new name.
+
+- requires: attribute; manifest: - (new)
+- sends: `dimension.renameAttribute_3`, `dimension.renameAttribute_2`, `dimension.renameAttribute_1`, `dimension.renameAttribute`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `attribute` | string | **required** | attribute (this session's) |
+| `new_name` | string | **required** | new attribute name |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `rename_dimension` (write-own)
 
-Rename a dimension this session created; the new name keeps the run tag. A 409 right after an earlier rename (old name reserved) is sent again; the ledger follows the new name.
+Rename a dimension this session created (by name or id); the new name keeps the run tag. A 409 right after an earlier rename (old name reserved) is sent again; the ledger follows the new name.
 
 - requires: dimension; manifest: - (new)
-- sends: `dimension.renameDimension_1`, `dimension.getDimensionMetadata_1`
+- sends: `dimension.renameDimension_1`, `dimension.renameDimension`, `dimension.getDimensionMetadata_1`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `new_name` | string | `'${tag}_DR'` | new name (must carry the run tag) |
 | `attempts` | integer | `10` | sends while the name is reserved (409) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `rename_level` (write-own)
+
+Rename a level of a dimension of this session (text body; by name or id); the ledger follows the new name.
+
+- requires: level; manifest: - (new)
+- sends: `dimension.renameAspect_3`, `dimension.renameAspect_2`, `dimension.renameAspect_1`, `dimension.renameAspect`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `dimension` | string | **required** | name of a dimension this session created (ledger) |
+| `level` | string | **required** | level (this session's) |
+| `new_name` | string | **required** | new level name |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `rename_nodes` (write-own)
 
-Rename nodes this session added (level route, text body); the old name may stay reserved a few seconds (409, sent again).
+Rename nodes this session added (text body; level route, or the dimension-level route without a level; by name or id); the old name may stay reserved a few seconds (409, sent again).
 
 - requires: nodes; manifest: - (new)
-- sends: `dimension.renameNode_9`, `dimension.getNodeMetadata_9`
+- sends: `dimension.renameNode_9`, `dimension.renameNode_8`, `dimension.renameNode_7`, `dimension.renameNode_6`, `dimension.renameNode_3`, `dimension.renameNode_2`, `dimension.renameNode_1`, `dimension.renameNode`, `dimension.renameNode_11`, `dimension.renameNode_10`, `dimension.renameNode_5`, `dimension.renameNode_4`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
-| `level` | string | **required** | level (aspect) name |
+| `level` | string | `None` | level (aspect) name; without it the dimension-level node routes are used |
 | `renames` | object | **required** | {old name: new name} |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `search_nodes` (read)
 
-Search the nodes of one level through a hierarchy (advanced search). Search reads the built search index: without indexing (index_dimension, EC accounts only) it answers 404 DIM-010006.
+Search the nodes of one level (or of the whole hierarchy without a level) through a hierarchy: advanced search, or the simple query string (simple); by name or id. Search reads the built search index: without indexing (index_dimension, EC accounts only) it answers 404 DIM-010006.
 
 - requires: hierarchy; manifest: `components/search_nodes.yaml`
-- sends: `dimension.searchAdvanced_4`
+- sends: `dimension.searchAdvanced_4`, `dimension.searchAdvanced_3`, `dimension.searchAdvanced_1`, `dimension.searchAdvanced`, `dimension.searchAdvanced_5`, `dimension.searchAdvanced_2`, `dimension.searchSimpleQueryString_4`, `dimension.searchSimpleQueryString_3`, `dimension.searchSimpleQueryString_1`, `dimension.searchSimpleQueryString`, `dimension.searchSimpleQueryString_5`, `dimension.searchSimpleQueryString_2`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | hierarchy name (the search root; an indexed hierarchy) |
-| `level` | string | **required** | level name |
+| `level` | string | `None` | level name (None: the whole hierarchy) |
 | `query` | string | **required** | search term |
 | `page_size` | integer | `50` | page size |
 | `expect_min` | integer | `None` | minimum hits expected |
+| `simple` | boolean | `False` | GET .../nodes?q= (simple query string) instead of the advanced search |
 | `wait_s` | number | `0.0` | read until expect_min hits, up to this many seconds (after indexing) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 
 ### `set_attributes` (write-own)
 
-Define an integer node attribute on a dimension of this session and set it on nodes; reads each value back.
+Define an integer node attribute on a dimension of this session (or use one it defined) and set it on nodes (level or dimension-level route; by name or id); reads each value back.
 
-- requires: nodes; produces: attribute; cleanup: `delete_dimension`; manifest: - (new)
-- sends: `dimension.createAttributeDefinition_1`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.updateAttributeValue_19`, `dimension.getAttributeValue_19`
+- requires: nodes; produces: attribute, attribute_value; cleanup: `delete_dimension`; manifest: - (new)
+- sends: `dimension.createAttributeDefinition_1`, `dimension.createAttributeDefinition`, `dimension.updateAttributeValue_19`, `dimension.updateAttributeValue_18`, `dimension.updateAttributeValue_17`, `dimension.updateAttributeValue_16`, `dimension.updateAttributeValue_15`, `dimension.updateAttributeValue_14`, `dimension.updateAttributeValue_13`, `dimension.updateAttributeValue_12`, `dimension.updateAttributeValue_7`, `dimension.updateAttributeValue_6`, `dimension.updateAttributeValue_5`, `dimension.updateAttributeValue_4`, `dimension.updateAttributeValue_3`, `dimension.updateAttributeValue_2`, `dimension.updateAttributeValue_1`, `dimension.updateAttributeValue`, `dimension.updateAttributeValue_23`, `dimension.updateAttributeValue_22`, `dimension.updateAttributeValue_21`, `dimension.updateAttributeValue_20`, `dimension.updateAttributeValue_11`, `dimension.updateAttributeValue_10`, `dimension.updateAttributeValue_9`, `dimension.updateAttributeValue_8`, `dimension.getAttributeValue_19`, `dimension.getAttributeValue_18`, `dimension.getAttributeValue_17`, `dimension.getAttributeValue_16`, `dimension.getAttributeValue_15`, `dimension.getAttributeValue_14`, `dimension.getAttributeValue_13`, `dimension.getAttributeValue_12`, `dimension.getAttributeValue_7`, `dimension.getAttributeValue_6`, `dimension.getAttributeValue_5`, `dimension.getAttributeValue_4`, `dimension.getAttributeValue_3`, `dimension.getAttributeValue_2`, `dimension.getAttributeValue_1`, `dimension.getAttributeValue`, `dimension.getAttributeValue_23`, `dimension.getAttributeValue_22`, `dimension.getAttributeValue_21`, `dimension.getAttributeValue_20`, `dimension.getAttributeValue_11`, `dimension.getAttributeValue_10`, `dimension.getAttributeValue_9`, `dimension.getAttributeValue_8`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
-| `level` | string | **required** | level (aspect) name |
+| `level` | string | `None` | level (aspect) name; without it the dimension-level node routes are used |
 | `attribute` | string | `'A1'` | attribute name |
 | `values` | object | **required** | {node name: integer value} |
 | `define` | boolean | `True` | create the attribute definition first |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `locale` | string | `'en'` | label locale |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `set_labels` (write-own)
 
-Set labels (one per locale) of a dimension, level, node or node attribute this session created, and read them back with allLocales.
+Set labels (one per locale) of a dimension, level, node (level or dimension-level route) or attribute definition this session created, by name or id, and read them back with allLocales.
 
 - requires: dimension; produces: label; cleanup: `delete_dimension`; manifest: - (new)
-- sends: `dimension.updateDimensionLabels_1`, `dimension.getDimensionMetadata_1`, `dimension.updateAspectLabels_3`, `dimension.getAspectMetadata_3`, `dimension.updateNodeLabels_11`, `dimension.getNodeMetadata_9`, `dimension.updateNodeLabels_13`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.updateDimensionLabels`, `dimension.getDimensionMetadata`
+- sends: `dimension.updateDimensionLabels_1`, `dimension.updateDimensionLabels`, `dimension.updateAspectLabels_3`, `dimension.updateAspectLabels_2`, `dimension.updateAspectLabels_1`, `dimension.updateAspectLabels`, `dimension.updateNodeLabels_11`, `dimension.updateNodeLabels_10`, `dimension.updateNodeLabels_9`, `dimension.updateNodeLabels_8`, `dimension.updateNodeLabels_3`, `dimension.updateNodeLabels_2`, `dimension.updateNodeLabels_1`, `dimension.updateNodeLabels`, `dimension.updateNodeLabels_15`, `dimension.updateNodeLabels_14`, `dimension.updateNodeLabels_7`, `dimension.updateNodeLabels_6`, `dimension.updateNodeLabels_13`, `dimension.updateNodeLabels_12`, `dimension.updateNodeLabels_5`, `dimension.updateNodeLabels_4`, `dimension.getDimensionMetadata_1`, `dimension.getDimensionMetadata`, `dimension.getAspectMetadata_3`, `dimension.getAspectMetadata_2`, `dimension.getAspectMetadata_1`, `dimension.getAspectMetadata`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_8`, `dimension.getNodeMetadata_7`, `dimension.getNodeMetadata_6`, `dimension.getNodeMetadata_3`, `dimension.getNodeMetadata_2`, `dimension.getNodeMetadata_1`, `dimension.getNodeMetadata`, `dimension.getNodeMetadata_11`, `dimension.getNodeMetadata_10`, `dimension.getNodeMetadata_5`, `dimension.getNodeMetadata_4`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.getAttributeDefinitionMetadata_2`, `dimension.getAttributeDefinitionMetadata_1`, `dimension.getAttributeDefinitionMetadata`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `target` | string | `'dimension'` | object whose labels change: dimension, level, node or attribute (all this session's) |
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
-| `level` | string | `None` | level (aspect) name |
+| `level` | string | `None` | level (aspect) name; a node without it uses the dimension-level node routes |
 | `node` | string | `None` | node name (target node) |
 | `attribute` | string | `None` | node attribute name (target attribute) |
 | `labels` | object | `{'en': '${tag} en', 'es': '${tag} es'}` | {locale: value} |
-| `by` | string | `'name'` | address the dimension by name or by id (the id its create returned; target dimension only) |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `unmap_level_dataset` (write-own)
 
-Delete a level dataset mapping this session made (sent once) and read until the level has none.
+Delete a level dataset mapping this session made (sent once; by name or id) and read until the level has none.
 
 - requires: level_dataset; manifest: - (new)
-- sends: `dimension.deleteAspectDataset_3`, `dimension.getAspectDataset_3`
+- sends: `dimension.deleteAspectDataset_3`, `dimension.deleteAspectDataset_2`, `dimension.deleteAspectDataset_1`, `dimension.deleteAspectDataset`, `dimension.getAspectDataset_3`, `dimension.getAspectDataset_2`, `dimension.getAspectDataset_1`, `dimension.getAspectDataset`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
 | `level` | string | **required** | level (aspect) name |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ## lookup

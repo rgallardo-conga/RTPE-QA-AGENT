@@ -98,6 +98,9 @@ cleanup tool (registered in the ledger on a 2xx); waits until its write is visib
 and names created, status, checks, metrics and evidence (request ids, error ids). Side-effect classes: `read`,
 `write-own`, `tenant-wide` (EC only), `forbidden` (never sent).
 The full, generated list with parameters: [references/tools.md](references/tools.md).
+Dimension tools reach every route variant of the spec: `by=name|id` for every object, or `address` per object
+(`{"dimension": "id", "level": "name", "node": "id", "attribute": "name"}`); node tools without `level` use the
+dimension-level routes. Ids come from the session's ledger, or are read once by exact name.
 Sessions: `session_open` -> tools -> `session_close` (`session_status` at any time).
 
 ## 6. Dependencies

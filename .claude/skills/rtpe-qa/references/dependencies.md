@@ -31,6 +31,7 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | unit_category | `upsert_unit_category` | `delete_unit_category` |
 | unit | `upsert_units` | `delete_unit` |
 | unit_conversion | `upsert_unit_conversion` | `delete_unit_conversion` |
+| attribute_value | `set_attributes` | `delete_dimension` |
 
 | tool | requires |
 |---|---|
@@ -45,6 +46,8 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | `create_pricing_method` | lookup_table |
 | `create_product_uoms` | product_dimension_setting, uom_unit |
 | `create_uom_units` | uom_category |
+| `delete_attribute` | attribute |
+| `delete_attribute_values` | attribute_value |
 | `delete_conversion` | conversion |
 | `delete_credential` | credential |
 | `delete_currency` | currency |
@@ -53,6 +56,7 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | `delete_dimension_version` | dimension_version |
 | `delete_hierarchy` | hierarchy |
 | `delete_label` | label |
+| `delete_level` | level |
 | `delete_link` | link |
 | `delete_lookup_records` | records |
 | `delete_lookup_table` | lookup_table |
@@ -76,7 +80,9 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | `read_currency` | currency |
 | `read_dimension` | dimension |
 | `read_pricing_method` | pricing_method |
+| `rename_attribute` | attribute |
 | `rename_dimension` | dimension |
+| `rename_level` | level |
 | `rename_lookup_table` | lookup_table |
 | `rename_nodes` | nodes |
 | `restore_product_dimension` | product_dimension_setting |

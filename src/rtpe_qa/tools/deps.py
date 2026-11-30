@@ -29,7 +29,7 @@ PRODUCER = {
     "link": "create_link", "attribute": "set_attributes", "dimension_index": "index_dimension", "user_data": "save_user_data",
     "label": "set_labels", "dimension_version": "create_dimension_version", "level_dataset": "map_level_dataset",
     "credential": "create_credential", "preprocessor": "create_preprocessor", "unit_category": "upsert_unit_category",
-    "unit": "upsert_units", "unit_conversion": "upsert_unit_conversion",
+    "unit": "upsert_units", "unit_conversion": "upsert_unit_conversion", "attribute_value": "set_attributes",
 }
 
 # parameters of a run-tagged mini fixture, per tool (${tag} is the session's run tag)
@@ -86,6 +86,13 @@ FIXTURE = {
     "unmap_level_dataset": {"dimension": "${tag}_D", "level": "L1"},
     "rename_dimension": {"dimension": "${tag}_D", "new_name": "${tag}_DR"},
     "rename_lookup_table": {"table": "${tag}_L", "new_name": "${tag}_LR"},
+    # levels, attribute definitions and values of the dimension (any route: by, address; a node without level: the
+    # dimension-level routes)
+    "delete_attribute_values": {"dimension": "${tag}_D", "level": "L1", "attribute": "A1", "nodes": ["1"]},
+    "rename_attribute": {"dimension": "${tag}_D", "attribute": "A1", "new_name": "A1R"},
+    "delete_attribute": {"dimension": "${tag}_D", "attribute": "A1"},
+    "rename_level": {"dimension": "${tag}_D", "level": "L1", "new_name": "L1R"},
+    "delete_level": {"dimension": "${tag}_D", "level": "L1"},
     # evaluation tenant configuration (EC accounts only)
     "create_credential": {"name": "${tag}_CR"}, "update_credential": {"name": "${tag}_CR"},
     "delete_credential": {"name": "${tag}_CR"},

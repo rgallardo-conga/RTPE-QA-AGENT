@@ -429,6 +429,21 @@ def test_session_reports_feed_verified_live():
                                         "conversion.deleteCurrency": {"tool:delete_currency": "fail"}}
 
 
+def test_a_call_the_tool_sent_again_counts_by_its_last_attempt():
+    """qa2 2026-11-30 (QA2026113022274WBA): DELETE dimension 409 DIM-001010, sent again, 204: the operation passed.
+    A call that was not sent again keeps its answer, and so does a second call of the same tool."""
+    def call(inv, op, status, attempt=1, label=None):
+        return {"invocation": inv, "op": op, "tool": "delete_dimension", "label": label or op, "attempt": attempt,
+                "status": status, "ok": 200 <= status < 300}
+
+    retried = [call(1, "dimension.deleteDimension", 409), call(1, "dimension.deleteDimension", 204, attempt=2)]
+    assert runner.call_verdicts(retried) == {("dimension.deleteDimension", "delete_dimension"): "pass"}
+    assert runner.call_verdicts([call(1, "dimension.deleteDimension_1", 409)]) == {
+        ("dimension.deleteDimension_1", "delete_dimension"): "fail"}
+    twice = retried + [call(2, "dimension.deleteDimension", 500)]
+    assert runner.call_verdicts(twice) == {("dimension.deleteDimension", "delete_dimension"): "fail"}
+
+
 def test_a_read_that_meets_the_tools_condition_is_verified_and_evaluation_dates_are_optional(env):
     """A readiness read that met its condition is a pass for its operation (it used to leave no verdict); evaluations
     send `on` only when asked: without it the service evaluates now (qa2 2026-11-30: a date alone means midnight, so a
@@ -729,9 +744,64 @@ def test_dimension_labels_by_id_use_the_id_from_the_ledger_and_the_same_label(en
         ("POST", f"/api/dimensions/id/{dim_id}/labels"), ("DELETE", f"/api/dimensions/id/{dim_id}/labels/es")]
     again = live(fake, s, "delete_label", {"dimension": "${tag}_D", "locale": "es"}, env)
     assert again.status == "refused" and "already sent" in again.error
-    level = live(fake, s, "set_labels", {"target": "level", "dimension": "${tag}_D", "level": "L1", "labels": {"es": "n"},
-                                         "by": "id"}, env)
-    assert level.status == "refused" and "target dimension" in level.error
+
+
+def test_dimension_tools_reach_every_route_variant_by_name_or_id(env):
+    """by / address pick the operation of exactly that path (every object by name or by id; a node without its level
+    takes the dimension-level route); ids come from the ledger or are read once by name; nothing else changes."""
+    from rtpe_qa.tools import dim_routes
+
+    s = sessions.Session.open("qa2", live=False, env=env)
+    t = s.tag
+
+    def run(name, params):
+        result = runner.execute(name, params, session=s, live=False, env=env)
+        assert result.status == "planned", (name, result.error)
+        return re.findall(r"\[(dimension\.\w+), \w+\]", " ".join(str(r.get("request")) for r in result.requests))
+
+    def op(method, path):
+        return dim_routes._routes()[(method, path)]
+
+    assert op("POST", "/dimensions/id/{dimID}/aspects") in run("create_dimension", {"name": f"{t}_D", "levels": ["L1", "L2"],
+                                                                                     "locales": ["es"], "by": "id"})
+    sent = run("add_nodes", {"dimension": f"{t}_D", "level": "L2", "names": ["1", "2", "3"], "single": True,
+                             "address": {"level": "id"}})
+    assert sent.count(op("POST", "/dimensions/name/{dimName}/aspects/id/{aspectID}/nodes")) == 3
+    sent = run("delete_nodes", {"dimension": f"{t}_D", "level": "L2", "names": ["3"],
+                                "address": {"dimension": "id", "node": "id"}})
+    assert sent.index("dimension.getNodeMetadata_9") < sent.index(  # the node's id is read by name first
+        op("DELETE", "/dimensions/id/{dimID}/aspects/name/{aspectName}/nodes/id/{nodeID}"))
+    assert op("PUT", "/dimensions/name/{dimName}/nodes/id/{nodeID}/name") in run(  # no level: the dimension-level route
+        "rename_nodes", {"dimension": f"{t}_D", "renames": {"2": "2R"}, "address": {"node": "id"}})
+    sent = run("set_attributes", {"dimension": f"{t}_D", "attribute": "A1", "values": {"1": 5}, "by": "id"})
+    assert op("POST", "/dimensions/id/{dimID}/node-attributes") in sent
+    assert op("PUT", "/dimensions/id/{dimID}/nodes/id/{nodeID}/attributes/id/{attributeId}") in sent
+    assert op("DELETE", "/dimensions/name/{dimName}/aspects/id/{aspectID}/nodes/name/{nodeName}/attributes/id/{attributeId}") in run(
+        "delete_attribute_values", {"dimension": f"{t}_D", "level": "L2", "attribute": "A1", "nodes": ["1"],
+                                    "address": {"level": "id", "attribute": "id"}})
+    assert op("PUT", "/dimensions/id/{dimID}/node-attributes/name/{attributeName}/name") in run(
+        "rename_attribute", {"dimension": f"{t}_D", "attribute": "A1", "new_name": "A1R", "address": {"dimension": "id"}})
+    assert op("DELETE", "/dimensions/name/{dimName}/node-attributes/id/{attributeId}") in run(
+        "delete_attribute", {"dimension": f"{t}_D", "attribute": "A1R", "address": {"attribute": "id"}})
+    assert op("POST", "/dimensions/id/{dimID}/aspects/id/{aspectID}/labels") in run(
+        "set_labels", {"target": "level", "dimension": f"{t}_D", "level": "L1", "labels": {"es": "n"}, "by": "id"})
+    run("set_labels", {"target": "node", "dimension": f"{t}_D", "node": "1", "labels": {"es": "x"}})
+    assert op("DELETE", "/dimensions/name/{dimName}/nodes/id/{nodeID}/labels/{language}") in run(
+        "delete_label", {"target": "node", "dimension": f"{t}_D", "node": "1", "locale": "es", "address": {"node": "id"}})
+    assert op("PUT", "/dimensions/id/{dimID}/aspects/name/{aspectName}/name") in run(
+        "rename_level", {"dimension": f"{t}_D", "level": "L1", "new_name": "L1R", "address": {"dimension": "id"}})
+    assert op("DELETE", "/dimensions/name/{dimName}/aspects/id/{aspectID}") in run(
+        "delete_level", {"dimension": f"{t}_D", "level": "L1R", "address": {"level": "id"}})
+    reads = run("read_dimension", {"name": "DIM1", "level": "LEVEL5", "node": "7", "list": ["levels", "attributes", "values"],
+                                   "nodes": ["7", "8"], "by": "id"})
+    assert op("GET", "/dimensions/id/{dimID}/aspects/id/{aspectID}/nodes/id/{nodeID}/attributes") in reads
+    assert op("POST", "/dimensions/id/{dimID}/aspects/id/{aspectID}/nodes/id") in reads
+    bad = runner.execute("delete_nodes", {"dimension": f"{t}_D", "level": "L2", "names": ["1"], "address": {"node": "code"}},
+                         session=s, live=False, env=env)
+    assert bad.status == "refused" and "address" in bad.error
+    level_twice = runner.execute("delete_level", {"dimension": f"{t}_D", "level": "L1R"}, session=s, live=False, env=env)
+    assert level_twice.status == "refused" and "already sent" in level_twice.error  # every delete is sent once
+    assert run("delete_dimension", {"name": f"{t}_D", "by": "id"})[0] == op("DELETE", "/dimensions/id/{dimID}")
 
 
 class FakeStaleLabels(FakeMeta):
@@ -771,6 +841,76 @@ def test_a_deleted_label_read_again_is_the_reported_known_finding(env):
     assert result.status == "ok" and result.outputs["delete_status"] == 204 and result.outputs["stale_reads"] == 2
     assert any("KNOWN dimension-label-delete-stale-reads" in c["detail"] for c in result.checks)
     assert not any("label es gone" in c["detail"] for c in result.checks if c["check"] == "delete_label:es")
+
+
+def test_the_default_hierarchy_read_accepts_only_the_documented_none_answer(env):
+    """GET .../hierarchies is the dimension's default hierarchy: 404 DIM-010006 means none is configured (output None);
+    any other 404 still fails the read."""
+    def fake_with(error_id):
+        base = FakeRtpe()
+        base.dims["DIM1"] = {"id": "dim-1", "aspects": {}, "nodes": {}}
+
+        def fake(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/hierarchies"):
+                return httpx.Response(404, json={"errorID": error_id, "errorMessage": "Hierarchy for 'DIM1' not found"})
+            if request.method == "GET" and request.url.path == "/api/dimensions/id/dim-1":
+                return httpx.Response(200, json={"id": "dim-1", "name": "DIM1", "aspects": []})
+            return base(request)
+        return fake
+
+    s = sessions.Session.open("qa2", live=True, env={})
+    for by in ("name", "id"):
+        result = live(fake_with("DIM-010006"), s, "read_dimension", {"name": "DIM1", "list": ["hierarchies"], "by": by}, env)
+        assert result.status == "ok" and result.outputs["default_hierarchy_id"] is None
+        assert any("default_hierarchy: none configured" in n for n in result.notes)
+    other = live(fake_with("DIM-001101"), s, "read_dimension", {"name": "DIM1", "list": ["hierarchies"]}, env)
+    assert other.status == "fail" and "not DIM-010006" in other.error
+
+
+class FakeValues(FakeRtpe):
+    """FakeRtpe plus attribute definitions and node attribute values on the by-name routes; a node without a value
+    reads 204 No Content, as the spec documents and qa2 answered (2026-11-30, QA2026113022274WBA)."""
+
+    def __init__(self):
+        super().__init__()
+        self.attributes, self.values = set(), {}
+
+    def __call__(self, request):
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        method = request.method
+        m = re.fullmatch(r"/api/dimensions/name/([^/]+)/node-attributes(/name/([^/]+))?", path)
+        if m and m.group(1) in self.dims:
+            self.sent.append((method, "dimension", path))
+            if method == "POST" and not m.group(2):
+                name = json.loads(request.content)["name"]
+                self.attributes.add((m.group(1), name))
+                return httpx.Response(201, json={"id": f"attr-{name}", "name": name})
+            if method == "GET" and (m.group(1), m.group(3)) in self.attributes:
+                return httpx.Response(200, json={"id": f"attr-{m.group(3)}", "name": m.group(3)})
+            return httpx.Response(404, json={"errorID": "DIM-001101"})
+        m = re.fullmatch(r"/api/dimensions/name/([^/]+)/aspects/name/([^/]+)/nodes/name/([^/]+)/attributes/name/([^/]+)", path)
+        if m and m.group(1) in self.dims:
+            self.sent.append((method, "dimension", path))
+            key = m.groups()
+            if method == "PUT":
+                self.values[key] = json.loads(request.content)
+                return httpx.Response(204)
+            if method == "DELETE":
+                return httpx.Response(204) if self.values.pop(key, None) else httpx.Response(404)
+            return httpx.Response(200, json=self.values[key]) if key in self.values else httpx.Response(204)
+        return super().__call__(request)
+
+
+def test_a_deleted_attribute_value_reads_204_no_content_and_counts_as_gone(env):
+    fake = FakeValues()
+    s = sessions.Session.open("qa2", live=True, env={})
+    assert live(fake, s, "create_dimension", {"levels": ["L1"]}, env).status == "ok"
+    assert live(fake, s, "add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["N1"]}, env).status == "ok"
+    assert live(fake, s, "set_attributes", {"dimension": "${tag}_D", "level": "L1", "attribute": "A1", "values": {"N1": 3}},
+                env).status == "ok"
+    result = live(fake, s, "delete_attribute_values", {"dimension": "${tag}_D", "level": "L1", "attribute": "A1", "nodes": ["N1"]}, env)
+    assert result.status == "ok"
+    assert result.deleted == [{"kind": "attribute_value", "name": "N1#A1", "status": 204, "gone": True}]
 
 
 def test_new_tools_plan_through_the_guards_and_keep_their_accounts(env):
