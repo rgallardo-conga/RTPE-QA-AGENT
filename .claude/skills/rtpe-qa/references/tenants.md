@@ -14,6 +14,13 @@
 
 ## Approvals (catalog/approvals.yaml)
 
+### `currency-codes-rtpe-ec` (2026-12-01, user decision 2026-11-30 (form relayed by the coordinator: "Probarlos en RTPE-EC, aceptando que cada corrida deja un código permanente"), restated by the user on 2026-12-01 ("Los códigos de moneda solo en RTPE-EC: cada corrida deja un código permanente"))
+
+Currency codes are tested only on RTPE-EC in qa2. A session creates at most one code, <tag>_K, for a currency it created (upsert_currency_code refuses a second); the code stays and the leftover check reports it as an accepted permanent leftover (catalog/leftovers.yaml permanent rule currency-code-per-run, evidence: the session ledger or the recipe report). Run it only to verify a change: never in a loop.
+
+- accounts: rtpe-ec (staging)
+- tools: upsert_currency_code
+
 ### `currency-delete-500-repro` (2026-11-28, user, form of 2026-11-28 item 2 (relayed by the coordinator session; letters A-E, H, I mapped in the order shown))
 
 Reproduce DELETE /currency/id/{id} 500 with run-tagged currencies, one factor at a time, one currency per step, each DELETE sent once (never retried). Order: rtpe-ec (qa2), control-developers (qa1), rtpe-ec2 (qa2), company-p (qa2, qa1), smoke-test (qa2, qa1). company-p and smoke-test: step 1 only (bare currency) and only if the earlier tenants did not settle it. Stop creating currencies as soon as the cause is classified; a failed DELETE leaves a leftover (approved-cleanup flow) and ends currency creation in that tenant. Not Global_Platform_QE.
@@ -40,3 +47,4 @@ Only this session, in qa2, with company-p and these 8 tools ("No cubre otros uso
 ## Restricted tools
 
 - `upsert_currency`: create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed: finding conversion-delete-currency-500); lifted 2026-11-28 only for the reproduction of that finding, in the tenants of approval currency-delete-500-repro
+- `upsert_currency_code`: no API deletes a currency code (finding conversion-currency-code-undeletable): every code created stays for good; lifted only for RTPE-EC in qa2 (user decision 2026-11-30, restated 2026-12-01), approval currency-codes-rtpe-ec

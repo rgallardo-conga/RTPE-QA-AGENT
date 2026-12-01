@@ -4,17 +4,20 @@
 #
 # permanent: objects no API can delete, or whose one allowed DELETE failed. The check reports them apart from new
 # leftovers. `rules` accept, by a user decision, what a run leaves by design: a found object is accepted only when the
-# run's own live report (runs/<tag>/recipe-<recipe>.json, same account and realm) records its 2xx create; it is then
-# reported as an accepted permanent leftover, not a failure. `objects` names every permanent leftover by its exact name
-# (runs/ is local to one machine: this list is the durable record); `accepted: true` only under a user decision.
+# run itself recorded its 2xx create (same account and realm): its own live recipe report (runs/<tag>/recipe-<recipe>.json)
+# or its tool session ledger (runs/<tag>/ledger.jsonl: a live create of exactly that object by the rule's create_call,
+# the tool `tool`); it is then reported as an accepted permanent leftover, not a failure. `objects` names every
+# permanent leftover by its exact name (runs/ is local to one machine: this list is the durable record); `accepted: true`
+# only under a user decision.
 permanent:
   rules:
     - id: currency-code-per-run
       recipe: lifecycle-conversion-currency-codes
+      tool: upsert_currency_code    # tool sessions: one code per session, always <tag>_K
       object: "${tag}_K"            # the run's currency code: the conversion API has no delete route for codes
       create_call: conversion.upsertCurrencyCode
       accounts: {rtpe-ec: [staging]}
-      decision: "user decision 2026-11-30 (form, relayed by the coordinator): currency codes are tested on RTPE-EC, accepting that each run leaves one permanent code"
+      decision: "user decision 2026-11-30 (form, relayed by the coordinator), restated 2026-12-01: currency codes are tested on RTPE-EC, accepting that each run leaves one permanent code"
   objects:
     - {object: QA202611272317CRRZ_C, kind: currency, tenant: "Control Developers (qa2 and qa1, one data set)", run: QA202611272317CRRZ,
        accepted: false, why: "DELETE /currency/id answered 500 (conversion-delete-currency-500); its one approved cleanup answered 500 on 2026-11-28 02:35 UTC: never tried again"}
@@ -24,6 +27,8 @@ permanent:
        accepted: false, why: "no API deletes a currency code (conversion-currency-code-undeletable); created on 2026-11-28, before the user decision of 2026-11-30"}
     - {object: QA202611301609Z4ZJ_K, kind: currency code, tenant: RTPE-EC (rtpe-ec, qa2), run: QA202611301609Z4ZJ,
        accepted: true, why: "rule currency-code-per-run (user decision 2026-11-30): the one verification run; the code still names its currency QA202611301609Z4ZJ_C1, whose DELETE answered 204 (GET 404 CONV-020010)"}
+    - {object: QA202612011559DS5K_K, kind: currency code, tenant: RTPE-EC (rtpe-ec, qa2), run: QA202612011559DS5K,
+       accepted: true, why: "rule currency-code-per-run (user decision 2026-11-30, restated 2026-12-01): the one live verification of the tool upsert_currency_code (session ledger evidence); its currency QA202612011559DS5K_C1 was deleted at session close (204)"}
 lists:   # list endpoints: every string of the response that carries the tag is reported (nothing else is printed)
   - {call: dimension.listDimensions}
   - {call: lookup.getAllIdAndNames, known: lookup-list-500-control-developers}   # 500 for Control Developers: by_name below

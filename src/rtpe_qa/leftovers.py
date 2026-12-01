@@ -46,8 +46,9 @@ def config() -> dict[str, Any]:
 
 def accepted(tag: str | None, found: Any, *, account: str, realm: str) -> dict[str, str]:
     """name -> why, for found objects that are accepted permanent leftovers (catalog/leftovers.yaml permanent): listed
-    by exact name with accepted: true, or left by design by a run of `tag` whose own live report (same account and
-    realm) records the object's 2xx create (a rule, under a user decision). Everything else found stays a leftover."""
+    by exact name with accepted: true, or left by design by a run of `tag` that recorded the object's 2xx create itself
+    (its live recipe report or its tool session ledger, same account and realm: a rule, under a user decision).
+    Everything else found stays a leftover."""
     perm = config().get("permanent") or {}
     found = set(found or ())
     out: dict[str, str] = {}
@@ -57,25 +58,36 @@ def accepted(tag: str | None, found: Any, *, account: str, realm: str) -> dict[s
     for rule in perm.get("rules") or [] if tag else []:
         name = str(rule["object"]).replace("${tag}", tag)
         if name in found and name not in out and realm in ((rule.get("accounts") or {}).get(account) or []) \
-                and _run_created(tag, rule, account, realm):
+                and _run_created(tag, rule, account, realm, name):
             out[name] = f"accepted permanent leftover (rule {rule['id']}): {rule['decision']}"
     return out
 
 
-def _run_created(tag: str, rule: dict[str, Any], account: str, realm: str) -> bool:
-    """The live report of the rule's recipe for this run tag records a 2xx create of the object (same account, realm)."""
+def _run_created(tag: str, rule: dict[str, Any], account: str, realm: str, name: str) -> bool:
+    """The run recorded a 2xx create of the object (same account and realm): the live report of the rule's recipe for
+    this run tag, or the run's tool session ledger (a live create of exactly `name` by the rule's create call)."""
     import json
 
     from .report import runs_dir
 
-    path = runs_dir() / tag / f"recipe-{rule['recipe']}.json"
-    if not path.is_file():
+    path = runs_dir() / tag / f"recipe-{rule.get('recipe')}.json"
+    if rule.get("recipe") and path.is_file():
+        rep = json.loads(path.read_text(encoding="utf-8"))
+        if rep.get("live") and (rep.get("who") or {}).get("service_account") == account \
+                and (rep.get("where") or {}).get("realm") == realm \
+                and any(isinstance(r, dict) and r.get("call") == rule["create_call"] and r.get("ok") for r in rep.get("data") or []):
+            return True
+    ledger = runs_dir() / tag / "ledger.jsonl"
+    if not ledger.is_file():
         return False
-    rep = json.loads(path.read_text(encoding="utf-8"))
-    if not rep.get("live") or (rep.get("who") or {}).get("service_account") != account \
-            or (rep.get("where") or {}).get("realm") != realm:
-        return False
-    return any(isinstance(r, dict) and r.get("call") == rule["create_call"] and r.get("ok") for r in rep.get("data") or [])
+    for line in ledger.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(line) if line.strip() else {}
+        status = rec.get("status")
+        if rec.get("type") == "create" and rec.get("op") == rule["create_call"] and rec.get("name") == name \
+                and rec.get("planned") is False and isinstance(status, int) and 200 <= status < 300 \
+                and rec.get("account") == account and rec.get("realm") == realm:
+            return True
+    return False
 
 
 def candidate_names(tag: str) -> dict[str, set[str]]:

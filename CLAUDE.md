@@ -100,12 +100,15 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    excluded. Creating currencies stays restricted (2026-11-27) except for the reproduction of
    `conversion-delete-currency-500` (approval `currency-delete-500-repro`: rtpe-ec, rtpe-ec2 in qa2; control-developers
    in qa1; company-p and smoke-test in qa2 and qa1, step 1 only; never Global_Platform_QE).
-   User decision 2026-11-30 (form, relayed by the coordinator): currency codes are tested on RTPE-EC, accepting that each
+   User decision 2026-11-30 (form, relayed by the coordinator), restated by the user on 2026-12-01 ("Los códigos de moneda
+   solo en RTPE-EC: cada corrida deja un código permanente"): currency codes are tested on RTPE-EC, accepting that each
    run leaves one permanent code (no API deletes a code: `conversion-currency-code-undeletable`). Lifecycle
-   conversion-currency-codes runs live only with rtpe-ec in qa2 (`unblocked_for` in `catalog/lifecycles.yaml`); the
-   leftover check reports the run's `<tag>_K` as an accepted permanent leftover, not a failure, only when that run's live
-   report records the code's 2xx create by the same account and realm (`permanent` in `catalog/leftovers.yaml`, which
-   also names every such code). Run it to verify, never in a loop.
+   conversion-currency-codes and the tool `upsert_currency_code` (restricted, approval `currency-codes-rtpe-ec` in
+   `catalog/approvals.yaml`; one code per session, always `<tag>_K`) run live only with rtpe-ec in qa2 (`unblocked_for`
+   in `catalog/lifecycles.yaml`); the leftover check reports the run's `<tag>_K` as an accepted permanent leftover, not a
+   failure, only when that run itself recorded the code's 2xx create by the same account and realm: its live recipe
+   report or its tool session ledger (`permanent` in `catalog/leftovers.yaml`, which also names every such code). Run it
+   to verify, never in a loop.
 5. OpenAPI specs are a guide. `catalog/verified-behavior.yaml` wins when they disagree. When you find a new
    difference, add it there.
 6. Prefer an existing executor (see `catalog/executors.yaml`, `catalog/legacy-k6.yaml`) over writing a new test.

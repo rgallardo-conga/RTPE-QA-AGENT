@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from .. import leftovers as leftover_checks, manifests, openapi
 from ..components import health_check
 from ..identity import FIELDS, SOURCE
@@ -41,16 +43,32 @@ def _health_check(ctx: ToolContext) -> None:
                   + (f" | {r.detail}" if r.detail and not r.ok else ""))
 
 
+WHOAMI = {"user-details": "uom.getLoginInformation", "uom": "uom.getUser", "prontoui": "prontoui.getUser"}
+_ID_FIELD = re.compile(r"(?i)^(tenant|environment)[-_]?id$")
+
+
 def _whoami(ctx: ToolContext) -> None:
-    out = must(ctx, ctx.call("uom.getLoginInformation", expect=(200,)), "whoami")
+    """What a service resolves from the session's token. user-details: tenant and environment (ids and names); the /user
+    routes of uom and prontoui: only the answer's keys and its tenant and environment ids (the user's own details, such
+    as names or e-mail addresses, are never output)."""
+    source = ctx.params["source"]
+    out = must(ctx, ctx.call(WHOAMI[source], expect=(200,)), "whoami")
     if out.dry or not isinstance(out.data, dict):
         return
-    seen = {k: out.data.get(k) for k in FIELDS}
+    if source == "user-details":
+        seen = {k: out.data.get(k) for k in FIELDS}
+        ctx.output("source", SOURCE)
+    else:
+        seen = {k: v for k, v in out.data.items() if _ID_FIELD.match(str(k)) and isinstance(v, (str, int))}
+        ctx.output("keys", sorted(str(k) for k in out.data)[:40])
+        ctx.output("source", f"{WHOAMI[source]} (rtpe-qa whoami source={source} --live)")
     sa = ctx.client.target.service_account
     ctx.output("identity", seen)
-    ctx.output("source", SOURCE)
-    for field_, cataloged, actual in (("tenant_id", sa.tenant_id, seen.get("tenantId")),
-                                      ("environment_id", sa.environment_id, seen.get("environmentId"))):
+    lowered = {str(k).lower().replace("_", "").replace("-", ""): v for k, v in seen.items()}
+    for field_, cataloged, actual in (("tenant_id", sa.tenant_id, lowered.get("tenantid")),
+                                      ("environment_id", sa.environment_id, lowered.get("environmentid"))):
+        if actual is None and source != "user-details":
+            continue  # this route does not say
         if cataloged:
             ctx.check(f"identity:{field_}", str(cataloged) == str(actual), f"catalog {cataloged}, the service sees {actual}")
         else:
@@ -88,9 +106,12 @@ TOOLS = [
              "are reported, not failed).",
              "read", (Param("services", "array", "limit to these services", None, items="string"),),
              _health_check, operations=HEALTH_OPS, component="health_check", types=("smoke",)),
-    ToolSpec("whoami", "uom", "Read-only: tenant and environment the services resolve for the session's account "
-             "(uom GET /user-details; the token is never shown).",
-             "read", (), _whoami, operations=("uom.getLoginInformation",), types=("smoke",)),
+    ToolSpec("whoami", "uom", "Read-only: tenant and environment the services resolve for the session's account (uom GET "
+             "/user-details; or the /user route of uom or prontoui: its keys and ids only, never personal details; the "
+             "token is never shown).",
+             "read", (Param("source", "string", "which route answers: user-details (uom), uom (/user) or prontoui (/user)",
+                            "user-details", enum=tuple(WHOAMI)),),
+             _whoami, operations=tuple(WHOAMI.values()), types=("smoke",)),
     ToolSpec("leftovers", "all", "Read-only: objects carrying the session's run tag (lists plus every name its ledger "
              "recorded). Must be 0 after a session; never deletes.",
              "read", (Param("run_tag", "string", "run tag to look for (default: this session's)", None),

@@ -1,10 +1,12 @@
-"""Conversion tools (currencies): currencies, currency pairs (conversions of one base against n quotes), fetches and
-deletes.
+"""Conversion tools (currencies): currencies, currency pairs (conversions of one base against n quotes), currency codes,
+fetches and deletes.
 
 User decision 2026-11-27: create no more currencies (DELETE /currency/id answered 500 and the currency stayed, finding
 conversion-delete-currency-500). User decision 2026-11-28 lifts it only for the reproduction of that finding, in the
 tenants and realms of catalog/approvals.yaml currency-delete-500-repro: creating currencies is a restricted tool
-(rtpe_qa.tools.tenancy). Every DELETE is sent once and never retried on an answer.
+(rtpe_qa.tools.tenancy). Currency codes cannot be deleted: upsert_currency_code is restricted to RTPE-EC in qa2 (user
+decision 2026-11-30, approval currency-codes-rtpe-ec), one permanent code per session. Every DELETE is sent once and
+never retried on an answer.
 Reads after a write use pros-conv-consistency (LOWEST..HIGHEST) when the tool asks for it.
 """
 
@@ -60,12 +62,44 @@ def _upsert_currency(ctx: ToolContext) -> None:
 
 def _read_currency(ctx: ToolContext) -> None:
     p = ctx.params
-    out = must(ctx, ctx.call("conversion.currencyOne", path={"id": p["code"]}, headers=_conv_headers(p["consistency"]),
-                             expect=tuple(p["expect_status"])), "read currency")
+    if p["what"] == "code":
+        out = must(ctx, ctx.call("conversion.currencyCodeOne", path={"code": p["code"]}, headers=_conv_headers(p["consistency"]),
+                                 expect=tuple(p["expect_status"])), "read currency code")
+        keep = ("code", "currency", "precision", "rounding")
+    else:
+        out = must(ctx, ctx.call("conversion.currencyOne", path={"id": p["code"]}, headers=_conv_headers(p["consistency"]),
+                                 expect=tuple(p["expect_status"])), "read currency")
+        keep = ("id", "precision", "rounding")
     if not out.dry:
         ctx.output("status", out.status)
         if isinstance(out.data, dict):
-            ctx.output("currency", {k: out.data.get(k) for k in ("id", "precision", "rounding") if k in out.data})
+            ctx.output(p["what"], {k: out.data.get(k) for k in keep if k in out.data})
+
+
+CODE_RULE = "currency-code-per-run"  # catalog/leftovers.yaml permanent.rules
+
+
+def _upsert_currency_code(ctx: ToolContext) -> None:
+    """The session's one currency code, <tag>_K, for a currency this session created (POST /currency/code/upsert, the body
+    lifecycle conversion-currency-codes verified on RTPE-EC), read back. No API deletes a code (finding
+    conversion-currency-code-undeletable): it stays, and the leftover check reports it as an accepted permanent
+    leftover (user decision 2026-11-30, restated 2026-12-01: RTPE-EC in qa2 only, one code per run, never in a loop)."""
+    p = ctx.params
+    currency, code = p["currency"], f"{ctx.tag}_K"
+    ctx.require("currency", currency)
+    if any(r.get("kind") == "currency_code" for r in ctx.session.ledger().creates()):
+        raise ToolError("upsert_currency_code: this session already created its one currency code (a code cannot be "
+                        "deleted: one per run, user decision 2026-11-30).")
+    body = {"codes": [{"code": code, "currency": currency, "label": {"locale": "en-US", "value": code},
+                       "labels": [{"locale": "en-US", "value": code}],
+                       "precision": {"numerator": 1, "denominator": p["denominator"]}, "rounding": {"mode": p["rounding"]}}]}
+    out = must(ctx, ctx.call("conversion.upsertCurrencyCode", body=body, expect=(200,)), "create currency code")
+    ctx.created("currency_code", code, out, parent={"kind": "currency", "name": currency}, extra={"permanent": CODE_RULE})
+    ctx.output("code", code)
+    ctx.note(f"{code} stays: no API deletes a currency code (conversion-currency-code-undeletable); the leftover check "
+             f"reports it as an accepted permanent leftover (rule {CODE_RULE})")
+    ctx.poll("conversion", "conversion.currencyCodeOne", path={"code": code}, timeout_s=p["timeout_s"], label="code",
+             until=lambda o: o.status == 200 and (o.data or {}).get("currency") == currency)
 
 
 def _delete_currency(ctx: ToolContext) -> None:
@@ -129,10 +163,12 @@ def _upsert_currency_pair(ctx: ToolContext) -> None:
         raise ToolError("upsert_currency_pair: one rate per quote.")
     for code in [base, *quotes]:
         ctx.require("currency", code)
+    op = "conversion.deprecatedUpsertConversion" if p["deprecated"] else "conversion.upsertConversion"
     for quote, value in zip(quotes, rates):
         body = {"base": base, "quote": quote, "source": p["source"], "effectiveOn": [p["effective_on"]], "rates": [rate(value)]}
-        out = must(ctx, ctx.call("conversion.upsertConversion", body=body, headers=_conv_headers(p["consistency"]), expect=(200,),
-                                 label=f"pair {base}/{quote}"), f"upsert pair {base}/{quote}")
+        out = must(ctx, ctx.call(op, body=body, headers=None if p["deprecated"] else _conv_headers(p["consistency"]),
+                                 expect=(200, 201, 204) if p["deprecated"] else (200,), label=f"pair {base}/{quote}"),
+                   f"upsert pair {base}/{quote}")
         ctx.created("conversion", f"{base}/{quote}", out, parent={"kind": "currency", "name": base},
                     cleanup=("delete_conversion", {"base": base, "quote": quote}),
                     delete={"call": "conversion.deleteConversion", "path": {"base": base, "quote": quote}})
@@ -196,11 +232,24 @@ TOOLS = [
              _upsert_currency, produces=("currency",), cleanup="delete_currency",
              operations=("conversion.upsertCurrencyOne", "conversion.upsertCurrency", "conversion.currencyOne"),
              component="upsert_currency", types=("e2e", "functional")),
-    ToolSpec("read_currency", "conversion", "Read one currency (any: reading datasets is fine).",
-             "read", (Param("code", "string", "currency code"), CONS,
+    ToolSpec("read_currency", "conversion", "Read one currency, or one currency code (what=code) (any: reading datasets is "
+             "fine).",
+             "read", (Param("code", "string", "currency id, or the currency code with what=code"),
+                      Param("what", "string", "currency (GET /currency/id/{id}) or code (GET /currency/code/{code})",
+                            "currency", enum=("currency", "code")), CONS,
                       Param("expect_status", "array", "accepted statuses", [200], items="integer")),
-             _read_currency, requires=("currency",), operations=("conversion.currencyOne",),
+             _read_currency, requires=("currency",), operations=("conversion.currencyOne", "conversion.currencyCodeOne"),
              component="read_currency", types=("functional", "smoke", "e2e")),
+    ToolSpec("upsert_currency_code", "conversion", "Restricted (RTPE-EC in qa2 only): the session's one currency code "
+             "<tag>_K for a currency it created, read back. No API deletes a code: it stays as an accepted permanent "
+             "leftover (user decision 2026-11-30); one per session, never in a loop.",
+             "write-own", (Param("currency", "string", "currency of the code (ledger)"),
+                           Param("denominator", "integer", "precision 1/denominator", 1000, minimum=1),
+                           Param("rounding", "string", "rounding mode", "UP"), TIMEOUT),
+             _upsert_currency_code, requires=("currency",),
+             operations=("conversion.upsertCurrencyCode", "conversion.currencyCodeOne"), types=("e2e", "functional"),
+             notes="verified-behavior conversion-currency-code-undeletable; catalog/leftovers.yaml permanent rule "
+                   "currency-code-per-run; catalog/approvals.yaml currency-codes-rtpe-ec"),
     ToolSpec("delete_currency", "conversion", "Delete a currency this session created: one DELETE (never retried), then read "
              "until 404; records status, latency and error id.",
              "write-own", (Param("code", "string", "currency code (ledger)"), CONS,
@@ -208,14 +257,16 @@ TOOLS = [
              _delete_currency, requires=("currency",), operations=("conversion.deleteCurrency", "conversion.currencyOne"),
              component="delete_currency", types=("e2e", "functional")),
     ToolSpec("upsert_currency_pair", "conversion", "Create the conversions of one base currency against n quote currencies "
-             "(all created by this session).",
+             "(all created by this session); deprecated uses the deprecated pair endpoint.",
              "write-own", (Param("base", "string", "base currency (ledger)"),
                            Param("quotes", "array", "quote currencies (ledger)", items="string"),
                            Param("rates", "array", "one rate per quote: '1/2', 0.5 or {numerator, denominator}", None, items="any"),
                            Param("effective_on", "string", "effective date", EFFECTIVE_ON),
-                           Param("source", "string", "conversion source", "default"), CONS, TIMEOUT),
+                           Param("source", "string", "conversion source", "default"),
+                           Param("deprecated", "boolean", "POST /currency/conversion/pair (deprecated) instead of the current "
+                                 "endpoint", False), CONS, TIMEOUT),
              _upsert_currency_pair, requires=("currency",), produces=("conversion",), cleanup="delete_conversion",
-             operations=("conversion.upsertConversion", "conversion.conversionFetch"),
+             operations=("conversion.upsertConversion", "conversion.deprecatedUpsertConversion", "conversion.conversionFetch"),
              component="upsert_currency_pair", types=("e2e", "functional")),
     ToolSpec("fetch_conversions", "conversion", "Fetch conversions for BASE/QUOTE pairs (direct), optionally checking rates.",
              "read", (Param("pairs", "array", "pairs 'BASE/QUOTE'", items="string"),

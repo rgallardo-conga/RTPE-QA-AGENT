@@ -326,7 +326,7 @@ class ToolContext:
         if isinstance(value, list):
             return [self.render(v) for v in value]
         if isinstance(value, dict):
-            return {k: self.render(v) for k, v in value.items()}
+            return {self.render(k) if isinstance(k, str) else k: self.render(v) for k, v in value.items()}
         return value
 
     def placeholder(self, var: str) -> str:

@@ -39,7 +39,7 @@ uv run rtpe-qa inventory --local-k6                    # the local scripts of C:
 uv run rtpe-qa components --validate                   # component manifests (components/*.yaml)
 
 # Small tools in a test session (ledger, guards, metrics, cleanup); the same tools over MCP (rtpe-qa mcp, .mcp.json)
-uv run rtpe-qa tools list                                                  # 88 tools; rtpe-qa tools describe <name>
+uv run rtpe-qa tools list                                                  # 97 tools; rtpe-qa tools describe <name>
 uv run rtpe-qa plan-prerequisites create_product_uoms                      # the ordered chain and the cleanup order
 uv run rtpe-qa session open --realm qa2 --service-account rtpe-ec --live   # run tag, target, ledger
 uv run rtpe-qa tool create_dimension --session <TAG> --set 'name=${tag}_D' --set levels=L1 --live
@@ -155,9 +155,11 @@ checks that ledger; a child is deleted through the own route `catalog/approved-c
 registers a cleanup as soon as a write answers 2xx, also when the step's other expectations fail.
 
 Permanent leftovers (`permanent` in `catalog/leftovers.yaml`): objects no API can delete, or whose one cleanup was used,
-are listed there. User decision 2026-11-30: `lifecycle-conversion-currency-codes` runs only with rtpe-ec in qa2 and
-each run leaves one currency code; `rtpe-qa leftovers` reports that `<tag>_K` as an accepted permanent leftover (not a
-failure) only when that run's live report records the code's 2xx create by the same account and realm.
+are listed there. User decision 2026-11-30 (restated 2026-12-01): `lifecycle-conversion-currency-codes` and the tool
+`upsert_currency_code` (approval `currency-codes-rtpe-ec`, one code per session) run only with rtpe-ec in qa2 and each
+run leaves one currency code; `rtpe-qa leftovers` reports that `<tag>_K` as an accepted permanent leftover (not a
+failure) only when that run itself recorded the code's 2xx create by the same account and realm (its live recipe report
+or its tool session ledger).
 
 Accounts (`catalog/service-accounts.yaml`, listed in the matrix): control-developers (Control Developers / Rafael
 Gallardo) is the default in qa1 and qa2. company-p (CompanyP, RTPE-Performance-Testing; user decision 2026-11-27) runs

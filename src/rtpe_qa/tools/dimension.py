@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from .common import HIGHEST, LOCALE, chunks, labels, must, names_from
 from .core import Param, ToolContext, ToolError, ToolFailure, ToolSpec
-from .dim_routes import ADDRESS, BY, Obj, by_names, resolve, variants
+from .dim_routes import ADDRESS, BY, WAYS, Obj, by_names, ids_of, object_id, resolve, variants, ways
 
 DIM = Param("dimension", "string", "name of a dimension this session created (ledger)")
 D, DL, DLN, DN = ("dimension",), ("dimension", "level"), ("dimension", "level", "node"), ("dimension", "node")
@@ -71,10 +71,19 @@ def _create_dimension(ctx: ToolContext) -> None:
             raise ToolError(f"create_dimension: wait_for {consumer!r} is not a consumer read (known: prontoui).")
 
 
+NEEDS_LEVEL = "dimension-node-create-needs-level"
+
+
 def _add_nodes(ctx: ToolContext) -> None:
     p = ctx.params
     dim, level = p["dimension"], p["level"]
     ctx.require("dimension", dim)
+    if p["dimension_route"]:
+        if level:
+            raise ToolError("add_nodes: dimension_route probes the create routes without a level: drop level.")
+    elif not level:
+        raise ToolError("add_nodes: give level (nodes are created on a level's route; dimension_route probes the routes "
+                        "without one, which answer 400 DIM-001207).")
     names = names_from(ctx, p["names"], p["count"], p["prefix"], p["start"])
     parents = p["parents"] or []
     if parents and not p["parent_level"]:
@@ -83,6 +92,9 @@ def _add_nodes(ctx: ToolContext) -> None:
     for i, name in enumerate(names):
         ancestors = [{"aspectName": p["parent_level"], "nodeName": str(parents[i % len(parents)])}] if parents else []
         nodes.append({"name": name, "labels": labels(name, p["locale"]), "ancestors": ancestors})
+    if p["dimension_route"]:
+        _probe_dimension_route(ctx, dim, nodes)
+        return
     parent = {"kind": "dimension", "name": dim, "level": level}
     if p["single"]:  # one POST per node: the single-node route answers the created node (with its id)
         if len(nodes) > 100:
@@ -112,6 +124,31 @@ def _add_nodes(ctx: ToolContext) -> None:
                  headers=HIGHEST, timeout_s=p["timeout_s"], label=f"node {node}")
 
 
+def _probe_dimension_route(ctx: ToolContext, dim: str, nodes: list[dict]) -> None:
+    """The dimension-level create routes (no level in the URI): one request, the single-node route with single, else the
+    batch. Documented answer: 400 DIM-001207, nothing created (verified-behavior dimension-node-create-needs-level). A 2xx
+    would be a finding: its nodes are recorded (the dimension's delete removes them) and the check fails."""
+    p = ctx.params
+    if p["single"]:
+        key, path = resolve(ctx, "POST", Obj(dim), "/nodes")
+        body: dict = nodes[0]
+        sent = nodes[:1]
+    else:
+        key, path = resolve(ctx, "POST", Obj(dim), "/nodes/batch")
+        body, sent = {"nodes": nodes}, nodes
+    out = ctx.call(key, path=path, body=body, expect=(400,), label="create without level")
+    ctx.output("dimension", dim)
+    ctx.output("route", key)
+    if out.dry:
+        return
+    if isinstance(out.status, int) and 200 <= out.status < 300:
+        ctx.created("nodes", f"{dim}/-/probe", out, names=[n["name"] for n in sent], parent={"kind": "dimension", "name": dim})
+    ok = out.status == 400 and out.error_id == "DIM-001207"
+    ctx.check(f"documented:{NEEDS_LEVEL}", ok, f"{out.status} {out.error_id} (documented: 400 DIM-001207, nothing created)")
+    if ok:
+        ctx.output("known", NEEDS_LEVEL)
+
+
 def _create_hierarchy(ctx: ToolContext) -> None:
     p = ctx.params
     dim, name = p["dimension"], p["name"]
@@ -127,6 +164,30 @@ def _create_hierarchy(ctx: ToolContext) -> None:
     ctx.output("name", name)
     ctx.output("id", hid)
     ctx.poll("dimension", "dimension.accessDefaultHierarchy_1", path={"dimName": name}, headers=HIGHEST, timeout_s=p["timeout_s"])
+
+
+def _update_hierarchy_levels(ctx: ToolContext) -> None:
+    """New levels and label of a hierarchy this session created. The hierarchy is addressed as a dimension (its own name
+    or id: PUT /dimensions/(name|id)/{hierarchy}/hierarchies/levels, as lifecycle dimension-structure verified); read
+    its levels until they show."""
+    p = ctx.params
+    name = p["name"]
+    rec = ctx.require("hierarchy", name)
+    body = {"defaultLocale": p["locale"], "locales": [p["locale"]], "labels": labels(p["label"] or f"{name} updated", p["locale"]),
+            "levels": [{"name": level} for level in p["levels"]]}
+    if p["by"] == "id":
+        if not rec.get("id"):
+            raise ToolError(f"update_hierarchy_levels: the ledger has no id for {name} (its create answered without one).")
+        key, path = "dimension.updateHierarchyLevels", {"dimID": str(rec["id"])}
+    else:
+        key, path = "dimension.updateHierarchyLevels_1", {"dimName": name}
+    must(ctx, ctx.call(key, path=path, body=body, expect=(200,), retry_on=(404,), attempts=5, delay_s=2),
+         "update hierarchy levels")
+    want = set(p["levels"])
+    ctx.poll("dimension", "dimension.listAspects_1", path={"dimName": name}, headers=HIGHEST, timeout_s=p["timeout_s"],
+             label="levels", until=lambda o: o.status == 200 and want <= set(ids_of(o.data)))
+    ctx.output("hierarchy", name)
+    ctx.output("levels", p["levels"])
 
 
 def _delete_hierarchy(ctx: ToolContext) -> None:
@@ -194,11 +255,14 @@ def _read_dimension(ctx: ToolContext) -> None:
             if node is None:
                 raise ToolError("read_dimension: list values needs node.")
             read("GET", Obj(dim, level, node), "/attributes", "value_list")
+        elif what == "index":  # GET /index: the tenant's search index (the spec documents 404 when there is none)
+            res = must(ctx, ctx.call("dimension.getIndex", headers=headers, expect=(200, 404), label="index"), "read index")
+            if not res.dry:
+                ctx.output("index", {"status": res.status, "keys": sorted(res.data)[:20] if isinstance(res.data, dict) else None,
+                                     "error_id": res.error_id if res.status == 404 else None})
         else:
-            raise ToolError(f"read_dimension: unknown list {what!r} (levels, attributes, values, hierarchies).")
+            raise ToolError(f"read_dimension: unknown list {what!r} (levels, attributes, values, hierarchies, index).")
     if p["nodes"]:
-        from .dim_routes import object_id, ways
-
         names = [str(n) for n in p["nodes"]]
         if ways(ctx)["node"] == "id":
             depth = 2 if level is not None else 1
@@ -206,6 +270,45 @@ def _read_dimension(ctx: ToolContext) -> None:
             read("POST", Obj(dim, level), "/nodes/id", "node_batch", body={"id": ids})
         else:
             read("POST", Obj(dim, level), "/nodes/name", "node_batch", body={"name": names})
+    if p["resolve"]:
+        _batch_resolve(ctx, headers)
+
+
+def _batch_resolve(ctx: ToolContext, headers: dict | None) -> None:
+    """POST /dimensions/resolve: nodes of any dimensions in one request, each item {dimension, node} addressed as the
+    tool's `by`/`address` say, or as the item's own address ({dimension: name|id, node: name|id}); ids are read once by
+    the exact names."""
+    items, shown = [], []
+    for item in ctx.params["resolve"]:
+        if not isinstance(item, dict) or not item.get("dimension") or not item.get("node"):
+            raise ToolError(f"read_dimension: each resolve item needs dimension and node, got {item!r}.")
+        own = item.get("address") or {}
+        bad = {k: v for k, v in own.items() if k not in ("dimension", "node") or v not in WAYS} if isinstance(own, dict) else own
+        if bad:
+            raise ToolError(f"read_dimension: resolve address {bad!r} is invalid: keys dimension and node, values name or id.")
+        how = {**ways(ctx), **own}
+        dim, node = str(item["dimension"]), str(item["node"])
+        entry = {"dimID": object_id(ctx, Obj(dim), 0, owned=False)} if how["dimension"] == "id" else {"dimName": dim}
+        if how["node"] == "id":
+            entry["nodeID"] = object_id(ctx, Obj(dim, None, node), 1, owned=False)
+        else:
+            entry["nodeName"] = node
+        items.append(entry)
+        shown.append(f"{dim}/{node}")
+    out = must(ctx, ctx.call("dimension.batchResolve", headers=headers, body={"nodes": items}, expect=(200,), label="resolve"),
+               "batch resolve")
+    if out.dry:
+        return
+    got = (out.data or {}).get("nodes") if isinstance(out.data, dict) else None
+    got = got if isinstance(got, list) else []
+    resolved = {}
+    for key, res in zip(shown, got):
+        name = ((res.get("node") or {}).get("name")) if isinstance(res, dict) else None
+        resolved[key] = name
+        ctx.check(f"resolve:{key}", name == key.rsplit("/", 1)[1], f"resolved {name!r}")
+    ctx.output("resolved", resolved)
+    if len(got) != len(shown):
+        ctx.check("resolve:count", False, f"{len(got)} answers for {len(shown)} items")
 
 
 def _search_nodes(ctx: ToolContext) -> None:
@@ -520,8 +623,9 @@ TOOLS = [
              component="create_dimension", types=("e2e", "functional")),
     ToolSpec("add_nodes", "dimension", "Add n nodes (or the given names) to one level of a dimension of this session (batch, "
              "or one request per node with single; by name or id); child levels name their parent nodes (create the parents "
-             "first). Creating nodes needs a level (the dimension-level create routes answer 400 DIM-001207).",
-             "write-own", (DIM, Param("level", "string", "level (aspect) name"),
+             "first). Creating nodes needs a level: dimension_route probes the dimension-level create routes instead, which "
+             "answer the documented 400 DIM-001207 and create nothing.",
+             "write-own", (DIM, Param("level", "string", "level (aspect) name (required unless dimension_route)", None),
                            Param("count", "integer", "how many nodes (named <prefix><start..>)", None, minimum=1, maximum=50000),
                            Param("names", "array", "explicit node names instead of count", None, items="string"),
                            Param("prefix", "string", "node name prefix", "N"),
@@ -530,10 +634,13 @@ TOOLS = [
                            Param("parents", "array", "parent node names, assigned round-robin", None, items="string"),
                            Param("batch_size", "integer", "nodes per request", 100, minimum=1, maximum=1000),
                            Param("single", "boolean", "one request per node (the single-node route; at most 100 nodes)", False),
+                           Param("dimension_route", "boolean", "probe: one request to the dimension-level create route (no "
+                                 "level in the URI; with single the single-node route); documented answer 400 DIM-001207, "
+                                 f"nothing is created (verified-behavior {NEEDS_LEVEL})", False),
                            BY, ADDRESS, LOCALE, TIMEOUT),
              _add_nodes, requires=("dimension", "level"), produces=("nodes",), cleanup="delete_dimension",
              operations=_ops(variants("POST", DL, "/nodes/batch"), variants("POST", DL, "/nodes"), ("dimension.getNodeMetadata_9",),
-                             ID_READS),
+                             ID_READS, variants("POST", D, "/nodes"), variants("POST", D, "/nodes/batch")),
              component="add_nodes_batch", types=("e2e", "functional")),
     ToolSpec("create_hierarchy", "dimension", "Create a hierarchy over levels of a dimension of this session (by name or id).",
              "write-own", (DIM, Param("name", "string", "hierarchy name (must carry the run tag)", "${tag}_H"),
@@ -542,22 +649,36 @@ TOOLS = [
              _create_hierarchy, requires=("dimension", "level", "nodes"), produces=("hierarchy",), cleanup="delete_hierarchy",
              operations=_ops(variants("POST", D, "/hierarchies"), ("dimension.accessDefaultHierarchy_1",)),
              component="create_hierarchy", types=("e2e", "functional")),
+    ToolSpec("update_hierarchy_levels", "dimension", "New levels and label of a hierarchy this session created (addressed as "
+             "a dimension, by its name or id) and read its levels until they show.",
+             "write-own", (Param("name", "string", "hierarchy name (ledger)"),
+                           Param("levels", "array", "levels of the hierarchy (levels of its dimension)", items="string"),
+                           Param("label", "string", "new label (default: '<name> updated')", None),
+                           Param("by", "string", "address the hierarchy by its name or by its id (the ledger's)", "name",
+                                 enum=WAYS), LOCALE, TIMEOUT),
+             _update_hierarchy_levels, requires=("hierarchy",),
+             operations=("dimension.updateHierarchyLevels_1", "dimension.updateHierarchyLevels", "dimension.listAspects_1"),
+             types=("e2e", "functional")),
     ToolSpec("delete_hierarchy", "dimension", "Delete a hierarchy this session created (sent once) and check it is gone.",
              "write-own", (DIM, Param("name", "string", "hierarchy name (ledger)"), TIMEOUT),
              _delete_hierarchy, requires=("hierarchy",),
              operations=("dimension.deleteHierarchyByName", "dimension.accessDefaultHierarchy_1"),
              component="delete_hierarchy", types=("e2e", "functional")),
     ToolSpec("read_dimension", "dimension", "Read a dimension and, on request, a level, a node (level or dimension-level "
-             "route), an attribute definition or a node's attribute value, lists (levels, attributes, values, hierarchies) and "
-             "a batch of nodes by names or ids; every object by name or by id, at the chosen consistency.",
+             "route), an attribute definition or a node's attribute value, lists (levels, attributes, values, hierarchies, "
+             "the tenant's search index), a batch of nodes by names or ids and a batch resolve of nodes of any dimensions; "
+             "every object by name or by id, at the chosen consistency.",
              "read", (Param("name", "string", "dimension name (any: datasets are read-only, reading is fine)"),
                       Param("level", "string", "level (read it alone, or the level of the node)", None),
                       Param("node", "string", "node name", None),
                       Param("attribute", "string", "attribute definition (with node: that node's value)", None),
                       Param("list", "array", "lists to read: levels, attributes, values (of node), hierarchies (the default "
-                            "hierarchy; none configured: 404 DIM-010006, output None)", None, items="string"),
+                            "hierarchy; none configured: 404 DIM-010006, output None), index (GET /index: the tenant's "
+                            "search index; 404 when there is none)", None, items="string"),
                       Param("nodes", "array", "node names to read in one batch (by names, or by ids with node addressed by id)",
                             None, items="string"),
+                      Param("resolve", "array", "nodes of any dimensions to resolve in one batch: [{dimension, node, "
+                            "address?: {dimension: name|id, node: name|id}}] (POST /dimensions/resolve)", None, items="object"),
                       Param("consistency", "string", "pros-dimension-consistency", "HIGHEST", enum=("HIGHEST", "DEFAULT", "")),
                       Param("expect_status", "array", "accepted statuses", [200], items="integer"), BY, ADDRESS),
              _read_dimension, requires=("dimension",),
@@ -566,7 +687,7 @@ TOOLS = [
                              variants("GET", D, "/hierarchies"), variants("GET", DLN, "/attributes"),
                              variants("GET", DN, "/attributes"), variants("POST", DL, "/nodes/name"),
                              variants("POST", DL, "/nodes/id"), variants("POST", D, "/nodes/name"),
-                             variants("POST", D, "/nodes/id")),
+                             variants("POST", D, "/nodes/id"), ("dimension.batchResolve", "dimension.getIndex")),
              component="read_dimension", types=("functional", "smoke", "e2e")),
     ToolSpec("search_nodes", "dimension", "Search the nodes of one level (or of the whole hierarchy without a level) through a "
              "hierarchy: advanced search, or the simple query string (simple); by name or id. Search reads the built search "

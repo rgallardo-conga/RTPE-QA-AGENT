@@ -25,15 +25,15 @@ EC accounts only: activate a version this session created (by name or id); refus
 
 ### `add_nodes` (write-own)
 
-Add n nodes (or the given names) to one level of a dimension of this session (batch, or one request per node with single; by name or id); child levels name their parent nodes (create the parents first). Creating nodes needs a level (the dimension-level create routes answer 400 DIM-001207).
+Add n nodes (or the given names) to one level of a dimension of this session (batch, or one request per node with single; by name or id); child levels name their parent nodes (create the parents first). Creating nodes needs a level: dimension_route probes the dimension-level create routes instead, which answer the documented 400 DIM-001207 and create nothing.
 
 - requires: dimension, level; produces: nodes; cleanup: `delete_dimension`; manifest: `components/add_nodes_batch.yaml`
-- sends: `dimension.createDimensionNodesBatch_4`, `dimension.createDimensionNodesBatch_3`, `dimension.createDimensionNodesBatch_1`, `dimension.createDimensionNodesBatch`, `dimension.createDimensionNode_4`, `dimension.createDimensionNode_3`, `dimension.createDimensionNode_1`, `dimension.createDimensionNode`, `dimension.getNodeMetadata_9`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`
+- sends: `dimension.createDimensionNodesBatch_4`, `dimension.createDimensionNodesBatch_3`, `dimension.createDimensionNodesBatch_1`, `dimension.createDimensionNodesBatch`, `dimension.createDimensionNode_4`, `dimension.createDimensionNode_3`, `dimension.createDimensionNode_1`, `dimension.createDimensionNode`, `dimension.getNodeMetadata_9`, `dimension.getDimensionMetadata_1`, `dimension.getAspectMetadata_3`, `dimension.getNodeMetadata_11`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.createDimensionNode_5`, `dimension.createDimensionNode_2`, `dimension.createDimensionNodesBatch_5`, `dimension.createDimensionNodesBatch_2`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | name of a dimension this session created (ledger) |
-| `level` | string | **required** | level (aspect) name |
+| `level` | string | `None` | level (aspect) name (required unless dimension_route) |
 | `count` | integer | `None` | how many nodes (named <prefix><start..>) |
 | `names` | array | `None` | explicit node names instead of count |
 | `prefix` | string | `'N'` | node name prefix |
@@ -42,6 +42,7 @@ Add n nodes (or the given names) to one level of a dimension of this session (ba
 | `parents` | array | `None` | parent node names, assigned round-robin |
 | `batch_size` | integer | `100` | nodes per request |
 | `single` | boolean | `False` | one request per node (the single-node route; at most 100 nodes) |
+| `dimension_route` | boolean | `False` | probe: one request to the dimension-level create route (no level in the URI; with single the single-node route); documented answer 400 DIM-001207, nothing is created (verified-behavior dimension-node-create-needs-level) |
 | `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
 | `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `locale` | string | `'en'` | label locale |
@@ -288,10 +289,10 @@ Give a node this session added another parent (a node of this session on the upp
 
 ### `read_dimension` (read)
 
-Read a dimension and, on request, a level, a node (level or dimension-level route), an attribute definition or a node's attribute value, lists (levels, attributes, values, hierarchies) and a batch of nodes by names or ids; every object by name or by id, at the chosen consistency.
+Read a dimension and, on request, a level, a node (level or dimension-level route), an attribute definition or a node's attribute value, lists (levels, attributes, values, hierarchies, the tenant's search index), a batch of nodes by names or ids and a batch resolve of nodes of any dimensions; every object by name or by id, at the chosen consistency.
 
 - requires: dimension; manifest: `components/read_dimension.yaml`
-- sends: `dimension.getDimensionMetadata_1`, `dimension.getDimensionMetadata`, `dimension.getAspectMetadata_3`, `dimension.getAspectMetadata_2`, `dimension.getAspectMetadata_1`, `dimension.getAspectMetadata`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_8`, `dimension.getNodeMetadata_7`, `dimension.getNodeMetadata_6`, `dimension.getNodeMetadata_3`, `dimension.getNodeMetadata_2`, `dimension.getNodeMetadata_1`, `dimension.getNodeMetadata`, `dimension.getNodeMetadata_11`, `dimension.getNodeMetadata_10`, `dimension.getNodeMetadata_5`, `dimension.getNodeMetadata_4`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.getAttributeDefinitionMetadata_2`, `dimension.getAttributeDefinitionMetadata_1`, `dimension.getAttributeDefinitionMetadata`, `dimension.getAttributeValue_19`, `dimension.getAttributeValue_18`, `dimension.getAttributeValue_17`, `dimension.getAttributeValue_16`, `dimension.getAttributeValue_15`, `dimension.getAttributeValue_14`, `dimension.getAttributeValue_13`, `dimension.getAttributeValue_12`, `dimension.getAttributeValue_7`, `dimension.getAttributeValue_6`, `dimension.getAttributeValue_5`, `dimension.getAttributeValue_4`, `dimension.getAttributeValue_3`, `dimension.getAttributeValue_2`, `dimension.getAttributeValue_1`, `dimension.getAttributeValue`, `dimension.getAttributeValue_23`, `dimension.getAttributeValue_22`, `dimension.getAttributeValue_21`, `dimension.getAttributeValue_20`, `dimension.getAttributeValue_11`, `dimension.getAttributeValue_10`, `dimension.getAttributeValue_9`, `dimension.getAttributeValue_8`, `dimension.listAspects_1`, `dimension.listAspects`, `dimension.listNodeAttributeDefinition_1`, `dimension.listNodeAttributeDefinition`, `dimension.accessDefaultHierarchy_1`, `dimension.accessDefaultHierarchy`, `dimension.listAttributeValues_9`, `dimension.listAttributeValues_8`, `dimension.listAttributeValues_7`, `dimension.listAttributeValues_6`, `dimension.listAttributeValues_3`, `dimension.listAttributeValues_2`, `dimension.listAttributeValues_1`, `dimension.listAttributeValues`, `dimension.listAttributeValues_11`, `dimension.listAttributeValues_10`, `dimension.listAttributeValues_5`, `dimension.listAttributeValues_4`, `dimension.batchRetrieveNodesByName_4`, `dimension.batchRetrieveNodesByName_3`, `dimension.batchRetrieveNodesByName_1`, `dimension.batchRetrieveNodesByName`, `dimension.batchRetrieveNodesById_4`, `dimension.batchRetrieveNodesById_3`, `dimension.batchRetrieveNodesById_1`, `dimension.batchRetrieveNodesById`, `dimension.batchRetrieveNodesByName_5`, `dimension.batchRetrieveNodesByName_2`, `dimension.batchRetrieveNodesById_5`, `dimension.batchRetrieveNodesById_2`
+- sends: `dimension.getDimensionMetadata_1`, `dimension.getDimensionMetadata`, `dimension.getAspectMetadata_3`, `dimension.getAspectMetadata_2`, `dimension.getAspectMetadata_1`, `dimension.getAspectMetadata`, `dimension.getNodeMetadata_9`, `dimension.getNodeMetadata_8`, `dimension.getNodeMetadata_7`, `dimension.getNodeMetadata_6`, `dimension.getNodeMetadata_3`, `dimension.getNodeMetadata_2`, `dimension.getNodeMetadata_1`, `dimension.getNodeMetadata`, `dimension.getNodeMetadata_11`, `dimension.getNodeMetadata_10`, `dimension.getNodeMetadata_5`, `dimension.getNodeMetadata_4`, `dimension.getAttributeDefinitionMetadata_3`, `dimension.getAttributeDefinitionMetadata_2`, `dimension.getAttributeDefinitionMetadata_1`, `dimension.getAttributeDefinitionMetadata`, `dimension.getAttributeValue_19`, `dimension.getAttributeValue_18`, `dimension.getAttributeValue_17`, `dimension.getAttributeValue_16`, `dimension.getAttributeValue_15`, `dimension.getAttributeValue_14`, `dimension.getAttributeValue_13`, `dimension.getAttributeValue_12`, `dimension.getAttributeValue_7`, `dimension.getAttributeValue_6`, `dimension.getAttributeValue_5`, `dimension.getAttributeValue_4`, `dimension.getAttributeValue_3`, `dimension.getAttributeValue_2`, `dimension.getAttributeValue_1`, `dimension.getAttributeValue`, `dimension.getAttributeValue_23`, `dimension.getAttributeValue_22`, `dimension.getAttributeValue_21`, `dimension.getAttributeValue_20`, `dimension.getAttributeValue_11`, `dimension.getAttributeValue_10`, `dimension.getAttributeValue_9`, `dimension.getAttributeValue_8`, `dimension.listAspects_1`, `dimension.listAspects`, `dimension.listNodeAttributeDefinition_1`, `dimension.listNodeAttributeDefinition`, `dimension.accessDefaultHierarchy_1`, `dimension.accessDefaultHierarchy`, `dimension.listAttributeValues_9`, `dimension.listAttributeValues_8`, `dimension.listAttributeValues_7`, `dimension.listAttributeValues_6`, `dimension.listAttributeValues_3`, `dimension.listAttributeValues_2`, `dimension.listAttributeValues_1`, `dimension.listAttributeValues`, `dimension.listAttributeValues_11`, `dimension.listAttributeValues_10`, `dimension.listAttributeValues_5`, `dimension.listAttributeValues_4`, `dimension.batchRetrieveNodesByName_4`, `dimension.batchRetrieveNodesByName_3`, `dimension.batchRetrieveNodesByName_1`, `dimension.batchRetrieveNodesByName`, `dimension.batchRetrieveNodesById_4`, `dimension.batchRetrieveNodesById_3`, `dimension.batchRetrieveNodesById_1`, `dimension.batchRetrieveNodesById`, `dimension.batchRetrieveNodesByName_5`, `dimension.batchRetrieveNodesByName_2`, `dimension.batchRetrieveNodesById_5`, `dimension.batchRetrieveNodesById_2`, `dimension.batchResolve`, `dimension.getIndex`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -299,8 +300,9 @@ Read a dimension and, on request, a level, a node (level or dimension-level rout
 | `level` | string | `None` | level (read it alone, or the level of the node) |
 | `node` | string | `None` | node name |
 | `attribute` | string | `None` | attribute definition (with node: that node's value) |
-| `list` | array | `None` | lists to read: levels, attributes, values (of node), hierarchies (the default hierarchy; none configured: 404 DIM-010006, output None) |
+| `list` | array | `None` | lists to read: levels, attributes, values (of node), hierarchies (the default hierarchy; none configured: 404 DIM-010006, output None), index (GET /index: the tenant's search index; 404 when there is none) |
 | `nodes` | array | `None` | node names to read in one batch (by names, or by ids with node addressed by id) |
+| `resolve` | array | `None` | nodes of any dimensions to resolve in one batch: [{dimension, node, address?: {dimension: name|id, node: name|id}}] (POST /dimensions/resolve) |
 | `consistency` | string | `'HIGHEST'` | pros-dimension-consistency |
 | `expect_status` | array | `[200]` | accepted statuses |
 | `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
@@ -442,6 +444,22 @@ Delete a level dataset mapping this session made (sent once; by name or id) and 
 | `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `update_hierarchy_levels` (write-own)
+
+New levels and label of a hierarchy this session created (addressed as a dimension, by its name or id) and read its levels until they show.
+
+- requires: hierarchy; manifest: - (new)
+- sends: `dimension.updateHierarchyLevels_1`, `dimension.updateHierarchyLevels`, `dimension.listAspects_1`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | **required** | hierarchy name (ledger) |
+| `levels` | array | **required** | levels of the hierarchy (levels of its dimension) |
+| `label` | string | `None` | new label (default: '<name> updated') |
+| `by` | string | `'name'` | address the hierarchy by its name or by its id (the ledger's) |
+| `locale` | string | `'en'` | label locale |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ## lookup
 
 ### `create_link` (write-own)
@@ -477,22 +495,23 @@ Create a lookup table (columns + access sequence over dimension levels).
 
 ### `delete_link` (write-own)
 
-Delete a link this session created (sent once) and read until 404.
+Delete a link this session created (by its name or id, sent once) and read until 404.
 
 - requires: link; manifest: - (new)
-- sends: `lookup.deleteLinkByName`, `lookup.getLinkByName`
+- sends: `lookup.deleteLinkByName`, `lookup.deleteLinkByID`, `lookup.getLinkByName`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `name` | string | **required** | link name (ledger) |
+| `by` | string | `'name'` | address the table (and link) by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `delete_lookup_records` (write-own)
 
-Single-record deletes of keys this session loaded (sent once); 400 HVS-004047 where single-record updates are not enabled (the record stays until the table delete).
+Single-record deletes of keys this session loaded (sent once), the table by its name or id; 400 HVS-004047 where single-record updates are not enabled (the record stays until the table delete).
 
 - requires: records; manifest: - (new)
-- sends: `lookup.deleteRecord_2`, `lookup.retrieveRecord_2`
+- sends: `lookup.deleteRecord_2`, `lookup.deleteRecord_1`, `lookup.retrieveRecord_2`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -500,26 +519,28 @@ Single-record deletes of keys this session loaded (sent once); 400 HVS-004047 wh
 | `dimension` | string | **required** | dimension of the key |
 | `nodes` | array | **required** | node names (keys this session loaded) |
 | `column` | string | `'col1'` | column name |
+| `by` | string | `'name'` | address the table (and link) by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `delete_lookup_table` (write-own)
 
-Delete a lookup table this session created (its records go with it), sent once, and check it is gone.
+Delete a lookup table this session created (by its name or id; its records go with it), sent once, and check it is gone.
 
 - requires: lookup_table; manifest: `components/delete_lookup_table.yaml`
-- sends: `lookup.deleteTableMetadataByName`, `lookup.getTableMetadataByName`
+- sends: `lookup.deleteTableMetadataByName`, `lookup.deleteTableMetadataByID`, `lookup.getTableMetadataByName`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `name` | string | **required** | table name (ledger) |
+| `by` | string | `'name'` | address the table (and link) by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `load_lookup_records` (write-own)
 
-Load n records (one per node key) into a table of this session: values from a list or a start/step pattern, in a currency and unit.
+Load n records (one per node key) into a table of this session: values from a list or a start/step pattern, in a currency and unit; the table by its id (default) or name; mode batch (multi-scope upsert), single_scope (one upsert per key) or create (single-record create routes: 400 HVS-004047 where they are not enabled, reported as known).
 
 - requires: lookup_table, nodes, currency; produces: records; cleanup: `delete_lookup_table`; manifest: `components/load_lookup_records.yaml`
-- sends: `lookup.upsertMultipleScopeBatchRecords`, `lookup.retrieveRecord_2`
+- sends: `lookup.upsertMultipleScopeBatchRecords`, `lookup.upsertMultipleScopeBatchRecords_1`, `lookup.upsertSingleScopeBatchRecords`, `lookup.upsertSingleScopeBatchRecords_1`, `lookup.createRecord`, `lookup.createRecord_1`, `lookup.createRecordBatch`, `lookup.createRecordBatch_1`, `lookup.retrieveRecord_2`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -540,7 +561,25 @@ Load n records (one per node key) into a table of this session: values from a li
 | `end_date` | string | `'2035-01-01T00:00:00'` | record end |
 | `extra_key` | array | `None` | fixed key parts [{dimension, node}] for multi-dimension tables |
 | `batch_size` | integer | `100` | records per request |
+| `by` | string | `'id'` | address the table by its id (ledger) or its name |
+| `mode` | string | `'batch'` | batch, single_scope or create |
+| `single` | boolean | `False` | mode create: one POST per key (createRecord) instead of one batch |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `read_lookup_table` (read)
+
+Read a table's definition (by name or id) with its cache and read-consistency settings, or a link (by name or id). Any table or link: reading is fine.
+
+- manifest: - (new)
+- sends: `lookup.getTableMetadataByName`, `lookup.getTableMetadataByID`, `lookup.getCacheConfigurationForLookup`, `lookup.getCacheConfigurationForLookupById`, `lookup.getReadConsistencyConfigurationByName`, `lookup.getReadConsistencyConfigurationById`, `lookup.getLinkByName`, `lookup.getLinkByID`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `table` | string | `None` | table name |
+| `link` | string | `None` | or: link name |
+| `by` | string | `'name'` | address the table (and link) by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
+| `config` | array | `['cache', 'read-consistency']` | settings to read with the table: cache, read-consistency |
+| `expect_status` | array | `[200]` | accepted statuses of the table or link read |
 
 ### `rename_lookup_table` (write-own)
 
@@ -558,10 +597,10 @@ Rename a lookup table this session created (by its id); the new name keeps the r
 
 ### `retrieve_lookup_records` (read)
 
-Read the records of some keys (optionally until they hold the expected values).
+Read the records of some keys, the table by its name or id, optionally at an exact access level (optionally until they hold the expected values).
 
 - requires: records; manifest: `components/retrieve_lookup_record.yaml`
-- sends: `lookup.retrieveRecord_2`
+- sends: `lookup.retrieveRecord_2`, `lookup.retrieveRecord_1`, `lookup.retrieveExactRecord_2`, `lookup.retrieveExactRecord_1`, `lookup.getTableMetadataByName`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -570,6 +609,22 @@ Read the records of some keys (optionally until they hold the expected values).
 | `nodes` | array | **required** | node names |
 | `column` | string | `'col1'` | column |
 | `expected` | array | `None` | expected value per node (polls until consistent) |
+| `access_level` | string | `None` | read at this exact access level, e.g. exact;<dimension>=<level> |
+| `by` | string | `'name'` | address the table (and link) by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `update_link` (write-own)
+
+Point a link of this session to another table of this session (by the link's name or id) and read until it shows.
+
+- requires: link, lookup_table; manifest: - (new)
+- sends: `lookup.updateLinkByName`, `lookup.updateLinkByID`, `lookup.getLinkByName`, `lookup.getLinkByID`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `link` | string | **required** | link name (ledger) |
+| `table` | string | **required** | the new target table (ledger) |
+| `by` | string | `'name'` | address the table (and link) by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `update_lookup_records` (write-own)
@@ -588,6 +643,24 @@ New values for keys this session loaded (batch upsert again), read until visible
 | `column` | string | `'col1'` | column name |
 | `unit` | string | `'Each'` | unit |
 | `currency` | string | `None` | currency (default: the account dataset's, read-only) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `update_lookup_table` (write-own)
+
+Update a table of this session (by its name or id): its definition (columns and access sequence) or only its access sequence; read until the change shows.
+
+- requires: lookup_table; manifest: - (new)
+- sends: `lookup.updateTableMetadataByName`, `lookup.updateTableMetadata`, `lookup.updateTableMetadataAccessSequenceByName`, `lookup.updateTableMetadataAccessSequence`, `lookup.getTableMetadataByName`, `lookup.getTableMetadataByID`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `table` | string | **required** | table name (ledger) |
+| `what` | string | `'definition'` | definition or access_sequence |
+| `dimension` | string | `None` | dimension of a single-entry access sequence |
+| `level` | string | `None` | level of that dimension |
+| `access` | array | `None` | access sequence entries [{dimension, level}, ...] |
+| `columns` | array | `None` | columns [{name, dataType, required}] (default: col1 plus a STRING note1) |
+| `by` | string | `'name'` | address the table (and link) by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ## conversion
@@ -701,14 +774,15 @@ Read-only: fetch unit conversions for ORIGIN/TARGET pairs.
 
 ### `read_currency` (read)
 
-Read one currency (any: reading datasets is fine).
+Read one currency, or one currency code (what=code) (any: reading datasets is fine).
 
 - requires: currency; manifest: `components/read_currency.yaml`
-- sends: `conversion.currencyOne`
+- sends: `conversion.currencyOne`, `conversion.currencyCodeOne`
 
 | parameter | type | default | description |
 |---|---|---|---|
-| `code` | string | **required** | currency code |
+| `code` | string | **required** | currency id, or the currency code with what=code |
+| `what` | string | `'currency'` | currency (GET /currency/id/{id}) or code (GET /currency/code/{code}) |
 | `consistency` | string | `None` | pros-conv-consistency header (default: none sent = NORMAL) |
 | `expect_status` | array | `[200]` | accepted statuses |
 
@@ -765,12 +839,26 @@ Create 1..n currencies named with the run tag (restricted: only where an approva
 | `consistency` | string | `None` | pros-conv-consistency header (default: none sent = NORMAL) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
+### `upsert_currency_code` (write-own)
+
+Restricted (RTPE-EC in qa2 only): the session's one currency code <tag>_K for a currency it created, read back. No API deletes a code: it stays as an accepted permanent leftover (user decision 2026-11-30); one per session, never in a loop.
+
+- requires: currency; manifest: - (new)
+- sends: `conversion.upsertCurrencyCode`, `conversion.currencyCodeOne`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `currency` | string | **required** | currency of the code (ledger) |
+| `denominator` | integer | `1000` | precision 1/denominator |
+| `rounding` | string | `'UP'` | rounding mode |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
 ### `upsert_currency_pair` (write-own)
 
-Create the conversions of one base currency against n quote currencies (all created by this session).
+Create the conversions of one base currency against n quote currencies (all created by this session); deprecated uses the deprecated pair endpoint.
 
 - requires: currency; produces: conversion; cleanup: `delete_conversion`; manifest: `components/upsert_currency_pair.yaml`
-- sends: `conversion.upsertConversion`, `conversion.conversionFetch`
+- sends: `conversion.upsertConversion`, `conversion.deprecatedUpsertConversion`, `conversion.conversionFetch`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -779,6 +867,7 @@ Create the conversions of one base currency against n quote currencies (all crea
 | `rates` | array | `None` | one rate per quote: '1/2', 0.5 or {numerator, denominator} |
 | `effective_on` | string | `'2025-01-01T00:00'` | effective date |
 | `source` | string | `'default'` | conversion source |
+| `deprecated` | boolean | `False` | POST /currency/conversion/pair (deprecated) instead of the current endpoint |
 | `consistency` | string | `None` | pros-conv-consistency header (default: none sent = NORMAL) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
@@ -898,22 +987,23 @@ EC accounts only: delete a preprocessor this session created (sent once) and rea
 
 ### `delete_pricing_method` (write-own)
 
-Delete a pricing method this session created (sent once) and check it is gone.
+Delete a pricing method this session created, by its name or id (sent once), and check it is gone.
 
 - requires: pricing_method; manifest: `components/delete_pricing_method.yaml`
-- sends: `evaluation.deleteByName`, `evaluation.getByName`
+- sends: `evaluation.deleteByName`, `evaluation.deleteById`, `evaluation.getByName`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `name` | string | **required** | method name (ledger) |
+| `by` | string | `'name'` | address the method by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ### `evaluate_price_items` (read)
 
-Evaluate a pricing method for node keys (v1 or v2, batches, optional target currency); with expected values it reads until they appear and times it.
+Evaluate a pricing method (by its name or id) for node keys: batch v1/v2 with an optional target currency, one request per key (single), the debug evaluation or the guidance supporting info; with expected values it reads until they appear and times it.
 
 - requires: nodes, records, pricing_method; manifest: `components/evaluate_price_items.yaml`
-- sends: `evaluation.getValues`, `evaluation.getValuesV2`
+- sends: `evaluation.getValues`, `evaluation.getValuesV2`, `evaluation.getValue`, `evaluation.debugMethod`, `evaluation.getGuidanceSupportInfo`, `evaluation.getByName`
 
 | parameter | type | default | description |
 |---|---|---|---|
@@ -921,6 +1011,8 @@ Evaluate a pricing method for node keys (v1 or v2, batches, optional target curr
 | `dimension` | string | **required** | dimension of the keys |
 | `nodes` | array | **required** | node names |
 | `extra_key` | array | `None` | fixed key parts [{dimension, node}] |
+| `mode` | string | `'values'` | values (batch), single (GET .../values/key;D=node per key, at most 100), debug (.../values/debug) or supporting_info (.../values/supporting-info) |
+| `by` | string | `'name'` | address the method by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `version` | string | `'v1'` | v1 (batch) or v2 |
 | `currency` | string | `None` | target currency (cur) |
 | `on` | string | `None` | evaluation date and time, ISO 8601 (2026-11-30 or 2026-11-30T13:45:26); default: not sent = the service's current date and time (a date alone means midnight) |
@@ -932,29 +1024,75 @@ Evaluate a pricing method for node keys (v1 or v2, batches, optional target curr
 
 ### `formula_catalog` (read)
 
-Read-only: formula functions and operators (counts, expected functions, details).
+Read-only: formula functions and operators (counts, expected functions, details of functions and of one operator).
 
 - manifest: - (new)
-- sends: `evaluation.getFunctions`, `evaluation.getOperators`, `evaluation.getDetailedFunctions`, `evaluation.getFunctionByName`
+- sends: `evaluation.getFunctions`, `evaluation.getOperators`, `evaluation.getDetailedFunctions`, `evaluation.getFunctionByName`, `evaluation.getOperatorByName`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `expect_functions` | array | `['SUM']` | functions that must be listed |
 | `min_functions` | integer | `10` | minimum number of functions |
 | `details` | array | `['SUM']` | function names to read in detail |
+| `operator_details` | boolean | `True` | read one operator in detail (getOperatorByName) |
+| `operator` | string | `None` | operator to read in detail (default: the first one listed) |
+
+### `read_evaluation_configuration` (read)
+
+Read-only: the tenant's evaluation configuration (credential and preprocessor lists as a count plus this session's own names, never a value; iteration limits, post-conversion and rate throttling as numbers and flags). 404 EVAL-016011 on iteration limits = none configured (documented).
+
+- manifest: - (new)
+- sends: `evaluation.getAll`, `evaluation.getAll_1`, `evaluation.get_1`, `evaluation.get_2`, `evaluation.get_4`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `what` | array | `None` | what to read: credentials, preprocessors, iteration_limits, post_conversion, rate_throttling (default: all) |
 
 ### `read_pricing_method` (read)
 
-Read a pricing method (and its versions).
+Read a pricing method by its name or id (and its version history, and one version: a number or latest).
 
 - requires: pricing_method; manifest: `components/read_pricing_method.yaml`
-- sends: `evaluation.getByName`, `evaluation.getVersionsByName`
+- sends: `evaluation.getByName`, `evaluation.getVersionsByName`, `evaluation.getVersionByName`, `evaluation.getById`, `evaluation.getVersionsById`, `evaluation.getVersionById`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `name` | string | **required** | method name |
-| `versions` | boolean | `False` | also read the versions |
+| `by` | string | `'name'` | address the method by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
+| `versions` | boolean | `False` | also read the version history |
+| `version` | string | `None` | also read one version: its number, or latest (the first of the history) |
 | `expect_status` | array | `[200]` | accepted statuses |
+
+### `rename_pricing_method` (write-own)
+
+Rename a method this session created (by its id, text body; the new name keeps the run tag and the ledger follows it) and read until the new name answers with the same id.
+
+- requires: pricing_method; manifest: - (new)
+- sends: `evaluation.renameById`, `evaluation.getByName`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `name` | string | **required** | current method name (ledger) |
+| `new_name` | string | `'${tag}_PM_R'` | new name (must carry the run tag) |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `scale_request` (read)
+
+Read-only: the scale routes (request, batch, default metadata). No API creates a scale component, so by default it measures the documented error path: request and metadata 400/404, the batch 200 with a per-item error EVAL-018002.
+
+- manifest: - (new)
+- sends: `evaluation.request`, `evaluation.requestBatch`, `evaluation.getScaleMetadata`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `component` | string | `'${tag}_NO_SCALE'` | scale component (default: the session's tag, which no component has) |
+| `expect_missing` | boolean | `True` | the component does not exist: expect the documented errors |
+| `dimension` | string | `'DIM1'` | dimension of the key |
+| `node` | string | `'1'` | node of the key |
+| `currency` | string | `None` | currency (default: the account dataset's) |
+| `base_value` | number | `1` | base value of the batch item |
+| `on` | string | `'2026-01-01T00:00:00'` | date and time of the request |
+| `what` | array | `None` | routes: request, batch, metadata (default: all) |
 
 ### `update_credential` (write-own, EC only)
 
@@ -985,16 +1123,17 @@ EC accounts only: replace the stages of a preprocessor this session created and 
 
 ### `update_pricing_method` (write-own)
 
-Replace the elements of a method this session created and read until they show.
+Replace the elements of a method this session created (by its name or its id) and read until they show.
 
 - requires: pricing_method; manifest: - (new)
-- sends: `evaluation.updateByName`, `evaluation.getByName`
+- sends: `evaluation.updateByName`, `evaluation.getByName`, `evaluation.updateById`, `evaluation.getById`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `name` | string | **required** | method name (ledger) |
 | `elements` | array | `None` | element templates (as create_pricing_method) |
 | `formula` | string | `None` | shortcut: one free-formula element |
+| `by` | string | `'name'` | address the method by its name or by its id (the id comes from the ledger, or is read once by the exact name) |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
 ## uom
@@ -1138,15 +1277,33 @@ Change the factor of a product UoM of this session (PATCH) and resolve until vis
 | `precision` | number | `1.0` | precision |
 | `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
 
-### `whoami` (read)
+### `update_uom` (write-own)
 
-Read-only: tenant and environment the services resolve for the session's account (uom GET /user-details; the token is never shown).
+Update (PATCH) a category or a unit this session created: the category's description, precision and rounding, or the unit's description and conversion factor; read until it shows.
 
-- manifest: - (new)
-- sends: `uom.getLoginInformation`
+- requires: uom_category; manifest: - (new)
+- sends: `uom.UpdateUomCategory`, `uom.GetUomCategoryById`, `uom.UpdateUom`, `uom.GetUomById`
 
 | parameter | type | default | description |
 |---|---|---|---|
+| `category` | string | `None` | category id (ledger) |
+| `unit` | string | `None` | or: unit code (ledger) |
+| `description` | string | `None` | new description (default: '<id> updated') |
+| `precision` | integer | `2` | category precision |
+| `rounding` | string | `'HALF_UP'` | rounding mode |
+| `factor` | number | `3.0` | unit conversion factor |
+| `timeout_s` | number | `60.0` | max seconds to wait until the change is visible (backoff 1, 2, 4... s) |
+
+### `whoami` (read)
+
+Read-only: tenant and environment the services resolve for the session's account (uom GET /user-details; or the /user route of uom or prontoui: its keys and ids only, never personal details; the token is never shown).
+
+- manifest: - (new)
+- sends: `uom.getLoginInformation`, `uom.getUser`, `prontoui.getUser`
+
+| parameter | type | default | description |
+|---|---|---|---|
+| `source` | string | `'user-details'` | which route answers: user-details (uom), uom (/user) or prontoui (/user) |
 
 ## prontoui
 
@@ -1163,68 +1320,79 @@ Read-only: the web analytics configuration (tracking flag, trackingIds).
 
 ### `bff_dimension` (read)
 
-Read a dimension (and one node) through the gateway; wait_s reads until the BFF sees it.
+Read a dimension (and one node) through the gateway, each by name or by id; wait_s reads until the BFF sees it.
 
 - manifest: - (new)
-- sends: `prontoui.retrieveDimensionByName`, `prontoui.retrieveDimensionByNameAndNodeByName`
+- sends: `prontoui.retrieveDimensionByName`, `prontoui.retrieveDimensionById`, `prontoui.retrieveDimensionByNameAndNodeByName`, `prontoui.retrieveDimensionByNameAndNodeById`, `prontoui.retrieveDimensionByIdAndNodeByName`, `prontoui.retrieveDimensionByIdAndNodeById`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `dimension` | string | **required** | dimension name |
 | `node` | string | `None` | node name |
+| `by` | string | `'name'` | address the objects on the path by name or by id (ids: the ones this session's creates returned, or read once from its own object by name) |
+| `address` | object | `None` | per object, wins over by: {dimension|level|node|attribute: name|id}, e.g. {"level": "id"} addresses the level by id and the rest as `by` says |
 | `wait_s` | number | `0.0` | read until 200, up to this many seconds (0: one read) |
 | `expect_status` | array | `[200]` | accepted statuses for a single read |
 
 ### `bff_evaluate_debug` (read)
 
-Debug evaluation of a pricing method through the gateway (the UI's call); with expected values it reads until they appear.
+Debug evaluation of a pricing method (by its name or id) through the gateway (the UI's call); with expected values it reads until they appear.
 
 - manifest: - (new)
-- sends: `prontoui.methodEvaluateByNameDebug`
+- sends: `prontoui.methodEvaluateByNameDebug`, `prontoui.methodEvaluateByIdDebug`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `method` | string | **required** | pricing method name |
 | `dimension` | string | **required** | dimension of the keys |
 | `nodes` | array | **required** | node names (one item each) |
+| `by` | string | `'name'` | address the object by its name or by its id (ids: the ledger's, or read once by the exact name) |
 | `expected` | array | `None` | expected value of the last element per item |
 | `timeout_s` | number | `60.0` | max seconds to wait until the objects are listed (backoff 1, 2, 4... s) |
 
 ### `bff_lookups` (read)
 
-Read-only: the gateway lookup table list; with expect_names (tables of this session) read until they are listed. Known 500 for Control Developers: use an EC account.
+Read-only: the gateway lookup table list (expect_names: read until this session's tables are listed; known 500 for Control Developers), or one table by name or id (table) and its records (nodes: columnSpec nameKey;D=node).
 
 - manifest: - (new)
-- sends: `prontoui.getLookups`
+- sends: `prontoui.getLookups`, `prontoui.getLookupByName`, `prontoui.getLookupById`, `prontoui.getRecordByNameKey`, `prontoui.getRecordByNameKeyWithId`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `expect_names` | array | `None` | table names that must be listed |
+| `table` | string | `None` | read this table through the gateway instead of the list |
+| `by` | string | `'name'` | address the object by its name or by its id (ids: the ledger's, or read once by the exact name) |
+| `dimension` | string | `None` | dimension of the record keys |
+| `nodes` | array | `None` | record keys to read (one read per node) |
+| `extra_key` | array | `None` | fixed key parts [{dimension, node}] |
+| `wait` | boolean | `False` | read until 200 (after a write) instead of one read |
 | `timeout_s` | number | `60.0` | max seconds to wait until the objects are listed (backoff 1, 2, 4... s) |
 
 ### `bff_menus` (read)
 
-Read-only: the UI menus; checks the expected menu ids (the Lookup page is 'lookups').
+Read-only: the UI menus of the BFF or of uom (service); checks the expected menu ids (default for the BFF: the Lookup page, 'lookups').
 
 - manifest: - (new)
-- sends: `prontoui.getMenus`
+- sends: `prontoui.getMenus`, `uom.getMenus`
 
 | parameter | type | default | description |
 |---|---|---|---|
-| `expect_ids` | array | `['lookups']` | menu ids that must be there |
+| `expect_ids` | array | `None` | menu ids that must be there (default: lookups for prontoui, none for uom) |
+| `service` | string | `'prontoui'` | which service's endpoint: the Pronto UI BFF or uom (same route) |
 
 ### `bff_resources` (read)
 
-Read-only: the UI text resources (count, no empty value, expected keys).
+Read-only: the UI text resources of the BFF or of uom (service): count, no empty value, expected keys.
 
 - manifest: - (new)
-- sends: `prontoui.getResources`
+- sends: `prontoui.getResources`, `uom.getResources`
 
 | parameter | type | default | description |
 |---|---|---|---|
-| `min_keys` | integer | `100` | minimum number of keys |
-| `expect_keys` | array | `['LookupManagement.lookupsGrid.filterPlaceholder']` | keys that must be there |
+| `min_keys` | integer | `None` | minimum number of keys (default: 100 for prontoui, 1 for uom) |
+| `expect_keys` | array | `None` | keys that must be there (default: the Lookup page's filter placeholder for prontoui, none for uom) |
 | `ignore_empty` | array | `['Pillar.HeaderBar.']` | keys whose empty value is a known finding (prontoui-resources-empty-key) |
+| `service` | string | `'prontoui'` | which service's endpoint: the Pronto UI BFF or uom (same route) |
 
 ### `bff_search_nodes` (read)
 
@@ -1243,14 +1411,15 @@ Read-only: gateway node search (q) through an indexed hierarchy; wait_s reads un
 
 ### `bff_version` (read)
 
-Read-only: the BFF version (application, version, 40-hex gitCommit); optionally the expected build (compare realms).
+Read-only: the version of the BFF (application, version, 40-hex gitCommit) or of uom (service); optionally the expected build (compare realms).
 
 - manifest: - (new)
-- sends: `prontoui.getVersion`
+- sends: `prontoui.getVersion`, `uom.getVersion`
 
 | parameter | type | default | description |
 |---|---|---|---|
 | `expect_commit` | string | `None` | expected gitCommit |
+| `service` | string | `'prontoui'` | which service's endpoint: the Pronto UI BFF or uom (same route) |
 
 ### `delete_user_data` (write-own)
 

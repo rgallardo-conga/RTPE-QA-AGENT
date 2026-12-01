@@ -147,6 +147,40 @@ def _delete_uom_category(ctx: ToolContext) -> None:
                         parent={"kind": "uom_category", "name": cat})
 
 
+def _same_number(a: Any, b: Any) -> bool:
+    try:
+        return abs(float(a) - float(b)) < 1e-9
+    except (TypeError, ValueError):
+        return False
+
+
+def _update_uom(ctx: ToolContext) -> None:
+    """PATCH a category or a unit this session created (UomPatchRequest, the bodies lifecycle uom-units verified) and read
+    until the change shows."""
+    p = ctx.params
+    if bool(p["unit"]) == bool(p["category"]):
+        raise ToolError("update_uom: give unit or category.")
+    if p["category"]:
+        cat = p["category"]
+        ctx.require("uom_category", cat)
+        body = {"categoryDescription": p["description"] or f"{cat} updated", "precision": p["precision"],
+                "roundingMode": p["rounding"]}
+        must(ctx, ctx.call("uom.UpdateUomCategory", path={"categoryId": cat}, body=body, expect=(200,)), "update UoM category")
+        want = body["categoryDescription"]
+        ctx.poll("uom", "uom.GetUomCategoryById", path={"categoryId": cat}, timeout_s=p["timeout_s"], label="updated",
+                 until=lambda o: o.status == 200 and (o.data or {}).get("categoryDescription", want) == want)
+        ctx.output("category", {"categoryId": cat, **body})
+        return
+    code = p["unit"]
+    rec = ctx.require("uom_unit", code)
+    cat = (rec.get("parent") or {}).get("name")
+    body = {"categoryId": cat, "uomDescription": p["description"] or f"{code} updated", "conversionFactor": p["factor"]}
+    must(ctx, ctx.call("uom.UpdateUom", path={"uomCode": code}, body=body, expect=(200,)), "update UoM unit")
+    ctx.poll("uom", "uom.GetUomById", path={"uomCode": code}, timeout_s=p["timeout_s"], label="updated",
+             until=lambda o: o.status == 200 and _same_number((o.data or {}).get("conversionFactor"), p["factor"]))
+    ctx.output("unit", {"uomCode": code, **body})
+
+
 # ------------------------------------------------------------------------------------------------ product dimension (D2)
 
 def _read_product_dimension(ctx: ToolContext) -> None:
@@ -353,6 +387,16 @@ TOOLS = [
              "write-own", (Param("category", "string", "category id (ledger)"), TIMEOUT),
              _delete_uom_category, requires=("uom_category",),
              operations=("uom.DeleteCategory", "uom.GetUomCategoryById", "uom.GetUomById"), types=("e2e", "functional")),
+    ToolSpec("update_uom", "uom", "Update (PATCH) a category or a unit this session created: the category's description, "
+             "precision and rounding, or the unit's description and conversion factor; read until it shows.",
+             "write-own", (Param("category", "string", "category id (ledger)", None),
+                           Param("unit", "string", "or: unit code (ledger)", None),
+                           Param("description", "string", "new description (default: '<id> updated')", None),
+                           Param("precision", "integer", "category precision", 2, minimum=0), ROUND,
+                           Param("factor", "number", "unit conversion factor", 3.0), TIMEOUT),
+             _update_uom, requires=("uom_category",),
+             operations=("uom.UpdateUomCategory", "uom.GetUomCategoryById", "uom.UpdateUom", "uom.GetUomById"),
+             types=("e2e", "functional")),
     ToolSpec("read_product_dimension", "conversion", "Read-only: is a product dimension configured for the tenant (200) or "
              "not (404 CONV-001400)? The name itself is withheld (text body).",
              "read", (), _read_product_dimension, operations=("conversion.getProductDim",), types=("functional", "smoke")),

@@ -960,3 +960,293 @@ def test_new_tools_plan_through_the_guards_and_keep_their_accounts(env):
     gap = sessions.Session.open("qa2", live=True, env=env)
     refused = live(fake, gap, "upsert_unit_category", {}, env)
     assert refused.status == "refused" and "account gap" in refused.error and not fake.sent
+
+# ----------------------------------------------------------------------------- 2026-12-01: every eligible endpoint has a tool
+
+# the 70 eligible endpoints that only recipes reached before 2026-12-01
+GAP_2026_12_01 = {
+    "conversion": "currencyCodeOne deprecatedUpsertConversion upsertCurrencyCode",
+    "dimension": "batchResolve createDimensionNode_2 createDimensionNode_5 createDimensionNodesBatch_2 createDimensionNodesBatch_5 "
+                 "getIndex updateHierarchyLevels updateHierarchyLevels_1",
+    "evaluation": "debugMethod deleteById getAll getAll_1 getById getGuidanceSupportInfo getOperatorByName getScaleMetadata "
+                  "getValue getVersionById getVersionByName getVersionsById get_1 get_2 get_4 renameById request requestBatch "
+                  "updateById",
+    "lookup": "createRecord createRecordBatch createRecordBatch_1 createRecord_1 deleteLinkByID deleteRecord_1 "
+              "deleteTableMetadataByID getCacheConfigurationForLookup getCacheConfigurationForLookupById getLinkByID "
+              "getReadConsistencyConfigurationById getReadConsistencyConfigurationByName getTableMetadataByID "
+              "retrieveExactRecord_1 retrieveExactRecord_2 retrieveRecord_1 updateLinkByID updateLinkByName updateTableMetadata "
+              "updateTableMetadataAccessSequence updateTableMetadataAccessSequenceByName updateTableMetadataByName "
+              "upsertMultipleScopeBatchRecords_1 upsertSingleScopeBatchRecords upsertSingleScopeBatchRecords_1",
+    "prontoui": "getLookupById getRecordByNameKey getRecordByNameKeyWithId getUser methodEvaluateByIdDebug retrieveDimensionById "
+                "retrieveDimensionByIdAndNodeById retrieveDimensionByIdAndNodeByName retrieveDimensionByNameAndNodeById",
+    "uom": "UpdateUom UpdateUomCategory getMenus getResources getUser getVersion",
+}
+
+
+def test_every_eligible_operation_is_reached_by_a_tool():
+    """Every operation of specs/ that no rule excludes (rtpe_qa.policy) is sent by at least one tool."""
+    from rtpe_qa import openapi, policy
+
+    tool_ops = {op for t in registry.tools().values() for op in t.operations}
+    excluded = policy.excluded()
+    assert [o.key for o in openapi.load_operations() if o.key not in excluded and o.key not in tool_ops] == []
+
+
+def _planned_ops(s, steps, env) -> set[str]:
+    ops = set()
+    for name, params in steps:
+        r = runner.execute(name, params, session=s, live=False, env=env)
+        assert r.status == "planned", (name, params, r.error)
+        ops |= {m.group(1) for q in r.requests for m in [re.search(r"\[(\w+\.\w+), ", q["request"])] if m}
+    return ops
+
+
+def test_route_variants_and_new_actions_reach_the_70_endpoints_through_the_guards(env):
+    """The addressing parameters (by, address, mode, what, service, source) and the new tools plan every one of the 70
+    endpoints in dry sessions: control-developers for everything that creates no currency, rtpe-ec for currency codes."""
+    s = sessions.Session.open("qa2", live=False, env=env)
+    t = s.tag
+    d, lt, l2, pm = f"{t}_D", f"{t}_L", f"{t}_L2", f"{t}_PM"
+    rec = {"table": lt, "dimension": d, "nodes": ["1"], "values": [10]}
+    steps = [("create_dimension", {"name": d, "levels": ["L1", "L2"]}),
+             ("add_nodes", {"dimension": d, "level": "L1", "names": ["P1"]}),
+             ("add_nodes", {"dimension": d, "level": "L2", "names": ["1", "2"], "parent_level": "L1", "parents": ["P1"]}),
+             *[("add_nodes", {"dimension": d, "dimension_route": True, "names": ["X"], "single": single, "by": by})
+               for single in (False, True) for by in ("name", "id")],
+             ("create_hierarchy", {"dimension": d, "name": f"{t}_H", "levels": ["L2"]}),
+             *[("update_hierarchy_levels", {"name": f"{t}_H", "levels": ["L2"], "by": by}) for by in ("name", "id")],
+             ("read_dimension", {"name": d, "list": ["index"], "resolve": [{"dimension": d, "node": "1"}]}),
+             ("create_lookup_table", {"name": lt, "dimension": d, "level": "L2"}),
+             ("create_lookup_table", {"name": l2, "dimension": d, "level": "L2"}),
+             ("load_lookup_records", {**rec, "by": "name"}),
+             *[("load_lookup_records", {**rec, "mode": "single_scope", "by": by}) for by in ("name", "id")],
+             *[("load_lookup_records", {**rec, "mode": "create", "single": single, "by": by})
+               for single in (False, True) for by in ("name", "id")],
+             ("retrieve_lookup_records", {"table": lt, "dimension": d, "nodes": ["1"], "by": "id"}),
+             *[("retrieve_lookup_records", {"table": lt, "dimension": d, "nodes": ["1"], "by": by, "access_level": f"exact;{d}=L2"})
+               for by in ("name", "id")],
+             ("delete_lookup_records", {"table": lt, "dimension": d, "nodes": ["1"], "by": "id"}),
+             *[("read_lookup_table", {"table": lt, "by": by}) for by in ("name", "id")],
+             *[("update_lookup_table", {"table": lt, "dimension": d, "level": "L2", "what": what, "by": by})
+               for what in ("definition", "access_sequence") for by in ("name", "id")],
+             ("create_link", {"name": f"{t}_K", "table": lt}),
+             *[("update_link", {"link": f"{t}_K", "table": l2, "by": by}) for by in ("name", "id")],
+             ("read_lookup_table", {"link": f"{t}_K", "by": "id"}),
+             ("delete_link", {"name": f"{t}_K", "by": "id"}),
+             ("delete_lookup_table", {"name": l2, "by": "id"}),
+             ("create_pricing_method", {"name": pm, "lookups": [lt]}),
+             ("read_pricing_method", {"name": pm, "by": "id", "version": "latest"}),
+             ("read_pricing_method", {"name": pm, "version": "1"}),
+             *[("evaluate_price_items", {"method": pm, "dimension": d, "nodes": ["1"], "mode": mode, "by": "id"})
+               for mode in ("single", "debug", "supporting_info")],
+             ("update_pricing_method", {"name": pm, "formula": "2", "by": "id"}),
+             ("rename_pricing_method", {"name": pm}),
+             ("formula_catalog", {}), ("read_evaluation_configuration", {}), ("scale_request", {}),
+             ("bff_dimension", {"dimension": d, "by": "id"}),
+             ("bff_dimension", {"dimension": d, "node": "1", "by": "id"}),
+             ("bff_dimension", {"dimension": d, "node": "1", "address": {"dimension": "id"}}),
+             ("bff_dimension", {"dimension": d, "node": "1", "address": {"node": "id"}}),
+             *[("bff_lookups", {"table": lt, "by": by, "dimension": d, "nodes": ["1"]}) for by in ("name", "id")],
+             ("bff_evaluate_debug", {"method": f"{pm}_R", "dimension": d, "nodes": ["1"], "by": "id"}),
+             *[("whoami", {"source": source}) for source in ("prontoui", "uom")],
+             *[(tool, {"service": "uom"}) for tool in ("bff_menus", "bff_resources", "bff_version")],
+             ("create_uom_category", {}), ("create_uom_units", {"category": f"{t}_CAT", "count": 1}),
+             ("update_uom", {"category": f"{t}_CAT"}), ("update_uom", {"unit": f"{t}_U1"}),
+             ("delete_pricing_method", {"name": f"{pm}_R", "by": "id"})]
+    planned = _planned_ops(s, steps, env)
+    ec = sessions.Session.open("qa2", service_account="rtpe-ec", live=False, env=env)
+    planned |= _planned_ops(ec, [("upsert_currency", {"count": 2}),
+                                 ("upsert_currency_pair", {"base": f"{ec.tag}_C2", "quotes": [f"{ec.tag}_C1"], "deprecated": True}),
+                                 ("upsert_currency_code", {"currency": f"{ec.tag}_C1"}),
+                                 ("read_currency", {"code": f"{ec.tag}_K", "what": "code"})], env)
+    want = {f"{svc}.{op}" for svc, ops in GAP_2026_12_01.items() for op in ops.split()}
+    assert len(want) == 70 and sorted(want - planned) == []
+    assert s.ledger().find("pricing_method", f"{pm}_R", include_gone=True) is not None  # the ledger followed the rename
+
+
+class FakeVariants(FakeRtpe):
+    """FakeRtpe plus the routes of 2026-12-01: method ids, rename and delete by id; configuration reads (the credential
+    list answers each credential with its value); the scale routes (documented errors); the dimension-level node creates
+    (400 DIM-001207 unless node_create_status says otherwise); single-record creates (400 HVS-004047); currency codes;
+    the BFF /user (personal details)."""
+
+    def __init__(self, credentials=None, node_create_status=400):
+        super().__init__()
+        self.ids, self.codes = {}, {}
+        self.credentials = credentials
+        self.node_create_status = node_create_status
+
+    def __call__(self, request):
+        path = unquote(request.url.raw_path.decode()).split("?")[0]
+        host, method, p = request.url.host.split(".")[0].replace("-pps", ""), request.method, path[len("/api"):]
+        if path == "/api/login/oauth2/token":
+            return super().__call__(request)
+        body = json.loads(request.content) if request.content and "json" in request.headers.get("content-type", "") else None
+
+        def answer(status, data=None):
+            self.sent.append((method, host, path))
+            return httpx.Response(status, json=data) if data is not None else httpx.Response(status)
+
+        if host == "evaluation":
+            if method == "POST" and p == "/method":
+                self.methods[body["name"]], self.ids[body["name"]] = body, f"pm-{len(self.ids) + 1}"
+                return answer(201, {"id": self.ids[body["name"]], "name": body["name"]})
+            m = re.fullmatch(r"/method/name/([^/]+)", p)
+            if m and method == "GET" and m.group(1) in self.methods:
+                return answer(200, {"id": self.ids[m.group(1)], "name": m.group(1), "elements": self.methods[m.group(1)]["elements"]})
+            m = re.fullmatch(r"/method/id/([^/]+)(/name)?", p)
+            if m:
+                name = next((n for n, i in self.ids.items() if i == m.group(1)), None)
+                if name is None:
+                    return answer(404, {"errorID": "EVAL-011001"})
+                if method == "PUT" and m.group(2):
+                    new = request.content.decode()
+                    self.methods[new], self.ids[new] = self.methods.pop(name), self.ids.pop(name)
+                    return answer(204)
+                if method == "DELETE":
+                    self.methods.pop(name), self.ids.pop(name)
+                    return answer(204)
+                if method == "GET" and not m.group(2):
+                    return answer(200, {"id": m.group(1), "name": name, "elements": self.methods[name]["elements"]})
+            configuration = {"/configure/credential": (200, self.credentials),
+                             "/configure/preprocessor": (200, {"names": ["PM_OF_SOMEONE"]}),
+                             "/configure/iteration-limits": (404, {"errorID": "EVAL-016011", "errorMessage": "not configured"}),
+                             "/configure/post-conversion": (200, {"onError": "IGNORE", "enabled": {"default": False}}),
+                             "/configure/rate-throttling": (200, {"tenantId": "t-1", "enabled": True, "lenient": False,
+                                                                  "itemsPerMinuteLimit": 9, "itemsPerMinuteLimits": [{"appId": "a"}]})}
+            if p in configuration:
+                return answer(*configuration[p])
+            m = re.fullmatch(r"/scale/name/([^/]+)(/batch|/default)?", p)
+            if m:
+                if m.group(2) == "/batch":
+                    return answer(200, {"scales": [{"error": {"errorID": "EVAL-018002"}}]})
+                return answer(404, {"errorID": "EVAL-018001"})
+        if host == "dimension" and method == "POST" and re.fullmatch(r"/dimensions/(name|id)/[^/]+/nodes(/batch)?", p):
+            if self.node_create_status == 400:
+                return answer(400, {"errorID": "DIM-001207", "errorMessage": "the URI must include the parent aspect"})
+            return answer(self.node_create_status, {"nodes": []})
+        if host == "lookup" and method == "POST" and re.fullmatch(r"/table/(name|id)/[^/]+/data(/batch)?", p):
+            return answer(400, {"errorID": "HVS-004047", "errorMessage": "Single record updates are not enabled"})
+        if host == "conversion":
+            if method == "POST" and p == "/currency/upsert":
+                self.currencies.update({c["id"]: c for c in body["currencies"]})
+                return answer(200, {})
+            if method == "POST" and p == "/currency/code/upsert":
+                self.codes.update({c["code"]: c for c in body["codes"]})
+                return answer(200, body)
+            m = re.fullmatch(r"/currency/code/([^/]+)", p)
+            if m and method == "GET":
+                return answer(200, self.codes[m.group(1)]) if m.group(1) in self.codes else answer(404, {"errorID": "CONV-1"})
+            if method == "GET" and p == "/currency/code":
+                return answer(200, list(self.codes.values()))
+        if host == "rtpe" and p == "/user":
+            return answer(200, {"tenantId": "16ec632f-7bb3-4b3d-8af8-d332088b9f2d", "email": "someone@example.com",
+                                "firstName": "Someone"})
+        return super().__call__(request)
+
+
+@pytest.mark.parametrize("credentials", [
+    {"credentials": [{"name": "API_OF_SOMEONE", "value": "SECRET-VALUE-1"}, {"name": "${tag}_CR", "value": "SECRET-VALUE-2"}]},
+    [{"name": "API_OF_SOMEONE", "value": "SECRET-VALUE-1", "updatedBy": "x"}, {"name": "${tag}_CR", "value": "SECRET-VALUE-2"}],
+    {"API_OF_SOMEONE": "SECRET-VALUE-1", "${tag}_CR": "SECRET-VALUE-2"}])
+def test_evaluation_configuration_keeps_names_and_counts_never_a_value(env, isolated_runs, credentials):
+    s = sessions.Session.open("qa2", live=True, env=env)
+    shaped = json.loads(json.dumps(credentials).replace("${tag}", s.tag))
+    fake = FakeVariants(credentials=shaped)
+    result = live(fake, s, "read_evaluation_configuration", {}, env)
+    assert result.status == "ok", (result.error, result.checks)
+    assert result.outputs["credentials"] == {"count": 2, "own": [f"{s.tag}_CR"]}
+    assert result.outputs["preprocessors"] == {"count": 1, "own": []}
+    assert result.outputs["iteration_limits"] == "not configured"  # 404 EVAL-016011: documented, the check passes
+    assert result.outputs["rate_throttling"]["app_limits"] == 1 and "tenantId" not in result.outputs["rate_throttling"]
+    written = json.dumps(result.as_dict()) + "".join(p.read_text(encoding="utf-8") for p in (isolated_runs / "runs").rglob("*")
+                                                       if p.is_file())
+    assert "SECRET-VALUE" not in written and "API_OF_SOMEONE" not in written
+
+
+def test_documented_refusals_and_error_paths_are_known_and_a_2xx_is_a_finding(env):
+    """Dimension-level node creates (400 DIM-001207), single-record creates (400 HVS-004047: nothing written) and the
+    scale routes (no component exists) are the documented answers the tools expect; a dimension-level create that
+    answered 2xx would be a finding (recorded, so the dimension's delete removes it)."""
+    fake = FakeVariants()
+    s = sessions.Session.open("qa2", live=True, env=env)
+    for name, params in [("create_dimension", {"levels": ["L1"]}),
+                         ("add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["1"]}),
+                         ("create_lookup_table", {"dimension": "${tag}_D", "level": "L1"})]:
+        assert live(fake, s, name, params, env).status == "ok", name
+    probe = live(fake, s, "add_nodes", {"dimension": "${tag}_D", "dimension_route": True, "names": ["X1"]}, env)
+    assert probe.status == "ok" and probe.outputs["known"] == "dimension-node-create-needs-level" and not probe.created
+    created = live(fake, s, "load_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"], "values": [5],
+                                                     "mode": "create", "by": "name"}, env)
+    assert created.status == "ok" and created.outputs["refused_known"] == ["1"] and not created.created
+    assert any(c["check"] == "create:nothing_written" and c["ok"] for c in created.checks)
+    scale = live(fake, s, "scale_request", {}, env)
+    assert scale.status == "ok" and scale.outputs["batch"]["status"] == 200 and "documented error path" in scale.notes[0]
+    finding = FakeVariants(node_create_status=201)
+    finding.dims = fake.dims
+    made = live(finding, s, "add_nodes", {"dimension": "${tag}_D", "dimension_route": True, "single": True, "names": ["X2"]}, env)
+    assert made.status == "fail" and made.created and made.created[0]["kind"] == "nodes"
+
+
+def test_a_renamed_method_keeps_its_id_and_the_ledger_and_cleanup_follow_it(env):
+    fake = FakeVariants()
+    s = sessions.Session.open("qa2", live=True, env=env)
+    assert live(fake, s, "create_pricing_method", {"elements": [{"kind": "constant", "value": 1}]}, env).status == "ok"
+    renamed = live(fake, s, "rename_pricing_method", {"name": "${tag}_PM"}, env)
+    assert renamed.status == "ok" and renamed.outputs["renamed"] == {f"{s.tag}_PM": f"{s.tag}_PM_R"}
+    assert [r["cleanup"]["params"] for r in s.ledger().pending()] == [{"name": f"{s.tag}_PM_R"}]
+    read = live(fake, s, "read_pricing_method", {"name": "${tag}_PM_R", "by": "id"}, env)
+    assert read.status == "ok" and read.outputs["id"] == "pm-1"
+    fake.sent.clear()
+    gone = live(fake, s, "delete_pricing_method", {"name": "${tag}_PM_R", "by": "id"}, env)
+    assert gone.status == "ok" and ("DELETE", "evaluation", "/api/method/id/pm-1") in fake.sent
+
+
+def test_a_lookup_create_refusal_leaves_a_loaded_key_unchanged(env):
+    """400 HVS-004047 on a key this session already loaded: nothing written means the key keeps its value (qa2
+    2026-12-01: the check expected an empty key and failed although the service had written nothing)."""
+    fake = FakeVariants()
+    s = sessions.Session.open("qa2", live=True, env=env)
+    for name, params in [("create_dimension", {"levels": ["L1"]}),
+                         ("add_nodes", {"dimension": "${tag}_D", "level": "L1", "names": ["1"]}),
+                         ("create_lookup_table", {"dimension": "${tag}_D", "level": "L1"}),
+                         ("load_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"], "values": [10]})]:
+        assert live(fake, s, name, params, env).status == "ok", name
+    refused = live(fake, s, "load_lookup_records", {"table": "${tag}_L", "dimension": "${tag}_D", "nodes": ["1"], "values": [13],
+                                                     "mode": "create", "single": True}, env)
+    assert refused.status == "ok" and refused.outputs["refused_known"] == ["1"]
+    assert any(c["check"] == "create:nothing_written" and c["ok"] and "'10'" in c["detail"] for c in refused.checks)
+
+
+def test_currency_codes_run_only_on_rtpe_ec_one_per_session_and_stay_as_accepted_leftovers(env):
+    """User decision 2026-11-30 (restated 2026-12-01): currency codes only on RTPE-EC in qa2; each session leaves exactly
+    one code, <tag>_K, which the leftover check accepts as permanent on the session ledger's evidence."""
+    from rtpe_qa import leftovers
+
+    fake = FakeVariants()
+    cd = sessions.Session.open("qa2", live=True, env=env)
+    refused = live(fake, cd, "upsert_currency_code", {"currency": "CURR1"}, env)
+    assert refused.status == "refused" and "restricted" in refused.error and not fake.sent
+    s = sessions.Session.open("qa2", service_account="rtpe-ec", live=True, env=env)
+    assert live(fake, s, "upsert_currency", {"count": 2}, env).status == "ok"
+    assert live(fake, s, "upsert_currency_pair", {"base": "${tag}_C1", "quotes": ["${tag}_C2"]}, env).status == "ok"
+    fetched = live(fake, s, "fetch_conversions", {"pairs": ["${tag}_C1/${tag}_C2"], "expected": {"${tag}_C1/${tag}_C2": "1/2"}}, env)
+    assert fetched.status == "ok" and fetched.checks[0]["check"] == f"rate:{s.tag}_C1/{s.tag}_C2"  # ${tag} in keys too
+    code = live(fake, s, "upsert_currency_code", {"currency": "${tag}_C1"}, env)
+    assert code.status == "ok" and code.outputs["code"] == f"{s.tag}_K"
+    again = live(fake, s, "upsert_currency_code", {"currency": "${tag}_C1"}, env)
+    assert again.status == "refused" and "one currency code" in again.error
+    assert live(fake, s, "read_currency", {"code": "${tag}_K", "what": "code"}, env).outputs["code"]["currency"] == f"{s.tag}_C1"
+    rep = runner.close(s, live=True, env=env, http=Http(dry_run=False, transport=httpx.MockTransport(fake)), **NOSLEEP)
+    assert rep["leftovers"]["found"] == [] and rep["cleanup"]["failed"] == []
+    assert list(rep["leftovers"]["accepted_permanent"]) == [f"{s.tag}_K"]
+    assert f"{s.tag}_K" in leftovers.accepted(s.tag, [f"{s.tag}_K"], account="rtpe-ec", realm="staging")
+    assert leftovers.accepted(s.tag, [f"{s.tag}_K"], account="rtpe-ec2", realm="staging") == {}
+
+
+def test_whoami_on_a_user_route_shows_ids_and_keys_never_personal_details(env):
+    s = sessions.Session.open("qa2", live=True, env=env)
+    result = live(FakeVariants(), s, "whoami", {"source": "prontoui"}, env)
+    assert result.status == "ok" and result.outputs["identity"] == {"tenantId": "16ec632f-7bb3-4b3d-8af8-d332088b9f2d"}
+    assert result.outputs["keys"] == ["email", "firstName", "tenantId"]
+    assert "someone@example.com" not in json.dumps(result.as_dict()) and "Someone" not in json.dumps(result.as_dict())

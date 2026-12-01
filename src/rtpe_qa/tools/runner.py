@@ -202,7 +202,9 @@ def build_report(session: Session, cleanups: list[ToolResult] | None = None, che
                     for r in ledger.creates()],
         "deleted": [{k: r.get(k) for k in ("kind", "name", "status", "gone", "ms", "error_id")} for r in ledger.deletes()],
         "cleanup": {"run": len(cleanups or []), "failed": [c.as_dict() for c in failed_cleanups]},
-        "leftovers": {"found": found, "objects_not_gone": remaining, "checks": check.outputs.get("checks") if check else None},
+        "leftovers": {"found": found, "objects_not_gone": remaining, "checks": check.outputs.get("checks") if check else None,
+                      **({"accepted_permanent": check.outputs["accepted_permanent"]}
+                         if check and check.outputs.get("accepted_permanent") else {})},
         "metrics": {**summarize_calls(calls), "duration_s": seconds,
                     "throughput_rps": round(len(working) / seconds, 3) if seconds else None,
                     "time_ms": {k: sum(int(t.get(k) or 0) for t in tools)
@@ -275,6 +277,8 @@ def report_markdown(r: dict[str, Any]) -> str:
                   f"Request ids of 5xx: {', '.join(r['evidence']['request_ids_5xx'])}"]
     if r["leftovers"]["found"] or r["leftovers"]["objects_not_gone"]:
         lines += ["", "Leftovers stay in place: deleting them needs the approved-cleanup flow (user decisions 2026-11-27)."]
+    for name, why in (r["leftovers"].get("accepted_permanent") or {}).items():
+        lines += ["", f"Accepted permanent leftover (not a failure): {name}: {why}"]
     settle = r["leftovers"].get("settle")
     if settle:
         lines += ["", f"Convergence: {', '.join(settle['seen_after_delete'])} answered again after their delete (2xx) and a "

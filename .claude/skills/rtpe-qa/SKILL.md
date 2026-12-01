@@ -91,7 +91,8 @@ tenant, environment and service account (`session_open` returns them). Ids and p
 7. **No long tests** unless the user asks for one explicitly in the current conversation (control-developers: 5 min).
 8. **Nothing is posted** to Jira, Teams or ADO on the user's behalf without an explicit request. Drafts are fine.
 9. Creating currencies is restricted (user decision 2026-11-27): only where an approval lifts it
-   (`currency-delete-500-repro`).
+   (`currency-delete-500-repro`). Currency codes cannot be deleted: `upsert_currency_code` runs only with rtpe-ec in qa2
+   (user decision 2026-11-30), one permanent code `<tag>_K` per session, reported as an accepted permanent leftover.
 
 ## 5. Tools (the small pieces)
 Every tool does one business action with typed parameters and safe defaults; declares `requires`, `produces` and its

@@ -85,6 +85,7 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | `rename_level` | level |
 | `rename_lookup_table` | lookup_table |
 | `rename_nodes` | nodes |
+| `rename_pricing_method` | pricing_method |
 | `restore_product_dimension` | product_dimension_setting |
 | `retrieve_lookup_records` | records |
 | `search_nodes` | hierarchy |
@@ -92,10 +93,15 @@ What must exist before each tool (from `requires` / `produces`), and the tool th
 | `set_labels` | dimension |
 | `unmap_level_dataset` | level_dataset |
 | `update_credential` | credential |
+| `update_hierarchy_levels` | hierarchy |
+| `update_link` | link, lookup_table |
 | `update_lookup_records` | records |
+| `update_lookup_table` | lookup_table |
 | `update_preprocessor` | preprocessor |
 | `update_pricing_method` | pricing_method |
 | `update_product_uom` | product_uom |
+| `update_uom` | uom_category |
+| `upsert_currency_code` | currency |
 | `upsert_currency_pair` | currency |
 | `upsert_unit_conversion` | unit |
 | `upsert_units` | unit_category |

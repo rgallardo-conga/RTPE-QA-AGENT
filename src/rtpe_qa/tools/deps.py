@@ -106,6 +106,17 @@ FIXTURE = {
     "delete_unit_conversion": {"origin": "${tag}_UA", "target": "${tag}_UB"},
     "delete_unit": {"unit": "${tag}_UB"}, "delete_unit_category": {"category": "${tag}_UC"},
     "read_units": {"category": "${tag}_UC", "unit": "${tag}_UA"},
+    # route variants and new actions of 2026-12-01 (every eligible endpoint has a tool)
+    "read_lookup_table": {"table": "${tag}_L", "by": "id"},
+    "update_lookup_table": {"table": "${tag}_L", "what": "access_sequence", "dimension": "${tag}_D", "level": "L1"},
+    "update_link": {"link": "${tag}_K", "table": "${tag}_L"},
+    "rename_pricing_method": {"name": "${tag}_PM", "new_name": "${tag}_PM_R"},
+    "read_evaluation_configuration": {},
+    "scale_request": {},
+    "update_uom": {"unit": "${tag}_U1", "factor": 3},
+    "update_hierarchy_levels": {"name": "${tag}_H", "levels": ["L1"]},
+    # currency codes: RTPE-EC in qa2 only; one permanent code per session (user decision 2026-11-30)
+    "upsert_currency_code": {"currency": "${tag}_C1"},
 }
 
 # read-only goals against a cataloged dataset (catalog/datasets.yaml): never written

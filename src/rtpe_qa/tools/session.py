@@ -32,8 +32,9 @@ from . import tenancy
 from .core import now_utc
 
 OPEN, CLOSED = "open", "closed"
-RENAMED_KINDS = ("dimension", "lookup_table", "level", "attribute")  # renames the ledger follows (rename_dimension,
-# rename_lookup_table, rename_level, rename_attribute); level and attribute renames are scoped to their dimension
+RENAMED_KINDS = ("dimension", "lookup_table", "level", "attribute", "pricing_method")  # renames the ledger follows
+# (rename_dimension, rename_lookup_table, rename_level, rename_attribute, rename_pricing_method); level and attribute
+# renames are scoped to their dimension
 
 
 def runs_dir() -> Path:
