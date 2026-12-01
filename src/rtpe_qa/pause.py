@@ -1,12 +1,22 @@
-"""Realm write policy (`writes` in catalog/realms.yaml). Reads are never limited; dry runs plan as usual.
+"""Realm write and load policy (`writes` and `load` in catalog/realms.yaml). Reads are never limited; dry runs plan as usual.
 
+writes:
 - all (the default): no extra limit (account, tenant and long-run policies still apply);
 - smoke: user decision 2026-11-28 for qa1, which shares qa2's data (verified-behavior realm-twins-share-data): qa1 may be
   used to create and delete data with smoke tests. Allowed: the agent's small create -> evaluate -> delete flows (tool
   sessions and recipes in the smoke, e2e and functional suites, approved cleanups), tools sized within
-  `smoke_max_items` per list or count, and the external suites' smoke scenarios (k6 suite `smoke` and its cleanup).
-  Refused: load of any kind, security probes on writes, and every other external writer (data setup, mass creates);
+  `smoke_max_items` per list or count, the external suites' smoke scenarios (k6 suite `smoke` and its cleanup) and, where
+  load is allowed, the small run-owned fixture of a read load (a few run-tagged objects created before the load and
+  deleted after it, never written under load). Refused: security probes on writes and every other external writer
+  (data setup, mass creates);
 - none: reads only.
+
+load:
+- all (the default where writes is all): the general limits apply (the capacity budget of the serving cluster, the
+  long-run limit of rtpe_qa.longrun, the account's policy);
+- none (the default where writes is smoke or none): no load of any kind.
+User decision 2026-12-01: load in qa1 is allowed, and wanted, to validate its services (`load: all` for qa1s1; it
+replaces "no load in qa1" of 2026-11-28); qa1 writes stay smoke-size.
 
 Checked where live writes and load start: GenericClient.call (writes), rtpe_qa.tools.runner (tool sizes),
 rtpe_qa.load.execute (load), executors.run and legacy.run (external suites).
@@ -20,7 +30,9 @@ from . import catalog
 from .target import GuardError
 
 MODES = ("all", "smoke", "none")
+LOAD_MODES = ("all", "none")
 SMOKE_SUITES = ("smoke", "e2e", "functional")  # the agent's small create -> evaluate -> delete flows
+LOAD_SUITES = ("load", "spike", "soak", "customer_like")  # targets of read loads: they write only their small fixture
 
 
 def _info(realm: str) -> dict[str, Any]:
@@ -34,8 +46,19 @@ def mode(realm: str) -> str:
     return value
 
 
+def load_mode(realm: str) -> str:
+    value = str(_info(realm).get("load") or ("all" if mode(realm) == "all" else "none"))
+    if value not in LOAD_MODES:
+        raise GuardError(f"catalog/realms.yaml {realm}: load must be one of {', '.join(LOAD_MODES)}, got {value!r}.")
+    return value
+
+
 def decision(realm: str) -> str:
     return str(_info(realm).get("writes_decision") or "")
+
+
+def load_decision(realm: str) -> str:
+    return str(_info(realm).get("load_decision") or "")
 
 
 def smoke_limit(realm: str) -> int | None:
@@ -43,8 +66,8 @@ def smoke_limit(realm: str) -> int | None:
     return int(_info(realm).get("smoke_max_items") or 100) if mode(realm) == "smoke" else None
 
 
-def _refuse(realm: str, what: str, why: str) -> GuardError:
-    note = decision(realm)
+def _refuse(realm: str, what: str, why: str, note: str | None = None) -> GuardError:
+    note = decision(realm) if note is None else note
     return GuardError(f"{what}: {why} in {realm}" + (f" ({note})" if note else "") + ". Reads are allowed; dry runs plan as usual.")
 
 
@@ -56,13 +79,15 @@ def check_write(realm: str, what: str, *, suite: str | None, probe: bool = False
         raise _refuse(realm, what, "no writes")
     if probe:
         raise _refuse(realm, what, "security probes on writes are not smoke tests: refused")
+    if suite in LOAD_SUITES and load_mode(realm) == "all":
+        return  # the small run-owned fixture of a read load: created before the load, deleted after it
     if suite not in SMOKE_SUITES:
         raise _refuse(realm, what, f"only smoke tests write (the {', '.join(SMOKE_SUITES)} suites; this target is {suite})")
 
 
 def check_load(realm: str, what: str) -> None:
-    if mode(realm) != "all":
-        raise _refuse(realm, what, "no load")
+    if load_mode(realm) != "all":
+        raise _refuse(realm, what, "no load", load_decision(realm) or decision(realm))
 
 
 def check_external(realm: str, what: str, *, writes: bool, long: bool, smoke: bool) -> None:

@@ -7,9 +7,12 @@ import argparse
 import json
 import re
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
+
+import httpx
 
 from . import catalog, longrun
 from .auth import TokenProvider
@@ -201,10 +204,29 @@ def add_parsers(sub: Any) -> None:
                                        "(uom GET /user-details); the token is never printed")
     _target_args(wh)
 
+    from .target import NAMESPACES
+
+    rk = sub.add_parser("route-check", help="which cluster serves an entrance (a realm's hosts for one namespace): a short "
+                                            "read-only marker burst (<= 2 min, <= 5 rps per service), then the counters of "
+                                            "both clusters; --record writes catalog/serving.yaml")
+    rk.add_argument("--realm", help="qa1, qa2 or a realm name from catalog/realms.yaml (not with --analyze)")
+    rk.add_argument("--namespace", default="PODPPS", type=str.upper, choices=NAMESPACES)
+    rk.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
+    rk.add_argument("--cloud", choices=("proscloud", "congacloud"))
+    rk.add_argument("--testid", help="report folder under runs/ (default: a new run tag)")
+    rk.add_argument("--live", action="store_true", help="really send the marker (default is a dry run)")
+    rk.add_argument("--service", action="append", help="limit to a service (repeatable; default: conversion, dimension, "
+                                                       "evaluation, lookup and, through PODPPS, uom and prontoui)")
+    rk.add_argument("--rate", type=float, help="marker rps per service (default 5; at most 5 and the lowest budget ceiling)")
+    rk.add_argument("--duration", help="marker duration (default 2m; at most 120 s)")
+    rk.add_argument("--record", action="store_true", help="write a conclusive result to catalog/serving.yaml")
+    rk.add_argument("--analyze", metavar="TESTID", help="analyze the burst of an earlier run from its report (read-only "
+                                                        "Prometheus queries; nothing is sent to the services)")
+
 
 COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
             "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified", "approved-cleanup", "whoami",
-            "load-plan")
+            "load-plan", "route-check")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
@@ -283,7 +305,106 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _approved_cleanup(args, env)
     if cmd == "whoami":
         return _whoami(args, env)
+    if cmd == "route-check":
+        return _route_check(args, env)
     raise GuardError(f"Unknown command {cmd}")
+
+
+def _route_check_proms(http: Http, env: Mapping[str, str]) -> dict[str, Any]:
+    """A client for each cluster's Prometheus (only the two the agent may read), or the error that prevents it."""
+    from . import routing
+    from .observability.prometheus import PromError, for_realm
+
+    out: dict[str, Any] = {}
+    for c in routing.clusters().values():
+        try:
+            prom = for_realm(c["prometheus"], http, env)
+            prom.count_targets()  # reachable from here (read-only)
+            out[c["prometheus"]] = prom
+        except (PromError, httpx.HTTPError) as exc:
+            out[c["prometheus"]] = PromError(f"{c['prometheus']}: {type(exc).__name__}: {exc}")
+    return out
+
+
+def _route_check_finish(data: dict[str, Any], path_json: Path, env: Mapping[str, str], record: bool,
+                        sleep=time.sleep) -> int:
+    """Wait until the counted window is stored, analyze it, update the report, record a conclusive result."""
+    from . import routecheck
+
+    wait = routecheck.ready_at(data["burst"]) - time.time()
+    if wait > 0:
+        print(f"\nWaiting {wait:.0f} s until the counted window is scraped and stored ...", flush=True)
+        sleep(wait)
+    http = Http(dry_run=False)
+    try:
+        data["analysis"] = routecheck.analyze(data, _route_check_proms(http, env))
+    finally:
+        http.close()
+    text = routecheck.format_analysis(data)
+    rep = json.loads(path_json.read_text(encoding="utf-8"))
+    rep["data"] = data
+    rep["result"] = "pass" if data["analysis"]["conclusive"] else "fail"
+    path_json.write_text(json.dumps(rep, indent=2, default=str), encoding="utf-8")
+    md = path_json.with_suffix(".md")
+    head = md.read_text(encoding="utf-8").split("```", 1)[0] if md.is_file() else f"# route-check - {data['testid']}\n\n"
+    md.write_text(head + "```\n" + text + "\n```\n", encoding="utf-8")
+    print("\n" + text)
+    if record:
+        written = routecheck.record_result(data)
+        print(f"\nRecorded: {written}" if written else "\nNot recorded: the result is not conclusive.")
+    print(f"\nReport: {path_json}")
+    return 0 if data["analysis"]["conclusive"] else 1
+
+
+def _route_check(args, env) -> int:
+    import shutil
+
+    from . import load, longrun, pause, report, routecheck
+
+    if args.analyze:
+        path = report.runs_dir() / args.analyze / f"{routecheck.KIND}.json"
+        if not path.is_file():
+            raise GuardError(f"No route-check report runs/{args.analyze}/{routecheck.KIND}.json.")
+        data = json.loads(path.read_text(encoding="utf-8"))["data"]
+        print(f"route-check {args.analyze}: entrance {data['entrance']}, burst {data['burst']['start_utc']} .. "
+              f"{data['burst']['end_utc']} (read-only Prometheus queries; nothing is sent to the services)")
+        return _route_check_finish(data, path, env, args.record)
+    if not args.realm:
+        raise GuardError("route-check: give --realm (or --analyze <testid>).")
+    client, live, testid = _client(args, env, suite="load")
+    target = client.target
+    markers = routecheck.config().get("markers") or {}
+    dataset = next((d for d in target.service_account.datasets if d in markers), None)
+    if dataset is None:
+        raise GuardError(f"route-check: {target.service_account.name} holds no dataset with a marker in catalog/route-check.yaml.")
+    print(target.describe())
+    p = routecheck.plan(client, services=args.service, rate=args.rate, duration=args.duration, dataset=dataset, env=env)
+    print()
+    print(p.describe())
+    if not live:
+        print("\nDRY_RUN: nothing was sent. Re-run with --live (and --record to write catalog/serving.yaml).")
+        return 0
+    pause.check_load(target.realm, "route-check marker burst")
+    longrun.check(load.seconds(p.duration), allow_long=False, what="route-check marker burst",
+                  limit_s=longrun.limit_for(target.service_account.name))
+    if shutil.which("k6") is None:
+        raise GuardError("k6 is not installed or not on PATH (the agent never installs it).")
+    try:
+        burst = routecheck.send(p, client, run_dir=report.runs_dir() / testid, env=env)
+    finally:
+        client.http.close()
+    data = {"testid": testid, "origin": p.origin, "entrance": p.entrance, "realm": target.realm, "namespace": target.namespace,
+            "dataset": dataset, "services": p.services, "rates": p.rates, "skipped": p.skipped,
+            "markers": [{"key": e.key, "url": e.variants[0].url, "accept": e.accept_text(), "identity": e.identity}
+                        for s in p.services for e in p.markers[s]],
+            "burst": burst, "analysis": None}
+    sent = ", ".join(f"{s} {v['requests']}" for s, v in burst["sent"].items())
+    print(f"\nMarker sent: {burst['start_utc']} .. {burst['end_utc']} ({sent} requests"
+          + (f"; dropped after the verification pass: {', '.join(burst['dropped_markers'])}" if burst["dropped_markers"] else "")
+          + ")")
+    path = report.write(testid, routecheck.KIND, target, live=True, summary_text="marker sent; analysis pending", data=data,
+                        ok=None, next_step=f"rtpe-qa route-check --analyze {testid} --record")
+    return _route_check_finish(data, path.with_suffix(".json"), env, args.record)
 
 
 def _whoami(args, env) -> int:
@@ -907,6 +1028,10 @@ def _load_plan(args, env) -> int:
     client = GenericClient(target, http, TokenProvider(target, http, dry_run=True, env=env), guard=DataGuard(new_run_tag()))
     print(target.describe())
     print(f"dataset          : {dataset} (read-only, catalog/datasets.yaml)")
+    from . import routing
+
+    sources = {routing.serving(target.realm, target.namespace, s).text() for s in args.service or readload.model()["services"]}
+    print("budgets from     : capacity of " + "; ".join(sorted(sources)) + " (catalog/capacity.yaml, catalog/serving.yaml)")
     profiles = args.profile or list(LOAD_PLAN_PROFILES)
     limit = longrun.limit_for(target.service_account.name)
     totals = {p: [0, 0] for p in profiles}
@@ -1087,18 +1212,21 @@ def _compare(args, env) -> int:
     from .target import canonical_realm
 
     realm = canonical_realm(args.realm)[0]
-    prom_realm = observe.serving_realm(realm, args.prometheus)
+    prom_realm = observe.serving_realm(realm, args.prometheus, args.namespace)
+    ns = observe.serving_namespace(realm, args.namespace, args.prometheus)
     services = args.service or ["conversion", "dimension", "evaluation", "lookup", "uom", "prontoui"]
     fmt = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M")  # noqa: E731
     if args.run:
         http = Http(dry_run=False)
-        prom = for_realm(prom_realm, http, env)
+        proms: dict[str, Any] = {}
         bad = False
         try:
             for testid in args.run:
                 for window in observe.run_windows(testid):
-                    print(observe.serving_text(realm, prom_realm, window.namespace_kind))
-                    result = observe.compare_run(prom, prom_realm, window, shift=args.baseline_shift)
+                    key, run_ns = observe.run_serving(realm, window, args.prometheus)
+                    prom = proms.setdefault(key, for_realm(key, http, env))
+                    print(observe.serving_text(realm, key, window.namespace_kind, run_ns))
+                    result = observe.compare_run(prom, key, window, shift=args.baseline_shift, ns=run_ns)
                     observe.write_run(result)
                     print(observe.format_run(result) + "\n")
                     bad = bad or bool(result.get("problems")) or str(result.get("verdict", "")).startswith("mismatch")
@@ -1109,7 +1237,7 @@ def _compare(args, env) -> int:
     if not args.baseline:
         print("compare: --baseline is required (or --run <testid> for a load run).", file=sys.stderr)
         return 2
-    print(observe.serving_text(realm, prom_realm, args.namespace))
+    print(observe.serving_text(realm, prom_realm, args.namespace, ns))
     b0, b1 = observe.parse_window(args.baseline)
     c0, c1 = observe.parse_window(args.current)
     if args.urls:
@@ -1131,8 +1259,8 @@ def _compare(args, env) -> int:
     http = Http(dry_run=False)
     prom = for_realm(prom_realm, http, env)
     try:
-        base = observe.collect(prom, prom_realm, args.namespace, services, b0, b1, step=args.step)
-        cur = observe.collect(prom, prom_realm, args.namespace, services, c0, c1, step=args.step)
+        base = observe.collect(prom, prom_realm, args.namespace, services, b0, b1, step=args.step, ns=ns)
+        cur = observe.collect(prom, prom_realm, args.namespace, services, c0, c1, step=args.step, ns=ns)
     finally:
         http.close()
     rows = observe.compare(base, cur)

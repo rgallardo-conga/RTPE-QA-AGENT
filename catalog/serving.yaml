@@ -1,0 +1,52 @@
+# Which cluster serves the agent's requests to each entrance (a realm's hosts for one namespace), per origin (where the
+# requests come from). Written by `rtpe-qa route-check --record` (rtpe_qa.routing): a read-only marker burst through the
+# entrance, then the request counters of both clusters (catalog/observability.yaml clusters) say which pods received it.
+# Read by rtpe_qa.routing: load budgets (capacity of the serving cluster), rtpe-qa compare, run reports, verified-live.
+# An entrance without a measurement for the origin uses the realm's own cluster (nominal). Do not edit by hand.
+# services: <cluster>/<namespace> per service (uom and prontoui have one host for both namespaces: the PODPPS entrance).
+origins:
+  local:
+    what: this computer (the agent's network)
+    entrances:
+      qa1s1/POD:
+        cluster: qa1s1
+        namespace: pods1
+        verified_utc: '2026-12-01T17:47:46+00:00'
+        run: QA202612011745GNXL
+        how: 'rtpe-qa route-check: marker burst 17:45:42-17:47:46 UTC (conversion 602, dimension 601, evaluation 182, lookup
+          122 requests), request counters of both clusters'
+        services: {conversion: qa1s1/pods1, dimension: qa1s1/pods1, evaluation: qa1s1/pods1, lookup: qa1s1/pods1}
+        history: []
+      qa1s1/PODPPS:
+        cluster: qa1s1
+        namespace: podppss1
+        verified_utc: '2026-12-01T17:43:21+00:00'
+        run: QA202612011741T2TW
+        how: 'rtpe-qa route-check: marker burst 17:41:14-17:43:21 UTC (conversion 602, dimension 602, evaluation 182, lookup
+          122, uom 600, prontoui 601 requests), request counters of both clusters'
+        services: {conversion: qa1s1/podppss1, dimension: qa1s1/podppss1, evaluation: qa1s1/podppss1, lookup: qa1s1/podppss1,
+          prontoui: qa1s1/podppss1, uom: qa1s1/podppss1}
+        history: []
+      staging/POD:
+        cluster: qa1s1
+        namespace: pods1
+        verified_utc: '2026-12-01T17:38:49+00:00'
+        run: QA202612011736R0QD
+        how: 'rtpe-qa route-check: marker burst 17:36:44-17:38:49 UTC (conversion 602, dimension 601, evaluation 182, lookup
+          122 requests), request counters of both clusters'
+        services: {conversion: qa1s1/pods1, dimension: qa1s1/pods1, evaluation: qa1s1/pods1, lookup: qa1s1/pods1}
+        history: []
+      staging/PODPPS:
+        cluster: qa1s1
+        namespace: podppss1
+        verified_utc: '2026-12-01T17:33:04+00:00'
+        run: QA2026120117306UCX
+        how: 'rtpe-qa route-check: marker burst 17:30:54-17:33:04 UTC (conversion 602, dimension 602, evaluation 182, lookup
+          122, uom 601, prontoui 601 requests), request counters of both clusters'
+        services: {conversion: qa1s1/podppss1, dimension: qa1s1/podppss1, evaluation: qa1s1/podppss1, lookup: qa1s1/podppss1,
+          prontoui: qa1s1/podppss1, uom: qa1s1/podppss1}
+        history:
+        - {cluster: qa1s1, namespace: podppss1, verified_utc: '2026-12-01T15:00:00+00:00', run: null}
+  ado:
+    what: an Azure DevOps agent (TF_BUILD set)
+    entrances: {}

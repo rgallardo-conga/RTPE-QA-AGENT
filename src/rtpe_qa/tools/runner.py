@@ -9,7 +9,7 @@ import os
 import time
 from typing import Any, Callable, Mapping
 
-from .. import pause
+from .. import pause, routing
 from ..auth import TOKEN_PATH, AuthError
 from ..http import DryRunViolation, Http
 from ..protected import ProtectedDataError
@@ -190,6 +190,7 @@ def build_report(session: Session, cleanups: list[ToolResult] | None = None, che
     return {
         "testid": session.tag, "session": session.tag, "kind": "tools-session", "live": session.live,
         "when_utc": ended or now_utc(), "where": session.where(),
+        "serving": m.get("serving") or routing.serving(m["realm"], m["namespace"], origin_="local").as_dict(),
         "who": {"service_account": m["account"], "service_account_id": m["account_id"], "tenant": m["tenant_id"],
                 "environment": m["environment_id"]},
         "approval": session.meta.get("approval"), "purpose": session.meta.get("purpose"),
@@ -248,9 +249,13 @@ def metrics_csv(calls: list[dict[str, Any]]) -> str:
 def report_markdown(r: dict[str, Any]) -> str:
     w = r["where"]
     m = r["metrics"]
+    s = r.get("serving") or {}
+    served = (f"{s.get('cluster')} {s.get('namespace')} ({s.get('basis')}; from "
+              f"{routing.ORIGINS.get(s.get('origin', ''), s.get('origin'))})" if s.get("cluster") else "unknown")
     lines = [f"# Session {r['session']}", "",
              f"- Where: {w['realm']} ({w['cloud']}), {w['namespace']}; account {w['account']} ({w['account_id']}); "
              f"tenant {w['tenant_id']}, environment {w['environment_id']}",
+             f"- Served by: {served}",
              f"- Result: {r['result']} ({r['tools']['ok']}/{r['tools']['run']} tools ok, {r['tools']['fail']} failed, "
              f"{r['tools']['refused']} refused)",
              f"- Cleanup: {r['cleanup']['run']} run, {len(r['cleanup']['failed'])} failed; leftovers found: "

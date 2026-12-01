@@ -47,21 +47,37 @@ def namespace(realm: str, kind: str) -> str:
         raise PromError(f"No namespace mapping for {realm}/{kind} in catalog/observability.yaml.") from exc
 
 
-def serving_realm(realm: str, override: str | None = None) -> str:
-    """Key of prometheus_endpoints (and of namespaces) whose cluster serves the agent's requests to `realm`."""
+def serving_realm(realm: str, override: str | None = None, namespace_kind: str = "PODPPS", service: str | None = None) -> str:
+    """Key of prometheus_endpoints (and of namespaces) whose cluster serves the agent's requests to `realm`
+    (rtpe_qa.routing, catalog/serving.yaml); override: another key of prometheus_endpoints."""
+    from . import routing
+
     obs = catalog.load("observability")
     if override:
         if override not in obs["prometheus_endpoints"]:
             raise PromError(f"Unknown Prometheus {override!r}: one of {', '.join(obs['prometheus_endpoints'])}.")
         return override
-    return ((obs.get("serving") or {}).get(realm) or {}).get("prometheus", realm)
+    return routing.serving(realm, namespace_kind, service).prometheus or realm
 
 
-def serving_text(realm: str, prom_realm: str, kind: str) -> str:
+def serving_namespace(realm: str, namespace_kind: str, override: str | None = None, service: str | None = None) -> str:
+    """The Kubernetes namespace that serves the entrance (realm, namespace kind) on the Prometheus read."""
+    from . import routing
+
+    if override:
+        return namespace(override, namespace_kind)
+    srv = routing.serving(realm, namespace_kind, service)
+    return srv.namespace or namespace(serving_realm(realm, None, namespace_kind, service), namespace_kind)
+
+
+def serving_text(realm: str, prom_realm: str, kind: str, ns: str | None = None) -> str:
+    from . import routing
+
     endpoint = catalog.load("observability")["prometheus_endpoints"][prom_realm]
     where = f"{endpoint['base']}" + (f" (Grafana datasource {endpoint['datasource_uid']})" if endpoint.get("datasource_uid") else "")
-    why = "" if prom_realm == realm else f": it serves the agent's requests to {realm} (catalog/observability.yaml serving)"
-    return f"server side      : Prometheus {prom_realm} {where}, namespace {namespace(prom_realm, kind)}{why}"
+    srv = routing.serving(realm, kind)
+    why = "" if prom_realm == realm else f": it serves the agent's requests to {realm} {kind} ({srv.basis}, catalog/serving.yaml)"
+    return f"server side      : Prometheus {prom_realm} {where}, namespace {ns or namespace(prom_realm, kind)}{why}"
 
 
 def window_stats(prom: PromClient, query: str, start: float, end: float, step: str = "60s") -> WindowStats:
@@ -73,10 +89,11 @@ def window_stats(prom: PromClient, query: str, start: float, end: float, step: s
 
 
 def collect(prom: PromClient, realm: str, kind: str, services: list[str], start: float, end: float, *, w: str = "5m",
-            step: str = "60s") -> dict[str, dict[str, WindowStats]]:
-    """realm: key of the namespaces mapping of the Prometheus read (serving_realm)."""
+            step: str = "60s", ns: str | None = None) -> dict[str, dict[str, WindowStats]]:
+    """realm: key of the namespaces mapping of the Prometheus read (serving_realm); ns: the namespace that serves the
+    entrance when it is not the kind's own (catalog/serving.yaml)."""
     obs = catalog.load("observability")
-    ns = namespace(realm, kind)
+    ns = ns or namespace(realm, kind)
     out: dict[str, dict[str, WindowStats]] = {}
     for service in services:
         svc = obs["deployments"].get(service, f"{service}-service")
@@ -217,6 +234,7 @@ class RunWindow:
     start: float
     end: float
     client: dict[str, Any] = field(default_factory=dict)
+    serving: dict[str, Any] | None = None  # the serving cluster the run's report recorded (rtpe_qa.routing)
 
 
 def _seconds(text: str) -> int:
@@ -259,30 +277,49 @@ def run_windows(testid: str) -> list[RunWindow]:
                   "p95_ms": sums[0].get("p95_ms"), "p99_ms": sums[0].get("p99_ms"), "unexpected": unexpected,
                   "http_5xx": http_5xx, "http_5xx_source": how, "endpoints": len(keys), "profile": data.get("profile")}
         out.append(RunWindow(rep.get("testid") or testid, rep.get("kind", path.stem), service,
-                             ((rep.get("where") or {}).get("namespace") or "PODPPS").upper(), end - duration, end, client))
+                             ((rep.get("where") or {}).get("namespace") or "PODPPS").upper(), end - duration, end, client,
+                             rep.get("serving") if isinstance(rep.get("serving"), dict) else None))
     if not out:
         raise PromError(f"runs/{testid} holds no live load report.")
     return out
 
 
-def compare_run(prom: PromClient, prom_realm: str, window: RunWindow, *, shift: str = "24h", w: str = "2m") -> dict[str, Any]:
+def run_serving(realm: str, window: RunWindow, override: str | None = None) -> tuple[str, str]:
+    """(Prometheus key, namespace) to read for a run: --prometheus when given, else the serving cluster its report
+    recorded, else the one catalog/serving.yaml measures now."""
+    from . import routing
+
+    if override:
+        return serving_realm(realm, override), namespace(override, window.namespace_kind)
+    rec = window.serving or {}
+    cluster = (routing.clusters().get(rec.get("cluster") or "") or {}) if rec.get("measured") else {}
+    if cluster.get("prometheus") and rec.get("namespace"):
+        return cluster["prometheus"], rec["namespace"]
+    return (serving_realm(realm, None, window.namespace_kind, window.service),
+            serving_namespace(realm, window.namespace_kind, None, window.service))
+
+
+def compare_run(prom: PromClient, prom_realm: str, window: RunWindow, *, shift: str = "24h", w: str = "2m",
+                ns: str | None = None) -> dict[str, Any]:
     """The run's window against the same window `shift` earlier (a quiet one), for the run's service: the server-side
-    increase in requests must match what k6 sent. Read-only."""
+    increase in requests must match what k6 sent. Read-only. ns: the namespace that served the run (run_serving)."""
     obs = catalog.load("observability")
     gates = obs["gates"]
     iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
     shift_s, w_s = _seconds(shift), _seconds(w)
+    ns = ns or namespace(prom_realm, window.namespace_kind)
     out: dict[str, Any] = {"testid": window.testid, "kind": "compare-server", "run_kind": window.kind, "service": window.service,
                            "window_utc": [iso(window.start), iso(window.end)],
                            "baseline_utc": [iso(window.start - shift_s), iso(window.end - shift_s)],
-                           "prometheus": prom_realm, "namespace": namespace(prom_realm, window.namespace_kind),
+                           "prometheus": prom_realm, "namespace": ns,
                            "client": window.client, "server": {}, "problems": []}
     if window.end - window.start < w_s + 60:
         out["verdict"] = f"too short to compare ({window.end - window.start:.0f} s of load)"
         return out
     start = window.start + w_s  # the rate window must lie inside the load
-    cur = collect(prom, prom_realm, window.namespace_kind, [window.service], start, window.end, w=w, step="30s")
-    base = collect(prom, prom_realm, window.namespace_kind, [window.service], start - shift_s, window.end - shift_s, w=w, step="30s")
+    cur = collect(prom, prom_realm, window.namespace_kind, [window.service], start, window.end, w=w, step="30s", ns=ns)
+    base = collect(prom, prom_realm, window.namespace_kind, [window.service], start - shift_s, window.end - shift_s, w=w,
+                   step="30s", ns=ns)
     row = compare(base, cur, latency_gate=False)[0]
     out["server"] = {k: row.get(k) for k in ("rps_baseline", "rps_current", "rps_delta", "rps_baseline_sd", "current_p95_ms",
                                              "current_p99_ms", "baseline_p99_ms", "r5xx_baseline", "r5xx_current", "cpu_baseline",

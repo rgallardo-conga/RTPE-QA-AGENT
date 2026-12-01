@@ -397,6 +397,9 @@ def build_matrix(service: str | None = None) -> dict:
     excluded = policy.excluded()
     record = verified.load()
     live = {k: {a: v["verdict"] for a, v in per.items()} for k, per in record["operations"].items()}
+    # the cluster that served each run (served_by in catalog/verified-live.yaml; catalog/serving.yaml, route-check)
+    run_cluster = {t: str(r.get("served_by") or "unknown").split("/", 1)[0] for t, r in record["runs"].items()}
+    run_measured = {t: str(r.get("serving_basis") or "").startswith("measured") for t, r in record["runs"].items()}
     cells: dict[str, dict[str, list[str]]] = {o.key: {c: [] for c in cols} for o in ops}
     for a in all_assets:
         a_cols = sorted({type_cols[t] for t in a.types}, key=cols.index)
@@ -418,7 +421,7 @@ def build_matrix(service: str | None = None) -> dict:
     summary: dict[str, dict] = {}
     for o in ops:
         row = summary.setdefault(o.service, {"total": 0, "excluded": 0, "eligible": 0, "any": 0, "any_blocked_only": 0,
-                                             "verified_any": 0,
+                                             "verified_any": 0, "serving": {},
                                              "columns": {c: {"covered": 0, "blocked_only": 0, "verified": 0} for c in cols}})
         row["total"] += 1
         if o.key in excluded:  # excluded by rule: shown apart, never counted as covered or as a gap
@@ -441,6 +444,15 @@ def build_matrix(service: str | None = None) -> dict:
         row["any"] += runnable_any
         row["any_blocked_only"] += (blocked_any and not runnable_any)
         row["verified_any"] += verified_any
+        on: dict[str, set[str]] = {}  # good executors per serving cluster of their latest live run
+        for a, v in (record["operations"].get(o.key) or {}).items():
+            if v["verdict"] in verified.GOOD:
+                on.setdefault(run_cluster.get(v["run"], "unknown"), set()).add(a)
+        for cluster, g in on.items():
+            if any(_good_for_column(g, c, type_cols) & set(cells[o.key][c]) for c in cols):
+                sc = row["serving"].setdefault(cluster, {"verified": 0, "measured": 0})
+                sc["verified"] += 1
+                sc["measured"] += any(run_measured.get(record["operations"][o.key][a]["run"]) for a in g)
     unmatched = sorted({f"{suite}:{name}: {route}" for suite in ("k6_legacy", "k6_modern", "playwright")
                         for name, facts in inventory.entries(suite).items() for route in facts.get("unmatched", [])})
     data = {
@@ -677,10 +689,42 @@ def _verified_section(m: dict) -> list[str]:
     for service, row in summary.items():
         cells = [f"{v['verified']} / {v['covered']}" if v["covered"] else "-" for v in (row["columns"][c] for c in cols)]
         out.append(f"| {service} | {row['eligible']} | " + " | ".join(cells) + f" | {row['verified_any']} / {row['any']} |")
+    out += _serving_section(summary, runs)
     bad = [(k, a, v) for k, o in ops.items() if not o["excluded"] for a, v in o["live"].items() if v not in ("pass", "known")]
     if bad:
         out += ["", f"Latest live result is not a pass ({len(bad)}; details in the run reports):", ""]
         out += [f"- `{k}` {a}: **{v}**" for k, a, v in sorted(bad)]
+    return out
+
+
+def _serving_section(summary: dict, runs: dict) -> list[str]:
+    """Verified live per serving cluster, and where each entrance lands per origin (catalog/serving.yaml)."""
+    from . import catalog as cat, routing
+
+    names = list(routing.clusters())
+    names += sorted({c for row in summary.values() for c in row.get("serving", {})} - set(names))
+    out = ["", "### Verified live per serving cluster", "",
+           "The cluster that served the runs behind each verified operation (`served_by` of the run in",
+           "`catalog/verified-live.yaml`, from `catalog/serving.yaml`, written by `rtpe-qa route-check`). An operation verified",
+           "through several clusters counts in each. In brackets: how many of them come from a run whose report recorded a",
+           "measured serving cluster; the rest predate the route-check and were assigned from it (same entrance, same network).",
+           "", "| service | eligible | " + " | ".join(names) + " |", "|---|---:|" + "---:|" * len(names)]
+    for service, row in summary.items():
+        cells = []
+        for name in names:
+            sc = (row.get("serving") or {}).get(name)
+            cells.append(f"{sc['verified']} ({sc['measured']} measured)" if sc else "0")
+        out.append(f"| {service} | {row['eligible']} | " + " | ".join(cells) + " |")
+    origins = ((cat.load("serving") or {}).get("origins") or {})
+    out += ["", "Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace):", ""]
+    for o, what in routing.ORIGINS.items():
+        entrances = (origins.get(o) or {}).get("entrances") or {}
+        if not entrances:
+            out.append(f"- From {what}: not measured yet.")
+            continue
+        out.append(f"- From {what}: " + "; ".join(
+            f"{k} -> {e.get('cluster')} {e.get('namespace')} ({str(e.get('verified_utc') or '')[:10]}, {e.get('run')})"
+            for k, e in entrances.items()) + ".")
     return out
 
 

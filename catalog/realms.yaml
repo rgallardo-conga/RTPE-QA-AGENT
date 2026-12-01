@@ -19,14 +19,18 @@ realms:
   # safe. The twins qa1s1 and staging share one data set (verified 2026-11-28, verified-behavior realm-twins-share-data):
   # a write in one is a write to the other's data; confirm product failures in another tenant, not in the twin. Shared
   # compute too, from the agent's network (verified 2026-12-01 by request counters): the agent's requests to the staging
-  # hosts run on the qa1s1 cluster (namespaces pods1/podppss1); the qa2usc cluster (PrometheusAKSQA2, pod/podpps) serves
-  # the ADO pipelines (catalog/observability.yaml serving).
+  # hosts run on the qa1s1 cluster; which cluster serves each entrance (realm hosts x namespace) is measured by
+  # `rtpe-qa route-check` and recorded in catalog/serving.yaml (the load budgets follow it).
   # writes (rtpe_qa.pause): all (default) | smoke (the agent's small create -> evaluate -> delete flows in the smoke, e2e
-  # and functional suites, at most smoke_max_items per tool list or count, and the external suites' smoke scenarios; no
-  # load, no security write probes) | none (reads only). Reads and dry runs are never limited.
+  # and functional suites, at most smoke_max_items per tool list or count, the external suites' smoke scenarios and, where
+  # load is allowed, the small run-owned fixture of a read load; no security write probes) | none (reads only).
+  # load (rtpe_qa.pause): all (default where writes is all: the general limits apply) | none (default where writes is
+  # smoke or none). Reads and dry runs are never limited.
   staging:  {alias: qa2, tier: safe, cloud: proscloud,  twin: qa1s1, shares_data_with: qa1s1}
   qa1s1:    {alias: qa1, tier: safe, cloud: congacloud, twin: staging, shares_data_with: staging, writes: smoke, smoke_max_items: 100,
-             writes_decision: "user decision 2026-11-28: qa1 may be used to create and delete data with smoke tests; no load"}
+             writes_decision: "user decision 2026-11-28: qa1 may be used to create and delete data with smoke tests",
+             load: all,
+             load_decision: "user decision 2026-12-01: load in qa1 is allowed and wanted to validate its services (replaces 'no load' of 2026-11-28); the general limits apply"}
   dev:      {tier: safe, cloud: unknown}
   dv2:      {tier: safe, cloud: unknown}
   # preview: always the realm's "RTPE Smoke Test" service account (see service-accounts.yaml). Needs ALLOW_PREVIEW=true.

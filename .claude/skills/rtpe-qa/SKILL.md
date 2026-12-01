@@ -29,9 +29,16 @@ How to call the tools:
   they already cover the goal (`rtpe-qa test --service <svc> --type <type> --realm <realm>`).
 
 ## 2. Scope and sources
-- **Realms:** qa2 (= staging, proscloud) live; qa1 (= qa1s1, congacloud) shares qa2's data and takes only smoke tests
-  that create and delete little data, never load (user decision 2026-11-28; `writes: smoke` in `catalog/realms.yaml`,
-  the code refuses the rest). Preview and prod are out of scope: refuse.
+- **Realms:** qa2 (= staging, proscloud) and qa1 (= qa1s1, congacloud), which shares qa2's data. In qa1 writes stay
+  smoke-size (create -> delete of little data, at most 100 items per tool call), and load is allowed, and wanted, to
+  validate its services within the general limits (user decision 2026-12-01; `writes: smoke`, `load: all` in
+  `catalog/realms.yaml`, the code refuses the rest). Preview and prod are out of scope for every kind of access,
+  observability reads included (only the qa1s1 and PrometheusAKSQA2 Prometheus): refuse.
+- **Which cluster serves you:** an entrance (a realm's hosts for one namespace) does not necessarily reach its own
+  cluster. From the agent's computer all four (qa1 and qa2, POD and PODPPS) land on qa1s1 (route-check 2026-12-01,
+  `catalog/serving.yaml`): qa2usc is reached only from the ADO agents' network (`pipelines/README.md`).
+  `rtpe-qa route-check --realm qa1|qa2 --namespace POD|PODPPS --live --record` measures it (read-only marker, at most
+  2 min and 5 rps per service); load budgets, `compare`, run reports and verified-live follow it.
 - **API contract:** `API-Documentation/` and `specs/` are the guide; `catalog/verified-behavior.yaml` wins when they
   disagree. Record every new difference there (date, realm, tenant, evidence).
 - **History:** `docs/work-log-2026-11-28.md` (how these tools came to be: the user's request, decisions, live runs,
@@ -63,9 +70,9 @@ tenant, environment and service account (`session_open` returns them). Ids and p
 - One EC account per concurrent live session (lock). Heavy, destructive or disruptive work goes to the EC pool.
 - **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (RTPE-EC
   in qa2) before calling it a product bug. qa1 and qa2 share one data set (verified 2026-11-28): a write in qa1 is a
-  write to qa2's data, and the twin realm never confirms a product failure (from the agent's network the qa2 hosts also
-  run on the qa1s1 cluster: verified 2026-12-01). In qa1 only
-  smoke tests write (create -> delete of little data, at most 100 items per tool call), never load. Classify
+  write to qa2's data, and the twin realm never confirms a product failure (from the agent's network both realms also
+  run on the qa1s1 cluster: route-check 2026-12-01). In qa1 writes stay smoke-size (create -> delete of little data, at
+  most 100 items per tool call); short load is allowed (user decision 2026-12-01). Classify
   every failure: product bug, account gap
   (permission), data-dependent, our request, propagation timing, or environment (network, realm).
 - Account gaps go to the catalog (`account_gap` in `catalog/lifecycles.yaml`, `denied_services` in
@@ -144,7 +151,9 @@ prerequisite, wrong types, unknown ids, boundary sizes, invalid dates); **contra
 **security** (no/invalid/foreign tokens, cross-tenant isolation with two tenants, injection in names, paths and queries,
 error leakage; `rtpe-qa security`); **concurrency/race** (update records or rename nodes while evaluating);
 **propagation** (time from a write to its visibility per consumer); **data scale** (n nodes, n records, batch size);
-**short load/performance** (k6 within `catalog/capacity.yaml`, `rtpe-qa load-plan` then `rtpe-qa load`); **UI** (the
+**short load/performance** (k6 within the budget of the cluster that serves the entrance, `catalog/capacity.yaml` and
+`catalog/serving.yaml`: `rtpe-qa load-plan` then `rtpe-qa load`); **routing** (which cluster serves an entrance:
+`rtpe-qa route-check`); **UI** (the
 Lookup page in Edge: the user signs in once with `rtpe-qa ui login --realm qa2`, then `rtpe-qa ui run --realm qa2
 --live`; the saved sign-in in `.tmp/ui-auth` is a credential: never print, copy or attach it).
 
@@ -163,7 +172,8 @@ In chat: a short table or chart.
   `catalog/verified-behavior.yaml` (date, realm, tenant, evidence, request and error ids, hypothesis, status).
 - After live runs: `rtpe-qa leftovers --run-tag <tag> --live` (must be 0), `rtpe-qa verified --record`,
   `rtpe-qa matrix --write`.
-- Report: what ran, where (realm, tenant, environment, account), results, metrics, evidence, cleanup, next step.
+- Report: what ran, where (realm, tenant, environment, account, and the cluster that served it), results, metrics,
+  evidence, cleanup, next step.
 
 ## 11. In chat
 Reply in the user's language, briefly. Show the plan table before live runs. Ask one decision at a time, with a

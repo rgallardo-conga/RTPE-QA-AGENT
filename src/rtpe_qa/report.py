@@ -19,9 +19,12 @@ def runs_dir() -> Path:
 
 def write(testid: str, kind: str, target: Target, *, live: bool, summary_text: str, data: Any, ok: bool | None,
           next_step: str = "") -> Path:
+    from . import routing
+
     folder = runs_dir() / testid
     folder.mkdir(parents=True, exist_ok=True)
     sa = target.service_account
+    serving = routing.serving(target.realm, target.namespace)  # the cluster that serves the entrance (catalog/serving.yaml)
     meta = {
         "testid": testid,
         "kind": kind,
@@ -31,12 +34,14 @@ def write(testid: str, kind: str, target: Target, *, live: bool, summary_text: s
         "where": {"realm": target.realm, "alias": target.alias, "cloud": target.cloud, "tier": target.tier,
                   "namespace": target.namespace, "suite": target.suite},
         "who": {"service_account": sa.name, "service_account_id": sa.id, "tenant": sa.tenant_id, "environment": sa.environment_id},
+        "serving": serving.as_dict(),
     }
     payload = {**meta, "data": redact_object(_plain(data))}
     (folder / f"{kind}.json").write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
     md = [f"# {kind} - {testid}", "",
           f"- What: {kind} ({'live' if live else 'dry run'})",
           f"- Where: {target.realm} ({target.cloud}, {target.tier}), {target.namespace}",
+          f"- Served by: {serving.text()}",
           f"- Who: {sa.name} ({sa.id}), tenant {sa.tenant_id}",
           f"- Result: {meta['result'] or 'n/a'}",
           f"- Next step: {next_step or '-'}", "", "```", summary_text, "```", ""]

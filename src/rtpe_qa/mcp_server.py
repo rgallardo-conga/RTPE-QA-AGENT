@@ -100,7 +100,7 @@ def dispatch(name: str, args: dict[str, Any]) -> tuple[dict[str, Any], bool]:
             alias = args.pop("realm")
             s = sessions.Session.open(alias, service_account=args.get("service_account"), approval=args.get("approval"),
                                       purpose=args.get("purpose", ""), live=bool(args.get("live")), env=env)
-            return {"session": s.tag, "live": s.live, "where": s.where(), "policy": s.meta["policy"],
+            return {"session": s.tag, "live": s.live, "where": s.where(), "serving": s.meta.get("serving"), "policy": s.meta["policy"],
                     "approval": s.meta.get("approval"), "ledger": f"runs/{s.tag}/ledger.jsonl"}, False
         if name == "session_status":
             return sessions.Session.load(args["session"]).status(), False

@@ -274,6 +274,9 @@ def _session(args: argparse.Namespace, env: Mapping[str, str]) -> int:
             print(f"account          : {w['account']} ({w['account_id']}), policy ask_before={s.meta['policy']}")
             print(f"tenant           : {w['tenant_id']}")
             print(f"environment      : {w['environment_id']}")
+            sv = s.meta.get("serving") or {}
+            print(f"served by        : " + (f"{sv.get('cluster')} {sv.get('namespace')} ({sv.get('basis')})" if sv.get("cluster")
+                                            else "unknown"))
             print(f"suite            : {w['suite']}" + (f"; approval {s.meta['approval']}" if s.meta.get("approval") else ""))
             print(f"ledger           : runs/{s.tag}/ledger.jsonl")
         return 0

@@ -1,0 +1,52 @@
+# rtpe-qa route-check (rtpe_qa.routecheck): which cluster serves an entrance (a realm's hosts for one namespace) for the
+# agent's requests. A short read-only marker burst goes through the entrance (dataset values, plus a run-tagged name that
+# answers 404); then the counters of every candidate deployment on both clusters (catalog/observability.yaml clusters;
+# Prometheus reads only qa1s1 and PrometheusAKSQA2) say which pods received it. The result goes to catalog/serving.yaml
+# (--record). Coordinator instruction 2026-12-01: a burst of 2 min or less, 5 rps or less per service.
+limits: {rate_max_rps: 5, duration_max_s: 120}
+defaults: {rate_rps: 5, duration: 2m}
+# k6 takes the endpoints in turn: every service gets whole slots of slot_rps, as many as its rate allows. The rate of a
+# service is at most rate_max_rps and at most the lowest budget ceiling of every deployment the entrance could land on
+# (catalog/capacity.yaml), so the burst fits any of them.
+slot_rps: 0.5
+window:
+  before_s: 60          # the counted window starts this long before the marker (the verification pass starts it)...
+  after_s: 90           # ...and ends this long after it: qa1s1 scrapes every 60 s, PrometheusAKSQA2 every 30 and 60 s
+  settle_s: 30          # wait after the window's end before reading (the last scrape must be stored)
+  baseline_windows: 6   # equal windows before it (median and MAD); windows holding another route-check burst are skipped
+  baseline_max_tries: 12
+gates:
+  moved_min_share: 0.3        # a candidate moved: its increase over the baseline median is at least this share of what was sent...
+  noise_k: 4                  # ...and at least noise_k x the baseline spread (MAD x 1.4826, at least the square root of the median, at least 1)
+  serves_share: [0.6, 1.6]    # the candidate that serves received this share of what was sent
+counter_services: [conversion, dimension, evaluation, lookup]   # Dropwizard Jetty request counters
+net_services: [uom, prontoui]  # no request counters: the bytes their pods transmit (CPU moves too little at 5 rps)
+# PromQL per candidate cluster: the raw counter value per namespace ($nss: its RTPE namespaces; $svc: the deployment), one
+# series per pod (PrometheusAKSQA2 scrapes each pod twice). A window's count is the difference of the values at its two
+# ends (the latest sample before each): exact, where increase() would extrapolate over the 60-s scrapes (up to +55 % on the
+# first run, QA2026120117306UCX). A negative difference (a pod restarted) is no data.
+counters:
+  requests: 'sum by (namespace) (max by (namespace, pod) (io_dropwizard_jetty_MutableServletContextHandler_requests_count{namespace=~"$nss",pod=~"$svc-.*"}))'
+  get: 'sum by (namespace) (max by (namespace, pod) (io_dropwizard_jetty_MutableServletContextHandler_get_requests_count{namespace=~"$nss",pod=~"$svc-.*"}))'
+  4xx: 'sum by (namespace) (max by (namespace, pod) (io_dropwizard_jetty_MutableServletContextHandler_4xx_responses_total{namespace=~"$nss",pod=~"$svc-.*"}))'
+  net_tx: 'sum by (namespace) (max by (namespace, pod) (container_network_transmit_bytes_total{namespace=~"$nss",pod=~"$svc-.*"}))'
+# Marker GETs per dataset and service. ${name}: the dataset's static values (catalog/sweep.yaml); ${tag}: the run tag
+# (a name no object has: 404). Big answers are sent uncompressed (identity) so the transmitted bytes stand out.
+markers:
+  dataset1:
+    conversion:
+      - {op: currencyOne, path: {id: "${currency}"}}
+      - {op: currencyOne, path: {id: "${tag}_ROUTE"}, accept: [404]}
+    dimension:
+      - {op: getDimensionMetadata_1, path: {dimName: "${dimName}"}}
+      - {op: getDimensionMetadata_1, path: {dimName: "${tag}_ROUTE"}, accept: [404]}
+    evaluation:
+      - {op: getByName, path: {method-name: "${method-name}"}}
+      - {op: getByName, path: {method-name: "${tag}_ROUTE"}, accept: [404]}
+    lookup:
+      - {op: getTableMetadataByName, path: {table-name: "${table-name}"}}
+      - {op: getTableMetadataByName, path: {table-name: "${tag}_ROUTE"}, accept: [404]}
+    uom:
+      - {op: getResources, identity: true}
+    prontoui:
+      - {op: getResources, identity: true}

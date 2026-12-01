@@ -123,11 +123,11 @@ def _load_rates(ctx: dict, asset: Asset, test_type: str, generated: bool = False
     if generated:
         return []  # rtpe-qa load derives them from the budget (catalog/load-reads.yaml, catalog/load-profiles.yaml)
     services = sorted({k.split(".")[0] for k in asset.ops})
-    try:
-        realm = ctx["target_realm"]
-        start = min(float((capacity.service_entry(realm, s, ctx["namespace"]).get("budget") or {}).get("start_rps") or 1) for s in services)
-        ceiling = min(capacity.limit_rps(realm, s, ctx["namespace"]) for s in services)
-    except GuardError:
+    try:  # the capacity of the cluster that serves the entrance (rtpe_qa.routing)
+        budgets = [capacity.budget(ctx["target_realm"], s, ctx["namespace"]) for s in services]
+        start = min(b.start_rps for b in budgets)
+        ceiling = min(b.ceiling_rps for b in budgets)
+    except (GuardError, ValueError):
         start, ceiling = 1.0, 5.0
     start = round(max(1.0, min(start, ceiling)), 1)
     if test_type == "performance":

@@ -25,8 +25,8 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    Prometheus that aggregates other realms (usc-prometheus), scratch scripts included (`rtpe_qa.observability.prometheus`
    refuses any other base).
    Coordinator instruction 2026-12-01, interim until the user decides: from this network the qa2 hosts run on the qa1s1
-   pods (`serving` in `catalog/observability.yaml`), so every live call from this machine keeps qa1's limits: no load of
-   any kind, at most 100 items per tool call, no security write probes.
+   pods, so every live call from this machine keeps qa1's limits: no load of any kind, at most 100 items per tool call,
+   no security write probes. LIFTED 2026-12-01 by the user decision on load in qa1 below (the coordinator lifted it).
 7. Pick the service account with `catalog/service-accounts.yaml`: it must hold the dataset the test needs.
    Default in qa1 and qa2: Control Developers / Rafael Gallardo (control-developers). If the default does not
    fit and more than one account is valid, show the candidates, recommend one and let the user choose.
@@ -48,12 +48,21 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    one tenant, confirm it in another allowed tenant before calling it a product bug. qa1 and qa2 share one data set
    (verified 2026-11-28, `shares_data_with` in `catalog/realms.yaml`): a write in qa1 is a write to qa2's data, and the
    twin realm never confirms a product failure. Compute is shared too from the agent's network (verified 2026-12-01 by
-   request counters, `serving` in `catalog/observability.yaml`): the agent's qa2 requests run on the qa1s1 cluster.
-   User decision 2026-11-28 (qa1): qa1 may be used to create and delete data with smoke tests; no load (`writes: smoke`
-   in `catalog/realms.yaml`, enforced by `rtpe_qa.pause`): the agent's small create -> evaluate -> delete flows (tool
+   request counters): the agent's qa2 requests run on the qa1s1 cluster. Which cluster serves each entrance (realm hosts
+   x namespace, from where the agent runs) is measured by `rtpe-qa route-check` and recorded in `catalog/serving.yaml`;
+   load budgets follow the serving cluster's capacity, and every live report records the cluster that served it.
+   User decision 2026-11-28 (qa1): qa1 may be used to create and delete data with smoke tests (`writes: smoke` in
+   `catalog/realms.yaml`, enforced by `rtpe_qa.pause`): the agent's small create -> evaluate -> delete flows (tool
    sessions and recipes in the smoke, e2e and functional suites, at most 100 items per tool list or count) and the k6
-   suite's smoke scenario; no load of any kind, no security write probes, no other external writers. Reads and dry runs
-   are not limited. This replaces the coordinator's interim "reads only in qa1" (2026-11-28).
+   suite's smoke scenario; no security write probes, no other external writers. Reads and dry runs are not limited.
+   This replaces the coordinator's interim "reads only in qa1" (2026-11-28).
+   User decision 2026-12-01 (form relayed by the coordinator: "cambiemos la regla.. si puede y debe haber carga en qa1
+   para validar sus srevicio"): load in qa1 is allowed, and wanted, to validate its services (`load: all` for qa1s1 in
+   `catalog/realms.yaml`, enforced by `rtpe_qa.pause`); it replaces "no load in qa1" of 2026-11-28. The general limits
+   apply as everywhere: with control-developers, runs of 5 min or less that are not high load need no extra approval;
+   anything longer or higher needs the user's explicit request in that conversation (`--allow-long`, rule above). qa1
+   writes stay smoke-size: at most 100 items per tool call; a read load writes only its small run-owned fixture (a few
+   run-tagged objects created before the load and deleted after it, never under load).
    Since 2026-11-30 the k6 suite's smoke scenario runs live only with rtpe-ec in qa2 (`unblocked_for` in
    `catalog/executors.yaml`; coordinator, 2026-11-30): it creates and deletes currencies, which stay restricted (rule 4),
    and the stricter rule wins over its listing above.

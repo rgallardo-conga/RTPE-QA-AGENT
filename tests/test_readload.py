@@ -244,11 +244,16 @@ def test_live_load_longer_than_10_minutes_needs_the_users_explicit_request(key_p
         load.execute(owned, live, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
     assert calls == [] and not (tmp_path / "runs").exists()
 
-    qa1 = _mock_client(key_path, lambda request: httpx.Response(200, json={}), realm="qa1")  # rtpe_qa.pause: smoke only, no load
+    qa1 = _mock_client(key_path, lambda request: httpx.Response(200, json={}), realm="qa1")
     short = load.plan_load(qa1, "sanity", workload="reads-evaluation-dataset1", rate=None, base=None, duration=None, testid=TAG)
-    with pytest.raises(GuardError, match="no load in qa1s1"):
-        load.execute(short, qa1, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
+    from rtpe_qa import pause
+
+    with pytest.MonkeyPatch.context() as mp:  # a realm without load (load defaults to none where writes is smoke)
+        mp.setattr(pause, "_info", lambda realm: {"writes": "smoke"})
+        with pytest.raises(GuardError, match="no load in qa1s1"):
+            load.execute(short, qa1, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls), sleep=lambda s: None)
     assert calls == [] and not (tmp_path / "runs").exists()
+    pause.check_load("qa1s1", "load sanity")  # qa1 itself allows load since 2026-12-01 (user decision)
 
     def reached(*args, **kwargs):
         raise GuardError("reached load.execute")

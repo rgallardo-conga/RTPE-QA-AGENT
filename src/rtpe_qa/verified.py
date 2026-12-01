@@ -25,7 +25,11 @@ GOOD = ("pass", "known")
 _SWEEP = {"pass": "pass", "known": "known", "contract": "warn", "drift": "fail", "client": "fail", "server": "fail", "error": "fail"}
 _HEADER = ("# Live results per operation and executor, recorded from the live run reports (runs/<testid>/*.json) by\n"
            "# `rtpe-qa verified --record`. Generated: do not edit by hand. Per operation and executor the latest live run\n"
-           "# wins. Verdicts: pass, known (open issue in verified-behavior.yaml), warn, fail. docs/test-matrix.md shows it.\n")
+           "# wins. Verdicts: pass, known (open issue in verified-behavior.yaml), warn, fail. docs/test-matrix.md shows it.\n"
+           "# Runs: served_by = the cluster/namespace that served the run's entrance (catalog/serving.yaml, rtpe-qa route-check);\n"
+           "# serving_basis: measured (<route-check run>) = in the run's report, from a route-check before it; inferred (<run>) =\n"
+           "# the run predates route-check, assigned once from that measurement of the same entrance and origin, then kept;\n"
+           "# nominal = the realm's own cluster, not measured from that origin.\n")
 
 
 def record_path() -> Path:
@@ -152,6 +156,31 @@ def live_reports(testids: Iterable[str] | None = None) -> list[dict[str, Any]]:
     return reports
 
 
+def _serving(rep: dict[str, Any], old: dict[str, Any] | None) -> dict[str, Any]:
+    """Which cluster served the run: the report's own `serving` (written since 2026-12-01: measured by route-check, or
+    nominal); a value recorded before is kept; else inferred once from catalog/serving.yaml (the runs before route-check
+    all came from this computer) and kept from then on, so a later measurement does not rewrite history."""
+    from . import routing
+
+    s = rep.get("serving") or {}
+    if s.get("cluster"):
+        basis = f"measured ({s['run']})" if s.get("measured") and s.get("run") else ("measured" if s.get("measured") else "nominal")
+        return {"served_by": f"{s['cluster']}/{s.get('namespace')}", "origin": s.get("origin"), "serving_basis": basis}
+    if old and old.get("served_by"):
+        return {k: old[k] for k in ("served_by", "origin", "serving_basis") if old.get(k)}
+    where = rep.get("where") or {}
+    if not where.get("realm"):
+        return {}
+    try:
+        s2 = routing.serving(where["realm"], where.get("namespace") or "PODPPS", origin_="local")
+    except Exception:  # noqa: BLE001 - an unknown realm: no serving cluster
+        return {}
+    if not s2.cluster:
+        return {}
+    return {"served_by": f"{s2.cluster}/{s2.namespace}", "origin": "local",
+            "serving_basis": f"inferred ({s2.run})" if s2.measured and s2.run else ("inferred" if s2.measured else "nominal")}
+
+
 def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """New record: every (operation, executor) keeps the result of its latest live run."""
     runs = dict(record.get("runs") or {})
@@ -159,12 +188,17 @@ def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str
     for rep in sorted(reports, key=lambda r: r["when_utc"]):
         where, who = rep.get("where") or {}, rep.get("who") or {}
         runs[rep["testid"]] = {"kind": rep["kind"], "when_utc": rep["when_utc"], "realm": where.get("realm"),
-                               "account": who.get("service_account")}
+                               "account": who.get("service_account") or where.get("account"),
+                               **({"namespace": where["namespace"]} if where.get("namespace") else {}),
+                               **_serving(rep, runs.get(rep["testid"]))}
         for key, per_asset in extract(rep).items():
             for asset, verdict in per_asset.items():
                 old = ops.get(key, {}).get(asset)
                 if old is None or (runs.get(old["run"]) or {}).get("when_utc", "") <= rep["when_utc"]:
                     ops.setdefault(key, {})[asset] = {"verdict": verdict, "run": rep["testid"]}
+    for t, r in runs.items():  # recorded runs whose folder is gone (runs/ is local to one machine)
+        if not r.get("served_by"):
+            runs[t] = {**r, **_serving({"where": {"realm": r.get("realm"), "namespace": r.get("namespace")}}, None)}
     used = {v["run"] for per in ops.values() for v in per.values()}
     return {"runs": {t: runs[t] for t in sorted(used) if runs.get(t)},
             "operations": {k: dict(sorted(v.items())) for k, v in sorted(ops.items())}}

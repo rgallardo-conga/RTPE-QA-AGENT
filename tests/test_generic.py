@@ -263,12 +263,14 @@ def test_probe_uuid_is_accepted_only_in_probes_of_the_same_run():
         reused.plan("dimension", "deleteDimension", path={"dimID": pid}, probe=True)
 
 
-def test_smoke_only_realm_allows_small_agent_writes_but_no_load_probes_or_other_writers(key_path):
-    """User decision 2026-11-28: qa1 (it shares qa2's data) may be used to create and delete data with smoke tests; no
-    load (catalog/realms.yaml writes: smoke, rtpe_qa.pause)."""
+def test_smoke_only_realm_allows_small_agent_writes_but_no_probes_or_other_writers(key_path, monkeypatch):
+    """User decision 2026-11-28: qa1 (it shares qa2's data) may be used to create and delete data with smoke tests; user
+    decision 2026-12-01: load in qa1 is allowed (catalog/realms.yaml writes: smoke, load: all; rtpe_qa.pause). Writes
+    stay smoke-size; a realm without load still refuses it."""
     from rtpe_qa import pause
 
     assert pause.mode("qa1s1") == "smoke" and pause.mode("staging") == "all" and pause.smoke_limit("qa1s1") == 100
+    assert pause.load_mode("qa1s1") == "all" and pause.load_mode("staging") == "all"
     sent = []
 
     def handler(request):
@@ -283,11 +285,20 @@ def test_smoke_only_realm_allows_small_agent_writes_but_no_load_probes_or_other_
     with pytest.raises(GuardError, match="security probes on writes are not smoke tests"):
         qa1.call(probe, auth=None)
     assert sent == ["POST"]  # the probe was refused before anything was sent
-    with pytest.raises(GuardError, match="no load in qa1s1"):
-        pause.check_load("qa1s1", "load sanity")
+    pause.check_load("qa1s1", "load sanity")  # allowed since 2026-12-01
+    pause.check_write("qa1s1", "the fixture of a read load", suite="load")  # a few run-tagged objects, deleted after the load
+    with pytest.raises(GuardError, match="only smoke tests write"):
+        pause.check_write("qa1s1", "a mass create", suite="heavy")
     with pytest.raises(GuardError, match="only smoke tests write"):
         pause.check_external("qa1s1", "k6 scenario high-create", writes=True, long=False, smoke=False)
     pause.check_external("qa1s1", "k6 scenario smoke", writes=True, long=False, smoke=True)
     with pytest.raises(GuardError, match="above 100 items"):
         pause.check_sizes("qa1s1", "add_nodes", {"count": 500})
     pause.check_sizes("staging", "add_nodes", {"count": 50000})  # qa2: no smoke limit
+    no_load = {"writes": "smoke", "writes_decision": "smoke tests only"}  # load defaults to none where writes is smoke
+    monkeypatch.setattr(pause, "_info", lambda realm: no_load)
+    assert pause.load_mode("x") == "none"
+    with pytest.raises(GuardError, match="no load in x"):
+        pause.check_load("x", "load sanity")
+    with pytest.raises(GuardError, match="only smoke tests write"):
+        pause.check_write("x", "the fixture of a read load", suite="load")

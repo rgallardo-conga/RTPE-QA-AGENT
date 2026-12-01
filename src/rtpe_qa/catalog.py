@@ -36,6 +36,8 @@ CATALOG_FILES = (
     "approved-cleanups",
     "load-reads",
     "approvals",
+    "serving",
+    "route-check",
 )
 
 

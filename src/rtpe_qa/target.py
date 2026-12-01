@@ -122,6 +122,8 @@ class Target:
         return f"https://{host_service}{suffix}.{self.realm}.{self.domain}/api"
 
     def describe(self) -> str:
+        from . import routing
+
         sa = self.service_account
         shown_alias = f" (alias {self.alias})" if self.alias else ""
         return "\n".join(
@@ -129,6 +131,7 @@ class Target:
                 f"realm            : {self.realm}{shown_alias}",
                 f"cloud / tier     : {self.cloud} / {self.tier}",
                 f"namespace        : {self.namespace}",
+                f"served by        : {routing.serving(self.realm, self.namespace).text()}",
                 f"suite            : {self.suite}",
                 f"tenant           : {sa.tenant_id or 'n/a'}",
                 f"environment      : {sa.environment_id or 'n/a'}",

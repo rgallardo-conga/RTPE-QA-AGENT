@@ -251,6 +251,7 @@ class LoadPlan:
     baseline_key: str = ""
     baseline: dict[str, Any] | None = None
     notes: list[str] = field(default_factory=list)
+    budget_from: str = ""  # the serving cluster whose capacity gives the budget (rtpe_qa.routing)
 
     @property
     def endpoint_count(self) -> int:
@@ -291,6 +292,7 @@ class LoadPlan:
             + f": {self.endpoint_count} endpoints ({parts}), {len(self.excluded)} not sent",
             f"budget           : {', '.join(self.services)} {self.limit_rps if self.limit_rps is not None else 'n/a'} rps ceiling"
             + (f", start {self.budget_start} rps (p95)" if self.budget_start is not None else "") + " (catalog/capacity.yaml)",
+            *([f"budget from      : {self.budget_from}"] if self.budget_from else []),
             f"rates            : " + (", ".join(f"{s:g}" for s in steps) if len(steps) <= 16 else f"{steps[0]:g} .. {steps[-1]:g}")
             + f" rps (peak {peak(self.stages):g})",
             f"duration         : {human(total_seconds(self.stages))} in {len(self.segments)} k6 run(s)",
@@ -401,14 +403,11 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
         service, targets = build_targets(client, workload)
         dataset = workload_spec(workload).get("dataset")
         services = sorted({t.service for t in targets})
-    limits = {s: capacity.limit_rps(target.realm, s, target.namespace) for s in services}
+    budgets = {s: capacity.budget(target.realm, s, target.namespace) for s in services}
+    limits = {s: b.ceiling_rps for s, b in budgets.items()}
     limit = min(limits.values()) if limits else None
-    start = 1.0
-    try:
-        start = min(float((capacity.service_entry(target.realm, s, target.namespace).get("budget") or {}).get("start_rps") or 1)
-                    for s in services)
-    except GuardError:  # the start rate is a convenience
-        pass
+    start = min((b.start_rps for b in budgets.values()), default=1.0)
+    budget_from = "; ".join(sorted({b.text() for b in budgets.values()}))
     rate, base, notes = default_rates(profile_name, workload, target, rate=rate, base=base, start=start, ceiling=limit,
                                       endpoints=len(targets) + owned_count)
     if prof.get("max_rate") == "p95" and rate is not None and rate > start:
@@ -428,7 +427,8 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
         notes.append(f"run-owned fixture: {len(fixture['steps'])} setup steps before the load, deleted after it (never under load)")
     return LoadPlan(profile_name, workload, service, stages, segs, limit, targets, float(prof.get("error_rate", 0.01)), p99_ms,
                     testid, services, start_rps=first, gate_kind=gate_kind, dataset=dataset, excluded=excluded, fixture=fixture,
-                    owned=owned, owned_count=owned_count, budget_start=start, baseline_key=key, baseline=baseline, notes=notes)
+                    owned=owned, owned_count=owned_count, budget_start=start, baseline_key=key, baseline=baseline, notes=notes,
+                    budget_from=budget_from)
 
 
 # ----------------------------------------------------------------------------- run

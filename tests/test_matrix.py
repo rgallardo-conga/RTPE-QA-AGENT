@@ -81,8 +81,39 @@ def test_matrix_separates_planned_from_verified_live():
     for row in m["summary"].values():
         assert row["verified_any"] <= row["any"]
         assert all(v["verified"] <= v["covered"] + v["blocked_only"] for v in row["columns"].values())
+        per_cluster = [s["verified"] for s in row["serving"].values()]  # an operation verified through two clusters counts in each
+        assert all(n <= row["verified_any"] for n in per_cluster) and sum(per_cluster) >= row["verified_any"]
     text = coverage.matrix_markdown(m)
     assert "## Verified live" in text and "verified / planned" in text
+    assert "### Verified live per serving cluster" in text
+
+
+def test_verified_live_records_which_cluster_served_each_run(monkeypatch):
+    from rtpe_qa import routing, verified
+
+    row = lambda op: [{"op": {"service": op.split(".")[0], "operation_id": op.split(".")[1]}, "verdict": "pass"}]  # noqa: E731
+    measured = {**_report("QA202612011800AAAA", "sweep", "2026-12-01T18:00", row("lookup.getTableMetadataByName")),
+                "where": {"realm": "qa1s1", "namespace": "POD"},
+                "serving": {"origin": "local", "entrance": "qa1s1/POD", "cluster": "qa1s1", "namespace": "pods1",
+                            "basis": "measured 2026-12-01, QA202612011745GNXL", "measured": True, "run": "QA202612011745GNXL"}}
+    older = {**_report("QA202611281000BBBB", "sweep", "2026-11-28T10:00", row("dimension.getDimensionMetadata_1")),
+             "where": {"realm": "staging", "namespace": "PODPPS"}}
+    first = {"staging/PODPPS": {"cluster": "qa1s1", "namespace": "podppss1", "verified_utc": "2026-12-01T17:33:04+00:00",
+                                "run": "QA2026120117306UCX"}}
+    monkeypatch.setattr(routing, "_entrances", lambda o: first if o == "local" else {})
+    rec = verified.merge({}, [measured, older])
+    new, old = rec["runs"]["QA202612011800AAAA"], rec["runs"]["QA202611281000BBBB"]
+    assert (new["served_by"], new["serving_basis"], new["namespace"]) == ("qa1s1/pods1", "measured (QA202612011745GNXL)", "POD")
+    assert (old["served_by"], old["serving_basis"]) == ("qa1s1/podppss1", "inferred (QA2026120117306UCX)")
+    monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {"cluster": "qa2usc", "namespace": "podpps",
+                                                                            "run": "QA202612021000CCCC"}})
+    assert verified.merge(rec, [older])["runs"]["QA202611281000BBBB"]["served_by"] == "qa1s1/podppss1"  # history kept
+    monkeypatch.setattr(routing, "_entrances", lambda o: {})
+    fresh = verified.merge({}, [older])["runs"]["QA202611281000BBBB"]
+    assert (fresh["served_by"], fresh["serving_basis"]) == ("qa2usc/podpps", "nominal")  # nothing measured: the realm's own
+    summary = {"lookup": {"eligible": 3, "serving": {"qa1s1": {"verified": 2, "measured": 1}}}}
+    text = "\n".join(coverage._serving_section(summary, rec["runs"]))
+    assert "| service | eligible | qa1s1 | qa2usc |" in text and "| lookup | 3 | 2 (1 measured) | 0 |" in text
 
 
 def test_matrix_shows_where_executors_run_companyp_and_the_account_gap():

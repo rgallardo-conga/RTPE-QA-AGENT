@@ -43,6 +43,27 @@ Runs: 75 (qa1s1, staging; 2026-11-27 to 2026-12-01; accounts: company-p 14, cont
 | prontoui | 24 | 18 / 18 | 24 / 24 | 24 / 24 | 24 / 24 | 21 / 22 | 0 / 22 | 0 / 22 | 24 / 24 | 0 / 4 | 24 / 24 |
 | uom | 25 | 13 / 13 | 24 / 25 | 20 / 22 | 24 / 25 | 12 / 14 | 0 / 14 | 12 / 14 | 25 / 25 | - | 25 / 25 |
 
+### Verified live per serving cluster
+
+The cluster that served the runs behind each verified operation (`served_by` of the run in
+`catalog/verified-live.yaml`, from `catalog/serving.yaml`, written by `rtpe-qa route-check`). An operation verified
+through several clusters counts in each. In brackets: how many of them come from a run whose report recorded a
+measured serving cluster; the rest predate the route-check and were assigned from it (same entrance, same network).
+
+| service | eligible | qa1s1 | qa2usc |
+|---|---:|---:|---:|
+| conversion | 28 | 28 (0 measured) | 0 |
+| dimension | 301 | 301 (0 measured) | 0 |
+| evaluation | 42 | 42 (0 measured) | 0 |
+| lookup | 36 | 36 (0 measured) | 0 |
+| prontoui | 24 | 24 (0 measured) | 0 |
+| uom | 25 | 25 (0 measured) | 0 |
+
+Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace):
+
+- From this computer (the agent's network): qa1s1/POD -> qa1s1 pods1 (2026-12-01, QA202612011745GNXL); qa1s1/PODPPS -> qa1s1 podppss1 (2026-12-01, QA202612011741T2TW); staging/POD -> qa1s1 pods1 (2026-12-01, QA202612011736R0QD); staging/PODPPS -> qa1s1 podppss1 (2026-12-01, QA2026120117306UCX).
+- From an Azure DevOps agent (TF_BUILD set): not measured yet.
+
 Latest live result is not a pass (9; details in the run reports):
 
 - `conversion.deleteCurrency` approved-cleanup: **fail**

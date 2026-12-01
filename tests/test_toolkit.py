@@ -396,6 +396,13 @@ def test_pipeline_template_parses():
     text = (catalog.root() / "pipelines" / "rtpe-qa-agent.yml").read_text()
     assert sorted(line.split(")")[0].strip() for line in text.splitlines() if "$(LONG_ARG)" in line) == ["k6-legacy", "k6-suite", "load", "test"]
     yaml.safe_load((catalog.root() / "pipelines" / "steps-setup.yml").read_text())
+    # coordinator 2026-12-01: qa2usc is validated from the ADO agents' network (route-check and short read loads there)
+    params = {p["name"]: p for p in data["parameters"]}
+    assert {"route-check", "load-plan", "load"} <= set(params["TEST"]["values"])
+    assert {"short", "baseline"} <= set(params["PROFILE"]["values"]) and params["RATE"]["default"] == "-"
+    assert params["POOL"]["default"] == "azure-docker-amd64-v2" and "microsoft-hosted" in params["POOL"]["values"]
+    route = next(line for line in text.splitlines() if "uv run rtpe-qa route-check" in line)
+    assert "--record" not in route  # the agent's computer records it: rtpe-qa route-check --analyze <testid> --record
 
 
 def test_coverage_columns(capsys):
@@ -496,8 +503,14 @@ def test_compare_run_reads_the_cluster_that_serves_the_agent_and_matches_the_cli
     PrometheusAKSQA2 pods never saw them, and it scrapes each pod twice. A run's server-side increase in requests must match
     what k6 sent; a rate under the baseline's noise, or a service without request metrics, says so."""
     monkeypatch.setattr(report, "runs_dir", lambda: tmp_path)
+    from rtpe_qa import routing
+
+    monkeypatch.delenv("TF_BUILD", raising=False)
+    monkeypatch.setattr(routing, "_entrances", lambda origin_: {"staging/PODPPS": {"cluster": "qa1s1", "namespace": "podppss1",
+                                                                                 "verified_utc": "2026-12-01"}}
+                        if origin_ == "local" else {})
     assert observe.serving_realm("staging") == "qa1s1" and observe.serving_realm("staging", "staging") == "staging"
-    assert observe.namespace(observe.serving_realm("staging"), "PODPPS") == "podppss1"
+    assert observe.serving_namespace("staging", "PODPPS") == "podppss1"
     with pytest.raises(observe.PromError):
         observe.serving_realm("staging", "nowhere")
     queries = catalog.load("observability")["queries"]

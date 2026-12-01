@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from .. import catalog, openapi
+from .. import catalog, openapi, routing
 from ..auth import TokenProvider
 from ..generic import GenericClient, _body_names, object_params
 from ..http import Http
@@ -307,6 +307,8 @@ class Session:
             "suite": target.suite, "account": account.name, "account_id": account.id, "tenant_id": account.tenant_id,
             "environment_id": account.environment_id, "approval": granted["id"] if granted else None,
             "policy": tenancy.account_policy(account.name).ask_before,
+            # the cluster that serves the session's entrance from where it runs (catalog/serving.yaml, rtpe-qa route-check)
+            "serving": routing.serving(target.realm, target.namespace, env=env).as_dict(),
         }
         session = cls(tag, meta)
         if session.folder.exists() and (session.folder / "session.json").exists():

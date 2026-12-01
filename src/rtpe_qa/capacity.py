@@ -1,15 +1,18 @@
 """Load budget per realm/service/namespace, from catalog/capacity.yaml (built from Prometheus, last 30 days).
 
 * Load is only allowed in safe realms (qa1, qa2). Preview/prod budgets are informative only.
+* The budget is the capacity of the cluster that serves the entrance for the agent's requests (rtpe_qa.routing,
+  catalog/serving.yaml): from the agent's computer the qa2 hosts use qa1s1's capacity (`budget`).
 * A requested rate above the budget ceiling is refused unless the caller explicitly allows it.
 * Recipes ramp from start_rps by x1.5 per stage up to the ceiling, stopping when a gate breaks.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Mapping
 
-from . import catalog
+from . import catalog, routing
 from .target import GuardError, Target, canonical_realm
 
 DEPLOYMENTS = {
@@ -51,17 +54,41 @@ def limit_rps(realm: str, service: str, namespace: str) -> float:
     return float(ceiling) if ceiling is not None else UNKNOWN_COST_LIMIT_RPS
 
 
-def check_rate(target: Target, service: str, rps: float, *, allow_above_budget: bool = False) -> float:
-    """Raise unless `rps` of load against `service` fits the target. Returns the applicable limit."""
+@dataclass(frozen=True)
+class Budget:
+    """The budget of `service` for load through an entrance: the serving cluster's capacity (rtpe_qa.routing)."""
+    service: str
+    start_rps: float
+    ceiling_rps: float
+    serving: routing.Serving
+
+    def text(self) -> str:
+        return f"capacity of {self.serving.text()}"
+
+
+def budget(realm: str, service: str, namespace: str, *, env: Mapping[str, str] | None = None) -> Budget:
+    """Start (p95) and ceiling of the cluster that serves `realm`/`namespace` for `service`; a realm without a measured or
+    nominal cluster uses its own capacity entry."""
+    srv = routing.serving(realm, namespace, service, env=env)
+    cap_realm, kind = (srv.capacity_realm, srv.kind) if srv.capacity_realm else (realm, namespace)
+    entry = service_entry(cap_realm, service, kind)
+    start = float((entry.get("budget") or {}).get("start_rps") or 1)
+    return Budget(service, start, limit_rps(cap_realm, service, kind), srv)
+
+
+def check_rate(target: Target, service: str, rps: float, *, allow_above_budget: bool = False,
+               env: Mapping[str, str] | None = None) -> float:
+    """Raise unless `rps` of load against `service` fits the target. Returns the applicable limit (the ceiling of the
+    cluster that serves the target's entrance)."""
     if target.tier != "safe":
         raise GuardError(f"Load is not allowed in a {target.tier} realm ({target.realm}). Use qa1 or qa2.")
-    limit = limit_rps(target.realm, service, target.namespace)
-    if rps > limit and not allow_above_budget:
+    b = budget(target.realm, service, target.namespace, env=env)
+    if rps > b.ceiling_rps and not allow_above_budget:
         raise GuardError(
             f"{rps} rps against {service} ({target.namespace}) in {target.realm} is above the budget ceiling "
-            f"of {limit} rps (catalog/capacity.yaml). Ramp up instead, or allow it explicitly."
+            f"of {b.ceiling_rps} rps of {b.text()} (catalog/capacity.yaml). Ramp up instead, or allow it explicitly."
         )
-    return limit
+    return b.ceiling_rps
 
 
 def ramp(start: float, ceiling: float, factor: float = 1.5) -> list[float]:

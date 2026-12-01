@@ -3,6 +3,11 @@
 # Stages: preflight (doctor + noise control) -> run -> compare with the Prometheus baseline -> publish the report.
 # LIVE defaults to false: a queued run without LIVE=true is a rehearsal that sends nothing to the services.
 # Secrets: the PEM comes from the secure file privatekeyqa.pem; PROM_TOKEN / GRAFANA_TOKEN from a variable group.
+# Where the requests land: on an ADO agent the agent's origin is `ado` (TF_BUILD). From the agent's computer every qa1 and
+# qa2 entrance is served by the qa1s1 cluster (rtpe-qa route-check, 2026-12-01), so qa2usc can only be validated from the
+# ADO agents' network: TEST=route-check measures which cluster serves an entrance from here (pipelines/README.md), and
+# load budgets follow it (catalog/serving.yaml, origin ado; the realm's own cluster until it is measured).
+# Registration and use: pipelines/README.md. The agent never creates, changes or queues anything in ADO.
 
 trigger: none
 
@@ -11,7 +16,7 @@ parameters:
     displayName: Test
     type: string
     default: health
-    values: [test, health, sweep, security, recipe, load, k6-suite, k6-legacy, playwright, compare]
+    values: [test, health, sweep, security, recipe, load-plan, load, route-check, k6-suite, k6-legacy, playwright, compare]
   - name: TEST_SERVICE
     displayName: Service (TEST=test)
     type: string
@@ -44,19 +49,26 @@ parameters:
     type: string
     default: dataset1-functional
   - name: PROFILE
-    displayName: Load profile (TEST=load)
+    displayName: Load profile (TEST=load; short = 5 min at the p95 rate, baseline = performance)
     type: string
     default: sanity
-    values: [sanity, load, stepped, spike, soak, breakpoint, b2bl3-10596]
+    values: [sanity, short, baseline, load, stepped, spike, soak, breakpoint, b2bl3-10596]
+  - name: LOAD_SERVICE
+    displayName: Read load of every eligible read endpoint of a service (TEST=load or load-plan; '-' = use WORKLOAD / all)
+    type: string
+    default: "-"
+    values: ["-", conversion, dimension, evaluation, lookup, prontoui, uom]
   - name: WORKLOAD
     type: string
     default: evaluation-dataset1
   - name: RATE
+    displayName: Rate in rps ('-' = the budget of the serving cluster or the profile's default)
     type: string
-    default: "1"
+    default: "-"
   - name: DURATION
+    displayName: Duration, e.g. 4m ('-' = the profile's default)
     type: string
-    default: 10m
+    default: "-"
   - name: SCENARIO
     displayName: k6 scenario (TEST=k6-suite), legacy k6 script or flow (TEST=k6-legacy) or Playwright group (TEST=playwright)
     type: string
@@ -69,6 +81,15 @@ parameters:
     displayName: Allow a load run longer than 10 min (only on the user's explicit request for a long test)
     type: boolean
     default: false
+  - name: POOL
+    displayName: Agent pool (the qa2 daily loads run on azure-docker-amd64-v2 in pros, build-tools-v2 in conga)
+    type: string
+    default: azure-docker-amd64-v2
+    values: [azure-docker-amd64-v2, build-tools-v2, microsoft-hosted]
+  - name: K6_IMAGE
+    displayName: k6 image to copy the k6 binary from when the agent has none (as the daily loads use)
+    type: string
+    default: docker-cloud-dev.artifactory.devops.pros.com/grafana/k6:1.2.0
 
 variables:
   - group: rtpe-qa-agent-observability   # PROM_TOKEN, GRAFANA_TOKEN (read-only); optional
@@ -91,7 +112,10 @@ variables:
     value: ado-$(Build.BuildId)
 
 pool:
-  vmImage: ubuntu-latest
+  ${{ if eq(parameters.POOL, 'microsoft-hosted') }}:
+    vmImage: ubuntu-latest
+  ${{ else }}:
+    name: ${{ parameters.POOL }}
 
 stages:
   - stage: preflight
@@ -99,6 +123,7 @@ stages:
       - job: preflight
         steps:
           - template: steps-setup.yml
+            parameters: {K6_IMAGE: '${{ parameters.K6_IMAGE }}'}
           - script: uv run rtpe-qa doctor --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG)
             displayName: doctor
             env: {PRIVATE_KEY_PATH: $(KEY.secureFilePath), PROM_TOKEN: $(PROM_TOKEN), GRAFANA_TOKEN: $(GRAFANA_TOKEN)}
@@ -114,18 +139,34 @@ stages:
         timeoutInMinutes: 360
         steps:
           - template: steps-setup.yml
+            parameters: {K6_IMAGE: '${{ parameters.K6_IMAGE }}'}
           - script: |
               set -e
               COMMON="--realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) --testid $(TESTID)"
               OP_ARG=""
               if [ "${{ parameters.OPERATION }}" != "-" ]; then OP_ARG="--operation ${{ parameters.OPERATION }}"; fi
+              LOAD_ARGS=""
+              if [ "${{ parameters.LOAD_SERVICE }}" != "-" ]; then LOAD_ARGS="--service ${{ parameters.LOAD_SERVICE }}"; else LOAD_ARGS="--workload ${{ parameters.WORKLOAD }}"; fi
+              if [ "${{ parameters.RATE }}" != "-" ]; then LOAD_ARGS="$LOAD_ARGS --rate ${{ parameters.RATE }}"; fi
+              if [ "${{ parameters.DURATION }}" != "-" ]; then LOAD_ARGS="$LOAD_ARGS --duration ${{ parameters.DURATION }}"; fi
+              PLAN_ARGS=""
+              if [ "${{ parameters.LOAD_SERVICE }}" != "-" ]; then PLAN_ARGS="--service ${{ parameters.LOAD_SERVICE }}"; fi
               case "${{ parameters.TEST }}" in
                 test)       uv run rtpe-qa test --service ${{ parameters.TEST_SERVICE }} $OP_ARG --type ${{ parameters.TEST_TYPE }} $COMMON $(LONG_ARG) ;;
                 health)     uv run rtpe-qa health --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) ;;
                 sweep)      uv run rtpe-qa sweep $COMMON ;;
                 security)   uv run rtpe-qa security $COMMON ;;
                 recipe)     uv run rtpe-qa recipe run ${{ parameters.RECIPE }} $COMMON ;;
-                load)       uv run rtpe-qa load --profile ${{ parameters.PROFILE }} --workload ${{ parameters.WORKLOAD }} --rate ${{ parameters.RATE }} --duration ${{ parameters.DURATION }} $COMMON $(LONG_ARG) ;;
+                load-plan)  uv run rtpe-qa load-plan --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $PLAN_ARGS ;;
+                load)       uv run rtpe-qa load --profile ${{ parameters.PROFILE }} $LOAD_ARGS $COMMON $(LONG_ARG) ;;
+                route-check)
+                  # 0 = conclusive, 1 = not conclusive (e.g. a Prometheus this agent cannot read): the marker's report is in
+                  # the artifact; analyze it from the agent's computer: rtpe-qa route-check --analyze $(TESTID) --record
+                  rc=0
+                  uv run rtpe-qa route-check $COMMON || rc=$?
+                  if [ "$rc" = "1" ]; then
+                    echo "##vso[task.logissue type=warning]route-check not conclusive here: download the rtpe-qa-report artifact into runs/ and run rtpe-qa route-check --analyze $(TESTID) --record"
+                  elif [ "$rc" != "0" ]; then exit "$rc"; fi ;;
                 k6-suite)   uv run rtpe-qa k6-suite ${{ parameters.SCENARIO }} $COMMON $(LONG_ARG) ;;
                 k6-legacy)  uv run rtpe-qa k6-legacy ${{ parameters.SCENARIO }} --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} $(SA_ARG) $(LIVE_ARG) $(LONG_ARG) ;;
                 playwright) uv run rtpe-qa playwright ${{ parameters.SCENARIO }} $COMMON ;;
@@ -133,6 +174,13 @@ stages:
               esac
             displayName: ${{ parameters.TEST }}
             env: {PRIVATE_KEY_PATH: $(KEY.secureFilePath), PROM_TOKEN: $(PROM_TOKEN), GRAFANA_TOKEN: $(GRAFANA_TOKEN)}
+          - ${{ if and(eq(parameters.TEST, 'load'), eq(parameters.LIVE, true)) }}:
+            - script: |
+                sleep 150   # the run's last minute must be scraped and stored first
+                uv run rtpe-qa compare --realm ${{ parameters.REALM }} --namespace ${{ parameters.NAMESPACE }} --run $(TESTID)
+              displayName: server-side comparison of the load window (read-only Prometheus)
+              continueOnError: true
+              env: {PROM_TOKEN: $(PROM_TOKEN), GRAFANA_TOKEN: $(GRAFANA_TOKEN)}
           - publish: runs
             artifact: rtpe-qa-report
             condition: always()

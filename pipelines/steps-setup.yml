@@ -1,16 +1,41 @@
-# Shared setup: Python + uv, agent dependencies, PEM from the secure file (never echoed).
+# Shared setup: Python + uv, agent dependencies, PEM from the secure file (never echoed), k6.
+# Works on Microsoft-hosted agents and on the self-hosted pools of the daily qa2 loads (azure-docker-amd64-v2,
+# build-tools-v2): when the agent has no Python 3.12, uv installs one; when it has no k6, the binary is copied from the
+# k6 image the daily loads use (K6_IMAGE), else downloaded from GitHub (same version as the existing pipelines).
+parameters:
+  - name: K6_IMAGE
+    type: string
+    default: docker-cloud-dev.artifactory.devops.pros.com/grafana/k6:1.2.0
+
 steps:
   - checkout: self
   - task: UsePythonVersion@0
     inputs: {versionSpec: '3.12'}
-  - script: pip install uv && uv sync
+    continueOnError: true   # self-hosted agents may not have it in their tool cache: uv installs it below
+  - script: |
+      set -e
+      if ! command -v uv >/dev/null; then
+        python3 -m pip install --user uv 2>/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+        echo "##vso[task.prependpath]$HOME/.local/bin"
+        export PATH="$HOME/.local/bin:$PATH"
+      fi
+      uv sync --python 3.12
     displayName: install agent
   - task: DownloadSecureFile@1
     name: KEY
     inputs: {secureFile: privatekeyqa.pem}
   - script: |
-      if ! command -v k6 >/dev/null; then
-        curl -sL https://github.com/grafana/k6/releases/download/v1.2.0/k6-v1.2.0-linux-amd64.tar.gz | tar xz
-        sudo mv k6-v1.2.0-linux-amd64/k6 /usr/local/bin/
+      set -e
+      if command -v k6 >/dev/null; then k6 version; exit 0; fi
+      bin="$(Agent.TempDirectory)/k6bin"
+      mkdir -p "$bin"
+      if command -v docker >/dev/null && docker pull "${{ parameters.K6_IMAGE }}" >/dev/null 2>&1; then
+        cid=$(docker create "${{ parameters.K6_IMAGE }}")
+        docker cp "$cid:/usr/bin/k6" "$bin/k6"
+        docker rm "$cid" >/dev/null
+      else
+        curl -sL https://github.com/grafana/k6/releases/download/v1.2.0/k6-v1.2.0-linux-amd64.tar.gz | tar xz -C "$bin" --strip-components=1
       fi
+      echo "##vso[task.prependpath]$bin"
+      "$bin/k6" version
     displayName: k6 1.2.0 (same version as the existing pipelines)
