@@ -39,7 +39,8 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    rtpe-ec3 (qa2 only) take any test (heavy, destructive, indexing, cross-env confirmation). When an endpoint fails in
    one tenant, confirm it in another allowed tenant before calling it a product bug. qa1 and qa2 share one data set
    (verified 2026-11-28, `shares_data_with` in `catalog/realms.yaml`): a write in qa1 is a write to qa2's data, and the
-   twin realm never confirms a product failure (shared compute is not verified: qa1s1 has its own cluster).
+   twin realm never confirms a product failure. Compute is shared too from the agent's network (verified 2026-12-01 by
+   request counters, `serving` in `catalog/observability.yaml`): the agent's qa2 requests run on the qa1s1 cluster.
    User decision 2026-11-28 (qa1): qa1 may be used to create and delete data with smoke tests; no load (`writes: smoke`
    in `catalog/realms.yaml`, enforced by `rtpe_qa.pause`): the agent's small create -> evaluate -> delete flows (tool
    sessions and recipes in the smoke, e2e and functional suites, at most 100 items per tool list or count) and the k6

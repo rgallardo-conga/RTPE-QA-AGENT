@@ -18,7 +18,9 @@ namespaces: [POD, PODPPS]
 realms:
   # safe. The twins qa1s1 and staging share one data set (verified 2026-11-28, verified-behavior realm-twins-share-data):
   # a write in one is a write to the other's data; confirm product failures in another tenant, not in the twin. Shared
-  # compute is not verified: qa1s1 has its own cluster (own Prometheus, 9 nodes, namespaces pods1/podppss1).
+  # compute too, from the agent's network (verified 2026-12-01 by request counters): the agent's requests to the staging
+  # hosts run on the qa1s1 cluster (namespaces pods1/podppss1); the qa2usc cluster (PrometheusAKSQA2, pod/podpps) serves
+  # the ADO pipelines (catalog/observability.yaml serving).
   # writes (rtpe_qa.pause): all (default) | smoke (the agent's small create -> evaluate -> delete flows in the smoke, e2e
   # and functional suites, at most smoke_max_items per tool list or count, and the external suites' smoke scenarios; no
   # load, no security write probes) | none (reads only). Reads and dry runs are never limited.

@@ -22,6 +22,29 @@ access_today:
     block (403 "Sorry, you have been blocked"), grafana.proscloud.com and grafana.qa1s1.congacloud.com a 403 (BIG-IP
     "Access denied!" for the proxy), prometheus.staging.proscloud.com no connection. Anonymous access depends on the
     network (corporate network or VPN); never work around the block. Without it, use PROM_TOKEN or GRAFANA_TOKEN.
+  reachable_2026_12_01: >
+    From the agent's network on 2026-11-30 and 2026-12-01 both answer anonymously, read-only: the Grafana proxy of
+    PrometheusAKSQA2 and prometheus.qa1s1.congacloud.com (it resolves to 10.193.207.254, a private address, through the
+    corporate network).
+
+# Which Prometheus sees the requests the agent sends to a realm's hosts (rtpe-qa compare reads this one by default;
+# --prometheus <key of prometheus_endpoints> reads another). Verified by matching server-side request counters with
+# the client-side rate of the agent's own load runs, read-only.
+serving:
+  staging:
+    prometheus: qa1s1
+    verified: >
+      2026-12-01, read-only. From the agent's network every *.staging.proscloud.com host (CNAME clp-staging-usc,
+      52.228.225.165) is served by the qa1s1 cluster: during QA202611302136GQYP (evaluation, 27.6 rps, 2026-11-30
+      21:36-21:41 UTC) the evaluation-service Jetty request counter in qa1s1 podppss1 read 30.6 req/s (1.03 the same
+      time a day earlier; POSTs 6.9 vs 0.69), during QA2026113022056M98 (dimension, 18.3 rps, 22:05-22:10) the
+      dimension-service one 20.6 req/s (0.05). In PrometheusAKSQA2 (cluster qa2usc, realm label qa2usc, namespaces
+      pod/podpps) nothing moved in any of the 11 load windows of 2026-11-30 (Jetty, CPU, network and the per-tenant
+      rtpe_* timers flat), while the same pods show the ADO pipelines' load (12:00 UTC, about 48 cores, 64 req/s).
+      The qa1s1 cluster's ingresses name only *.qa1s1.congacloud.com hosts: the forwarding from the staging F5 is not
+      visible in the metrics. Compare runs that the ADO pipelines send with --prometheus staging.
+  qa1s1:
+    prometheus: qa1s1
 
 qa2:   # realm staging, proscloud
   grafana:
@@ -89,31 +112,33 @@ how_the_agent_gets_access:
   env_vars: [GRAFANA_URL, GRAFANA_TOKEN, PROM_URL, PROM_TOKEN, GRAYLOG_TOKEN]
 
 # PromQL templates used by rtpe-qa compare / gates ($svc = deployment prefix, $ns = namespace, $w = rate window).
-# Metric names as seen in the realms' Prometheus on 2026-11-19 (Dropwizard Jetty, cAdvisor, kube-state-metrics).
-# The Jetty 5xx counter misses mapped 500s (verified-behavior jetty-5xx-metric-misses-mapped-errors):
-# always read client-side errors (k6 or the agent) next to it.
+# Metric names as seen in the realms' Prometheus (Dropwizard Jetty, cAdvisor, kube-state-metrics). Every pod-level
+# series is taken once per pod (max by pod): PrometheusAKSQA2 scrapes each pod twice (jobs kubernetes-pods and
+# pod-applications) and holds kube-state-metrics twice (prometheus-aks1/aks2), so a plain sum counted everything twice.
+# The Jetty handler counts every request of the application connector (8443), the kubelet probes included (about 1 req/s
+# for evaluation in podppss1): compare against a quiet baseline window. 2026-11-19..2026-12-01 the 5xx counter was read on
+# the wrong cluster for the agent's traffic (see `serving`): read client-side 5xx next to it all the same
+# (verified-behavior jetty-5xx-metric-misses-mapped-errors).
 namespaces:            # namespace per realm and RTPE namespace kind
   staging: {POD: pod, PODPPS: podpps}
   qa1s1:   {POD: pods1, PODPPS: podppss1}
 deployments: {conversion: conversion-service, dimension: dimension-service, evaluation: evaluation-service,
               lookup: lookup-service, uom: uom-management-service, prontoui: pronto-ui-service, cache-broker: cache-broker-service}
-# Verified 2026-11-19 in qa1 (prometheus.qa1s1.congacloud.com) and qa2 (Grafana proxy P03344630AB061211):
-# every query below returns data for conversion, dimension, evaluation, lookup and cache-broker in POD and PODPPS,
-# and for uom-management-service in PODPPS (uom has no POD deployment). pronto-ui-service exposes no application
-# metrics (only container_* and up): its latency is measured client-side only. prometheus.staging.proscloud.com is
-# not reachable from the browser: use the Grafana proxy for qa2.
+# 2026-12-01 (qa1s1 podppss1 and PrometheusAKSQA2 podpps): conversion, dimension, evaluation and lookup expose the
+# Jetty handler metrics; uom-management-service and pronto-ui-service expose none (only container_* and up): their
+# requests and latency are measured client-side only, CPU and memory server-side.
 metric_notes:
-  prontoui: "no Jetty metrics; use client-side latency (k6 / agent)"
-  uom: "PODPPS only (uom-management-service)"
+  prontoui: "no application metrics: requests and latency client-side only (k6 / agent); CPU and memory server-side"
+  uom: "no Jetty request metrics (uom-management-service): requests and latency client-side only; CPU and memory server-side"
 queries:
-  rps:        'sum(rate(io_dropwizard_jetty_MutableServletContextHandler_requests_count{namespace="$ns",pod=~"$svc-.*"}[$w]))'
+  rps:        'sum(max by (pod) (rate(io_dropwizard_jetty_MutableServletContextHandler_requests_count{namespace="$ns",pod=~"$svc-.*"}[$w])))'
   p99_s:      'max(io_dropwizard_jetty_MutableServletContextHandler_requests{namespace="$ns",pod=~"$svc-.*",quantile="0.99"})'
   p95_s:      'max(io_dropwizard_jetty_MutableServletContextHandler_requests{namespace="$ns",pod=~"$svc-.*",quantile="0.95"})'
-  r5xx:       'sum(rate(io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total{namespace="$ns",pod=~"$svc-.*"}[$w]))'
-  cpu_cores:  'sum(rate(container_cpu_usage_seconds_total{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"}[$w]))'
-  throttle:   'sum(rate(container_cpu_cfs_throttled_periods_total{namespace="$ns",pod=~"$svc-.*"}[$w])) / sum(rate(container_cpu_cfs_periods_total{namespace="$ns",pod=~"$svc-.*"}[$w]))'
-  mem_gib:    'sum(container_memory_working_set_bytes{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"}) / 1073741824'
-  restarts:   'sum(kube_pod_container_status_restarts_total{namespace="$ns",pod=~"$svc-.*"})'
+  r5xx:       'sum(max by (pod) (rate(io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total{namespace="$ns",pod=~"$svc-.*"}[$w])))'
+  cpu_cores:  'sum(max by (pod, container) (rate(container_cpu_usage_seconds_total{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"}[$w])))'
+  throttle:   'sum(max by (pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace="$ns",pod=~"$svc-.*"}[$w]))) / sum(max by (pod, container) (rate(container_cpu_cfs_periods_total{namespace="$ns",pod=~"$svc-.*"}[$w])))'
+  mem_gib:    'sum(max by (pod, container) (container_memory_working_set_bytes{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"})) / 1073741824'
+  restarts:   'sum(max by (pod, container) (kube_pod_container_status_restarts_total{namespace="$ns",pod=~"$svc-.*"}))'
   replicas:   'count(count by (pod) (container_memory_working_set_bytes{namespace="$ns",pod=~"$svc-.*",container!="",container!="POD"}))'
 gates:                 # machine-readable form of default_gates (used by rtpe-qa compare)
   p99_ratio_max: 1.2
@@ -121,3 +146,5 @@ gates:                 # machine-readable form of default_gates (used by rtpe-qa
   throttle_max: 0.05
   restarts_max: 0
   min_rps_for_latency: 0.05   # below this the Dropwizard quantiles are stale (they keep the last value): latency not compared
+  run_match: [0.75, 1.33]     # compare --run: server-side added requests / client-side requests within this range = match
+  run_noise_sd: 2             # compare --run: a client rate under 2 standard deviations of the baseline rate is inside the noise

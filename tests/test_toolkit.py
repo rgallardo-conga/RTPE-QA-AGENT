@@ -447,6 +447,89 @@ def test_browser_mode_queries_and_parse():
     assert observe.parse_window("26h..24h", now=100000) == (100000 - 26 * 3600, 100000 - 24 * 3600)
 
 
+class RecordedProm:
+    """query_range answers in the shapes qa1s1's Prometheus returned on 2026-12-01 for QA202611302136GQYP (values per 30 s
+    step; the day before is quiet). `rates` overrides the request rates per window (quiet, load)."""
+
+    def __init__(self, rates=((1.0, 1.06, 1.03), (30.4, 30.7, 30.6)), requests=True):
+        self.rates, self.requests, self.queries = rates, requests, []
+
+    def range(self, query, start, end, step):
+        from datetime import datetime, timezone
+
+        self.queries.append(query)
+        quiet = end < datetime(2026, 11, 30, tzinfo=timezone.utc).timestamp()
+        if "requests_count" in query:
+            if not self.requests:
+                return []
+            values = self.rates[0] if quiet else self.rates[1]
+        elif 'quantile="0.99"' in query:
+            values = (0.004, 0.004) if quiet else (0.24, 0.26)
+        elif 'quantile="0.95"' in query:
+            values = (0.003,) if quiet else (0.14,)
+        elif "cpu_usage" in query:
+            values = (0.18,) if quiet else (0.95,)
+        elif "restarts" in query:
+            values = (3.0,)
+        elif "count by (pod)" in query:
+            values = (6.0,)
+        else:  # 5xx, throttling, memory
+            values = (0.0,)
+        return [{"metric": {}, "values": [[start + 30 * i, str(v)] for i, v in enumerate(values)]}]
+
+
+def _load_report(folder, service, requests, rps, *, when="2026-11-30T21:41:05+00:00", unexpected=0.0, http_5xx=None):
+    folder.mkdir(parents=True, exist_ok=True)
+    summary = {"requests": requests, "rps": rps, "p95_ms": 143, "p99_ms": 241, "unexpected_rate": unexpected}
+    if http_5xx is not None:
+        summary["http_5xx"] = http_5xx
+    report_ = {"testid": folder.name, "kind": "load-short", "live": True, "when_utc": when, "where": {"namespace": "PODPPS"},
+               "data": {"workload": f"reads-{service}-dataset1", "profile": "short", "summaries": [summary],
+                        "endpoints": [{"key": f"{service}.a", "source": "dataset", "accept": "2xx"},
+                                      {"key": f"{service}.b", "source": "negative", "accept": "404"}]}}
+    (folder / "load-short.json").write_text(json.dumps(report_), encoding="utf-8")
+    (folder / "targets.json").write_text("[]", encoding="utf-8")  # k6's endpoint list: not a report
+
+
+def test_compare_run_reads_the_cluster_that_serves_the_agent_and_matches_the_client_rate(tmp_path, monkeypatch):
+    """qa2 2026-12-01: the agent's requests to the staging hosts are served by the qa1s1 cluster (podppss1); the
+    PrometheusAKSQA2 pods never saw them, and it scrapes each pod twice. A run's server-side increase in requests must match
+    what k6 sent; a rate under the baseline's noise, or a service without request metrics, says so."""
+    monkeypatch.setattr(report, "runs_dir", lambda: tmp_path)
+    assert observe.serving_realm("staging") == "qa1s1" and observe.serving_realm("staging", "staging") == "staging"
+    assert observe.namespace(observe.serving_realm("staging"), "PODPPS") == "podppss1"
+    with pytest.raises(observe.PromError):
+        observe.serving_realm("staging", "nowhere")
+    queries = catalog.load("observability")["queries"]
+    assert all("max by (pod)" in queries[m] for m in ("rps", "r5xx")) and "max by (pod, container)" in queries["restarts"]
+
+    _load_report(tmp_path / "QA202611302136GQYP", "evaluation", 8279, 27.6)
+    (window,) = observe.run_windows("QA202611302136GQYP")
+    assert window.service == "evaluation" and round(window.end - window.start) == 300
+    assert window.client["http_5xx"] == 0 and "no endpoint accepts a 5xx" in window.client["http_5xx_source"]
+    prom = RecordedProm()
+    result = observe.compare_run(prom, "qa1s1", window)
+    assert result["verdict"] == "match" and result["namespace"] == "podppss1" and not result["problems"]
+    assert 29 < result["server"]["rps_delta"] < 30 and result["server"]["current_p99_ms"] == 250
+    assert all('namespace="podppss1"' in q for q in prom.queries)
+    assert result["baseline_utc"][0].startswith("2026-11-29T21:36") and "match" in observe.format_run(result)
+
+    _load_report(tmp_path / "QA202611302124C3V6", "lookup", 299, 1.0, unexpected=0.01)
+    (low,) = observe.run_windows("QA202611302124C3V6")
+    assert low.client["http_5xx"] is None  # an older k6 summary with unexpected answers: 5xx unknown client-side
+    noisy = observe.compare_run(RecordedProm(rates=((0.2, 1.9, 0.1, 2.2), (1.5, 1.4))), "qa1s1", low)
+    assert noisy["verdict"].startswith("inside the noise")
+    _load_report(tmp_path / "QA202611302119EHY1", "uom", 300, 1.0, http_5xx=0)
+    (uom,) = observe.run_windows("QA202611302119EHY1")
+    assert observe.compare_run(RecordedProm(requests=False), "qa1s1", uom)["verdict"].startswith("no server-side request metric")
+    observe.write_run(result)
+    assert json.loads((tmp_path / "QA202611302136GQYP" / "compare-server.json").read_text(encoding="utf-8"))["entries"][0]["verdict"] == "match"
+
+    summary = tmp_path / "summary.json"
+    summary.write_text(json.dumps({"metrics": {"http_reqs": {"count": 10, "rate": 1.0}, "rtpe_http_5xx": {"count": 2}}}), encoding="utf-8")
+    assert load.parse_summary(summary)["http_5xx"] == 2
+
+
 
 def test_a_write_that_answered_2xx_gets_its_cleanup_even_when_the_expectation_failed(key_path):
     """qa2 2026-11-28: a credential create answered 201 where 200 was expected; the object existed without a cleanup."""

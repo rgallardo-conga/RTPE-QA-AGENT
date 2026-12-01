@@ -148,13 +148,20 @@ def add_parsers(sub: Any) -> None:
     pw.add_argument("--code", help="CODE of an earlier run, only for verify/gateway (they read its data; never deletes)")
     pw.add_argument("--env", action="append", metavar="K=V")
 
-    cmp_ = sub.add_parser("compare", help="degradation analysis: Prometheus baseline window vs current window")
+    cmp_ = sub.add_parser("compare", help="degradation analysis: Prometheus baseline window vs current window, or a load run "
+                                          "against the same window a day earlier (--run)")
     cmp_.add_argument("--realm", required=True)
     cmp_.add_argument("--namespace", default="PODPPS", type=str.upper)
     cmp_.add_argument("--service", action="append", help="default: all RTPE services")
-    cmp_.add_argument("--baseline", required=True, help="'26h..24h', '2026-11-18T10:00/2026-11-18T12:00' or '24h'")
+    cmp_.add_argument("--baseline", help="'26h..24h', '2026-11-18T10:00/2026-11-18T12:00' or '24h' (required without --run)")
     cmp_.add_argument("--current", default="2h")
     cmp_.add_argument("--step", default="60s")
+    cmp_.add_argument("--run", action="append", metavar="TESTID",
+                      help="a live load run: its k6 window vs the same window --baseline-shift earlier, server vs client side; "
+                           "written to runs/<testid>/compare-server.json|md (repeatable)")
+    cmp_.add_argument("--baseline-shift", default="24h", help="with --run: how far back the quiet baseline window is (default 24h)")
+    cmp_.add_argument("--prometheus", help="key of prometheus_endpoints to read (default: the one that serves the agent's "
+                                           "requests to the realm, catalog/observability.yaml serving)")
     cmp_.add_argument("--urls", action="store_true", help="print one query URL per window to open in a browser (no token needed)")
     cmp_.add_argument("--baseline-json", action="append", help="saved JSON of a baseline URL (from --urls; repeatable)")
     cmp_.add_argument("--current-json", action="append", help="saved JSON of a current URL (from --urls; repeatable)")
@@ -833,7 +840,6 @@ def _load(args, env) -> int:
             raise Unresolved(f"{service}.{op_id} -> HTTP {res.status}")
         return res.data
 
-    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
         result = load.execute(plan, client, run_dir=runs_dir() / testid, env=env,
                               live_resolver=Resolver(client.target, fetch) if generated else None, prom_rw=prom_rw,
@@ -859,8 +865,7 @@ def _load(args, env) -> int:
                      + (f"; {len(result.endpoints) - judged} loaded endpoints without a {t} verdict"
                         + (" (fewer than min_samples samples)" if t == "performance" else "") if len(result.endpoints) > judged else ""))
     lines.append("Gates: PASS" if ok else "Gates: FAIL\n  " + "\n  ".join(result.problems))
-    lines.append(f"\nCompare with the server side: rtpe-qa compare --realm {args.realm} --namespace {client.target.namespace} "
-                 f"--baseline 26h..24h --current {started}/{datetime.now(timezone.utc).isoformat(timespec='seconds')}")
+    lines.append(f"\nCompare with the server side: rtpe-qa compare --realm {args.realm} --run {testid}")
     text = "\n".join(lines)
     print(text)
     if result.fixture_run is not None:
@@ -1082,15 +1087,36 @@ def _compare(args, env) -> int:
     from .target import canonical_realm
 
     realm = canonical_realm(args.realm)[0]
+    prom_realm = observe.serving_realm(realm, args.prometheus)
     services = args.service or ["conversion", "dimension", "evaluation", "lookup", "uom", "prontoui"]
+    fmt = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M")  # noqa: E731
+    if args.run:
+        http = Http(dry_run=False)
+        prom = for_realm(prom_realm, http, env)
+        bad = False
+        try:
+            for testid in args.run:
+                for window in observe.run_windows(testid):
+                    print(observe.serving_text(realm, prom_realm, window.namespace_kind))
+                    result = observe.compare_run(prom, prom_realm, window, shift=args.baseline_shift)
+                    observe.write_run(result)
+                    print(observe.format_run(result) + "\n")
+                    bad = bad or bool(result.get("problems")) or str(result.get("verdict", "")).startswith("mismatch")
+        finally:
+            http.close()
+        print("Written: runs/<testid>/compare-server.json|md (read-only queries; nothing was sent to the RTPE services).")
+        return 1 if bad else 0
+    if not args.baseline:
+        print("compare: --baseline is required (or --run <testid> for a load run).", file=sys.stderr)
+        return 2
+    print(observe.serving_text(realm, prom_realm, args.namespace))
     b0, b1 = observe.parse_window(args.baseline)
     c0, c1 = observe.parse_window(args.current)
-    fmt = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M")  # noqa: E731
     if args.urls:
         for label, (a, b) in (("baseline", (b0, b1)), ("current", (c0, c1))):
-            pieces = observe.combined_queries(realm, args.namespace, services, int(b - a))
+            pieces = observe.combined_queries(prom_realm, args.namespace, services, int(b - a))
             for i, q in enumerate(pieces, 1):
-                print(f"{label} {i}/{len(pieces)} {fmt(a)}..{fmt(b)} UTC:\n{observe.query_url(realm, q, b)}\n")
+                print(f"{label} {i}/{len(pieces)} {fmt(a)}..{fmt(b)} UTC:\n{observe.query_url(prom_realm, q, b)}\n")
         print("Open each URL (Grafana/Prometheus session in your browser), save the JSON, then:\n"
               f"  rtpe-qa compare --realm {args.realm} --namespace {args.namespace} --baseline {args.baseline} --current {args.current} "
               "--baseline-json b1.json --baseline-json b2.json ... --current-json c1.json ...")
@@ -1103,10 +1129,10 @@ def _compare(args, env) -> int:
         print(observe.format_comparison(rows, baseline=f"{fmt(b0)}..{fmt(b1)}", current=f"{fmt(c0)}..{fmt(c1)}"))
         return 1 if any(r["problems"] for r in rows) else 0
     http = Http(dry_run=False)
-    prom = for_realm(realm, http, env)
+    prom = for_realm(prom_realm, http, env)
     try:
-        base = observe.collect(prom, realm, args.namespace, services, b0, b1)
-        cur = observe.collect(prom, realm, args.namespace, services, c0, c1)
+        base = observe.collect(prom, prom_realm, args.namespace, services, b0, b1, step=args.step)
+        cur = observe.collect(prom, prom_realm, args.namespace, services, c0, c1, step=args.step)
     finally:
         http.close()
     rows = observe.compare(base, cur)

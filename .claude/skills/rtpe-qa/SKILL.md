@@ -63,7 +63,8 @@ tenant, environment and service account (`session_open` returns them). Ids and p
 - One EC account per concurrent live session (lock). Heavy, destructive or disruptive work goes to the EC pool.
 - **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (RTPE-EC
   in qa2) before calling it a product bug. qa1 and qa2 share one data set (verified 2026-11-28): a write in qa1 is a
-  write to qa2's data, and the twin realm never confirms a product failure (shared compute is not verified). In qa1 only
+  write to qa2's data, and the twin realm never confirms a product failure (from the agent's network the qa2 hosts also
+  run on the qa1s1 cluster: verified 2026-12-01). In qa1 only
   smoke tests write (create -> delete of little data, at most 100 items per tool call), never load. Classify
   every failure: product bug, account gap
   (permission), data-dependent, our request, propagation timing, or environment (network, realm).

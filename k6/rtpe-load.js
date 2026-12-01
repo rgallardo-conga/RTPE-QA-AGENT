@@ -6,12 +6,14 @@
 // at 1 rps; a request variant is picked at random. Every endpoint has its own metrics
 // (rtpe_op_<service>_<operationId>_ms / _ok) and so does every stage (rtpe_stage_<n>_ms / _ok): p95/p99 and the rate
 // of expected answers come out per endpoint and per stage in the summary export. An endpoint's expected answers are
-// its `accept` list (2xx, or a documented error of a negative endpoint): anything else is unexpected.
+// its `accept` list (2xx, or a documented error of a negative endpoint): anything else is unexpected. rtpe_http_5xx counts
+// the 5xx answers client-side (every request adds 0 or 1, so the metric is always in the summary), because the services'
+// own 5xx counters do not see every mapped error.
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { check } from 'k6';
 import { SharedArray } from 'k6/data';
-import { Rate, Trend } from 'k6/metrics';
+import { Counter, Rate, Trend } from 'k6/metrics';
 
 const ENDPOINTS = new SharedArray('endpoints', () => JSON.parse(open(__ENV.TARGETS_FILE)));
 const STAGES = JSON.parse(__ENV.STAGES);
@@ -24,6 +26,7 @@ const P99_MS = Number(__ENV.P99_MS || 0);
 const TAGS = { testid: __ENV.TESTID || 'rtpe-qa', realm: __ENV.REALM || '', profile: __ENV.PROFILE || '', workload: __ENV.WORKLOAD || '' };
 
 const okRate = new Rate('rtpe_ok');
+const http5xx = new Counter('rtpe_http_5xx');
 const perService = {};
 const perOp = {};
 const callbacks = {};
@@ -96,6 +99,7 @@ export default function () {
   const ok = accepted(e, res.status);
   check(res, { 'expected answer': () => ok });
   okRate.add(ok);
+  http5xx.add(res.status >= 500 ? 1 : 0);
   perService[e.service].add(res.timings.duration);
   perOp[e.key].ms.add(res.timings.duration);
   perOp[e.key].ok.add(ok);

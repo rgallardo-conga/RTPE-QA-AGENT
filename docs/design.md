@@ -51,16 +51,18 @@ Si la variación de la carga de control es alta, la corrida se marca inconclusa 
 5. Plantilla ADO unificada con preflight.
 
 ## Pendientes
-Estado al 2026-11-30 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
-`docs/work-log-2026-11-28.md` y `docs/work-log-2026-11-30.md`, los registros del trabajo de herramientas y cobertura):
+Estado al 2026-12-01 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
+`docs/work-log-2026-11-28.md`, `docs/work-log-2026-11-30.md` y `docs/work-log-2026-12-01.md`, los registros del trabajo de
+herramientas y cobertura):
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
-- Prometheus, Loki y Grafana: desde el 2026-11-30 (~21:00 UTC) el proxy de Prometheus de grafana.proscloud.com
-  responde 200 sin token desde la red del agente y `rtpe-qa compare` corre en qa2, pero sus consultas (métricas Jetty de
-  Dropwizard) marcan los servicios como inactivos durante las cargas (evaluation: 2,9 rps del lado del servidor mientras
-  se enviaban 27,6): falta dar con la métrica del handler de la API; hasta entonces la comparación es inconclusa. qa1s1
-  (Cloudflare, 403) y Loki (pide inicio de sesión) no se volvieron a probar. Sin eso no se puede comprobar si qa1 y qa2
-  comparten cómputo (`realm-twins-share-data`, `not_verified`).
+- Decisión para el usuario: desde la red del agente, qa2 corre en el clúster de qa1s1 (verificado el 2026-12-01 con los
+  contadores de peticiones: `serving` en `catalog/observability.yaml`, `realm-twins-share-data`). Las cargas cortas de
+  qa2 del 2026-11-30 (aprobadas para qa2) corrieron sobre los pods de qa1s1 (podppss1), y la decisión del 2026-11-28 dice
+  "en qa1 no hay carga". Hace falta que el usuario diga si esa decisión cubre también la carga de qa2 enviada desde esta
+  red; hasta entonces no se lanza carga nueva (tampoco se pidió).
+- Comparación del lado del servidor: resuelta el 2026-12-01 (`rtpe-qa compare --run <testid>`); uom y pronto-ui no
+  exponen métricas de peticiones (solo CPU). Loki sigue pidiendo inicio de sesión (no se volvió a probar).
 - Carga y performance de lecturas (cargas cortas del 2026-11-30): verificadas 191 y 170 operaciones. Sin verificar:
   soak/spike/stress (carga larga o alta: necesita un pedido explícito del usuario); la performance de prontoui (sin
   corrida aprobada; p99 530 ms a 1 rps); uom `GetUomCategoryById` y `GetUomById` (el descubrimiento de dataset1 no
@@ -383,3 +385,28 @@ Detalle, corridas y cifras en `docs/work-log-2026-11-30.md` (segunda parte).
   configurada, aunque la dimensión tenga jerarquías: `dimension-default-hierarchy-404`); un valor de atributo borrado se
   lee con 204 (como dice el spec); una tabla y un vínculo de lookup borrados se leen con 200 hasta ~2 min
   (`lookup-deleted-table-read-lag`).
+
+## Comparación del lado del servidor (2026-12-01)
+
+Detalle, consultas y cifras en `docs/work-log-2026-12-01.md`.
+- Causa de que `rtpe-qa compare` diera todo "inactivo": leía el Prometheus equivocado. Desde la red del agente los hosts
+  de qa2 (`*.staging.proscloud.com`) los sirve el clúster de qa1s1 (`prometheus.qa1s1.congacloud.com`, namespace
+  podppss1): durante QA202611302136GQYP el contador de peticiones Jetty de evaluation subió +29,3 req/s (k6 envió 27,6) y
+  durante QA2026113022056M98 el de dimension +19,6 (18,3). PrometheusAKSQA2 (clúster qa2usc, pod/podpps) no se movió en
+  ninguna de las 11 ventanas; ahí se ve la carga de los pipelines de ADO. Además PrometheusAKSQA2 raspa cada pod dos
+  veces: las consultas ahora toman un valor por pod.
+- `rtpe-qa compare --run <testid>`: la ventana de k6 de una corrida contra la misma ventana un día antes; comprueba que el
+  aumento de peticiones del servidor coincide con lo enviado (o dice que queda dentro del ruido) y da p95/p99, 5xx, CPU,
+  throttling y reinicios del servidor junto a los del cliente (`runs/<testid>/compare-server.json|md`). k6 cuenta los 5xx
+  del lado del cliente (`rtpe_http_5xx`).
+- Resultado de las 11 corridas del 2026-11-30: 7 coinciden (conversion, lookup, evaluation y dimension, también las de
+  1 rps); uom y pronto-ui no exponen métricas de peticiones (solo CPU); la corrida abortada de dimension duró 32 s,
+  demasiado poco. Sin 5xx, sin throttling, sin reinicios. La latencia del servidor es mucho menor que la del cliente
+  (evaluation p99 52 ms frente a 241 ms; conversion p95 344 ms frente a 4,4 s sin gzip): el resto es red y F5.
+- `jetty-5xx-metric-misses-mapped-errors` queda retirado: en el clúster que sirve las peticiones, el contador de 5xx de
+  lookup sube con cada 500 conocido de `GET /table`.
+- Al buscar el clúster, una consulta de solo lectura (CPU de dos contenedores, en dos instantes) llegó a todas las fuentes
+  de datos de Grafana, también las de preview y producción. Después se leyó dos veces la vista global `usc-prometheus`:
+  un recuento de objetivos de evaluation en podpps por clúster y entorno (la respuesta incluye los de producción) y las
+  etiquetas, sin valores, de los objetivos que no son de producción (entre ellos los de US1 Preview). No se guardó nada;
+  desde ahí solo se leyeron los Prometheus de qa1 y qa2.

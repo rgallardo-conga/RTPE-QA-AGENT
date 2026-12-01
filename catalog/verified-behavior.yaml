@@ -97,6 +97,14 @@
     io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total stayed 0 for lookup-service in staging while
     the service returned the 500s above. Do not use that metric alone for 5xx gates: count failures client-side too.
   verified: {date: 2026-11-19, realm: staging}
+  withdrawn_2026_12_01: >
+    Not a property of the metric: the 2026-11-19 reading came from PrometheusAKSQA2 (cluster qa2usc), which never receives
+    the agent's requests (verified-behavior realm-twins-share-data, catalog/observability.yaml serving). On the cluster
+    that serves them (qa1s1, namespace podppss1) lookup-service's 5xx counter rises at each known 500 of GET /table
+    (lookup-list-500-control-developers): increase about 1 in the 3 minutes after the read-only leftover checks of
+    QA202611302124C3V6 (21:30:04 UTC) and QA202611302152O3FP (21:59:24), about 4 after the three of 16:08-16:11, 0 the
+    same time a day earlier. rtpe-qa compare --run still shows the client-side 5xx (k6 rtpe_http_5xx) next to it.
+  status: "withdrawn (wrong cluster read), 2026-12-01"
 
 - id: suite-routes-not-in-spec
   services: [conversion, dimension]
@@ -534,6 +542,15 @@
     Environment fact, not a defect: the twin realms (catalog/realms.yaml `twin`) share one data set (proven for Control
     Developers in every service); shared compute is not verified. A write in qa1 is a write to qa2's data. Comparing qa1
     with qa2 never isolates data, so it does not confirm a product failure: confirm it in another tenant (RTPE-EC in qa2).
+  compute_verified_2026_12_01: >
+    Shared compute too, from the agent's network: the agent's requests to the qa2 hosts (*.staging.proscloud.com) are
+    served by the qa1s1 cluster's pods (namespace podppss1), read-only through prometheus.qa1s1.congacloud.com (reachable
+    again from this network). The Jetty request counters of those pods rose by what k6 sent in every 2026-11-30 load run
+    of a service that has them (evaluation QA202611302136GQYP +29.3 req/s for 27.6 rps client-side, dimension
+    QA2026113022056M98 +19.6 for 18.3; conversion, lookup and the 1-rps runs too), while PrometheusAKSQA2 (cluster
+    qa2usc, namespaces pod/podpps, where the ADO pipelines' load shows, e.g. 2026-12-01 12:00 UTC) did not move in any
+    of the 11 windows. So the agent's qa2 load ran on the qa1s1 cluster. Compute and data are shared: the twin realm
+    confirms nothing (unchanged rule).
   verified: {date: 2026-11-28, realm: "qa1s1 and staging", tool: "read-only list comparison (.tmp script on GenericClient); rtpe-qa call conversion currencyOne --live in both realms; Resolve-DnsName"}
 - id: conversion-currency-code-undeletable
   services: [conversion]

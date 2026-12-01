@@ -603,6 +603,7 @@ def parse_summary(path: Path, endpoints: list[Endpoint] | None = None) -> dict[s
         "max_ms": dur.get("max"),
         "error_rate": _rate(metrics.get("http_req_failed")),
         "unexpected_rate": None if ok is None else round(1 - ok, 6),
+        "http_5xx": (metrics.get("rtpe_http_5xx") or {}).get("count"),  # client-side 5xx (None: summary of an older script)
         "dropped_iterations": dropped.get("count", 0),
         "per_service": {k.split("_")[1]: {"p95_ms": v.get("p(95)"), "p99_ms": v.get("p(99)")}
                         for k, v in metrics.items() if re.fullmatch(r"rtpe_[a-z]+_duration", k)},

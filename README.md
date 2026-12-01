@@ -112,7 +112,9 @@ uv run rtpe-qa k6-legacy rtpe-e2e --realm qa2 --service-account rtpe-ec --live -
 uv run rtpe-qa playwright load verify --realm qa2 --service-account rtpe-ec --live   # delete always runs after load
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --urls   # browser mode: prints URLs, no token
 uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h --baseline-json b1.json --baseline-json b2.json --current-json c1.json --current-json c2.json
-uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h   # direct mode: needs PROM_TOKEN or GRAFANA_TOKEN
+uv run rtpe-qa compare --realm qa2 --baseline 26h..24h --current 2h   # direct mode (anonymous from the corporate network, else PROM_TOKEN or GRAFANA_TOKEN)
+uv run rtpe-qa compare --realm qa2 --run <TESTID>                     # a load run vs the same window a day earlier: server vs client side
+uv run rtpe-qa compare --realm qa2 --run <TESTID> --prometheus staging   # read PrometheusAKSQA2 (qa2usc: the ADO pipelines' cluster) instead
 uv run rtpe-qa example lookup createTableMetadata        # body skeleton from the spec
 uv run rtpe-qa coverage --scan C:\Projects\Projects\tools\k6 --scan C:\Projects\Projects\tools\playwright\RTPE-API-Test-Suite
 ```
@@ -210,6 +212,13 @@ k6 gets whole requests per minute (it rejects fractional rates) and runs with `-
 `runs/<testid>/`; nothing is written to Prometheus unless `--prom-rw` is passed. Writes under load stay with the k6
 suites on an EC account. `rtpe-qa load-plan` prints the whole plan without sending anything: endpoints, rates against
 the budget, durations, requests, k6 presence and the window to avoid scheduled qa2 jobs.
+
+Server side: `rtpe-qa compare --realm qa2 --run <testid>` reads the run's k6 window and the same window a day earlier in
+the Prometheus that serves the agent's requests (`serving` in `catalog/observability.yaml`: for qa2 that is the qa1s1
+cluster's, verified 2026-12-01; PrometheusAKSQA2 only sees the ADO pipelines). It checks that the server-side increase in
+requests matches what k6 sent (or says it is inside the baseline's noise), and reports server-side p95/p99, 5xx, CPU,
+throttling and restarts next to the client side (k6 counts 5xx itself: `rtpe_http_5xx`). Result:
+`runs/<testid>/compare-server.json|md`. uom and pronto-ui expose no request metrics (CPU only).
 
 No long tests (user decision 2026-11-28, enforced by `rtpe_qa.longrun`): a live load-type run planned longer than
 10 min is refused before anything is sent (no token, fixture or process) unless `--allow-long` is given, and the agent
