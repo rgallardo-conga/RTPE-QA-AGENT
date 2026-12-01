@@ -11,6 +11,16 @@
     - {service: dimension, path: '^/version$'}
     - {service: lookup, path: '^/version$'}
 
+- id: uom-version-application-only
+  services: [uom]
+  spec_says: "GET /version answers the build (no schema: a default response); the BFF's /version answers application, version and a 40-hex gitCommit"
+  observed: >
+    uom answers 200 {"application": "uom-management-app"}: no version and no gitCommit, so uom builds cannot be
+    compared across realms through /version (the BFF's can). bff_version with service=uom checks the application name
+    only.
+  verified: {date: 2026-12-01, realm: staging, tenant: Control Developers,
+             tool: "rtpe-qa tool bff_version service=uom --live (QA202612011551Y3OW); rtpe-qa call uom getVersion --live"}
+
 - id: no-pps-host-uom-prontoui
   services: [uom, prontoui]
   observed: "No -pps host variant (DNS fails for uom-pps.<realm>.proscloud.com). Use the plain host regardless of NAMESPACE."
@@ -393,7 +403,9 @@
   observed: >
     With a nameKey scope, an id-based exact segment answers 400 HVS-004017 "The dimension <dimID> was not found" (the
     id is read as a dimension name; the same id works in idKey). The exact segment uses the scope's key type: names
-    with nameKey (exact;<dimName>=<aspectName>).
+    with nameKey (exact;<dimName>=<aspectName>). The table-id routes take nameKey scopes as well: retrieveRecord_1 and
+    retrieveExactRecord_1 (/table/id/...) with nameKey;<dimName>=<node> and exact;<dimName>=<level> answered 200 with
+    the loaded values (2026-12-01, Control Developers, tool session QA202612011551Y3OW).
   verified: {date: 2026-11-28, realm: staging, tool: "rtpe-qa recipe run lifecycle-lookup-records --live (QA202611280310KJJU)"}
 
 - id: lookup-batch-result-no-error

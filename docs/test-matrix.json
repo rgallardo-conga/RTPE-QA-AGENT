@@ -1389,7 +1389,7 @@
     "e2e",
     "functional"
    ],
-   "operations": 13,
+   "operations": 17,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -1423,7 +1423,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 2,
+   "operations": 6,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -1439,7 +1439,7 @@
     "functional",
     "e2e"
    ],
-   "operations": 1,
+   "operations": 2,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -1456,7 +1456,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 1,
+   "operations": 5,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -1473,7 +1473,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 1,
+   "operations": 2,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -1490,7 +1490,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 1,
+   "operations": 2,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -1523,7 +1523,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 1,
+   "operations": 2,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -1907,7 +1907,7 @@
     "e2e",
     "functional"
    ],
-   "operations": 2,
+   "operations": 3,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -1923,7 +1923,7 @@
     "e2e",
     "functional"
    ],
-   "operations": 2,
+   "operations": 3,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -1939,7 +1939,7 @@
     "e2e",
     "functional"
    ],
-   "operations": 2,
+   "operations": 3,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -1987,7 +1987,7 @@
     "e2e",
     "functional"
    ],
-   "operations": 2,
+   "operations": 3,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -2116,7 +2116,7 @@
     "e2e",
     "smoke"
    ],
-   "operations": 2,
+   "operations": 6,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -2167,7 +2167,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 4,
+   "operations": 5,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -2229,7 +2229,7 @@
     "e2e",
     "functional"
    ],
-   "operations": 2,
+   "operations": 9,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -2278,7 +2278,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 1,
+   "operations": 2,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -2295,7 +2295,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 76,
+   "operations": 78,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -2305,6 +2305,40 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (dimension)"
   },
+  "tool:read_evaluation_configuration": {
+   "kind": "tool",
+   "types": [
+    "smoke",
+    "functional",
+    "e2e"
+   ],
+   "operations": 5,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (evaluation)"
+  },
+  "tool:read_lookup_table": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "smoke",
+    "e2e"
+   ],
+   "operations": 8,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (lookup)"
+  },
   "tool:read_pricing_method": {
    "kind": "tool",
    "types": [
@@ -2312,7 +2346,7 @@
     "smoke",
     "e2e"
    ],
-   "operations": 2,
+   "operations": 6,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -2452,6 +2486,22 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (dimension)"
   },
+  "tool:rename_pricing_method": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (evaluation)"
+  },
   "tool:resolve_product_uoms": {
    "kind": "tool",
    "types": [
@@ -2491,7 +2541,7 @@
     "functional",
     "e2e"
    ],
-   "operations": 1,
+   "operations": 5,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -2516,6 +2566,22 @@
    "role": null,
    "account_gap": null,
    "source": "rtpe_qa.tools (prontoui)"
+  },
+  "tool:scale_request": {
+   "kind": "tool",
+   "types": [
+    "functional",
+    "contract"
+   ],
+   "operations": 3,
+   "writes": false,
+   "suite": "smoke",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (evaluation)"
   },
   "tool:search_nodes": {
    "kind": "tool",
@@ -2614,6 +2680,38 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (evaluation)"
   },
+  "tool:update_hierarchy_levels": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 3,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (dimension)"
+  },
+  "tool:update_link": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 4,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (lookup)"
+  },
   "tool:update_lookup_records": {
    "kind": "tool",
    "types": [
@@ -2621,6 +2719,22 @@
     "functional"
    ],
    "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (lookup)"
+  },
+  "tool:update_lookup_table": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 6,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -2652,7 +2766,7 @@
     "e2e",
     "functional"
    ],
-   "operations": 2,
+   "operations": 4,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -2678,6 +2792,22 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (uom)"
   },
+  "tool:update_uom": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 4,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (uom)"
+  },
   "tool:upsert_currency": {
    "kind": "tool",
    "types": [
@@ -2694,13 +2824,29 @@
    "account_gap": null,
    "source": "rtpe_qa.tools (conversion)"
   },
-  "tool:upsert_currency_pair": {
+  "tool:upsert_currency_code": {
    "kind": "tool",
    "types": [
     "e2e",
     "functional"
    ],
    "operations": 2,
+   "writes": true,
+   "suite": "e2e",
+   "dataset": null,
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.tools (conversion)"
+  },
+  "tool:upsert_currency_pair": {
+   "kind": "tool",
+   "types": [
+    "e2e",
+    "functional"
+   ],
+   "operations": 3,
    "writes": true,
    "suite": "e2e",
    "dataset": null,
@@ -2763,7 +2909,7 @@
    "types": [
     "smoke"
    ],
-   "operations": 1,
+   "operations": 3,
    "writes": false,
    "suite": "smoke",
    "dataset": null,
@@ -3415,9 +3561,9 @@
    "verified_any": 28,
    "columns": {
     "smoke": {
-     "covered": 17,
+     "covered": 18,
      "blocked_only": 0,
-     "verified": 17
+     "verified": 18
     },
     "functional": {
      "covered": 28,
@@ -3470,9 +3616,9 @@
    "verified_any": 301,
    "columns": {
     "smoke": {
-     "covered": 85,
+     "covered": 87,
      "blocked_only": 0,
-     "verified": 85
+     "verified": 87
     },
     "functional": {
      "covered": 301,
@@ -3525,9 +3671,9 @@
    "verified_any": 42,
    "columns": {
     "smoke": {
-     "covered": 14,
+     "covered": 27,
      "blocked_only": 0,
-     "verified": 14
+     "verified": 27
     },
     "functional": {
      "covered": 41,
@@ -3580,9 +3726,9 @@
    "verified_any": 36,
    "columns": {
     "smoke": {
-     "covered": 6,
+     "covered": 13,
      "blocked_only": 0,
-     "verified": 5
+     "verified": 12
     },
     "functional": {
      "covered": 36,
@@ -3635,9 +3781,9 @@
    "verified_any": 24,
    "columns": {
     "smoke": {
-     "covered": 9,
+     "covered": 18,
      "blocked_only": 0,
-     "verified": 9
+     "verified": 18
     },
     "functional": {
      "covered": 24,
@@ -3690,9 +3836,9 @@
    "verified_any": 25,
    "columns": {
     "smoke": {
-     "covered": 9,
+     "covered": 13,
      "blocked_only": 0,
-     "verified": 9
+     "verified": 13
     },
     "functional": {
      "covered": 25,
@@ -4049,15 +4195,22 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_currency"
+    ],
     "functional": [
-     "recipe:lifecycle-conversion-currency-codes"
+     "recipe:lifecycle-conversion-currency-codes",
+     "tool:read_currency",
+     "tool:upsert_currency_code"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-conversion-currency-codes"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currency-codes"
+     "recipe:lifecycle-conversion-currency-codes",
+     "tool:read_currency",
+     "tool:upsert_currency_code"
     ],
     "load": [
      "load:reads-conversion-companyp-default",
@@ -4081,7 +4234,9 @@
     "recipe:lifecycle-conversion-currencies": "pass",
     "recipe:lifecycle-conversion-currency-codes": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_currency": "pass",
+    "tool:upsert_currency_code": "pass"
    }
   },
   "conversion.upsertCurrencyCode": {
@@ -4097,13 +4252,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-conversion-currency-codes"
+     "recipe:lifecycle-conversion-currency-codes",
+     "tool:upsert_currency_code"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currency-codes"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currency-codes"
+     "recipe:lifecycle-conversion-currency-codes",
+     "tool:upsert_currency_code"
     ],
     "security": [
      "security-operations"
@@ -4112,7 +4269,8 @@
    "live": {
     "recipe:lifecycle-conversion-currencies": "pass",
     "recipe:lifecycle-conversion-currency-codes": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:upsert_currency_code": "pass"
    }
   },
   "conversion.conversionFetch": {
@@ -4179,7 +4337,9 @@
     "load:reads-conversion-dataset1@performance": "pass",
     "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass",
-    "tool:fetch_conversions": "pass"
+    "tool:delete_conversion": "pass",
+    "tool:fetch_conversions": "pass",
+    "tool:upsert_currency_pair": "pass"
    }
   },
   "conversion.deleteConversion": {
@@ -4278,13 +4438,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:upsert_currency_pair"
     ],
     "contract": [
      "recipe:lifecycle-conversion-currencies"
     ],
     "e2e": [
-     "recipe:lifecycle-conversion-currencies"
+     "recipe:lifecycle-conversion-currencies",
+     "tool:upsert_currency_pair"
     ],
     "security": [
      "security-operations"
@@ -4292,7 +4454,8 @@
    },
    "live": {
     "recipe:lifecycle-conversion-currencies": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:upsert_currency_pair": "pass"
    }
   },
   "conversion.upsertConversion": {
@@ -4519,7 +4682,9 @@
     "security": "pass",
     "security-operations": "pass",
     "sweep": "pass",
-    "tool:read_currency": "pass"
+    "tool:delete_currency": "pass",
+    "tool:read_currency": "pass",
+    "tool:upsert_currency": "pass"
    }
   },
   "conversion.deleteCurrency": {
@@ -9226,13 +9391,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:update_hierarchy_levels"
     ],
     "contract": [
      "recipe:lifecycle-dimension-structure"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:update_hierarchy_levels"
     ],
     "security": [
      "security-operations"
@@ -9240,7 +9407,8 @@
    },
    "live": {
     "recipe:lifecycle-dimension-structure": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_hierarchy_levels": "pass"
    }
   },
   "dimension.getDimensionIndex": {
@@ -9980,13 +10148,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "contract": [
      "recipe:lifecycle-dimension-nodes"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "security": [
      "security-operations"
@@ -9994,7 +10164,8 @@
    },
    "live": {
     "recipe:lifecycle-dimension-nodes": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:add_nodes": "pass"
    }
   },
   "dimension.createDimensionNodesBatch_2": {
@@ -10010,13 +10181,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "contract": [
      "recipe:lifecycle-dimension-nodes"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "security": [
      "security-operations"
@@ -10024,7 +10197,8 @@
    },
    "live": {
     "recipe:lifecycle-dimension-nodes": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:add_nodes": "pass"
    }
   },
   "dimension.batchRetrieveNodesById_2": {
@@ -11655,7 +11829,8 @@
     "functional": [
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure",
-     "tool:read_dimension"
+     "tool:read_dimension",
+     "tool:update_hierarchy_levels"
     ],
     "contract": [
      "sweep",
@@ -11665,7 +11840,8 @@
     "e2e": [
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure",
-     "tool:read_dimension"
+     "tool:read_dimension",
+     "tool:update_hierarchy_levels"
     ],
     "load": [
      "load:reads-dimension-companyp-default",
@@ -11690,7 +11866,8 @@
     "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass",
-    "tool:read_dimension": "pass"
+    "tool:read_dimension": "pass",
+    "tool:update_hierarchy_levels": "pass"
    }
   },
   "dimension.createAspect_1": {
@@ -15532,13 +15709,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:update_hierarchy_levels"
     ],
     "contract": [
      "recipe:lifecycle-dimension-structure"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:update_hierarchy_levels"
     ],
     "security": [
      "security-operations"
@@ -15546,7 +15725,8 @@
    },
    "live": {
     "recipe:lifecycle-dimension-structure": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_hierarchy_levels": "pass"
    }
   },
   "dimension.getDimensionIndex_1": {
@@ -16327,13 +16507,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "contract": [
      "recipe:lifecycle-dimension-nodes"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "security": [
      "security-operations"
@@ -16341,7 +16523,8 @@
    },
    "live": {
     "recipe:lifecycle-dimension-nodes": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:add_nodes": "pass"
    }
   },
   "dimension.createDimensionNodesBatch_5": {
@@ -16357,13 +16540,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "contract": [
      "recipe:lifecycle-dimension-nodes"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-nodes"
+     "recipe:lifecycle-dimension-nodes",
+     "tool:add_nodes"
     ],
     "security": [
      "security-operations"
@@ -16371,7 +16556,8 @@
    },
    "live": {
     "recipe:lifecycle-dimension-nodes": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:add_nodes": "pass"
    }
   },
   "dimension.batchRetrieveNodesById_5": {
@@ -17104,6 +17290,7 @@
     "recipe:lifecycle-dimension-nodes": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "tool:bff_dimension": "pass",
     "tool:delete_label": "pass",
     "tool:delete_nodes": "pass",
     "tool:index_dimension": "pass",
@@ -17818,14 +18005,19 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_dimension"
+    ],
     "functional": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:read_dimension"
     ],
     "contract": [
      "recipe:lifecycle-dimension-structure"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-structure"
+     "recipe:lifecycle-dimension-structure",
+     "tool:read_dimension"
     ],
     "load": [
      "load:reads-dimension-companyp-default",
@@ -17847,7 +18039,8 @@
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
     "recipe:lifecycle-dimension-structure": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:read_dimension": "pass"
    }
   },
   "dimension.getIndex": {
@@ -17862,15 +18055,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_dimension"
+    ],
     "functional": [
-     "recipe:lifecycle-dimension-index"
+     "recipe:lifecycle-dimension-index",
+     "tool:read_dimension"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-dimension-index"
     ],
     "e2e": [
-     "recipe:lifecycle-dimension-index"
+     "recipe:lifecycle-dimension-index",
+     "tool:read_dimension"
     ],
     "load": [
      "load:reads-dimension-companyp-default",
@@ -17893,7 +18091,8 @@
     "load:reads-dimension-dataset1@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_dimension": "pass"
    }
   },
   "dimension.upsertIndexv2": {
@@ -17942,9 +18141,13 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_evaluation_configuration"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "contract": [
      "sweep",
@@ -17953,7 +18156,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -17977,7 +18181,8 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_evaluation_configuration": "pass"
    }
   },
   "evaluation.create": {
@@ -18144,9 +18349,13 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_evaluation_configuration"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "contract": [
      "sweep",
@@ -18155,7 +18364,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -18179,7 +18389,8 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_evaluation_configuration": "pass"
    }
   },
   "evaluation.createOrUpdate": {
@@ -18228,9 +18439,13 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_evaluation_configuration"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "contract": [
      "sweep",
@@ -18239,7 +18454,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -18263,7 +18479,8 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_evaluation_configuration": "pass"
    }
   },
   "evaluation.update_1": {
@@ -18295,9 +18512,13 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_evaluation_configuration"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "contract": [
      "sweep",
@@ -18306,7 +18527,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -18330,7 +18552,8 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_evaluation_configuration": "pass"
    }
   },
   "evaluation.create_1": {
@@ -18499,9 +18722,13 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_evaluation_configuration"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "contract": [
      "sweep",
@@ -18510,7 +18737,8 @@
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-configuration",
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_evaluation_configuration"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -18534,7 +18762,8 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_evaluation_configuration": "pass"
    }
   },
   "evaluation.getAll_2": {
@@ -18771,15 +19000,20 @@
     "formula_catalog"
    ],
    "cells": {
+    "smoke": [
+     "tool:formula_catalog"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:formula_catalog"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:formula_catalog"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -18802,7 +19036,8 @@
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:formula_catalog": "pass"
    }
   },
   "evaluation.getOperators": {
@@ -19059,15 +19294,22 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_pricing_method"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method",
+     "tool:update_pricing_method"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method",
+     "tool:update_pricing_method"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -19090,7 +19332,9 @@
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_pricing_method": "pass",
+    "tool:update_pricing_method": "pass"
    }
   },
   "evaluation.updateById": {
@@ -19106,13 +19350,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:update_pricing_method"
     ],
     "contract": [
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:update_pricing_method"
     ],
     "security": [
      "security-operations"
@@ -19120,7 +19366,8 @@
    },
    "live": {
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_pricing_method": "pass"
    }
   },
   "evaluation.deleteById": {
@@ -19136,13 +19383,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:delete_pricing_method"
     ],
     "contract": [
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:delete_pricing_method"
     ],
     "security": [
      "security-operations"
@@ -19150,7 +19399,8 @@
    },
    "live": {
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_pricing_method": "pass"
    }
   },
   "evaluation.getByName": {
@@ -19171,6 +19421,7 @@
     "smoke": [
      "recipe:companyp-smoke",
      "k6:smoke",
+     "tool:evaluate_price_items",
      "tool:read_pricing_method"
     ],
     "functional": [
@@ -19181,7 +19432,9 @@
      "recipe:negative-reads",
      "tool:create_pricing_method",
      "tool:delete_pricing_method",
+     "tool:evaluate_price_items",
      "tool:read_pricing_method",
+     "tool:rename_pricing_method",
      "tool:update_pricing_method"
     ],
     "contract": [
@@ -19194,7 +19447,9 @@
      "k6:smoke",
      "tool:create_pricing_method",
      "tool:delete_pricing_method",
+     "tool:evaluate_price_items",
      "tool:read_pricing_method",
+     "tool:rename_pricing_method",
      "tool:update_pricing_method"
     ],
     "load": [
@@ -19238,6 +19493,7 @@
     "tool:create_pricing_method": "pass",
     "tool:delete_pricing_method": "pass",
     "tool:read_pricing_method": "pass",
+    "tool:rename_pricing_method": "pass",
     "tool:update_pricing_method": "pass"
    }
   },
@@ -19354,15 +19610,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_pricing_method"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -19385,7 +19646,8 @@
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_pricing_method": "pass"
    }
   },
   "evaluation.getVersionByName": {
@@ -19400,15 +19662,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_pricing_method"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -19431,7 +19698,8 @@
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_pricing_method": "pass"
    }
   },
   "evaluation.getVersionsById": {
@@ -19446,15 +19714,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_pricing_method"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:read_pricing_method"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -19477,7 +19750,8 @@
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_pricing_method": "pass"
    }
   },
   "evaluation.getVersionsByName": {
@@ -19547,13 +19821,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:rename_pricing_method"
     ],
     "contract": [
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:rename_pricing_method"
     ],
     "security": [
      "security-operations"
@@ -19561,7 +19837,8 @@
    },
    "live": {
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:rename_pricing_method": "pass"
    }
   },
   "evaluation.ping": {
@@ -19623,14 +19900,19 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:evaluate_price_items"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:evaluate_price_items"
     ],
     "contract": [
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:evaluate_price_items"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -19652,7 +19934,8 @@
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:evaluate_price_items": "pass"
    }
   },
   "evaluation.getGuidanceSupportInfo": {
@@ -19667,14 +19950,19 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:evaluate_price_items"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:evaluate_price_items"
     ],
     "contract": [
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:evaluate_price_items"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -19696,7 +19984,8 @@
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:evaluate_price_items": "pass"
    }
   },
   "evaluation.getValue": {
@@ -19711,14 +20000,19 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:evaluate_price_items"
+    ],
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:evaluate_price_items"
     ],
     "contract": [
      "recipe:lifecycle-evaluation-methods"
     ],
     "e2e": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:evaluate_price_items"
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
@@ -19740,7 +20034,8 @@
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:evaluate_price_items": "pass"
    }
   },
   "evaluation.getValues": {
@@ -19948,10 +20243,12 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:scale_request"
     ],
     "contract": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:scale_request"
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
@@ -19976,7 +20273,8 @@
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:scale_request": "pass"
    }
   },
   "evaluation.request": {
@@ -19992,10 +20290,12 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:scale_request"
     ],
     "contract": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:scale_request"
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
@@ -20020,7 +20320,8 @@
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:scale_request": "pass"
    }
   },
   "evaluation.requestBatch": {
@@ -20036,10 +20337,12 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:scale_request"
     ],
     "contract": [
-     "recipe:lifecycle-evaluation-methods"
+     "recipe:lifecycle-evaluation-methods",
+     "tool:scale_request"
     ],
     "e2e": [
      "recipe:lifecycle-evaluation-methods"
@@ -20064,7 +20367,8 @@
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:scale_request": "pass"
    }
   },
   "lookup.getUser": {
@@ -20211,14 +20515,21 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_lookup_table"
+    ],
     "functional": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:read_lookup_table",
+     "tool:update_link"
     ],
     "contract": [
      "recipe:lifecycle-lookup-links"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:read_lookup_table",
+     "tool:update_link"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -20240,7 +20551,9 @@
     "load:reads-lookup-dataset1@load": "pass",
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-links": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:read_lookup_table": "pass",
+    "tool:update_link": "pass"
    }
   },
   "lookup.deleteLinkByID": {
@@ -20256,13 +20569,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:delete_link"
     ],
     "contract": [
      "recipe:lifecycle-lookup-links"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:delete_link"
     ],
     "security": [
      "security-operations"
@@ -20270,7 +20585,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-links": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_link": "pass"
    }
   },
   "lookup.updateLinkByID": {
@@ -20286,13 +20602,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:update_link"
     ],
     "contract": [
      "recipe:lifecycle-lookup-links"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:update_link"
     ],
     "security": [
      "security-operations"
@@ -20300,7 +20618,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-links": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_link": "pass"
    }
   },
   "lookup.getLinkByName": {
@@ -20315,10 +20634,15 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_lookup_table"
+    ],
     "functional": [
      "recipe:lifecycle-lookup-links",
      "tool:create_link",
-     "tool:delete_link"
+     "tool:delete_link",
+     "tool:read_lookup_table",
+     "tool:update_link"
     ],
     "contract": [
      "recipe:lifecycle-lookup-links"
@@ -20326,7 +20650,9 @@
     "e2e": [
      "recipe:lifecycle-lookup-links",
      "tool:create_link",
-     "tool:delete_link"
+     "tool:delete_link",
+     "tool:read_lookup_table",
+     "tool:update_link"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -20348,7 +20674,10 @@
     "load:reads-lookup-dataset1@load": "pass",
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-links": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:create_link": "pass",
+    "tool:delete_link": "pass",
+    "tool:update_link": "pass"
    }
   },
   "lookup.deleteLinkByName": {
@@ -20399,13 +20728,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:update_link"
     ],
     "contract": [
      "recipe:lifecycle-lookup-links"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-links"
+     "recipe:lifecycle-lookup-links",
+     "tool:update_link"
     ],
     "security": [
      "security-operations"
@@ -20413,7 +20744,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-links": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_link": "pass"
    }
   },
   "lookup.getAllIdAndNames": {
@@ -20548,16 +20880,23 @@
     "probe_lookup"
    ],
    "cells": {
+    "smoke": [
+     "tool:read_lookup_table"
+    ],
     "functional": [
      "probe-lookup",
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table",
+     "tool:update_lookup_table"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table",
+     "tool:update_lookup_table"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -20580,7 +20919,9 @@
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_lookup_table": "pass",
+    "tool:update_lookup_table": "pass"
    }
   },
   "lookup.updateTableMetadata": {
@@ -20596,13 +20937,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "contract": [
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "security": [
      "security-operations"
@@ -20610,7 +20953,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-tables": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_lookup_table": "pass"
    }
   },
   "lookup.deleteTableMetadataByID": {
@@ -20626,13 +20970,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:delete_lookup_table"
     ],
     "contract": [
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:delete_lookup_table"
     ],
     "security": [
      "security-operations"
@@ -20640,7 +20986,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-tables": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_lookup_table": "pass"
    }
   },
   "lookup.updateTableMetadataAccessSequence": {
@@ -20656,13 +21003,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "contract": [
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "security": [
      "security-operations"
@@ -20670,7 +21019,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-tables": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_lookup_table": "pass"
    }
   },
   "lookup.getCacheConfigurationForLookupById": {
@@ -20685,15 +21035,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_lookup_table"
+    ],
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -20716,7 +21071,8 @@
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_lookup_table": "pass"
    }
   },
   "lookup.renameTableMetadata": {
@@ -20765,15 +21121,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_lookup_table"
+    ],
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -20796,7 +21157,8 @@
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_lookup_table": "pass"
    }
   },
   "lookup.truncateTableByID": {
@@ -20829,13 +21191,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -20843,7 +21207,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "known"
    }
   },
   "lookup.truncateTable": {
@@ -20876,13 +21241,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -20890,7 +21257,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "known"
    }
   },
   "lookup.upsertMultipleScopeBatchRecords": {
@@ -20982,13 +21350,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -20996,7 +21366,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "pass"
    }
   },
   "lookup.deleteScopedBatchRecords": {
@@ -21029,14 +21400,16 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:retrieve_lookup_records"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:retrieve_lookup_records"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -21059,7 +21432,8 @@
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:retrieve_lookup_records": "pass"
    }
   },
   "lookup.deleteRecord_1": {
@@ -21075,13 +21449,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:delete_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:delete_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -21089,7 +21465,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_lookup_records": "known"
    }
   },
   "lookup.retrieveExactRecord_1": {
@@ -21105,13 +21482,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:retrieve_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:retrieve_lookup_records"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -21133,7 +21512,8 @@
     "load:reads-lookup-dataset1@load": "pass",
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:retrieve_lookup_records": "pass"
    }
   },
   "lookup.getTableMetadataByName": {
@@ -21152,7 +21532,8 @@
    ],
    "cells": {
     "smoke": [
-     "k6:smoke"
+     "k6:smoke",
+     "tool:read_lookup_table"
     ],
     "functional": [
      "probe-lookup",
@@ -21161,7 +21542,10 @@
      "recipe:negative-reads",
      "tool:create_lookup_table",
      "tool:delete_lookup_table",
-     "tool:rename_lookup_table"
+     "tool:read_lookup_table",
+     "tool:rename_lookup_table",
+     "tool:retrieve_lookup_records",
+     "tool:update_lookup_table"
     ],
     "contract": [
      "sweep",
@@ -21172,7 +21556,10 @@
      "k6:smoke",
      "tool:create_lookup_table",
      "tool:delete_lookup_table",
-     "tool:rename_lookup_table"
+     "tool:read_lookup_table",
+     "tool:rename_lookup_table",
+     "tool:retrieve_lookup_records",
+     "tool:update_lookup_table"
     ],
     "load": [
      "load:metadata-reads",
@@ -21208,7 +21595,9 @@
     "sweep": "pass",
     "tool:create_lookup_table": "pass",
     "tool:delete_lookup_table": "pass",
-    "tool:rename_lookup_table": "pass"
+    "tool:read_lookup_table": "pass",
+    "tool:rename_lookup_table": "pass",
+    "tool:update_lookup_table": "pass"
    }
   },
   "lookup.updateTableMetadataByName": {
@@ -21224,13 +21613,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "contract": [
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "security": [
      "security-operations"
@@ -21238,7 +21629,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-tables": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_lookup_table": "pass"
    }
   },
   "lookup.deleteTableMetadataByName": {
@@ -21324,13 +21716,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "contract": [
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:update_lookup_table"
     ],
     "security": [
      "security-operations"
@@ -21338,7 +21732,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-tables": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_lookup_table": "pass"
    }
   },
   "lookup.getCacheConfigurationForLookup": {
@@ -21353,15 +21748,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_lookup_table"
+    ],
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -21384,7 +21784,8 @@
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_lookup_table": "pass"
    }
   },
   "lookup.getReadConsistencyConfigurationByName": {
@@ -21399,15 +21800,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:read_lookup_table"
+    ],
     "functional": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-lookup-tables"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-tables"
+     "recipe:lifecycle-lookup-tables",
+     "tool:read_lookup_table"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -21430,7 +21836,8 @@
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-tables": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:read_lookup_table": "pass"
    }
   },
   "lookup.truncateTableByName": {
@@ -21463,13 +21870,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -21477,7 +21886,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "known"
    }
   },
   "lookup.truncateTable_1": {
@@ -21510,13 +21920,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -21524,7 +21936,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "known"
    }
   },
   "lookup.upsertMultipleScopeBatchRecords_1": {
@@ -21540,13 +21953,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -21554,7 +21969,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "pass"
    }
   },
   "lookup.upsertSingleScopeBatchRecords_1": {
@@ -21570,13 +21986,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:load_lookup_records"
     ],
     "security": [
      "security-operations"
@@ -21584,7 +22002,8 @@
    },
    "live": {
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:load_lookup_records": "pass"
    }
   },
   "lookup.deleteScopedBatchRecords_1": {
@@ -21692,7 +22111,7 @@
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass",
-    "tool:load_lookup_records": "pass",
+    "tool:load_lookup_records": "fail",
     "tool:update_lookup_records": "pass"
    }
   },
@@ -21742,13 +22161,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:retrieve_lookup_records"
     ],
     "contract": [
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
-     "recipe:lifecycle-lookup-records"
+     "recipe:lifecycle-lookup-records",
+     "tool:retrieve_lookup_records"
     ],
     "load": [
      "load:reads-lookup-companyp-default",
@@ -21770,7 +22191,8 @@
     "load:reads-lookup-dataset1@load": "pass",
     "load:reads-lookup-dataset1@performance": "pass",
     "recipe:lifecycle-lookup-records": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:retrieve_lookup_records": "pass"
    }
   },
   "prontoui.getUserData": {
@@ -21817,7 +22239,9 @@
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-user-data": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_user_data": "pass",
+    "tool:save_user_data": "pass"
    }
   },
   "prontoui.saveUserData": {
@@ -21949,6 +22373,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:whoami"
+    ],
     "functional": [
      "recipe:lifecycle-user-data"
     ],
@@ -21982,7 +22409,8 @@
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-user-data": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:whoami": "pass"
    }
   },
   "prontoui.getAnalyticsConfiguration": {
@@ -22164,16 +22592,21 @@
     "bff_dimension_gateway"
    ],
    "cells": {
+    "smoke": [
+     "tool:bff_dimension"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_dimension"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_dimension"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22195,7 +22628,8 @@
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_dimension": "pass"
    }
   },
   "prontoui.retrieveDimensionByIdAndNodeById": {
@@ -22210,16 +22644,21 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_dimension"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_dimension"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_dimension"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22241,7 +22680,8 @@
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_dimension": "pass"
    }
   },
   "prontoui.retrieveDimensionByIdAndNodeByName": {
@@ -22256,16 +22696,21 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_dimension"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_dimension"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_dimension"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22287,7 +22732,8 @@
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_dimension": "pass"
    }
   },
   "prontoui.retrieveDimensionByName": {
@@ -22360,16 +22806,21 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_dimension"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_dimension"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_dimension"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22391,7 +22842,8 @@
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_dimension": "pass"
    }
   },
   "prontoui.retrieveDimensionByNameAndNodeByName": {
@@ -22626,13 +23078,15 @@
    "cells": {
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_evaluate_debug"
     ],
     "contract": [
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_evaluate_debug"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22653,7 +23107,8 @@
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:bff_evaluate_debug": "pass"
    }
   },
   "prontoui.methodEvaluateByNameDebug": {
@@ -22719,16 +23174,21 @@
     "bff_lookup_gateway"
    ],
    "cells": {
+    "smoke": [
+     "tool:bff_lookups"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_lookups"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_lookups"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22750,7 +23210,8 @@
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_lookups": "pass"
    }
   },
   "prontoui.getLookupByName": {
@@ -22767,11 +23228,15 @@
     "bff_lookup_gateway"
    ],
    "cells": {
+    "smoke": [
+     "tool:bff_lookups"
+    ],
     "functional": [
      "recipe:dataset1-functional",
      "recipe:lifecycle-prontoui-gateway",
      "recipe:negative-reads",
      "pw:gateway",
+     "tool:bff_lookups",
      "tool:create_lookup_table"
     ],
     "contract": [
@@ -22780,6 +23245,7 @@
     ],
     "e2e": [
      "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_lookups",
      "tool:create_lookup_table"
     ],
     "load": [
@@ -22804,7 +23270,8 @@
     "recipe:lifecycle-prontoui-gateway": "pass",
     "recipe:negative-reads": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_lookups": "pass"
    }
   },
   "prontoui.getLookups": {
@@ -22876,15 +23343,20 @@
     "bff_lookup_gateway"
    ],
    "cells": {
+    "smoke": [
+     "tool:bff_lookups"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_lookups"
     ],
     "contract": [
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_lookups"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22905,7 +23377,8 @@
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:bff_lookups": "pass"
    }
   },
   "prontoui.getRecordByNameKeyWithId": {
@@ -22922,15 +23395,20 @@
     "bff_lookup_gateway"
    ],
    "cells": {
+    "smoke": [
+     "tool:bff_lookups"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
-     "pw:gateway"
+     "pw:gateway",
+     "tool:bff_lookups"
     ],
     "contract": [
      "recipe:lifecycle-prontoui-gateway"
     ],
     "e2e": [
-     "recipe:lifecycle-prontoui-gateway"
+     "recipe:lifecycle-prontoui-gateway",
+     "tool:bff_lookups"
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
@@ -22951,7 +23429,8 @@
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:bff_lookups": "pass"
    }
   },
   "uom.getUserData": {
@@ -22999,7 +23478,9 @@
     "load:reads-uom-dataset1@load": "pass",
     "load:reads-uom-dataset1@performance": "pass",
     "recipe:lifecycle-user-data": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_user_data": "pass",
+    "tool:save_user_data": "pass"
    }
   },
   "uom.saveUserData": {
@@ -23031,7 +23512,8 @@
    },
    "live": {
     "recipe:lifecycle-user-data": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:save_user_data": "pass"
    }
   },
   "uom.deleteUserData": {
@@ -23063,7 +23545,8 @@
    },
    "live": {
     "recipe:lifecycle-user-data": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:delete_user_data": "pass"
    }
   },
   "uom.getVersion": {
@@ -23078,15 +23561,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_version"
+    ],
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:bff_version"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:bff_version"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -23109,7 +23597,8 @@
     "load:reads-uom-dataset1@performance": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_version": "pass"
    }
   },
   "uom.getUser": {
@@ -23124,6 +23613,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:whoami"
+    ],
     "functional": [
      "recipe:lifecycle-user-data"
     ],
@@ -23155,7 +23647,8 @@
     "load:reads-uom-dataset1@performance": "pass",
     "recipe:lifecycle-user-data": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:whoami": "pass"
    }
   },
   "uom.getCategory": {
@@ -24167,7 +24660,7 @@
    "live": {
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "tool:create_uom_category": "fail"
+    "tool:create_uom_category": "pass"
    }
   },
   "uom.GetUomCategoryById": {
@@ -24192,7 +24685,8 @@
      "recipe:negative-reads",
      "tool:create_uom_category",
      "tool:delete_uom_category",
-     "tool:read_uom"
+     "tool:read_uom",
+     "tool:update_uom"
     ],
     "contract": [
      "sweep",
@@ -24202,7 +24696,8 @@
      "recipe:lifecycle-uom-units",
      "tool:create_uom_category",
      "tool:delete_uom_category",
-     "tool:read_uom"
+     "tool:read_uom",
+     "tool:update_uom"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -24224,7 +24719,10 @@
     "recipe:lifecycle-uom-units": "pass",
     "recipe:negative-reads": "pass",
     "security-operations": "pass",
-    "tool:read_uom": "pass"
+    "tool:create_uom_category": "pass",
+    "tool:delete_uom_category": "pass",
+    "tool:read_uom": "pass",
+    "tool:update_uom": "pass"
    }
   },
   "uom.UpdateUomCategory": {
@@ -24240,13 +24738,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:update_uom"
     ],
     "contract": [
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:update_uom"
     ],
     "security": [
      "security-operations"
@@ -24254,7 +24754,8 @@
    },
    "live": {
     "recipe:lifecycle-uom-units": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_uom": "pass"
    }
   },
   "uom.DeleteCategory": {
@@ -24441,7 +24942,8 @@
      "tool:create_uom_units",
      "tool:delete_uom_category",
      "tool:delete_uom_units",
-     "tool:read_uom"
+     "tool:read_uom",
+     "tool:update_uom"
     ],
     "contract": [
      "sweep",
@@ -24452,7 +24954,8 @@
      "tool:create_uom_units",
      "tool:delete_uom_category",
      "tool:delete_uom_units",
-     "tool:read_uom"
+     "tool:read_uom",
+     "tool:update_uom"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -24473,7 +24976,10 @@
    "live": {
     "recipe:lifecycle-uom-units": "fail",
     "security-operations": "pass",
-    "tool:read_uom": "pass"
+    "tool:create_uom_units": "pass",
+    "tool:delete_uom_category": "pass",
+    "tool:read_uom": "pass",
+    "tool:update_uom": "pass"
    }
   },
   "uom.UpdateUom": {
@@ -24489,13 +24995,15 @@
    "components": [],
    "cells": {
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:update_uom"
     ],
     "contract": [
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:update_uom"
     ],
     "security": [
      "security-operations"
@@ -24503,7 +25011,8 @@
    },
    "live": {
     "recipe:lifecycle-uom-units": "pass",
-    "security-operations": "pass"
+    "security-operations": "pass",
+    "tool:update_uom": "pass"
    }
   },
   "uom.getLoginInformation": {
@@ -24568,15 +25077,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_menus"
+    ],
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:bff_menus"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:bff_menus"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -24599,7 +25113,8 @@
     "load:reads-uom-dataset1@performance": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_menus": "pass"
    }
   },
   "uom.getResources": {
@@ -24614,15 +25129,20 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "tool:bff_resources"
+    ],
     "functional": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:bff_resources"
     ],
     "contract": [
      "sweep",
      "recipe:lifecycle-uom-units"
     ],
     "e2e": [
-     "recipe:lifecycle-uom-units"
+     "recipe:lifecycle-uom-units",
+     "tool:bff_resources"
     ],
     "load": [
      "load:reads-uom-companyp-default",
@@ -24645,7 +25165,8 @@
     "load:reads-uom-dataset1@performance": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "tool:bff_resources": "pass"
    }
   }
  },
@@ -24842,12 +25363,6 @@
    "realm": "qa1s1",
    "account": "company-p"
   },
-  "QA202611281559GJFQ": {
-   "kind": "tools-session",
-   "when_utc": "2026-11-28T16:02:48.003+00:00",
-   "realm": "staging",
-   "account": "rtpe-ec"
-  },
   "QA202611281616PNU4": {
    "kind": "tools-session",
    "when_utc": "2026-11-28T16:17:32.546+00:00",
@@ -24953,12 +25468,6 @@
   "QA202611301457VJR7": {
    "kind": "tools-session",
    "when_utc": "2026-11-30T15:10:07.553+00:00",
-   "realm": "staging",
-   "account": "control-developers"
-  },
-  "QA202611301511CJWI": {
-   "kind": "tools-session",
-   "when_utc": "2026-11-30T15:17:37.135+00:00",
    "realm": "staging",
    "account": "control-developers"
   },
@@ -25091,6 +25600,24 @@
   "QA2026113023029NJ1": {
    "kind": "tools-session",
    "when_utc": "2026-11-30T23:04:20.373+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202612011551Y3OW": {
+   "kind": "tools-session",
+   "when_utc": "2026-12-01T15:58:16.616+00:00",
+   "realm": "staging",
+   "account": "control-developers"
+  },
+  "QA202612011559DS5K": {
+   "kind": "tools-session",
+   "when_utc": "2026-12-01T16:00:23.743+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec"
+  },
+  "QA202612011605ZM7D": {
+   "kind": "tools-session",
+   "when_utc": "2026-12-01T16:05:48.122+00:00",
    "realm": "staging",
    "account": "control-developers"
   }

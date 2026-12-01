@@ -60,7 +60,9 @@ herramientas y cobertura):
   contadores de peticiones: `serving` en `catalog/observability.yaml`, `realm-twins-share-data`). Las cargas cortas de
   qa2 del 2026-11-30 (aprobadas para qa2) corrieron sobre los pods de qa1s1 (podppss1), y la decisión del 2026-11-28 dice
   "en qa1 no hay carga". Hace falta que el usuario diga si esa decisión cubre también la carga de qa2 enviada desde esta
-  red; hasta entonces no se lanza carga nueva (tampoco se pidió).
+  red; hasta entonces no se lanza carga nueva (tampoco se pidió). Instrucción provisional del coordinador (2026-12-01,
+  regla 2 de CLAUDE.md): toda llamada en vivo desde esta máquina guarda los límites de qa1 (sin carga, como mucho 100
+  elementos por llamada de herramienta, sin sondas de seguridad que escriban), y solo se leen los Prometheus de qa1 y qa2.
 - Comparación del lado del servidor: resuelta el 2026-12-01 (`rtpe-qa compare --run <testid>`); uom y pronto-ui no
   exponen métricas de peticiones (solo CPU). Loki sigue pidiendo inicio de sesión (no se volvió a probar).
 - Carga y performance de lecturas (cargas cortas del 2026-11-30): verificadas 191 y 170 operaciones. Sin verificar:
@@ -69,8 +71,10 @@ herramientas y cobertura):
   encuentra id ni código en Control Developers: revisar los cuerpos de las listas, solo lectura); lookup `GET /table` y
   prontoui `getLookups` (500 conocido en Control Developers; solo los tiene el workload companyp-default, con
   aprobación); 16 escrituras que solo cubren los escenarios heavy y high de la suite k6 (EC, carga alta).
-- Dimension sin herramienta propia: `batchResolve`, `getIndex`, `updateHierarchyLevels` (y _1) y las 4 altas de nodo
-  a nivel de dimensión (400 DIM-001207, documentado; las cubren las recetas).
+- Herramientas: los 456 endpoints elegibles tienen herramienta propia desde el 2026-12-01 y 454 se verificaron en vivo
+  con ella. Faltan dos: prontoui `searchSimpleQueryString` (`bff_search_nodes` necesita una jerarquía indexada con
+  `index_dimension`, solo cuentas EC; la receta dimension-index sí la verificó) y uom `BatchDeleteUom` (500 conocido,
+  `uom-batch-delete-500`; la herramienta lo informa).
 - Instalación personal de la skill: la ejecuta el usuario (`uv run rtpe-qa skill install --personal --yes`).
 - Hallazgos abiertos para los equipos de producto (ids de error en `catalog/verified-behavior.yaml`, todas las entradas
   con `status: open`): `conversion-delete-currency-500`, `conversion-currency-code-undeletable`, `uom-batch-delete-500`,
@@ -80,9 +84,10 @@ herramientas y cobertura):
   `evaluation-deleted-method-reappears` (reproducido en dos tenants el 2026-11-30) y, menor,
   `prontoui-resources-empty-key`.
 - Objetos que quedan para siempre (sin ruta de borrado o con su única limpieza usada): divisas QA202611272317CRRZ_C y
-  QA202611281624WB5D_C1 (Control Developers) y el código de divisa QA202611281620SMV8_K (RTPE-EC). Aceptado por la
-  decisión del usuario del 2026-11-30: QA202611301609Z4ZJ_K (RTPE-EC), un código por cada ejecución de
-  `lifecycle-conversion-currency-codes` (`permanent` en `catalog/leftovers.yaml`).
+  QA202611281624WB5D_C1 (Control Developers) y el código de divisa QA202611281620SMV8_K (RTPE-EC). Aceptados por la
+  decisión del usuario del 2026-11-30 (repetida el 2026-12-01): QA202611301609Z4ZJ_K y QA202612011559DS5K_K (RTPE-EC),
+  un código por cada ejecución de `lifecycle-conversion-currency-codes` o sesión con `upsert_currency_code`
+  (`permanent` en `catalog/leftovers.yaml`).
 - Sin construir: envoltorios MCP de sweep, security, load y compare (los comandos CLI existen). Las herramientas de
   unidades del servicio conversion ya existen y se validaron en vivo una vez con company-p (aprobación de un solo uso,
   consumida): otro uso de company-p necesita una aprobación nueva.
@@ -410,3 +415,25 @@ Detalle, consultas y cifras en `docs/work-log-2026-12-01.md`.
   un recuento de objetivos de evaluation en podpps por clúster y entorno (la respuesta incluye los de producción) y las
   etiquetas, sin valores, de los objetivos que no son de producción (entre ellos los de US1 Preview). No se guardó nada;
   desde ahí solo se leyeron los Prometheus de qa1 y qa2.
+## Una herramienta para cada endpoint elegible (2026-12-01)
+
+Pedido del usuario: herramientas para los 70 endpoints que solo cubrían las recetas, validadas en vivo (control-developers;
+rtpe-ec para lo disruptivo y las divisas). Detalle en `docs/work-log-2026-12-01.md`, parte B.
+- Diseño: primero parámetros de direccionamiento en las herramientas que ya existían (`by` nombre o id, `address`, `mode`,
+  `what`, `service`, `source`), y una herramienta nueva solo para una acción que ninguna tenía. Nueve nuevas (88 → 97):
+  `read_lookup_table`, `update_lookup_table`, `update_link`, `rename_pricing_method`, `read_evaluation_configuration`,
+  `scale_request`, `update_uom`, `update_hierarchy_levels` y `upsert_currency_code`.
+- Resultado: los 456 endpoints elegibles tienen herramienta propia (antes 386) y 454 se verificaron en vivo con ella
+  (antes 377). Tres sesiones en qa2: QA202612011551Y3OW (control-developers, 76 llamadas de herramienta, 150 peticiones,
+  ningún 5xx), QA202612011559DS5K (rtpe-ec: divisas, pares, el código) y QA202612011605ZM7D (datos de usuario de uom y
+  prontoui). Limpieza completa, 0 restos; el código QA202612011559DS5K_K queda como resto permanente aceptado.
+- Respuestas documentadas que las herramientas esperan y dan por conocidas: altas de un solo registro de lookup (400
+  HVS-004047, no se escribe nada), altas de nodo sin nivel (400 DIM-001207, sondeo opcional `dimension_route`), rutas de
+  escala (no hay componente: 400 EVAL-018002 y error por elemento en el lote; la herramienta dice que mide el camino de
+  error), límites de iteración sin configurar (404 EVAL-016011). La lista de credenciales devuelve los valores: la
+  herramienta guarda solo el recuento y los nombres con la etiqueta de la sesión.
+- Nuevo comportamiento observado: `uom-version-application-only` (el `/version` de uom solo da el nombre de la
+  aplicación). Ampliado: `lookup-exact-segment-key-type` (las rutas por id de tabla aceptan nameKey).
+- Arreglos del marco hallados en vivo: `${tag}` en las claves de un objeto (p. ej. `expected` de `fetch_conversions`) no
+  se sustituía; la comprobación "no se escribió nada" de un alta rechazada miraba una clave que la sesión ya había
+  cargado; el informe de cierre muestra los restos permanentes aceptados.
