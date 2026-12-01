@@ -18,9 +18,31 @@ class PromError(Exception):
     pass
 
 
+# Coordinator instruction 2026-12-01 (CLAUDE.md rule 2): read only these Prometheus (keys of catalog/observability.yaml
+# prometheus_endpoints): staging = PrometheusAKSQA2 (cluster qa2usc, Grafana proxy) and qa1s1 = prometheus.qa1s1. Never
+# another Grafana datasource, never a global Prometheus that aggregates other realms, preview or prod included.
+ALLOWED_REALMS = ("staging", "qa1s1")
+
+
+def _endpoint_base(endpoint: Mapping[str, Any]) -> str:
+    if endpoint["kind"] == "direct":
+        return str(endpoint["base"]).rstrip("/")
+    if endpoint["kind"] == "grafana_proxy":
+        return f"{str(endpoint['base']).rstrip('/')}/api/datasources/proxy/uid/{endpoint['datasource_uid']}"
+    raise PromError(f"Unknown endpoint kind {endpoint['kind']!r}.")
+
+
+def allowed_bases() -> set[str]:
+    endpoints = catalog.load("observability")["prometheus_endpoints"]
+    return {_endpoint_base(endpoints[r]) for r in ALLOWED_REALMS if r in endpoints}
+
+
 class PromClient:
     def __init__(self, base_url: str, http: Http, headers: dict[str, str] | None = None):
         self.base_url = base_url.rstrip("/")
+        if self.base_url not in allowed_bases():
+            raise PromError(f"{self.base_url} is not a Prometheus the agent may read: only PrometheusAKSQA2 (qa2usc) and "
+                            "prometheus.qa1s1 (coordinator instruction 2026-12-01, CLAUDE.md rule 2).")
         self.http = http
         self.headers = headers or {}
 
@@ -57,16 +79,10 @@ class PromClient:
 def for_realm(realm: str, http: Http, env: Mapping[str, str] | None = None) -> PromClient:
     env = os.environ if env is None else env
     endpoints = catalog.load("observability")["prometheus_endpoints"]
-    if realm not in endpoints:
-        raise PromError(f"No Prometheus endpoint is cataloged for realm {realm!r} (catalog/observability.yaml).")
+    if realm not in ALLOWED_REALMS or realm not in endpoints:
+        raise PromError(f"No Prometheus the agent may read for {realm!r}: only {', '.join(ALLOWED_REALMS)} "
+                        "(catalog/observability.yaml prometheus_endpoints; coordinator instruction 2026-12-01).")
     endpoint = endpoints[realm]
-    if endpoint["kind"] == "direct":
-        token = env.get("PROM_TOKEN")
-        base = endpoint["base"]
-    elif endpoint["kind"] == "grafana_proxy":
-        token = env.get("GRAFANA_TOKEN")
-        base = f"{endpoint['base']}/api/datasources/proxy/uid/{endpoint['datasource_uid']}"
-    else:
-        raise PromError(f"Unknown endpoint kind {endpoint['kind']!r}.")
+    token = env.get("PROM_TOKEN") if endpoint["kind"] == "direct" else env.get("GRAFANA_TOKEN")
     headers = {"Authorization": f"Bearer {token}"} if token else {}
-    return PromClient(base, http, headers)
+    return PromClient(_endpoint_base(endpoint), http, headers)

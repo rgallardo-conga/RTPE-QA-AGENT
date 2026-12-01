@@ -189,3 +189,26 @@ def test_prometheus_urls_per_realm():
     for_realm("qa1s1", http, {}).label_values("job")
     assert str(seen[-1].url) == "https://prometheus.qa1s1.congacloud.com/api/v1/label/job/values"
     assert "authorization" not in seen[-1].headers
+
+
+def test_only_the_qa1_and_qa2_prometheus_can_be_read(monkeypatch):
+    """Coordinator instruction 2026-12-01: preview, prod and global datasources are out of scope, read-only
+    observability included; PromClient itself refuses any other base (scratch scripts too)."""
+    from rtpe_qa import catalog
+    from rtpe_qa.observability.prometheus import PromClient, PromError
+
+    http = Http(dry_run=False, transport=httpx.MockTransport(lambda r: httpx.Response(500)))
+    for key in ("us1", "us1-preview", "prod", "usc-prometheus"):
+        with pytest.raises(PromError):
+            for_realm(key, http, {})
+    for base in ("https://grafana.proscloud.com/api/datasources/proxy/uid/P4A00BDC24C7CE59C",   # usc-prometheus (global)
+                 "https://grafana.proscloud.com/api/datasources/proxy/uid/PB921ECF027D98C09",   # US1 Production
+                 "https://prometheus.us1-preview.proscloud.com"):
+        with pytest.raises(PromError):
+            PromClient(base, http)
+    obs = catalog.load("observability")
+    endpoints = {**obs["prometheus_endpoints"], "us1": {"kind": "direct", "base": "https://prometheus.us1.example"}}
+    monkeypatch.setattr(catalog, "load", lambda name: {**obs, "prometheus_endpoints": endpoints} if name == "observability" else {})
+    with pytest.raises(PromError):  # a new catalog entry is not enough: the code lists the two allowed ones
+        for_realm("us1", http, {})
+    assert sorted(obs["prometheus_endpoints"]) == ["qa1s1", "staging"]

@@ -19,6 +19,14 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    recipes; read-only realms get health_check only.
    User decision 2026-11-28 (D1): live calls in qa1 are allowed (this replaces "no live calls in qa1" of 2026-11-27).
    Preview and prod stay out of scope for now.
+   Coordinator instruction 2026-12-01: preview and prod are out of scope for every kind of access, read-only
+   observability included. Query only the two Prometheus of `catalog/observability.yaml` prometheus_endpoints
+   (PrometheusAKSQA2 = cluster qa2usc, and prometheus.qa1s1); never another Grafana datasource, Loki, or a global
+   Prometheus that aggregates other realms (usc-prometheus), scratch scripts included (`rtpe_qa.observability.prometheus`
+   refuses any other base).
+   Coordinator instruction 2026-12-01, interim until the user decides: from this network the qa2 hosts run on the qa1s1
+   pods (`serving` in `catalog/observability.yaml`), so every live call from this machine keeps qa1's limits: no load of
+   any kind, at most 100 items per tool call, no security write probes.
 7. Pick the service account with `catalog/service-accounts.yaml`: it must hold the dataset the test needs.
    Default in qa1 and qa2: Control Developers / Rafael Gallardo (control-developers). If the default does not
    fit and more than one account is valid, show the candidates, recommend one and let the user choose.
