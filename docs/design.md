@@ -56,13 +56,14 @@ Estado al 2026-12-01 (lo que sigue abierto; el detalle está en las secciones de
 herramientas y cobertura):
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
-- Decisión para el usuario: desde la red del agente, qa2 corre en el clúster de qa1s1 (verificado el 2026-12-01 con los
-  contadores de peticiones: `serving` en `catalog/observability.yaml`, `realm-twins-share-data`). Las cargas cortas de
-  qa2 del 2026-11-30 (aprobadas para qa2) corrieron sobre los pods de qa1s1 (podppss1), y la decisión del 2026-11-28 dice
-  "en qa1 no hay carga". Hace falta que el usuario diga si esa decisión cubre también la carga de qa2 enviada desde esta
-  red; hasta entonces no se lanza carga nueva (tampoco se pidió). Instrucción provisional del coordinador (2026-12-01,
-  regla 2 de CLAUDE.md): toda llamada en vivo desde esta máquina guarda los límites de qa1 (sin carga, como mucho 100
-  elementos por llamada de herramienta, sin sondas de seguridad que escriban), y solo se leen los Prometheus de qa1 y qa2.
+- Clúster que sirve las peticiones (2026-12-01, `rtpe-qa route-check`, `catalog/serving.yaml`): desde la red del agente
+  las cuatro entradas (qa1 y qa2, hosts POD y PODPPS) llegan a qa1s1; ninguna llega a qa2usc. Pregunta al usuario
+  "¿es esperado?": "No lo sé"; queda abierta para el equipo de plataforma (DNS o ingress de `*.staging.proscloud.com`).
+  Validar qa2usc necesita la red de los agentes de ADO: el pipeline ya puede hacer la comprobación de ruta y las cargas
+  cortas, pero lo registra y lo ejecuta el usuario (`pipelines/README.md`; no se ejecutó nunca en esos pools). La
+  decisión del usuario del 2026-12-01 resolvió la duda de la carga: en qa1 puede y debe haber carga para validar sus
+  servicios; la instrucción provisional del coordinador ("todo como qa1, sin carga") quedó retirada. Solo se leen los
+  Prometheus de qa1s1 y qa2usc (regla 2 de CLAUDE.md).
 - Comparación del lado del servidor: resuelta el 2026-12-01 (`rtpe-qa compare --run <testid>`); uom y pronto-ui no
   exponen métricas de peticiones (solo CPU). Loki sigue pidiendo inicio de sesión (no se volvió a probar).
 - Carga y performance de lecturas (cargas cortas del 2026-11-30): verificadas 191 y 170 operaciones. Sin verificar:
@@ -310,6 +311,8 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
     (crear -> evaluar -> borrar; sesiones de herramientas y recetas de las suites smoke, e2e y functional, como mucho 100
     elementos por lista o count) y el escenario smoke de la suite k6; ni carga, ni sondas de seguridad de escritura, ni
     otros escritores externos. Las lecturas y los dry runs no cambian. Sustituye al "solo lecturas" provisional.
+    Actualización (decisión del usuario del 2026-12-01): en qa1 puede y debe haber carga para validar sus servicios; las
+    escrituras siguen siendo de tamaño smoke (`load: all` en `catalog/realms.yaml`).
   - DELETE /currency/id (`conversion-delete-currency-500`): en RTPE-EC (610 divisas) todos los borrados tardan 0,6-1 s
     (7 de 7). En Control Developers (10.257 divisas), por qa1 se borraron 3 de 4 divisas del agente en 15,8-17,7 s y
     QA202611281624WB5D_C1 respondió 500 tras ~5,3 s en los dos intentos; por qa2 la única divisa probada
@@ -437,3 +440,43 @@ rtpe-ec para lo disruptivo y las divisas). Detalle en `docs/work-log-2026-12-01.
 - Arreglos del marco hallados en vivo: `${tag}` en las claves de un objeto (p. ej. `expected` de `fetch_conversions`) no
   se sustituía; la comprobación "no se escribió nada" de un alta rechazada miraba una clave que la sesión ya había
   cargado; el informe de cierre muestra los restos permanentes aceptados.
+
+## Carga en qa1, presupuestos del clúster que sirve y comprobación de ruta (2026-12-01, tarde)
+
+Pedido del usuario (verbatim): "no se si es esperado.. pero tu debes tener la caacidad de probar y validar tambien esos
+escenarios". Respuestas de su formulario: carga desde esta red, "cambiemos la regla.. si puede y debe haber carga en qa1
+para validar sus srevicio"; ¿es esperado que qa2 lo sirvan los pods de qa1s1?, "No lo sé". Detalle en
+`docs/work-log-2026-12-01.md`, parte C.
+- Regla (decisión del usuario del 2026-12-01): en qa1 se permite carga, y se quiere, para validar sus servicios; sustituye
+  a "sin carga en qa1" del 2026-11-28. Siguen los límites generales: con control-developers, corridas de 5 min o menos que
+  no sean carga alta no piden aprobación; lo más largo o más alto necesita el pedido explícito del usuario
+  (`--allow-long`). Las escrituras en qa1 siguen siendo de tamaño smoke (100 elementos por llamada). En código:
+  `load: all` en `catalog/realms.yaml` y `rtpe_qa.pause` (`load_mode`); las escrituras de los fixtures de carga (crear
+  antes, borrar después, nunca bajo carga) se permiten en qa1. Se retira la instrucción provisional del coordinador.
+- Presupuestos según el clúster que sirve: `rtpe_qa.routing` resuelve, para el origen (`local` = esta máquina, `ado` = un
+  agente de ADO con `TF_BUILD`), qué clúster y namespace sirven cada entrada (los hosts de un realm para un namespace),
+  con lo medido en `catalog/serving.yaml`, o el clúster propio del realm si no hay medida. `load-plan`, `load`, el
+  planificador y `compare` usan la capacidad de ese clúster y lo imprimen ("budget from", "served by"). Desde aquí, qa2
+  usa la capacidad de qa1s1: dimension en podppss1 empieza en 6 rps con techo 18,9; evaluation empieza en 23.
+- Comprobación de ruta (`rtpe-qa route-check --realm qa1|qa2 --namespace POD|PODPPS [--service ...] --live --record`):
+  ráfaga de marcas de solo lectura sobre dataset1 (GETs de valores del dataset y un nombre con la etiqueta de la corrida
+  que responde 404), como mucho 2 min y 5 rps por servicio (lookup 1 rps y evaluation 1,5 rps: el techo más bajo de los
+  despliegues a los que podría llegar). Después lee en qa1s1 y PrometheusAKSQA2 los contadores Jetty de cada despliegue
+  candidato (GETs y 4xx: el canal propio de la marca) y, para uom y pronto-ui, los bytes que transmiten sus pods (no
+  tienen contadores de peticiones; /resources va sin comprimir, ~80 KB). La ventana se compara con la mediana de seis
+  ventanas iguales anteriores. Cuenta exacta: diferencia del contador entre los extremos de la ventana (increase()
+  extrapolaba hasta +55 % con el raspado de 60 s de qa1s1). Un candidato cuyas peticiones suben sin GETs ni 4xx recibió
+  tráfico de otro, no la marca, y se informa aparte.
+- Resultado desde esta red (2026-12-01, 17:30-17:49 UTC, conversion, dimension, evaluation, lookup y, por PODPPS, uom y
+  pronto-ui): qa2 PODPPS -> qa1s1 podppss1 (QA2026120117306UCX), qa2 POD -> qa1s1 pods1 (QA202612011736R0QD), qa1 PODPPS
+  -> qa1s1 podppss1 (QA202612011741T2TW), qa1 POD -> qa1s1 pods1 (QA202612011745GNXL). Coincidencias 0,88-1,10 de lo
+  enviado; ningún candidato de qa2usc se movió. Durante la última, evaluation en qa1s1 podppss1 recibió +188 peticiones
+  de otro (POST: GETs +3, 4xx +0).
+- Registro: cada informe de corrida y de sesión de herramientas guarda `serving` ("Served by"); `catalog/verified-live.yaml`
+  guarda `served_by` y `serving_basis` por corrida (medido, inferido una vez para las corridas anteriores a la
+  comprobación, o nominal); la matriz tiene "Verified live per serving cluster": todo lo verificado hasta hoy corrió en
+  qa1s1, nada en qa2usc.
+- Pipeline de ADO: `TEST=route-check`, `TEST=load-plan`, lecturas con `LOAD_SERVICE` y los perfiles `short` y
+  `baseline`, comparación del servidor después de una carga en vivo, `POOL` (por defecto azure-docker-amd64-v2, donde
+  corren las cargas diarias de qa2) y k6 copiado de la imagen que usan esas cargas. Cómo registrarlo y usarlo:
+  `pipelines/README.md`. El agente no crea, cambia ni lanza nada en ADO.
