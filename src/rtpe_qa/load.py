@@ -252,6 +252,8 @@ class LoadPlan:
     baseline: dict[str, Any] | None = None
     notes: list[str] = field(default_factory=list)
     budget_from: str = ""  # the serving cluster whose capacity gives the budget (rtpe_qa.routing)
+    max_endpoints: int | None = None  # a subset of the dataset endpoints, without the run-owned fixture (subset())
+    skip_keys: set[str] = field(default_factory=set)  # the run-owned fixture's reads, left out with --max-endpoints
 
     @property
     def endpoint_count(self) -> int:
@@ -366,11 +368,21 @@ def default_rates(name: str, workload: str, target: Target, *, rate: float | Non
     return rate, base, notes
 
 
+def subset(endpoints: list[Endpoint], n: int) -> tuple[list[Endpoint], list[tuple[str, str]]]:
+    """The first n endpoints (dataset ones before expected-error ones, then by key) and the rest as not sent. A
+    performance run keeps about per_endpoint_rps on each endpoint, so a lower total rate (for example under half the
+    serving cluster's ceiling) still gives each loaded endpoint min_samples; the others get no verdict."""
+    ranked = sorted(endpoints, key=lambda e: (e.source != "dataset", e.key))
+    reason = f"not in this run (--max-endpoints {n}: the first {n} endpoints, dataset ones first, by key)"
+    return ranked[:n], [(e.key, reason) for e in ranked[n:]]
+
+
 def plan_load(client: GenericClient, profile_name: str, *, workload: str | None, rate: float | None, base: float | None,
               duration: str | None, testid: str, allow_above_budget: bool = False, p99_ms: float | None = None,
-              resolver: Resolver | None = None, seed: int = 1) -> LoadPlan:
+              resolver: Resolver | None = None, seed: int = 1, max_endpoints: int | None = None) -> LoadPlan:
     """Plan a run (nothing is sent). Generated workloads plan their dataset endpoints with `resolver` (default: dry,
-    discovered values are read before the load); the fixture's own endpoints are counted from the model."""
+    discovered values are read before the load); the fixture's own endpoints are counted from the model.
+    max_endpoints: only that many dataset endpoints (subset()), and no run-owned fixture (nothing is written)."""
     target = client.target
     if target.tier != "safe":
         raise GuardError(f"Load is not allowed in a {target.tier} realm.")
@@ -386,6 +398,10 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
     fixture = owned = None
     owned_count = 0
     dataset = None
+    skip_keys: set[str] = set()
+    subset_note = ""
+    if max_endpoints is not None and (max_endpoints < 1 or not readload.is_generated(workload)):
+        raise GuardError("--max-endpoints takes a number >= 1 and a generated read workload (--service).")
     if readload.is_generated(workload):
         service, dataset = readload.parse(workload)
         if dataset not in target.service_account.datasets:
@@ -398,6 +414,18 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
             targets = [t for t in targets if t.key not in owned_keys]  # the fixture's own objects replace them
             excluded = [(k, r) for k, r in excluded if k not in owned_keys]
             owned_count = len(owned_keys)
+            if max_endpoints is not None:  # a subset reads the dataset only: no fixture, nothing written
+                skip_keys = owned_keys
+                excluded += [(k, f"not in this run (--max-endpoints {max_endpoints}: no run-owned fixture)")
+                             for k in sorted(owned_keys)]
+                fixture = owned = None
+                owned_count = 0
+        if max_endpoints is not None:
+            total = len(targets) + len(skip_keys)
+            targets, dropped = subset(targets, max_endpoints)
+            excluded += dropped
+            subset_note = (f"subset: {len(targets)} of {total} endpoints (--max-endpoints {max_endpoints}); the other "
+                           f"{total - len(targets)} are not sent and get no verdict")
         services = [service]
     else:
         service, targets = build_targets(client, workload)
@@ -425,10 +453,12 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
     baseline = (load_baselines().get(key) or {}).get("endpoints")
     if fixture:
         notes.append(f"run-owned fixture: {len(fixture['steps'])} setup steps before the load, deleted after it (never under load)")
+    if subset_note:
+        notes.append(subset_note)
     return LoadPlan(profile_name, workload, service, stages, segs, limit, targets, float(prof.get("error_rate", 0.01)), p99_ms,
                     testid, services, start_rps=first, gate_kind=gate_kind, dataset=dataset, excluded=excluded, fixture=fixture,
                     owned=owned, owned_count=owned_count, budget_start=start, baseline_key=key, baseline=baseline, notes=notes,
-                    budget_from=budget_from)
+                    budget_from=budget_from, max_endpoints=max_endpoints, skip_keys=skip_keys)
 
 
 # ----------------------------------------------------------------------------- run
@@ -543,6 +573,13 @@ def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mappin
             owned_keys = {op.key for op in readload.owned_ops(plan.service, plan.owned)}
             endpoints = [e for e in endpoints if e.key not in owned_keys]
             plan.excluded = [(k, r) for k, r in plan.excluded if k not in owned_keys]
+        if plan.max_endpoints is not None:  # the same subset as planned, over the endpoints discovered live
+            endpoints = [e for e in endpoints if e.key not in plan.skip_keys]
+            plan.excluded = [(k, r) for k, r in plan.excluded if k not in plan.skip_keys]
+            plan.excluded += [(k, f"not in this run (--max-endpoints {plan.max_endpoints}: no run-owned fixture)")
+                              for k in sorted(plan.skip_keys)]
+            endpoints, dropped = subset(endpoints, plan.max_endpoints)
+            plan.excluded += dropped
 
     def load(owned: list[Endpoint]) -> None:
         candidates = endpoints + owned

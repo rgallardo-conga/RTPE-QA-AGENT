@@ -3,6 +3,8 @@
 - Network: N timed GETs to the login host and to each service host (a cheap read), coefficient of variation.
 - Control: the same cheap read repeated M times; if its latency varies too much (CoV above the threshold) or
   any call fails, the run is marked INCONCLUSIVE and should be repeated later.
+- Every series starts with one unmeasured warm-up request: the first request of a series may open a new connection
+  (QA2026120118194E7V: 550-850 ms through qa1s1's edge, then about 110 ms), which is not noise.
 Read-only.
 """
 
@@ -54,11 +56,20 @@ def _time(fn) -> float | None:
     return (time.perf_counter() - started) * 1000
 
 
+def _warm(fn) -> None:
+    """One unmeasured request (connection setup); its errors are left to the measured ones."""
+    try:
+        fn()
+    except httpx.HTTPError:
+        pass
+
+
 def run(client: GenericClient, *, samples: int = 5, control_samples: int = 20, cov_max: float = 0.5,
         datasets: bool = True) -> tuple[str, list[ProbeStats]]:
     stats: list[ProbeStats] = []
     login = client.target.auth_url
     s = ProbeStats("login host", [], 0)
+    _warm(lambda: client.http.request("GET", f"{login}/"))
     for _ in range(samples):
         t = _time(lambda: client.http.request("GET", f"{login}/"))
         if t is None:
@@ -71,6 +82,7 @@ def run(client: GenericClient, *, samples: int = 5, control_samples: int = 20, c
             continue
         planned = client.plan(service, op, path=path)
         s = ProbeStats(f"{service} {op}", [], 0)
+        _warm(lambda: client.call(planned, max_chars=100))
         for _ in range(samples):
             try:
                 res = client.call(planned, max_chars=100)
@@ -83,6 +95,7 @@ def run(client: GenericClient, *, samples: int = 5, control_samples: int = 20, c
         stats.append(s)
     planned = client.plan(*CONTROL[:2], path=CONTROL[2])
     control = ProbeStats("control (evaluation ping)", [], 0)
+    _warm(lambda: client.call(planned, max_chars=100))
     for _ in range(control_samples):
         try:
             res = client.call(planned, max_chars=100)

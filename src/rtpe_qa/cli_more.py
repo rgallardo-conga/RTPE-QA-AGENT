@@ -82,6 +82,10 @@ def add_parsers(sub: Any) -> None:
     ld.add_argument("--allow-above-budget", action="store_true", help="exceed the capacity ceiling (you take responsibility)")
     ld.add_argument("--prom-rw", action="store_true", help="send k6 metrics to the realm's Prometheus remote write")
     ld.add_argument("--record-baseline", action="store_true", help="baseline profile: record the per-endpoint p95/p99 of a passing run")
+    ld.add_argument("--max-endpoints", type=int, metavar="N",
+                    help="generated read workloads: only N dataset endpoints (dataset ones first, by key) and no run-owned "
+                         "fixture; with --profile baseline the rate is N x 0.2 rps, so a lower rate still gives each loaded "
+                         "endpoint enough samples for a performance verdict (the others get none)")
     ld.add_argument("--allow-long", action="store_true",
                     help="allow a live run planned longer than 10 min: only when the user explicitly asks for a long test "
                          "in that request (user decision 2026-11-28: no long tests)")
@@ -936,7 +940,8 @@ def _load(args, env) -> int:
     client, live, testid = _client(args, env, suite=_load_suite(args.profile, dataset, generated), dataset=dataset)
     print(client.target.describe())
     plan = load.plan_load(client, args.profile, workload=workload, rate=args.rate, base=args.base, duration=args.duration,
-                          testid=testid, allow_above_budget=args.allow_above_budget, p99_ms=args.p99_ms)
+                          testid=testid, allow_above_budget=args.allow_above_budget, p99_ms=args.p99_ms,
+                          max_endpoints=args.max_endpoints)
     print()
     print(plan.describe())
     seconds = load.total_seconds(plan.stages)

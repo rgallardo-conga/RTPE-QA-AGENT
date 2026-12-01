@@ -13,6 +13,7 @@ from rtpe_qa.auth import TokenProvider
 from rtpe_qa.generic import GenericClient
 from rtpe_qa.http import Http
 from rtpe_qa.protected import DataGuard
+from rtpe_qa.sweep import Resolver
 from rtpe_qa.target import GuardError, resolve_target
 
 TAG = "QA202611281200LOAD"
@@ -179,6 +180,33 @@ def test_owned_fixture_is_created_before_the_load_and_deleted_after_it(key_path,
         assert str(tmp_path / "runs" / TAG) == calls[0]["cwd"]
         targets = (tmp_path / "runs" / TAG / "targets.json").read_text(encoding="utf-8")
         assert TOKEN not in targets and f"{TAG}_D" in targets and all(t["method"] in ("GET", "POST") for t in json.loads(targets))
+
+
+def test_a_subset_keeps_0_2_rps_per_endpoint_at_a_lower_rate_and_writes_nothing(key_path, tmp_path, monkeypatch):
+    """Coordinator 2026-12-01 (qa1 performance runs): under half the serving cluster's ceiling, dimension takes 47 of its
+    101 read endpoints at 0.2 rps each (9.4 rps), without the run-owned fixture; the rest are listed, not loaded."""
+    monkeypatch.setattr(load.shutil, "which", lambda name: name)
+    log, calls = [], []
+    client = _mock_client(key_path, _dimension_service(log))
+    plan = load.plan_load(client, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration="4m",
+                          testid=TAG, max_endpoints=47)
+    assert plan.fixture is None and plan.owned is None and plan.owned_count == 0 and len(plan.targets) == 47
+    assert load.peak(plan.stages) == 9.4 and {t.source for t in plan.targets} == {"dataset"}
+    assert len(plan.excluded) == 101 - 47 and len(plan.skip_keys) == 42
+    assert any("subset: 47 of 101 endpoints" in n for n in plan.notes)
+    result = load.execute(plan, client, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls, [{}], log),
+                          sleep=lambda s: None, live_resolver=Resolver(client.target, fetch=None))
+    assert len(result.endpoints) == 47 and not result.problems and result.fixture_run is None
+
+    def kind(entry):
+        method, path = entry.split(" ", 1)
+        op = openapi.match_concrete("dimension", method, path.removeprefix("/api"))
+        return openapi.classify(op) if op else "unknown"
+
+    assert all(kind(entry) == "read" for entry in log if entry != "K6 RUN")  # no fixture: nothing written
+    with pytest.raises(GuardError):
+        load.plan_load(client, "baseline", workload="evaluation-dataset1", rate=None, base=None, duration=None,
+                       testid=TAG, max_endpoints=5)  # hand-written workloads have no subset
 
 
 def test_verification_pass_keeps_only_endpoints_that_answer_as_expected(key_path, tmp_path, monkeypatch):

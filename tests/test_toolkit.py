@@ -376,6 +376,26 @@ def test_preflight_verdicts(key_path):
     assert verdict == "INCONCLUSIVE"
 
 
+def test_preflight_keeps_the_connection_setup_out_of_the_noise_check(key_path, monkeypatch):
+    """QA2026120118194E7V: the first request of each series opened a new connection (556 ms, then about 109 ms), which
+    made the control's CoV 0.74. Each series now starts with one unmeasured warm-up request."""
+    from dataclasses import replace
+
+    client = make(lambda r: httpx.Response(200, json={}), key_path, suite="health")
+    real, last = client.call, {"url": None}
+
+    def call(planned, **kw):  # a new connection whenever the host or route changes: the first answer is slow
+        res = real(planned, **kw)
+        slow = planned.url != last["url"]
+        last["url"] = planned.url
+        return replace(res, elapsed_ms=556.0 if slow else 109.0)
+
+    monkeypatch.setattr(client, "call", call)
+    verdict, stats = preflight.run(client, samples=5, control_samples=20)
+    control = stats[-1]
+    assert verdict == "OK" and len(control.samples) == 20 and set(control.samples) == {109.0}
+
+
 def test_report_is_redacted(tmp_path, monkeypatch):
     monkeypatch.setenv("RTPE_QA_ROOT", str(catalog.root()))
     monkeypatch.setattr(report, "runs_dir", lambda: tmp_path)
