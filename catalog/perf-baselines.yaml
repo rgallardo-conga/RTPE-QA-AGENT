@@ -2,6 +2,366 @@
 # client-side latency at a low steady rate. Later performance runs gate p95/p99 at gates.p99_ratio_max x these
 # values (catalog/load-reads.yaml). Keys: realm/namespace/account/workload. Do not edit by hand.
 baselines:
+  qa1s1/PODPPS/control-developers/reads-conversion-dataset1:
+    run: QA202612011826PEHY
+    when_utc: '2026-12-01T18:31:26+00:00'
+    rate_rps: 3.0
+    endpoints:
+      conversion.conversionFetch:
+        p95_ms: 121.9
+        p99_ms: 123.0
+        samples: 56
+      conversion.currencyCodeList:
+        p95_ms: 587.5
+        p99_ms: 592.2
+        samples: 56
+      conversion.currencyCodeOne:
+        p95_ms: 122.7
+        p99_ms: 128.0
+        samples: 56
+      conversion.currencyList:
+        p95_ms: 696.3
+        p99_ms: 709.0
+        samples: 56
+      conversion.currencyOne:
+        p95_ms: 138.7
+        p99_ms: 183.5
+        samples: 56
+      conversion.deprecatedConversionBatch:
+        p95_ms: 120.4
+        p99_ms: 121.4
+        samples: 56
+      conversion.fetch:
+        p95_ms: 136.2
+        p99_ms: 136.7
+        samples: 56
+      conversion.getCategory:
+        p95_ms: 127.1
+        p99_ms: 141.8
+        samples: 56
+      conversion.getProductDim:
+        p95_ms: 119.2
+        p99_ms: 122.4
+        samples: 56
+      conversion.getUnitsByCategory:
+        p95_ms: 793.1
+        p99_ms: 831.4
+        samples: 56
+      conversion.getUom:
+        p95_ms: 122.0
+        p99_ms: 123.2
+        samples: 56
+      conversion.getUomLegacy:
+        p95_ms: 121.6
+        p99_ms: 131.8
+        samples: 56
+      conversion.listCategories:
+        p95_ms: 128.6
+        p99_ms: 133.8
+        samples: 56
+      conversion.listUom:
+        p95_ms: 915.1
+        p99_ms: 920.1
+        samples: 56
+      conversion.listVersions:
+        p95_ms: 221.6
+        p99_ms: 229.7
+        samples: 55
+  qa1s1/PODPPS/control-developers/reads-dimension-dataset1:
+    run: QA202612011836KUNM
+    when_utc: '2026-12-01T18:41:42+00:00'
+    rate_rps: 9.4
+    endpoints:
+      dimension.accessDefaultHierarchy:
+        p95_ms: 126.0
+        p99_ms: 132.1
+        samples: 55
+      dimension.accessDefaultHierarchy_1:
+        p95_ms: 121.8
+        p99_ms: 125.4
+        samples: 55
+      dimension.batchResolve:
+        p95_ms: 131.4
+        p99_ms: 132.8
+        samples: 55
+      dimension.batchRetrieveNodesById:
+        p95_ms: 128.1
+        p99_ms: 129.5
+        samples: 55
+      dimension.batchRetrieveNodesById_1:
+        p95_ms: 128.5
+        p99_ms: 131.8
+        samples: 55
+      dimension.batchRetrieveNodesById_2:
+        p95_ms: 128.4
+        p99_ms: 129.8
+        samples: 55
+      dimension.batchRetrieveNodesById_3:
+        p95_ms: 128.4
+        p99_ms: 129.9
+        samples: 55
+      dimension.batchRetrieveNodesById_4:
+        p95_ms: 128.7
+        p99_ms: 132.7
+        samples: 55
+      dimension.batchRetrieveNodesById_5:
+        p95_ms: 129.2
+        p99_ms: 133.6
+        samples: 55
+      dimension.batchRetrieveNodesByName:
+        p95_ms: 129.0
+        p99_ms: 132.0
+        samples: 55
+      dimension.batchRetrieveNodesByName_1:
+        p95_ms: 130.5
+        p99_ms: 135.9
+        samples: 55
+      dimension.batchRetrieveNodesByName_2:
+        p95_ms: 129.5
+        p99_ms: 131.2
+        samples: 55
+      dimension.batchRetrieveNodesByName_3:
+        p95_ms: 128.9
+        p99_ms: 129.5
+        samples: 55
+      dimension.batchRetrieveNodesByName_4:
+        p95_ms: 129.6
+        p99_ms: 132.7
+        samples: 55
+      dimension.batchRetrieveNodesByName_5:
+        p95_ms: 131.2
+        p99_ms: 134.6
+        samples: 55
+      dimension.getAllVersions:
+        p95_ms: 122.4
+        p99_ms: 123.6
+        samples: 55
+      dimension.getAllVersions_1:
+        p95_ms: 126.7
+        p99_ms: 129.2
+        samples: 55
+      dimension.getAspectDataset:
+        p95_ms: 125.3
+        p99_ms: 129.8
+        samples: 55
+      dimension.getAspectDataset_1:
+        p95_ms: 118.9
+        p99_ms: 119.5
+        samples: 55
+      dimension.getAspectDataset_2:
+        p95_ms: 121.7
+        p99_ms: 124.4
+        samples: 55
+      dimension.getAspectDataset_3:
+        p95_ms: 123.6
+        p99_ms: 125.6
+        samples: 55
+      dimension.getAspectMetadata:
+        p95_ms: 118.7
+        p99_ms: 119.8
+        samples: 55
+      dimension.getAspectMetadata_1:
+        p95_ms: 119.8
+        p99_ms: 120.6
+        samples: 55
+      dimension.getAspectMetadata_2:
+        p95_ms: 118.6
+        p99_ms: 119.0
+        samples: 55
+      dimension.getAspectMetadata_3:
+        p95_ms: 120.0
+        p99_ms: 124.7
+        samples: 55
+      dimension.getDimensionDatasets:
+        p95_ms: 122.4
+        p99_ms: 126.5
+        samples: 55
+      dimension.getDimensionDatasets_1:
+        p95_ms: 125.5
+        p99_ms: 128.4
+        samples: 55
+      dimension.getDimensionIndex:
+        p95_ms: 131.3
+        p99_ms: 138.1
+        samples: 55
+      dimension.getDimensionIndex_1:
+        p95_ms: 128.3
+        p99_ms: 131.2
+        samples: 55
+      dimension.getDimensionMetadata:
+        p95_ms: 119.2
+        p99_ms: 122.3
+        samples: 55
+      dimension.getDimensionMetadata_1:
+        p95_ms: 121.8
+        p99_ms: 125.8
+        samples: 54
+      dimension.getIndex:
+        p95_ms: 175.8
+        p99_ms: 184.0
+        samples: 54
+      dimension.getNodeMetadata:
+        p95_ms: 128.7
+        p99_ms: 128.9
+        samples: 54
+      dimension.getNodeMetadata_1:
+        p95_ms: 127.8
+        p99_ms: 131.1
+        samples: 54
+      dimension.getNodeMetadata_10:
+        p95_ms: 127.9
+        p99_ms: 130.8
+        samples: 54
+      dimension.getNodeMetadata_11:
+        p95_ms: 126.5
+        p99_ms: 129.2
+        samples: 54
+      dimension.getNodeMetadata_2:
+        p95_ms: 132.0
+        p99_ms: 140.4
+        samples: 54
+      dimension.getNodeMetadata_3:
+        p95_ms: 129.3
+        p99_ms: 132.6
+        samples: 54
+      dimension.getNodeMetadata_4:
+        p95_ms: 132.6
+        p99_ms: 144.3
+        samples: 54
+      dimension.getNodeMetadata_5:
+        p95_ms: 127.8
+        p99_ms: 128.5
+        samples: 54
+      dimension.getNodeMetadata_6:
+        p95_ms: 127.1
+        p99_ms: 128.9
+        samples: 54
+      dimension.getNodeMetadata_7:
+        p95_ms: 125.8
+        p99_ms: 126.8
+        samples: 54
+      dimension.getNodeMetadata_8:
+        p95_ms: 128.1
+        p99_ms: 131.3
+        samples: 54
+      dimension.getNodeMetadata_9:
+        p95_ms: 126.8
+        p99_ms: 127.2
+        samples: 54
+      dimension.listAspects:
+        p95_ms: 118.8
+        p99_ms: 120.7
+        samples: 54
+      dimension.listAspects_1:
+        p95_ms: 125.9
+        p99_ms: 128.9
+        samples: 54
+      dimension.listDimensions:
+        p95_ms: 126.2
+        p99_ms: 132.7
+        samples: 54
+  qa1s1/PODPPS/control-developers/reads-lookup-dataset1:
+    run: QA202612011850WOJN
+    when_utc: '2026-12-01T18:55:52+00:00'
+    rate_rps: 2.4
+    endpoints:
+      lookup.getCacheConfigurationForLookup:
+        p95_ms: 120.8
+        p99_ms: 124.0
+        samples: 56
+      lookup.getCacheConfigurationForLookupById:
+        p95_ms: 125.3
+        p99_ms: 161.1
+        samples: 57
+      lookup.getLinkByID:
+        p95_ms: 119.7
+        p99_ms: 125.4
+        samples: 56
+      lookup.getLinkByName:
+        p95_ms: 120.5
+        p99_ms: 124.6
+        samples: 56
+      lookup.getReadConsistencyConfigurationById:
+        p95_ms: 121.5
+        p99_ms: 127.5
+        samples: 57
+      lookup.getReadConsistencyConfigurationByName:
+        p95_ms: 122.7
+        p99_ms: 128.3
+        samples: 56
+      lookup.getTableMetadataByID:
+        p95_ms: 119.5
+        p99_ms: 123.1
+        samples: 57
+      lookup.getTableMetadataByName:
+        p95_ms: 120.1
+        p99_ms: 123.1
+        samples: 57
+      lookup.retrieveExactRecord_1:
+        p95_ms: 122.9
+        p99_ms: 128.1
+        samples: 57
+      lookup.retrieveExactRecord_2:
+        p95_ms: 123.0
+        p99_ms: 126.1
+        samples: 56
+      lookup.retrieveRecord_1:
+        p95_ms: 122.0
+        p99_ms: 132.6
+        samples: 57
+      lookup.retrieveRecord_2:
+        p95_ms: 126.6
+        p99_ms: 129.0
+        samples: 56
+  qa1s1/PODPPS/control-developers/reads-uom-dataset1:
+    run: QA202612011902EI56
+    when_utc: '2026-12-01T19:07:13+00:00'
+    rate_rps: 2.4
+    endpoints:
+      uom.GetUom:
+        p95_ms: 763.7
+        p99_ms: 777.9
+        samples: 62
+      uom.GetUomCategory:
+        p95_ms: 215.2
+        p99_ms: 221.8
+        samples: 62
+      uom.ResolveProductUom:
+        p95_ms: 263.9
+        p99_ms: 275.4
+        samples: 61
+      uom.SearchProduct:
+        p95_ms: 292.6
+        p99_ms: 301.8
+        samples: 62
+      uom.getLoginInformation:
+        p95_ms: 119.0
+        p99_ms: 119.4
+        samples: 62
+      uom.getMenus:
+        p95_ms: 126.4
+        p99_ms: 130.0
+        samples: 62
+      uom.getResources:
+        p95_ms: 239.4
+        p99_ms: 240.3
+        samples: 62
+      uom.getStandardUomCategory_1:
+        p95_ms: 119.4
+        p99_ms: 121.3
+        samples: 62
+      uom.getStandardUom_1:
+        p95_ms: 120.4
+        p99_ms: 124.1
+        samples: 61
+      uom.getUser:
+        p95_ms: 119.8
+        p99_ms: 129.5
+        samples: 61
+      uom.getVersion:
+        p95_ms: 120.0
+        p99_ms: 128.8
+        samples: 61
   staging/PODPPS/control-developers/reads-conversion-dataset1:
     run: QA202611302147YV2B
     when_utc: '2026-11-30T21:52:11+00:00'

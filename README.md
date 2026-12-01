@@ -103,11 +103,12 @@ uv run rtpe-qa security --realm qa2 --live               # S1-S11 read-only secu
 uv run rtpe-qa security --realm qa2 --operations --service lookup   # S1-S4 auth probes on every eligible endpoint (run-tagged)
 uv run rtpe-qa security --realm qa2 --operations --retry-from <TESTID> --live   # re-probe only what did not pass there
 uv run rtpe-qa verified --record                       # record the live run reports per operation (catalog/verified-live.yaml)
-uv run rtpe-qa preflight --realm qa2 --live              # noise control (exit 3 = inconclusive)
+uv run rtpe-qa preflight --realm qa2 --live              # noise control (exit 3 = inconclusive); each probe series starts with an unmeasured warm-up request (connection setup is not noise)
 uv run rtpe-qa load-plan --realm qa2                     # read load of every service: endpoints, rates vs budget, durations, requests (dry run)
 uv run rtpe-qa load --realm qa2 --service dimension --profile baseline   # performance: every read endpoint at ~0.2 rps, p95/p99 per endpoint
 uv run rtpe-qa load --realm qa2 --service lookup --profile short        # load (and performance with >= 50 samples): the p95 rate for 5 min
 uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --duration 4m --record-baseline   # performance within 5 min
+uv run rtpe-qa load --realm qa1 --service dimension --profile baseline --duration 4m --max-endpoints 47   # 47 endpoints x 0.2 rps = 9.4 rps (under half the ceiling), no fixture
 uv run rtpe-qa load --realm qa2 --service dimension --profile stepped    # load: x1.5 per step from the p95 rate to the ceiling, gated per step
 uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --live --record-baseline --allow-long   # 11 min: long, only on the user's explicit request
 uv run rtpe-qa load --realm qa2 --profile sanity --workload evaluation-dataset1 --live
@@ -208,7 +209,9 @@ come from `catalog/capacity.yaml`:
 - short load and performance check (`short`): the p95 rate (never above it) for 5 min (30 s ramp, 270 s hold), within
   control-developers' 5-min limit. Load verdicts for every loaded endpoint; performance verdicts only for endpoints with
   at least 50 samples (at 1 rps that is evaluation's 29 rps only; `baseline` --duration 4m gives the others 0.2 rps per
-  endpoint in 5 min);
+  endpoint in 5 min). Where endpoints x 0.2 rps is too high for the serving cluster (for example over half its ceiling),
+  `--max-endpoints N` loads only N dataset endpoints (dataset ones first, by key) at 0.2 rps each, without the run-owned
+  fixture; the others are listed as not sent and get no verdict;
 - load (`stepped`): from the p95 rate, x1.5 per step up to the budget ceiling. Each step is its own k6 run and is gated
   before the next one, so the first failed gate stops the ramp;
 - soak: the p95 rate for 4 h in 80-minute segments, with a drift gate;

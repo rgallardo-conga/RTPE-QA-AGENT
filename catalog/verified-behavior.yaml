@@ -473,6 +473,26 @@
     run created its units): 200 in Control Developers (QA202611281712N1LJ) and RTPE-EC-3 (QA202611281713FBIR). Without a
     product dimension (RTPE-EC, RTPE-EC-2) the search answers 400 PRODUCT_DIMENSION_NOT_CONFIGURED, a documented 4xx.
   status: "not reproducible since 03:22 UTC (one 500, request id above): transient or fixed. Watch it in the lifecycle runs."
+  seen_again_2026_12_01: >
+    qa1 (served by qa1s1 podppss1), Control Developers: the verification pass of the short load QA202612011856GQAS sent
+    GET /api/pop/uom/product/unit/search (no q) once at about 18:56 UTC and got 500 INTERNAL_SERVER_ERROR after 1.2 s
+    (requestID UOM-86eb5d304e052344), so the endpoint was not loaded in that run. Five read-only retries at 19:01 UTC
+    (three through the qa1 host, two through qa2's) answered 200 in 0.6-0.8 s, and the performance run that followed
+    (QA202612011902EI56, 2.4 rps) loaded it with no unexpected answer. Two isolated 500s (2026-11-28 with q,
+    2026-12-01 without), each not reproduced right after: still a watch item.
+
+- id: prontoui-transport-eof-burst
+  services: [prontoui]
+  observed: >
+    qa1 (rtpe.qa1s1.congacloud.com, served by qa1s1 podppss1), Control Developers, performance run QA202612011911BVIO
+    (12 BFF reads at 0.2 rps each, 2.4 rps, k6 keep-alive connections): four requests got no HTTP answer (k6 "EOF": the
+    connection was closed) within five seconds, 19:16:32-19:16:37 UTC, on GET /api/gateway/lookup/name/LOOKUP1/data/nameKey;...
+    (twice), /api/resources and /api/user; the other 674 answered as expected (p99 439 ms). Server side (qa1s1 Prometheus,
+    read-only): no restart, 2 replicas throughout, CPU 0.02 cores. The 1-rps short run just before (QA202612011907HSD9)
+    and every earlier prontoui load had no transport error.
+  hypothesis: "Not verified: several pooled connections closed at once by the edge or ingress in front of the BFF (no pod event). Not a 5xx."
+  verified: {date: 2026-12-01, realm: qa1s1, tool: "rtpe-qa load --realm qa1 --service prontoui --profile baseline --max-endpoints 12 --live"}
+  status: "watch: one burst, not reproduced (the load budget of that session was used). Three endpoints failed their per-endpoint gate on it (1-2 of about 56 samples)."
 
 - id: evaluation-method-update-response
   services: [evaluation]

@@ -3562,7 +3562,7 @@
    "serving": {
     "qa1s1": {
      "verified": 28,
-     "measured": 0
+     "measured": 15
     }
    },
    "columns": {
@@ -3623,7 +3623,7 @@
    "serving": {
     "qa1s1": {
      "verified": 301,
-     "measured": 0
+     "measured": 101
     }
    },
    "columns": {
@@ -3684,7 +3684,7 @@
    "serving": {
     "qa1s1": {
      "verified": 42,
-     "measured": 0
+     "measured": 30
     }
    },
    "columns": {
@@ -3745,7 +3745,7 @@
    "serving": {
     "qa1s1": {
      "verified": 36,
-     "measured": 0
+     "measured": 12
     }
    },
    "columns": {
@@ -3806,7 +3806,7 @@
    "serving": {
     "qa1s1": {
      "verified": 24,
-     "measured": 0
+     "measured": 21
     }
    },
    "columns": {
@@ -3843,7 +3843,7 @@
     "performance": {
      "covered": 22,
      "blocked_only": 0,
-     "verified": 0
+     "verified": 9
     },
     "security": {
      "covered": 24,
@@ -3867,7 +3867,7 @@
    "serving": {
     "qa1s1": {
      "verified": 25,
-     "measured": 0
+     "measured": 12
     }
    },
    "columns": {
@@ -3894,7 +3894,7 @@
     "load": {
      "covered": 14,
      "blocked_only": 0,
-     "verified": 12
+     "verified": 11
     },
     "soak/spike/stress": {
      "covered": 14,
@@ -22392,6 +22392,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "security-operations": "pass",
     "sweep": "pass",
     "tool:bff_version": "pass"
@@ -22443,6 +22444,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "fail",
     "recipe:lifecycle-user-data": "pass",
     "security-operations": "pass",
     "sweep": "pass",
@@ -22491,6 +22493,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "security-operations": "pass",
     "sweep": "pass",
     "tool:bff_analytics_config": "pass"
@@ -22549,6 +22552,7 @@
    "live": {
     "health": "pass",
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "security": "pass",
     "security-operations": "pass",
     "sweep": "pass",
@@ -22608,6 +22612,7 @@
    "live": {
     "health": "pass",
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "fail",
     "security-operations": "pass",
     "sweep": "pass",
     "tool:bff_resources": "pass",
@@ -23092,6 +23097,7 @@
    "live": {
     "health": "pass",
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass",
@@ -23142,6 +23148,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "tool:bff_evaluate_debug": "pass"
@@ -23191,6 +23198,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "tool:bff_evaluate_debug": "pass"
@@ -23244,6 +23252,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "sweep": "pass",
@@ -23302,6 +23311,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "recipe:dataset1-functional": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "recipe:negative-reads": "pass",
@@ -23412,6 +23422,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "fail",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "tool:bff_lookups": "pass"
@@ -23464,6 +23475,7 @@
    },
    "live": {
     "load:reads-prontoui-dataset1@load": "pass",
+    "load:reads-prontoui-dataset1@performance": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
     "tool:bff_lookups": "pass"
@@ -24596,7 +24608,7 @@
     ]
    },
    "live": {
-    "load:reads-uom-dataset1@load": "pass",
+    "load:reads-uom-dataset1@load": "fail",
     "load:reads-uom-dataset1@performance": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
@@ -25787,76 +25799,6 @@
    "origin": "local",
    "serving_basis": "inferred (QA2026120117306UCX)"
   },
-  "QA202611302111LTRS": {
-   "kind": "load-short",
-   "when_utc": "2026-11-30T21:16:30+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
-  "QA202611302119EHY1": {
-   "kind": "load-short",
-   "when_utc": "2026-11-30T21:24:07+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
-  "QA202611302124C3V6": {
-   "kind": "load-short",
-   "when_utc": "2026-11-30T21:29:59+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
-  "QA202611302130NOR6": {
-   "kind": "load-short",
-   "when_utc": "2026-11-30T21:35:41+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
-  "QA202611302136GQYP": {
-   "kind": "load-short",
-   "when_utc": "2026-11-30T21:41:14+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
-  "QA202611302147YV2B": {
-   "kind": "load-baseline",
-   "when_utc": "2026-11-30T21:52:11+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
-  "QA202611302152O3FP": {
-   "kind": "load-baseline",
-   "when_utc": "2026-11-30T21:57:38+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
   "QA202611302158ECIA": {
    "kind": "load-baseline",
    "when_utc": "2026-11-30T22:03:20+00:00",
@@ -25870,16 +25812,6 @@
   "QA2026113022056M98": {
    "kind": "load-baseline",
    "when_utc": "2026-11-30T22:10:43+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
-  },
-  "QA2026113022139D0T": {
-   "kind": "load-short",
-   "when_utc": "2026-11-30T22:19:08+00:00",
    "realm": "staging",
    "account": "control-developers",
    "namespace": "PODPPS",
@@ -25956,6 +25888,116 @@
    "served_by": "qa1s1/podppss1",
    "origin": "local",
    "serving_basis": "inferred (QA2026120117306UCX)"
+  },
+  "QA202612011821F2SJ": {
+   "kind": "load-short",
+   "when_utc": "2026-12-01T18:26:00+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011826PEHY": {
+   "kind": "load-baseline",
+   "when_utc": "2026-12-01T18:31:26+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011831LOFW": {
+   "kind": "load-short",
+   "when_utc": "2026-12-01T18:36:03+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011836KUNM": {
+   "kind": "load-baseline",
+   "when_utc": "2026-12-01T18:41:42+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011841JF75": {
+   "kind": "load-short",
+   "when_utc": "2026-12-01T18:46:04+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011846HN50": {
+   "kind": "load-short",
+   "when_utc": "2026-12-01T18:50:26+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011850WOJN": {
+   "kind": "load-baseline",
+   "when_utc": "2026-12-01T18:55:52+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011856GQAS": {
+   "kind": "load-short",
+   "when_utc": "2026-12-01T19:00:18+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011902EI56": {
+   "kind": "load-baseline",
+   "when_utc": "2026-12-01T19:07:13+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011907HSD9": {
+   "kind": "load-short",
+   "when_utc": "2026-12-01T19:11:42+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
+  },
+  "QA202612011911BVIO": {
+   "kind": "load-baseline",
+   "when_utc": "2026-12-01T19:17:03+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (QA202612011741T2TW)"
   }
  },
  "unmatched_routes": [

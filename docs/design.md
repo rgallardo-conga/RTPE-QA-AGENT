@@ -66,12 +66,15 @@ herramientas y cobertura):
   Prometheus de qa1s1 y qa2usc (regla 2 de CLAUDE.md).
 - Comparación del lado del servidor: resuelta el 2026-12-01 (`rtpe-qa compare --run <testid>`); uom y pronto-ui no
   exponen métricas de peticiones (solo CPU). Loki sigue pidiendo inicio de sesión (no se volvió a probar).
-- Carga y performance de lecturas (cargas cortas del 2026-11-30): verificadas 191 y 170 operaciones. Sin verificar:
-  soak/spike/stress (carga larga o alta: necesita un pedido explícito del usuario); la performance de prontoui (sin
-  corrida aprobada; p99 530 ms a 1 rps); uom `GetUomCategoryById` y `GetUomById` (el descubrimiento de dataset1 no
-  encuentra id ni código en Control Developers: revisar los cuerpos de las listas, solo lectura); lookup `GET /table` y
-  prontoui `getLookups` (500 conocido en Control Developers; solo los tiene el workload companyp-default, con
-  aprobación); 16 escrituras que solo cubren los escenarios heavy y high de la suite k6 (EC, carga alta).
+- Carga y performance de lecturas: verificadas 190 y 179 operaciones (cargas cortas del 2026-11-30 por los hosts de qa2
+  y del 2026-12-01 por los de qa1; todas en los pods de qa1s1). Sin verificar: soak/spike/stress (carga larga o alta:
+  necesita un pedido explícito del usuario). Sin veredicto de performance en qa1: 71 endpoints (subconjuntos de
+  `--max-endpoints`, fixtures, conocidos; lista en `docs/work-log-2026-12-01.md`, 8.5). En observación:
+  `prontoui-transport-eof-burst` (4 respuestas sin HTTP en 5 s a 2,4 rps) y `uom-search-product-500` (un 500 aislado
+  otra vez). uom `GetUomCategoryById` y `GetUomById` (el descubrimiento de dataset1 no encuentra id ni código en Control
+  Developers: revisar los cuerpos de las listas, solo lectura); lookup `GET /table` y prontoui `getLookups` (500 conocido
+  en Control Developers; solo los tiene el workload companyp-default, con aprobación); 16 escrituras que solo cubren los
+  escenarios heavy y high de la suite k6 (EC, carga alta).
 - Herramientas: los 456 endpoints elegibles tienen herramienta propia desde el 2026-12-01 y 454 se verificaron en vivo
   con ella. Faltan dos: prontoui `searchSimpleQueryString` (`bff_search_nodes` necesita una jerarquía indexada con
   `index_dimension`, solo cuentas EC; la receta dimension-index sí la verificó) y uom `BatchDeleteUom` (500 conocido,
@@ -480,3 +483,20 @@ para validar sus srevicio"; ¿es esperado que qa2 lo sirvan los pods de qa1s1?, 
   `baseline`, comparación del servidor después de una carga en vivo, `POOL` (por defecto azure-docker-amd64-v2, donde
   corren las cargas diarias de qa2) y k6 copiado de la imagen que usan esas cargas. Cómo registrarlo y usarlo:
   `pipelines/README.md`. El agente no crea, cambia ni lanza nada en ADO.
+- qa1 bajo carga (2026-12-01, 18:19-19:17 UTC; control-developers, hosts PODPPS de qa1 servidos por qa1s1 podppss1,
+  dataset1 de solo lectura): 11 corridas, 49 min de carga, una a la vez y de 5 min o menos. Carga (`short`) a la tasa
+  p95 de qa1s1 (conversion 1, dimension 6, evaluation 23, lookup 1, uom 1, pronto-ui 1 rps); performance a 0,2 rps por
+  endpoint donde queda por debajo de la mitad del techo (conversion 3 rps, lookup 2,4; evaluation sale de su corrida
+  corta). Donde no (dimension, uom, pronto-ui), una tasa uniforme más baja no daría a ningún endpoint las 50 muestras
+  de un veredicto: `--max-endpoints N` carga N endpoints del dataset a 0,2 rps cada uno, sin fixture (dimension 47 a
+  9,4 rps, uom y pronto-ui 12 a 2,4 rps). El primer preflight dio INCONCLUSIVE solo por el establecimiento de la
+  conexión en la primera petición de cada serie (550-850 ms por el borde de qa1s1, luego ~110 ms); ahora cada serie
+  empieza con una petición de calentamiento que no se mide, y el segundo dio OK (CoV 0,03).
+- Resultado: 10 de 11 corridas pasan sus puertas; ningún 5xx bajo carga, sin fallos de autenticación, fixtures borrados
+  y 0 restos. Lado del servidor (Prometheus de qa1s1, misma ventana del 2026-11-30): las 7 corridas de conversion,
+  dimension, evaluation y lookup coinciden con lo enviado, sin 5xx, throttling como mucho 0,1 %, sin reinicios. La
+  performance de pronto-ui con 12 endpoints falló su puerta por 4 respuestas sin HTTP (EOF) en 5 s, sin reinicio
+  (`prontoui-transport-eof-burst`, en observación); uom `SearchProduct` dio un 500 aislado en la pasada de verificación
+  (`uom-search-product-500`, otra vez; 5 reintentos con 200). Verificadas en vivo: carga 191 -> 190 (el 500 aislado),
+  performance 170 -> 179 (los primeros 9 de pronto-ui); 191 operaciones tienen ahora clúster medido (qa1s1). Las
+  primeras líneas base de performance de qa1s1 quedaron en `catalog/perf-baselines.yaml`.
