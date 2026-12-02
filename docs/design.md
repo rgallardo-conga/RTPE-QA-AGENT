@@ -54,11 +54,11 @@ Si la variación de la carga de control es alta, la corrida se marca inconclusa 
 Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
 `docs/work-log-2026-11-28.md`, `docs/work-log-2026-11-30.md`, `docs/work-log-2026-12-01.md` y
 `docs/work-log-2026-12-02.md`, los registros del trabajo de herramientas y cobertura):
-- Validación de qa2usc con las cuentas EC (pedido del usuario del 2026-12-02): hechos smoke, funcional, e2e, contrato y
-  S1-S11. Falta, en la próxima ventana tranquila (desde las 15:10 UTC): dónde caen las sondas S3 (sin firma) y S4 (token
-  de otro servicio) para rtpe-ec2 y control-developers, las sondas de seguridad por operación con rtpe-ec, las
-  comprobaciones de restos de las recetas de esta pasada y las cargas cortas en qa2usc (unos 50 min, con
-  `compare --run --prometheus staging`).
+- Validación de qa2usc con las cuentas EC (pedido del usuario del 2026-12-02): hechos smoke, funcional, e2e, contrato,
+  S1-S11 y las sondas de seguridad por operación (1824, 0 fallos), con 0 restos. Falta: las cargas cortas en qa2usc
+  (unos 50 min, con `compare --run --prometheus staging`). Las rutas de unidades de conversion siguen verificadas en
+  qa2usc solo con company-p (nominal): las tres cuentas EC responden 403 (hueco de cuenta). Dónde caen las sondas de uom y
+  pronto-ui no se puede medir desde aquí (sin contadores de peticiones).
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
 - Clúster que sirve las peticiones (`rtpe-qa route-check`, `catalog/serving.yaml`): el enrutamiento sigue al tenant
@@ -590,8 +590,11 @@ tiene dataset1, así que usaría sus propios datos con run tag". Detalle en `doc
   ruta de uom y pronto-ui (qa2usc podpps, por bytes) y de las sondas sin token y con token mal formado (qa2usc podpps:
   las sondas S1/S2 por operación de Control Developers validaron qa2usc).
 - Hallazgos: `evaluation-supporting-info-500-rtpe-ec-3` (getGuidanceSupportInfo 500 solo en RTPE-EC-3; 200 en RTPE-EC en
-  el mismo clúster), `prontoui-lookup-list-items-without-structure` (contrato), `security-probes-land-on-the-realm-cluster`;
-  `dimension-delete-label-500` también en qa2usc (no es diferencia de clúster).
+  el mismo clúster), `prontoui-lookup-list-items-without-structure` (contrato), `security-probes-land-on-the-realm-cluster`
+  (sin token, token mal formado o JWT sin firma: el clúster propio del realm, qa2usc, también para Control Developers; un
+  token firmado de otro servicio sigue a su tenant: el enrutador lee el tenant de un token válido);
+  `dimension-delete-label-500` también en qa2usc (no es diferencia de clúster). No apareció ninguna diferencia entre
+  clústeres. Hueco de cuenta: las rutas de unidades de conversion responden 403 a rtpe-ec, rtpe-ec2 y rtpe-ec3.
 - Incidente: el primer S1-S11 usó smoke-test para S5 (un token y tres GET de solo lectura, 404) por un valor antiguo del
   catálogo; también todas las corridas anteriores de `rtpe-qa security`. Corregido: S5 usa la primera cuenta de otro
   tenant que no necesita aprobación (control-developers o rtpe-ec).

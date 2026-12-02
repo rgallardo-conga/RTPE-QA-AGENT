@@ -32,14 +32,14 @@ eligible operations such an executor sent in a live run whose latest result pass
 `catalog/verified-behavior.yaml`), as `verified / planned`. Recorded with `rtpe-qa verified --record` into
 `catalog/verified-live.yaml`.
 
-Runs: 108 (qa1s1, staging; 2026-11-27 to 2026-12-02; accounts: company-p 6, control-developers 62, rtpe-ec 35, rtpe-ec2 3, rtpe-ec3 2).
+Runs: 108 (qa1s1, staging; 2026-11-27 to 2026-12-02; accounts: company-p 6, control-developers 61, rtpe-ec 36, rtpe-ec2 3, rtpe-ec3 2).
 
 | service | eligible | smoke | functional | contract | e2e | load | soak/spike/stress | performance | security | ui | any type |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | conversion | 28 | 18 / 18 | 28 / 28 | 28 / 28 | 28 / 28 | 15 / 18 | 0 / 15 | 15 / 15 | 28 / 28 | - | 28 / 28 |
 | dimension | 301 | 87 / 87 | 301 / 301 | 299 / 301 | 301 / 301 | 101 / 107 | 0 / 101 | 101 / 101 | 301 / 301 | - | 301 / 301 |
 | evaluation | 42 | 27 / 27 | 41 / 41 | 42 / 42 | 41 / 41 | 30 / 32 | 0 / 30 | 30 / 30 | 42 / 42 | - | 42 / 42 |
-| lookup | 36 | 12 / 13 | 35 / 36 | 36 / 36 | 35 / 35 | 12 / 16 | 0 / 13 | 13 / 13 | 36 / 36 | - | 36 / 36 |
+| lookup | 36 | 13 / 13 | 35 / 36 | 36 / 36 | 35 / 35 | 12 / 16 | 0 / 13 | 13 / 13 | 36 / 36 | - | 36 / 36 |
 | prontoui | 24 | 18 / 18 | 24 / 24 | 24 / 24 | 24 / 24 | 21 / 22 | 0 / 22 | 21 / 22 | 24 / 24 | 0 / 4 | 24 / 24 |
 | uom | 25 | 13 / 13 | 24 / 25 | 20 / 22 | 24 / 25 | 11 / 14 | 0 / 14 | 14 / 14 | 25 / 25 | - | 25 / 25 |
 
@@ -54,12 +54,12 @@ realm's own cluster: no route-check of that tenant, entrance and service).
 
 | service | eligible | qa1s1 | qa2usc |
 |---|---:|---:|---:|
-| conversion | 28 | 28 (21 measured) | 28 (28 measured) |
-| dimension | 301 | 301 (279 measured) | 301 (301 measured) |
-| evaluation | 42 | 42 (36 measured) | 42 (42 measured) |
+| conversion | 28 | 28 (28 measured) | 28 (28 measured) |
+| dimension | 301 | 301 (301 measured) | 301 (301 measured) |
+| evaluation | 42 | 42 (42 measured) | 42 (42 measured) |
 | lookup | 36 | 36 (36 measured) | 36 (36 measured) |
 | prontoui | 24 | 24 (24 measured) | 24 (24 measured) |
-| uom | 25 | 25 (21 measured) | 24 (24 measured) |
+| uom | 25 | 25 (21 measured) | 25 (24 measured) |
 
 Verified live per serving cluster and test type: `verified (measured)` eligible operations, all services and
 per service. Each cell counts the operations whose latest result on that cluster passed (or is known) with an
@@ -67,20 +67,20 @@ executor of that type.
 
 | cluster | service | smoke | functional | contract | e2e | load | performance | security |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| **qa1s1** | **all** | **147 (146)** | **388 (388)** | **406 (406)** | **388 (388)** | **190 (190)** | **193 (193)** | **456 (6)** |
-| qa1s1 | conversion | 8 (8) | 11 (11) | 19 (19) | 11 (11) | 15 (15) | 15 (15) | 28 (1) |
-| qa1s1 | dimension | 79 (79) | 265 (265) | 272 (272) | 265 (265) | 101 (101) | 101 (101) | 301 (1) |
-| qa1s1 | evaluation | 25 (25) | 33 (33) | 35 (35) | 33 (33) | 30 (30) | 30 (30) | 42 (1) |
-| qa1s1 | lookup | 8 (8) | 35 (35) | 36 (36) | 35 (35) | 12 (12) | 12 (12) | 36 (1) |
+| **qa1s1** | **all** | **147 (146)** | **388 (388)** | **406 (406)** | **388 (388)** | **190 (190)** | **193 (193)** | **456 (409)** |
+| qa1s1 | conversion | 8 (8) | 11 (11) | 19 (19) | 11 (11) | 15 (15) | 15 (15) | 28 (28) |
+| qa1s1 | dimension | 79 (79) | 265 (265) | 272 (272) | 265 (265) | 101 (101) | 101 (101) | 301 (301) |
+| qa1s1 | evaluation | 25 (25) | 33 (33) | 35 (35) | 33 (33) | 30 (30) | 30 (30) | 42 (42) |
+| qa1s1 | lookup | 8 (8) | 35 (35) | 36 (36) | 35 (35) | 12 (12) | 12 (12) | 36 (36) |
 | qa1s1 | prontoui | 18 (18) | 23 (23) | 24 (24) | 23 (23) | 21 (21) | 21 (21) | 24 (1) |
 | qa1s1 | uom | 9 (8) | 21 (21) | 20 (20) | 21 (21) | 11 (11) | 14 (14) | 25 (1) |
-| **qa2usc** | **all** | **169 (164)** | **453 (439)** | **449 (442)** | **453 (439)** | 0 | **1 (1)** | **374 (374)** |
-| qa2usc | conversion | 17 (12) | 28 (14) | 28 (21) | 28 (14) | 0 | 0 | 28 (28) |
-| qa2usc | dimension | 85 (85) | 301 (301) | 299 (299) | 301 (301) | 0 | 0 | 301 (301) |
-| qa2usc | evaluation | 26 (26) | 41 (41) | 42 (42) | 41 (41) | 0 | 0 | 42 (42) |
-| qa2usc | lookup | 12 (12) | 35 (35) | 36 (36) | 35 (35) | 0 | 1 (1) | 1 (1) |
-| qa2usc | prontoui | 16 (16) | 24 (24) | 24 (24) | 24 (24) | 0 | 0 | 1 (1) |
-| qa2usc | uom | 13 (13) | 24 (24) | 20 (20) | 24 (24) | 0 | 0 | 1 (1) |
+| **qa2usc** | **all** | **176 (171)** | **453 (439)** | **449 (442)** | **453 (439)** | 0 | **1 (1)** | **456 (409)** |
+| qa2usc | conversion | 18 (13) | 28 (14) | 28 (21) | 28 (14) | 0 | 0 | 28 (28) |
+| qa2usc | dimension | 87 (87) | 301 (301) | 299 (299) | 301 (301) | 0 | 0 | 301 (301) |
+| qa2usc | evaluation | 27 (27) | 41 (41) | 42 (42) | 41 (41) | 0 | 0 | 42 (42) |
+| qa2usc | lookup | 13 (13) | 35 (35) | 36 (36) | 35 (35) | 0 | 1 (1) | 36 (36) |
+| qa2usc | prontoui | 18 (18) | 24 (24) | 24 (24) | 24 (24) | 0 | 0 | 24 (1) |
+| qa2usc | uom | 13 (13) | 24 (24) | 20 (20) | 24 (24) | 0 | 0 | 25 (1) |
 
 Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace), per tenant measured: the
 routing can differ per tenant (verified-behavior `serving-cluster-depends-on-tenant`); another tenant uses the
@@ -244,7 +244,7 @@ send them on their own data.
 | `recipe:e2e-mini` | agent recipe | e2e | 15 | yes | e2e / - | runnable (account gap: runs only with rtpe-ec (staging) (blocked elsewhere by a finding)) |
 | `recipe:lifecycle-conversion-currencies` | agent recipe | e2e, functional, contract | 11 | yes | functional / - | runnable (account gap: runs only with rtpe-ec (staging) (blocked elsewhere by a finding)) |
 | `recipe:lifecycle-conversion-currency-codes` | agent recipe | e2e, functional, contract | 4 | yes | functional / - | runnable (account gap: runs only with rtpe-ec (staging) (blocked elsewhere by a finding)) |
-| `recipe:lifecycle-conversion-units` | agent recipe | e2e, functional, contract | 15 | yes | functional / - | runnable (account gap: control-developers, rtpe-ec answer 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert; runs with company-p) |
+| `recipe:lifecycle-conversion-units` | agent recipe | e2e, functional, contract | 15 | yes | functional / - | runnable (account gap: control-developers, rtpe-ec, rtpe-ec2, rtpe-ec3 answer 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert; runs with company-p) |
 | `recipe:lifecycle-dimension-attributes` | agent recipe | e2e, functional, contract | 115 | yes | functional / - | runnable |
 | `recipe:lifecycle-dimension-datasets` | agent recipe | e2e, functional, contract | 21 | yes | functional / - | runnable |
 | `recipe:lifecycle-dimension-index` | agent recipe | e2e, functional, contract | 51 | yes | heavy / - | runnable |
@@ -870,7 +870,7 @@ Eligible operations with at least one executor. Numbers = runnable executors for
 | getLinkByID | `GET /link/id/{linkID}` | 1 | 3 | 1 | 3 | 3 | 3 | 3 | 1 |  | `security-operations`, `recipe:lifecycle-lookup-links`, `load:reads-lookup-companyp-default`, `load:reads-lookup-dataset1`, `load:reads-lookup-ec-own`, `tool:read_lookup_table`, `tool:update_link` | load:reads-lookup-dataset1@load: pass, load:reads-lookup-dataset1@performance: pass, recipe:lifecycle-lookup-links: pass, security-operations: pass, sweep: pass, tool:read_lookup_table: pass, tool:update_link: pass |
 | deleteLinkByID | `DELETE /link/id/{linkID}` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-lookup-links`, `tool:delete_link` | recipe:lifecycle-lookup-links: pass, security-operations: pass, tool:delete_link: pass |
 | updateLinkByID | `PUT /link/id/{linkID}/table` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-lookup-links`, `tool:update_link` | recipe:lifecycle-lookup-links: pass, security-operations: pass, tool:update_link: pass |
-| getLinkByName | `GET /link/name/{linkName}` | 1 | 5 | 1 | 5 | 3 | 3 | 3 | 1 |  | `security-operations`, `recipe:lifecycle-lookup-links`, `load:reads-lookup-companyp-default`, `load:reads-lookup-dataset1`, `load:reads-lookup-ec-own`, `tool:create_link`, `tool:delete_link`, `tool:read_lookup_table`, `tool:update_link` | load:reads-lookup-dataset1@load: pass, load:reads-lookup-dataset1@performance: pass, recipe:lifecycle-lookup-links: pass, security-operations: pass, sweep: pass, tool:create_link: pass, tool:delete_link: pass, tool:update_link: pass |
+| getLinkByName | `GET /link/name/{linkName}` | 1 | 5 | 1 | 5 | 3 | 3 | 3 | 1 |  | `security-operations`, `recipe:lifecycle-lookup-links`, `load:reads-lookup-companyp-default`, `load:reads-lookup-dataset1`, `load:reads-lookup-ec-own`, `tool:create_link`, `tool:delete_link`, `tool:read_lookup_table`, `tool:update_link` | load:reads-lookup-dataset1@load: pass, load:reads-lookup-dataset1@performance: pass, recipe:lifecycle-lookup-links: pass, security-operations: pass, sweep: pass, tool:create_link: pass, tool:delete_link: pass, tool:read_lookup_table: pass, tool:update_link: pass |
 | deleteLinkByName | `DELETE /link/name/{linkName}` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-lookup-links`, `tool:delete_link` | recipe:lifecycle-lookup-links: pass, recipe:sweepfix-ec_own: pass, security-operations: pass, tool:delete_link: pass |
 | updateLinkByName | `PUT /link/name/{linkName}/table` |  | 2 | 1 | 2 |  |  |  | 1 |  | `security-operations`, `recipe:lifecycle-lookup-links`, `tool:update_link` | recipe:lifecycle-lookup-links: pass, security-operations: pass, tool:update_link: pass |
 | getAllIdAndNames | `GET /table` | 3 | 1 | 1 |  | 3 | 3 | 3 | 1 |  | `health`, `probe-lookup`, `security-operations`, `sweep`, `load:reads-lookup-companyp-default`, `load:reads-lookup-ec-lists`, `load:reads-lookup-ec-own`, `k6:health`, `tool:health_check` | health: pass, load:reads-lookup-ec-lists@performance: pass, security-operations: pass, sweep: pass, tool:health_check: pass |

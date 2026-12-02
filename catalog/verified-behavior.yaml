@@ -627,7 +627,9 @@
     The edge or the API gateway routes by tenant (each tenant has a home cluster over the shared data): consistent with
     every measurement (one tenant, three environments, the same cluster; two tenants, the same hosts, two clusters).
     Routing by environment is not excluded for other tenants: a measurement holds for its tenant, and should a tenant's
-    environments ever disagree, only for the environment measured. Not confirmed by the platform team.
+    environments ever disagree, only for the environment measured. Not confirmed by the platform team. Refined
+    2026-12-02 15:10-15:29 UTC (security-probes-land-on-the-realm-cluster): the router reads a validly signed token's
+    tenant; an unsigned JWT naming Control Developers' account lands on qa2usc, the realm's own cluster.
   agent_side: >
     rtpe_qa.routing: a route-check measurement holds for the tenant of the account that sent the marker
     (catalog/serving.yaml per tenant and entrance, with each environment measured); any other tenant gets the realm's own
@@ -822,7 +824,19 @@
     records where each probe kind of a security-operations run landed (served_by_probes, from catalog/serving.yaml
     probes) and counts its results on those clusters.
   verified: {date: 2026-12-02, realm: staging, tenant: "none (S1, S2)", served_by: qa2usc/podpps, tool: "rtpe-qa route-check --auth none|malformed (QA2026120213480WB5, QA202612021352BRFA)"}
-  status: "observed; S3 (an unsigned JWT naming the account) and S4 (another service's valid token) are measured per tenant"
+  unsigned_and_other_service_2026_12_02: >
+    15:10-15:29 UTC, same method, four bursts (conversion 601, dimension 600, evaluation 181, lookup 121 requests each,
+    every answer 401/403; lookup conclusive on both channels this time). S3, an unsigned JWT naming the account: RTPE-EC
+    (rtpe-ec2, QA20261202151069B0) -> qa2usc podpps (0.99, 1.00, 1.00, 0.99), and Control Developers too
+    (QA20261202152087KN) -> qa2usc podpps (0.99, 1.00, 1.05, 1.03), although its valid requests land on qa1s1. S4, a
+    validly signed token issued for another service: RTPE-EC (QA202612021515GZ07) -> qa2usc podpps (1.00, 1.00, 1.02,
+    1.02); Control Developers (QA202612021524ULIB) -> qa1s1 podppss1 (0.94, 1.00, 1.11, 1.50 with other traffic). So the
+    routing follows the tenant of a validly signed token (whatever service it was issued for); a request without one (no
+    token, malformed, unsigned) goes to the realm's own cluster. The per-operation probes of Control Developers' runs:
+    S1-S3 validated qa2usc and S4 qa1s1; those of RTPE-EC (QA2026120215292U4H, 1824 probes, 0 fail) all validated qa2usc.
+    uom and pronto-ui answer probes on their own hosts without request counters (their 401s are too small to read in the
+    transmitted bytes): unmeasured.
+  status: "observed for S1-S4 on conversion, dimension, evaluation and lookup; uom and pronto-ui unmeasured"
 
 - id: evaluation-supporting-info-500-rtpe-ec-3
   services: [evaluation]

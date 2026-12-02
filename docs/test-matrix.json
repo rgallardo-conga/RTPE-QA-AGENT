@@ -212,7 +212,7 @@
    "datasets": [],
    "blocked": null,
    "role": null,
-   "account_gap": "control-developers, rtpe-ec answer 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert; runs with company-p",
+   "account_gap": "control-developers, rtpe-ec, rtpe-ec2, rtpe-ec3 answer 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert; runs with company-p",
    "source": "recipes/lifecycle-conversion-units.yaml"
   },
   "recipe:lifecycle-dimension-attributes": {
@@ -3714,7 +3714,7 @@
    "serving": {
     "qa1s1": {
      "verified": 28,
-     "measured": 21
+     "measured": 28
     },
     "qa2usc": {
      "verified": 28,
@@ -3784,7 +3784,7 @@
      },
      "security": {
       "verified": 28,
-      "measured": 1
+      "measured": 28
      },
      "smoke": {
       "verified": 8,
@@ -3801,8 +3801,8 @@
     },
     "qa2usc": {
      "smoke": {
-      "verified": 17,
-      "measured": 12
+      "verified": 18,
+      "measured": 13
      },
      "functional": {
       "verified": 28,
@@ -3833,7 +3833,7 @@
    "serving": {
     "qa1s1": {
      "verified": 301,
-     "measured": 279
+     "measured": 301
     },
     "qa2usc": {
      "verified": 301,
@@ -3915,13 +3915,13 @@
      },
      "security": {
       "verified": 301,
-      "measured": 1
+      "measured": 301
      }
     },
     "qa2usc": {
      "smoke": {
-      "verified": 85,
-      "measured": 85
+      "verified": 87,
+      "measured": 87
      },
      "functional": {
       "verified": 301,
@@ -3952,7 +3952,7 @@
    "serving": {
     "qa1s1": {
      "verified": 42,
-     "measured": 36
+     "measured": 42
     },
     "qa2usc": {
      "verified": 42,
@@ -4034,13 +4034,13 @@
      },
      "security": {
       "verified": 42,
-      "measured": 1
+      "measured": 42
      }
     },
     "qa2usc": {
      "smoke": {
-      "verified": 26,
-      "measured": 26
+      "verified": 27,
+      "measured": 27
      },
      "functional": {
       "verified": 41,
@@ -4082,7 +4082,7 @@
     "smoke": {
      "covered": 13,
      "blocked_only": 0,
-     "verified": 12
+     "verified": 13
     },
     "functional": {
      "covered": 36,
@@ -4141,7 +4141,7 @@
      },
      "security": {
       "verified": 36,
-      "measured": 1
+      "measured": 36
      },
      "smoke": {
       "verified": 8,
@@ -4169,15 +4169,15 @@
       "verified": 35,
       "measured": 35
      },
+     "security": {
+      "verified": 36,
+      "measured": 36
+     },
      "smoke": {
-      "verified": 12,
-      "measured": 12
+      "verified": 13,
+      "measured": 13
      },
      "performance": {
-      "verified": 1,
-      "measured": 1
-     },
-     "security": {
       "verified": 1,
       "measured": 1
      }
@@ -4292,13 +4292,13 @@
       "verified": 24,
       "measured": 24
      },
-     "smoke": {
-      "verified": 16,
-      "measured": 16
-     },
      "security": {
-      "verified": 1,
+      "verified": 24,
       "measured": 1
+     },
+     "smoke": {
+      "verified": 18,
+      "measured": 18
      }
     }
    }
@@ -4316,7 +4316,7 @@
      "measured": 21
     },
     "qa2usc": {
-     "verified": 24,
+     "verified": 25,
      "measured": 24
     }
    },
@@ -4411,13 +4411,13 @@
       "verified": 24,
       "measured": 24
      },
+     "security": {
+      "verified": 25,
+      "measured": 1
+     },
      "smoke": {
       "verified": 13,
       "measured": 13
-     },
-     "security": {
-      "verified": 1,
-      "measured": 1
      }
     }
    }
@@ -21648,6 +21648,7 @@
     "sweep": "pass",
     "tool:create_link": "pass",
     "tool:delete_link": "pass",
+    "tool:read_lookup_table": "pass",
     "tool:update_link": "pass"
    }
   },
@@ -26369,7 +26370,9 @@
    "serving_basis": "measured (route-check QA2026120117306UCX)",
    "served_by_probes": {
     "malformed": "qa2usc/podpps",
-    "none": "qa2usc/podpps"
+    "none": "qa2usc/podpps",
+    "other-service": "qa1s1/podppss1",
+    "unsigned": "qa2usc/podpps"
    },
    "probe_services": {
     "malformed": [
@@ -26381,6 +26384,18 @@
      "conversion",
      "dimension",
      "evaluation"
+    ],
+    "other-service": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
+    ],
+    "unsigned": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
     ]
    }
   },
@@ -26395,7 +26410,9 @@
    "serving_basis": "measured (route-check QA2026120117306UCX)",
    "served_by_probes": {
     "malformed": "qa2usc/podpps",
-    "none": "qa2usc/podpps"
+    "none": "qa2usc/podpps",
+    "other-service": "qa1s1/podppss1",
+    "unsigned": "qa2usc/podpps"
    },
    "probe_services": {
     "malformed": [
@@ -26407,6 +26424,18 @@
      "conversion",
      "dimension",
      "evaluation"
+    ],
+    "other-service": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
+    ],
+    "unsigned": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
     ]
    }
   },
@@ -26523,16 +26552,6 @@
   "QA202611280334IF9A": {
    "kind": "recipe-lifecycle-evaluation-methods",
    "when_utc": "2026-11-28T03:35:22+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "measured (route-check QA2026120117306UCX)"
-  },
-  "QA202611280336MFPY": {
-   "kind": "recipe-lifecycle-conversion-units",
-   "when_utc": "2026-11-28T03:36:57+00:00",
    "realm": "staging",
    "account": "control-developers",
    "namespace": "PODPPS",
@@ -26820,16 +26839,6 @@
    "origin": "local",
    "serving_basis": "measured (route-check QA202612020239N9PK)"
   },
-  "QA202611281835ZKKH": {
-   "kind": "tools-session",
-   "when_utc": "2026-11-28T18:49:47.593+00:00",
-   "realm": "staging",
-   "account": "rtpe-ec",
-   "namespace": "PODPPS",
-   "served_by": "qa2usc/podpps",
-   "origin": "local",
-   "serving_basis": "measured (route-check QA202612020239N9PK)"
-  },
   "QA202611282215O0LA": {
    "kind": "approved-cleanup",
    "when_utc": "2026-11-28T22:15:21+00:00",
@@ -26861,7 +26870,9 @@
    "serving_basis": "measured (route-check QA2026120117306UCX)",
    "served_by_probes": {
     "malformed": "qa2usc/podpps",
-    "none": "qa2usc/podpps"
+    "none": "qa2usc/podpps",
+    "other-service": "qa1s1/podppss1",
+    "unsigned": "qa2usc/podpps"
    },
    "probe_services": {
     "malformed": [
@@ -26873,6 +26884,18 @@
      "conversion",
      "dimension",
      "evaluation"
+    ],
+    "other-service": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
+    ],
+    "unsigned": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
     ]
    }
   },
@@ -27459,6 +27482,56 @@
   "QA2026120213478KBB": {
    "kind": "tools-session",
    "when_utc": "2026-12-02T13:47:59.377+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612021300L914)"
+  },
+  "QA2026120215292U4H": {
+   "kind": "security-operations",
+   "when_utc": "2026-12-02T15:36:44+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612021300L914)",
+   "served_by_probes": {
+    "malformed": "qa2usc/podpps",
+    "none": "qa2usc/podpps",
+    "other-service": "qa2usc/podpps",
+    "unsigned": "qa2usc/podpps"
+   },
+   "probe_services": {
+    "malformed": [
+     "conversion",
+     "dimension",
+     "evaluation"
+    ],
+    "none": [
+     "conversion",
+     "dimension",
+     "evaluation"
+    ],
+    "other-service": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
+    ],
+    "unsigned": [
+     "conversion",
+     "dimension",
+     "evaluation",
+     "lookup"
+    ]
+   }
+  },
+  "QA202612021537F2PA": {
+   "kind": "tools-session",
+   "when_utc": "2026-12-02T15:43:02.998+00:00",
    "realm": "staging",
    "account": "rtpe-ec",
    "namespace": "PODPPS",

@@ -51,6 +51,16 @@ def _concrete(service: str, method: str, url: str) -> str | None:
     return op.key if op else None
 
 
+def _gap_run(recipe: str, report: dict[str, Any]) -> bool:
+    """A generated lifecycle recipe run by an account its `account_gap` lists (catalog/lifecycles.yaml): the permission
+    the account lacks answers, not the endpoint (e.g. 403 CONV-000403 on the unit routes for the EC accounts)."""
+    if not recipe.startswith("lifecycle-"):
+        return False
+    entry = (catalog.load("lifecycles").get("lifecycles") or {}).get(recipe[len("lifecycle-"):]) or {}
+    account = (report.get("who") or {}).get("service_account") if isinstance(report.get("who"), dict) else None
+    return bool(account) and account in ((entry.get("account_gap") or {}).get("accounts") or [])
+
+
 def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
     """{operation key: {executor id: verdict}} for one live report; {} for dry runs and reports without operations."""
     if not report.get("live"):
@@ -91,6 +101,8 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
         pass  # the fixture of a read load (its own objects): the load report carries the per-endpoint results
     elif kind.startswith("recipe-"):
         asset = f"recipe:{kind[len('recipe-'):]}"
+        if _gap_run(kind[len("recipe-"):], report):
+            return {}  # sent by an account the lifecycle lists as an account gap: no result for its endpoints
         for r in data:
             add(r.get("call"), asset, "pass" if r.get("ok") else "fail")
     elif kind.startswith("load-") and isinstance(data, dict) and data.get("workload"):
@@ -145,19 +157,35 @@ def load(path: Path | None = None) -> dict[str, Any]:
     return {"runs": data.get("runs") or {}, "operations": data.get("operations") or {}, "clusters": data.get("clusters") or {}}
 
 
-def live_reports(testids: Iterable[str] | None = None) -> list[dict[str, Any]]:
+def _result_kind(kind: str) -> bool:
+    """A report kind that carries results per operation (extract reads it): not leftovers, route-check or compare."""
+    return (kind in ("sweep", "security", "security-operations", "health", "eval-smoke", "approved-cleanup",
+                     "tools-session", "k6-suite")
+            or (kind.startswith(("recipe-", "load-")) and not kind.startswith("recipe-loadfix-")))
+
+
+def live_reports(testids: Iterable[str] | None = None, silent: set[str] | None = None) -> list[dict[str, Any]]:
+    """The live reports with results in runs/ (or the given run folders). `silent` collects the runs whose live reports
+    exist but yield no result (e.g. a lifecycle sent by one of its account-gap accounts): their earlier entries go."""
     from .report import runs_dir
 
     root = runs_dir()
     folders = [root / t for t in testids] if testids else sorted(p for p in root.glob("*") if p.is_dir()) if root.is_dir() else []
     reports = []
+    quiet: set[str] = set()
     for folder in folders:
         if not folder.is_dir():
             raise FileNotFoundError(f"No run folder {folder}.")
         for f in sorted(folder.glob("*.json")):
             data = json.loads(f.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and data.get("live") and extract(data):  # not a report: k6 targets, summaries
+            if not (isinstance(data, dict) and data.get("live")):
+                continue  # not a report: k6 targets, summaries
+            if extract(data):
                 reports.append(data)
+            elif data.get("testid") and _result_kind(str(data.get("kind", ""))):
+                quiet.add(data["testid"])
+    if silent is not None:
+        silent |= quiet - {r["testid"] for r in reports}
     return reports
 
 
@@ -269,10 +297,14 @@ def _serving(rep: dict[str, Any], old: dict[str, Any] | None) -> dict[str, Any]:
     return {"served_by": f"{s2.cluster}/{s2.namespace}", "origin": origin_, "serving_basis": "nominal"}
 
 
-def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    """New record: every (operation, executor) keeps the result of its latest live run."""
+def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]], silent: Iterable[str] = ()) -> dict[str, Any]:
+    """New record: every (operation, executor) keeps the result of its latest live run. `silent`: runs whose reports now
+    yield no result; their earlier entries are dropped, not carried."""
+    silent = set(silent)
     runs = dict(record.get("runs") or {})
-    ops = {k: dict(v) for k, v in (record.get("operations") or {}).items()}
+    ops = {k: {a: v for a, v in per.items() if v.get("run") not in silent}
+           for k, per in (record.get("operations") or {}).items()}
+    ops = {k: per for k, per in ops.items() if per}
     seen = sorted(reports, key=lambda r: r["when_utc"])
     for rep in seen:
         where, who = rep.get("where") or {}, rep.get("who") or {}
@@ -293,7 +325,7 @@ def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str
                                         "where": {"realm": r.get("realm"), "namespace": r.get("namespace")},
                                         "who": {"service_account": r.get("account")},
                                         "serving": {"origin": r.get("origin")} if r.get("origin") else {}}, r)}
-    clusters = _by_cluster(record, runs, seen)
+    clusters = _by_cluster(record, runs, seen, silent)
     used = {v["run"] for per in ops.values() for v in per.values()}
     used |= {v["run"] for per_ops in clusters.values() for per in per_ops.values() for v in per.values()}
     return {"runs": {t: runs[t] for t in sorted(used) if runs.get(t)},
@@ -333,7 +365,8 @@ def _probe_clusters(rep: dict[str, Any], run: dict[str, Any]) -> dict[str, dict[
     return out
 
 
-def _by_cluster(record: dict[str, Any], runs: dict[str, Any], seen: list[dict[str, Any]]) -> dict[str, Any]:
+def _by_cluster(record: dict[str, Any], runs: dict[str, Any], seen: list[dict[str, Any]],
+                silent: set[str] = frozenset()) -> dict[str, Any]:
     """{cluster: {operation: {executor: {verdict, run}}}}: the latest live result per operation and executor on each
     serving cluster (served_by of the run), so a run on one cluster never replaces another cluster's result. Rebuilt from
     the reports every time; an entry of a run whose folder is gone is carried over to that run's current cluster. A
@@ -351,7 +384,7 @@ def _by_cluster(record: dict[str, Any], runs: dict[str, Any], seen: list[dict[st
                for asset, v in per.items()]
     carried += [(None, key, asset, v) for key, per in (record.get("operations") or {}).items() for asset, v in per.items()]
     for c, key, asset, v in carried:
-        if v.get("run") not in have and v.get("run") in runs:
+        if v.get("run") not in have and v.get("run") not in silent and v.get("run") in runs:
             put(v["run"], key, asset, v["verdict"], c if asset == "security-operations" else None)
     for rep in seen:
         if rep.get("kind") == "security-operations" and (runs.get(rep["testid"]) or {}).get("served_by_probes"):
@@ -371,8 +404,9 @@ def dump(record: dict[str, Any]) -> str:
 
 def write(testids: Iterable[str] | None = None, path: Path | None = None) -> tuple[Path, int]:
     path = path or record_path()
-    reports = live_reports(testids)
-    record = merge(load(path), reports)
+    silent: set[str] = set()
+    reports = live_reports(testids, silent)
+    record = merge(load(path), reports, silent)
     path.write_text(dump(record), encoding="utf-8", newline="\n")
     return path, len(reports)
 

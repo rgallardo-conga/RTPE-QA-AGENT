@@ -5,10 +5,10 @@ description: 'Own unit category and units (run tag): category and unit upserts, 
   unit conversion upsert, fetch and delete, unit and category deletes checked gone.'
 suite: functional
 account_gap:
-  accounts: [control-developers, rtpe-ec]
+  accounts: [control-developers, rtpe-ec, rtpe-ec2, rtpe-ec3]
   answer: 403 CONV-000403 (insufficient privileges) on POST /unit/category/upsert
-  evidence: 'QA202611280336MFPY (control-developers, CONV-cfd2243e05a9af3c), QA2026112804459T10 (rtpe-ec, CONV-4a8574636a00e376); company-p 200:
-    QA202611280456272F'
+  evidence: 'QA202611280336MFPY (control-developers, CONV-cfd2243e05a9af3c), QA2026112804459T10 (rtpe-ec, CONV-4a8574636a00e376), QA2026120215446S3K
+    (rtpe-ec2, CONV-91f274f37186bda0), QA202612021544YEZT (rtpe-ec3, CONV-8da52b301243591c); company-p 200: QA202611280456272F'
   use: [company-p]
 types: [e2e, functional, contract]
 writes: true

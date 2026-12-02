@@ -137,6 +137,52 @@ origins:
               lookup 121 requests), request counters of both clusters; probe kind none (S1, no token); lookup: counters moved,
               but not the marker''s own channels (GETs and 4xx); 4xx +96 of 121 on qa2usc podpps'
             services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps}
+          other-service:
+            tenants:
+              16ec632f-7bb3-4b3d-8af8-d332088b9f2d:
+                tenant: Control Developers / Rafael Gallardo
+                cluster: qa1s1
+                namespace: podppss1
+                verified_utc: '2026-12-02T15:26:57+00:00'
+                run: QA202612021524ULIB
+                account: control-developers
+                how: 'rtpe-qa route-check: marker burst 15:24:53-15:26:57 UTC (conversion 601, dimension 600, evaluation 181,
+                  lookup 121 requests), request counters of both clusters; probe kind other-service (S4, a valid token issued
+                  for another service)'
+                services: {conversion: qa1s1/podppss1, dimension: qa1s1/podppss1, evaluation: qa1s1/podppss1, lookup: qa1s1/podppss1}
+              d4b397ad-4a63-4dc7-83f3-af27853ffa53:
+                tenant: RTPE-EC
+                cluster: qa2usc
+                namespace: podpps
+                verified_utc: '2026-12-02T15:17:46+00:00'
+                run: QA202612021515GZ07
+                account: rtpe-ec2
+                how: 'rtpe-qa route-check: marker burst 15:15:42-15:17:46 UTC (conversion 601, dimension 601, evaluation 181,
+                  lookup 121 requests), request counters of both clusters; probe kind other-service (S4, a valid token issued
+                  for another service)'
+                services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps, lookup: qa2usc/podpps}
+          unsigned:
+            tenants:
+              16ec632f-7bb3-4b3d-8af8-d332088b9f2d:
+                tenant: Control Developers / Rafael Gallardo
+                cluster: qa2usc
+                namespace: podpps
+                verified_utc: '2026-12-02T15:22:20+00:00'
+                run: QA20261202152087KN
+                account: control-developers
+                how: 'rtpe-qa route-check: marker burst 15:20:16-15:22:20 UTC (conversion 601, dimension 600, evaluation 181,
+                  lookup 121 requests), request counters of both clusters; probe kind unsigned (S3, an unsigned JWT)'
+                services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps, lookup: qa2usc/podpps}
+              d4b397ad-4a63-4dc7-83f3-af27853ffa53:
+                tenant: RTPE-EC
+                cluster: qa2usc
+                namespace: podpps
+                verified_utc: '2026-12-02T15:13:02+00:00'
+                run: QA20261202151069B0
+                account: rtpe-ec2
+                how: 'rtpe-qa route-check: marker burst 15:10:57-15:13:02 UTC (conversion 601, dimension 600, evaluation 181,
+                  lookup 121 requests), request counters of both clusters; probe kind unsigned (S3, an unsigned JWT)'
+                services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps, lookup: qa2usc/podpps}
   ado:
     what: an Azure DevOps agent (TF_BUILD set)
     entrances: {}

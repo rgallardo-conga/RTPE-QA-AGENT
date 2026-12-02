@@ -62,7 +62,24 @@ def test_verified_live_extracts_every_report_kind_and_the_latest_run_wins(tmp_pa
     assert verified.extract(_report("A", "health", "1", health)) == {"lookup.getAllIdAndNames": {"health": "known"}}
     assert verified.extract(_report("A", "eval-smoke", "1", smoke)) == {"evaluation.getValues": {"eval-smoke": "pass"}}
     assert verified.extract(_report("A", "recipe-x", "1", steps))["dimension.deleteDimension_1"] == {"recipe:x": "fail"}
+    gap = [{"call": "conversion.upsertCategory", "ok": False}]  # 403 CONV-000403: the account lacks the unit privilege
+    gap_run = {**_report("A", "recipe-lifecycle-conversion-units", "1", gap), "who": {"service_account": "rtpe-ec2"}}
+    assert verified.extract(gap_run) == {}  # an account gap of the lifecycle is no result for its endpoints
+    assert verified.extract({**gap_run, "who": {"service_account": "company-p"}}) == {
+        "conversion.upsertCategory": {"recipe:lifecycle-conversion-units": "fail"}}
     assert verified.extract(_report("A", "sweep", "1", [sweep_row], live=False)) == {}  # dry runs verify nothing
+
+    # a run whose report now yields nothing (an account gap declared later) loses its earlier entries; others keep theirs
+    pass_run = {**_report("QA0", "recipe-lifecycle-conversion-units", "2026-11-28T06:00", [{"call": "conversion.upsertCategory", "ok": True}]),
+                "who": {"service_account": "company-p"}}
+    gap_rec = verified.merge({}, [pass_run, {**gap_run, "testid": "QAG", "when_utc": "2026-12-02T15:44"}])
+    assert gap_rec["operations"]["conversion.upsertCategory"]["recipe:lifecycle-conversion-units"]["run"] == "QA0"
+    stale = {"runs": {"QAG": {"kind": "recipe-lifecycle-conversion-units", "when_utc": "2026-12-02T15:44", "realm": "staging"},
+                      **gap_rec["runs"]},
+             "operations": {"conversion.upsertCategory": {"recipe:lifecycle-conversion-units": {"verdict": "fail", "run": "QAG"}}}}
+    redone = verified.merge(stale, [pass_run], silent={"QAG"})
+    assert redone["operations"]["conversion.upsertCategory"]["recipe:lifecycle-conversion-units"] == {"verdict": "pass", "run": "QA0"}
+    assert all(v["run"] != "QAG" for per in redone["clusters"].values() for e in per.values() for v in e.values())
 
     failed = {**sweep_row, "verdict": "server"}
     newer = verified.merge({}, [_report("QA2", "sweep", "2026-11-27T23:00", [sweep_row]),
@@ -214,7 +231,7 @@ def test_matrix_shows_where_executors_run_companyp_and_the_account_gap():
     assert f"| company-p | CompanyP | {companyp} | staging: {companyp}; qa1s1: {companyp} |" in text
     assert "| control-developers |" in text and "(default)" in text and "EC pool" in text
     assert "functional / dataset1 or companyp-default" in text and "smoke / companyp-default" in text
-    assert "account gap: control-developers, rtpe-ec answer 403 CONV-000403" in text
+    assert "account gap: control-developers, rtpe-ec, rtpe-ec2, rtpe-ec3 answer 403 CONV-000403" in text
 
 
 def test_component_manifests_are_valid():
