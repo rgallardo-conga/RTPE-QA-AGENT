@@ -78,10 +78,12 @@ def values_free(dataset: str) -> bool:
     return bool((model()["datasets"].get(dataset) or {}).get("values_free"))
 
 
-def dataset_for_account(account: Any) -> str | None:
+def dataset_for_account(account: Any, service: str | None = None) -> str | None:
     """The first dataset of the model the account holds (dataset1 for control-developers, companyp-default for company-p,
-    ec-lists for the EC accounts)."""
-    return next((d for d in model()["datasets"] if holds(account, d)), None)
+    ec-lists for the EC accounts) that covers the service: ec-own for the EC accounts' services their lists cannot
+    parameterize."""
+    return next((d for d in model()["datasets"] if holds(account, d) and (service is None or service in services_of(d))),
+                None)
 
 
 def suite_of(dataset: str) -> str:

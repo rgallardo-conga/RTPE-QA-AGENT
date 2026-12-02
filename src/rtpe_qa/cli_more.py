@@ -992,8 +992,9 @@ def _security_operations(args, client: GenericClient, live: bool, testid: str) -
     return 1 if fails else 0
 
 
-def _load_dataset(args) -> str:
-    """Dataset of a generated read workload: --dataset, else the explicitly chosen account's, else the first of the model."""
+def _load_dataset(args, service: str | None = None) -> str:
+    """Dataset of a generated read workload: --dataset, else the explicitly chosen account's (the first it holds that
+    covers the service), else the first of the model."""
     from . import readload
     from .target import load_service_accounts
 
@@ -1004,7 +1005,7 @@ def _load_dataset(args) -> str:
         return args.dataset
     if args.service_account:
         account = next((a for a in load_service_accounts().values() if args.service_account in (a.name, a.id)), None)
-        found = readload.dataset_for_account(account) if account is not None else None
+        found = readload.dataset_for_account(account, service) if account is not None else None
         if found:
             return found
     return known[0]
@@ -1018,7 +1019,7 @@ def _load_workload(args) -> tuple[str | None, str | None, bool]:
     if getattr(args, "service", None):
         if workload:
             raise GuardError("--service and --workload exclude each other.")
-        workload = readload.workload_name(args.service, _load_dataset(args))
+        workload = readload.workload_name(args.service, _load_dataset(args, args.service))
         readload.parse(workload)  # validates the service
     workload = workload or load.profile(args.profile).get("workload")
     if not workload:
@@ -1195,7 +1196,12 @@ def _load_plan(args, env) -> int:
     http = Http(dry_run=True)
     client = GenericClient(target, http, TokenProvider(target, http, dry_run=True, env=env), guard=DataGuard(new_run_tag()))
     print(target.describe())
-    print(f"dataset          : {dataset} (read-only, catalog/datasets.yaml)")
+    chosen = args.service or readload.model()["services"]
+    per_service = {s: _load_dataset(args, s) for s in chosen}
+    used = {d: [s for s in chosen if per_service[s] == d] for d in dict.fromkeys(per_service.values())}
+    print("dataset          : " + (dataset if len(used) == 1 else
+                                   ", ".join(f"{d} ({', '.join(ss)})" for d, ss in used.items()))
+          + " (read-only, catalog/datasets.yaml)")
     from . import routing
 
     sources = {routing.serving(target.realm, target.namespace, s, tenant=target.service_account.tenant_id,
@@ -1208,7 +1214,7 @@ def _load_plan(args, env) -> int:
     print(f"\n{'service':<11} {'endpoints':<18} {'not sent':>8}  {'budget (p95 start / ceiling)':<29} "
           + "  ".join(f"{p:<34}" for p in profiles))
     for service in args.service or readload.model()["services"]:
-        workload = readload.workload_name(service, dataset)
+        workload = readload.workload_name(service, per_service[service])
         try:
             plans = {p: load.plan_load(client, p, workload=workload, rate=None, base=None, duration=None, testid=client.guard.run_tag)
                      for p in profiles}

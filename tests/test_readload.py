@@ -275,6 +275,10 @@ def test_the_ec_tenant_lists_take_no_values_and_run_only_with_an_ec_account():
     with pytest.raises(GuardError, match="Unknown read workload"):
         readload.parse("reads-dimension-ec-lists")
     assert readload.dataset_for_account(load_service_accounts()["rtpe-ec"]) == "ec-lists"
+    # per service: the first dataset the account holds that covers it (the EC lists cover lookup and prontoui only)
+    assert readload.dataset_for_account(load_service_accounts()["rtpe-ec"], "lookup") == "ec-lists"
+    assert readload.dataset_for_account(load_service_accounts()["rtpe-ec"], "conversion") == "ec-own"
+    assert readload.dataset_for_account(load_service_accounts()["control-developers"], "conversion") == "dataset1"
     ec = _dry_client("rtpe-ec", suite="heavy", dataset=None)
     plan = load.plan_load(ec, "baseline", workload="reads-lookup-ec-lists", rate=0.2, base=None, duration="4m", testid=TAG)
     only = plan.targets[0]
