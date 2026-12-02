@@ -399,10 +399,17 @@ def test_performance_gates_per_endpoint_and_the_recorded_baseline(tmp_path):
     good = {**summary, "per_op": {k: m for k, m in summary["per_op"].items() if k == "lookup.getTableMetadataByName"}}
     load.record_baseline(plan, client.target, good, TAG, path=path)
     recorded = load.load_baselines(path)[load.baseline_key(client.target, plan.workload)]
-    assert recorded["endpoints"]["lookup.getTableMetadataByName"] == {"p95_ms": 80, "p99_ms": 120, "samples": 120}
+    assert recorded["endpoints"]["lookup.getTableMetadataByName"] == {"p95_ms": 80, "p99_ms": 120, "samples": 120, "run": TAG}
     plan.baseline = recorded["endpoints"]
     slower = {**good, "per_op": {"lookup.getTableMetadataByName": {"count": 120, "p95_ms": 85, "p99_ms": 300, "unexpected_rate": 0}}}
     assert load.gate_endpoints(plan, slower) == ["lookup.getTableMetadataByName: p99 300 ms > 1.2 x baseline 120 ms"]
+    # a selected run (--match) updates only what it measured: the other endpoints keep their values and their run
+    later = "QA202612020130LOAD"
+    links = {**summary, "per_op": {"lookup.getLinkByID": {"count": 60, "p95_ms": 90, "p99_ms": 110, "unexpected_rate": 0}}}
+    load.record_baseline(plan, client.target, links, later, path=path)
+    merged = load.load_baselines(path)[load.baseline_key(client.target, plan.workload)]
+    assert merged["run"] == later and merged["endpoints"]["lookup.getLinkByID"]["run"] == later
+    assert merged["endpoints"]["lookup.getTableMetadataByName"] == {"p95_ms": 80, "p99_ms": 120, "samples": 120, "run": TAG}
 
 
 def test_planner_offers_the_read_workloads_and_respects_accounts():
