@@ -55,6 +55,15 @@ def add_parsers(sub: Any) -> None:
     sc2.add_argument("tag")
     sc2.add_argument("--live", action="store_true", help="really send the cleanups (a live session)")
     sc2.add_argument("--json", action="store_true")
+    sr = ssub.add_parser("replay", help="run an earlier session's tool calls again in this session (its run tag replaced; "
+                                        "dataset objects never used on another tenant)")
+    sr.add_argument("source", help="tag of the earlier (live) session whose tool calls to replay")
+    sr.add_argument("--session", required=True, help="the session to run them in (rtpe-qa session open)")
+    sr.add_argument("--map", action="append", metavar="OLD=NEW", help="replace an exact parameter value (repeatable), "
+                                                                       "e.g. a dataset currency used as a record value")
+    sr.add_argument("--skip", action="append", metavar="TOOL", help="a tool not to replay (repeatable)")
+    sr.add_argument("--only", action="append", metavar="TOOL", help="replay only these tools (repeatable)")
+    sr.add_argument("--live", action="store_true", help="really send (the session must be live)")
 
     pp = sub.add_parser("plan-prerequisites", help="the ordered tool chain that makes a goal (tool or object kind) runnable")
     pp.add_argument("goal")
@@ -289,6 +298,26 @@ def _session(args: argparse.Namespace, env: Mapping[str, str]) -> int:
             print(f"{s['tag']}  {s['state']:<6} {'live' if s['live'] else 'dry ':<4} {s['realm']:<8} {s['account']:<20} "
                   f"{s['opened_utc']}  {s.get('purpose') or ''}")
         return 0
+    if args.session_cmd == "replay":
+        from .tools import replay
+
+        s = sessions.Session.load(args.session)
+        value_map = {}
+        for pair in args.map or []:
+            if "=" not in pair:
+                raise GuardError(f"--map expects OLD=NEW, got {pair!r}.")
+            old, new = pair.split("=", 1)
+            value_map[old] = new.replace("${tag}", s.tag)
+        print(f"replay of {args.source} in {s.tag} ({'LIVE' if args.live and s.live else 'dry run'}), "
+              f"{s.meta['account']} in {s.meta['realm']}")
+        rows = replay.run(args.source, s, live=bool(args.live), env=env, value_map=value_map, skip=set(args.skip or []),
+                          only=set(args.only or []) or None)
+        counts: dict[str, int] = {}
+        for r in rows:
+            counts[r["status"]] = counts.get(r["status"], 0) + 1
+        print("\n" + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) + f" of {len(rows)} earlier calls. "
+              f"Close with: rtpe-qa session close {s.tag}" + (" --live" if args.live else ""))
+        return 0 if not counts.get("fail") and not counts.get("refused") else 1
     s = sessions.Session.load(args.tag)
     report = runner.close(s, live=bool(args.live), env=env)
     if args.json:

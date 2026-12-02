@@ -178,11 +178,17 @@ class RecipeRun:
 
     def _lookup(self, name: str) -> Any:
         if name.startswith("param."):
-            static, _ = self.resolver._rules()
+            static, discover = self.resolver._rules()
             key = name[len("param."):]
-            if key not in static:
-                raise RecipeError(f"${{{name}}}: the account {self.client.target.service_account.name} has no dataset value {key!r}.")
-            return static[key]
+            if key in static:
+                return static[key]
+            rule = discover.get(key)
+            if rule and not rule.get("for_param"):  # read from the tenant (read-only) before it is used: e.g. the EC
+                try:                                  # tenant's own currency, a value only (catalog/sweep.yaml ec-own)
+                    return self.resolver._discover(key, rule)
+                except Unresolved as exc:
+                    raise RecipeError(f"${{{name}}}: {exc}") from exc
+            raise RecipeError(f"${{{name}}}: the account {self.client.target.service_account.name} has no dataset value {key!r}.")
         if name not in self.context:
             raise RecipeError(f"${{{name}}} is not defined (vars, captures, tag, today).")
         return self.context[name]

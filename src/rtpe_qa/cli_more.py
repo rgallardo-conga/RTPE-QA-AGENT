@@ -234,10 +234,16 @@ def add_parsers(sub: Any) -> None:
     rk.add_argument("--analyze", metavar="TESTID", help="analyze the burst of an earlier run from its report (read-only "
                                                         "Prometheus queries; nothing is sent to the services)")
 
+    qc = sub.add_parser("quiet-check", help="read-only: are the daily pipelines quiet on a cluster? busy windows "
+                                            "(catalog/load-reads.yaml), the pipelines' k6 series and the RTPE request "
+                                            "rate and CPU vs the last quiet night (Prometheus reads only)")
+    qc.add_argument("--cluster", default="qa2usc", help="cluster of catalog/observability.yaml (default qa2usc)")
+    qc.add_argument("--duration", default="5m", help="span of the planned run to check against the busy windows (default 5m)")
+
 
 COMMANDS = ("sweep", "recipe", "security", "load", "k6-suite", "playwright", "compare", "preflight", "example",
             "k6-legacy", "inventory", "matrix", "components", "test", "leftovers", "verified", "approved-cleanup", "whoami",
-            "load-plan", "route-check")
+            "load-plan", "route-check", "quiet-check")
 
 
 def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dataset: str | None = None,
@@ -318,7 +324,52 @@ def run(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         return _whoami(args, env)
     if cmd == "route-check":
         return _route_check(args, env)
+    if cmd == "quiet-check":
+        return _quiet_check(args, env)
     raise GuardError(f"Unknown command {cmd}")
+
+
+def _quiet_check(args, env) -> int:
+    from . import load, quiet, routing
+    from .observability.prometheus import for_realm
+
+    if args.cluster not in routing.clusters():
+        raise GuardError(f"Unknown cluster {args.cluster!r}: one of {', '.join(routing.clusters())}.")
+    http = Http(dry_run=False)
+    try:
+        prom = for_realm(quiet.pipeline_prometheus(args.cluster), http, env)
+        result = quiet.check_live(prom, seconds=load.seconds(args.duration), cluster=args.cluster)
+    finally:
+        http.close()
+    print(result.text())
+    if not result.quiet:
+        start = quiet.next_quiet(args.cluster, load.seconds(args.duration))
+        print(f"next start outside the busy windows for {args.duration}: {start:%a %H:%M} UTC")
+    return 0 if result.quiet else 1
+
+
+def _quiet_gate(target, services, seconds: float, what: str, env: Mapping[str, str], http: Http):
+    """Before a live run: refused inside a busy window of a cluster the run could land on; where that cluster has busy
+    windows (qa2usc), the live check too (pipeline k6 series, RTPE traffic). Returns the in-run watcher, or None."""
+    from . import quiet
+    from .observability.prometheus import PromError, for_realm
+
+    quiet.check(target, services, seconds, what)
+    watched = sorted(c for c in quiet.clusters_for(target, services) if quiet.windows(c))
+    watch = None
+    for cluster in watched:
+        try:
+            prom = for_realm(quiet.pipeline_prometheus(cluster), http, env)
+        except PromError as exc:
+            raise GuardError(f"{what}: the quiet check of {cluster} cannot read its Prometheus ({exc}): not sent "
+                             f"({quiet.DECISION}).") from exc
+        result = quiet.check_live(prom, seconds=seconds, cluster=cluster)
+        print(result.text())
+        if not result.quiet:
+            raise GuardError(f"{what}: {cluster} is not quiet now (see above): wait, never overlap a daily pipeline "
+                             f"({quiet.DECISION}).")
+        watch = quiet.watcher(prom)
+    return watch
 
 
 def _route_check_proms(http: Http, env: Mapping[str, str]) -> dict[str, Any]:
@@ -418,6 +469,13 @@ def _route_check(args, env) -> int:
     pause.check_load(target.realm, "route-check marker burst")
     longrun.check(load.seconds(p.duration), allow_long=False, what="route-check marker burst",
                   limit_s=longrun.limit_for(target.service_account.name))
+    w = routecheck.config()["window"]
+    quiet_http = Http(dry_run=False)
+    try:  # the burst and its counted window (before, after) stay outside the daily pipelines' busy windows
+        _quiet_gate(target, p.services, load.seconds(p.duration) + w["after_s"] + w["settle_s"], "route-check marker burst",
+                    env, quiet_http)
+    finally:
+        quiet_http.close()
     if shutil.which("k6") is None:
         raise GuardError("k6 is not installed or not on PATH (the agent never installs it).")
     try:
@@ -687,6 +745,11 @@ def _test(args, env) -> int:
             limit = longrun.limit_for(step.target.service_account.name) if step.target else longrun.LIMIT_S
             longrun.check(step.duration_s, allow_long=args.allow_long, what=f"{step.asset.id} (rtpe-qa {' '.join(step.argv)})",
                           limit_s=limit)
+        if step.target is not None and step.argv and step.argv[0] in longrun.COMMANDS:  # a live load: not in a busy window
+            from . import quiet
+
+            quiet.check(step.target, [plan.service] if plan.service else [], float(step.duration_s or 0),
+                        f"{step.asset.id} (rtpe-qa {' '.join(step.argv)})")
     worst = 0
     for step in steps:
         argv = step.argv + ["--live"] + ([longrun.FLAG] if step.long and args.allow_long and step.argv[0] in longrun.COMMANDS else [])
@@ -768,7 +831,9 @@ def _recipe(args, env) -> int:
         if live:
             raise GuardError(f"Recipe {data['name']}: {gap}.")
         print(f"ACCOUNT GAP (refused live): {gap}\n")
-    run_ = rec.RecipeRun(data, client, Resolver(client.target), live)
+    from .sweep import fetcher
+
+    run_ = rec.RecipeRun(data, client, Resolver(client.target, fetcher(client) if live else None), live)
     try:
         run_.run()
     finally:
@@ -990,6 +1055,13 @@ def _load(args, env) -> int:
     # before anything is sent: no discovery read, no token, no fixture, no k6 (user decision 2026-11-28)
     longrun.check(seconds, allow_long=args.allow_long, what=f"rtpe-qa load --profile {args.profile} ({plan.workload})",
                   limit_s=limit)
+    quiet_http = Http(dry_run=False)  # Prometheus reads of the quiet check and the in-run watcher
+    try:
+        watch = _quiet_gate(client.target, plan.services, seconds, f"rtpe-qa load --profile {args.profile} ({plan.workload})",
+                            env, quiet_http)
+    except GuardError:
+        quiet_http.close()
+        raise
 
     def fetch(service: str, op_id: str, path: dict[str, str]) -> Any:
         res = client.call(client.plan(service, op_id, path=path), max_chars=200)
@@ -1000,9 +1072,10 @@ def _load(args, env) -> int:
     try:
         result = load.execute(plan, client, run_dir=runs_dir() / testid, env=env,
                               live_resolver=Resolver(client.target, fetch) if generated else None, prom_rw=prom_rw,
-                              allow_long=args.allow_long)
+                              allow_long=args.allow_long, watch=watch)
     finally:
         client.http.close()
+        quiet_http.close()
     ok = not result.problems
     passed = result.passed_rate() if plan.gate_kind == "step" else None
     lines = []
@@ -1109,8 +1182,10 @@ def _load_plan(args, env) -> int:
     print("Prometheus       : nothing is written by the agent (k6 runs without --prom-rw; results stay in runs/<testid>/). "
           "The services' own metrics record the traffic like any other client's.")
     window = readload.model().get("window") or {}
-    for w in window.get("avoid_utc") or []:
-        print(f"avoid (UTC)      : {w['days']} {w['from']}-{w['to']}  {w['what']}")
+    from . import quiet
+
+    for w in quiet.windows():
+        print(f"busy (UTC)       : {w.text()}: a live load or route-check that could land there is refused")
     if window.get("proposal"):
         print(f"window           : {window['proposal']}")
     if dataset == "companyp-default" and window.get("companyp"):

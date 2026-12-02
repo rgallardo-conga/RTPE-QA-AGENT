@@ -26,7 +26,9 @@ GOOD = ("pass", "known")
 _SWEEP = {"pass": "pass", "known": "known", "contract": "warn", "drift": "fail", "client": "fail", "server": "fail", "error": "fail"}
 _HEADER = ("# Live results per operation and executor, recorded from the live run reports (runs/<testid>/*.json) by\n"
            "# `rtpe-qa verified --record`. Generated: do not edit by hand. Per operation and executor the latest live run\n"
-           "# wins. Verdicts: pass, known (open issue in verified-behavior.yaml), warn, fail. docs/test-matrix.md shows it.\n"
+           "# wins (`operations`), and per serving cluster too (`clusters`: a run on one cluster never replaces another\n"
+           "# cluster's result). Verdicts: pass, known (open issue in verified-behavior.yaml), warn, fail. docs/test-matrix.md\n"
+           "# shows it.\n"
            "# Runs: served_by = the cluster/namespace that served the run's entrance for its tenant (catalog/serving.yaml, rtpe-qa\n"
            "# route-check; the routing can differ per tenant). serving_basis: measured (server-side comparison) = rtpe-qa compare\n"
            "# --run found the run's requests on that cluster; measured (route-check <run>) = a route-check of the run's tenant\n"
@@ -138,9 +140,9 @@ def _load_verdicts_before_types(data: dict[str, Any], profile_name: str) -> dict
 def load(path: Path | None = None) -> dict[str, Any]:
     path = path or record_path()
     if not path.is_file():
-        return {"runs": {}, "operations": {}}
+        return {"runs": {}, "operations": {}, "clusters": {}}
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    return {"runs": data.get("runs") or {}, "operations": data.get("operations") or {}}
+    return {"runs": data.get("runs") or {}, "operations": data.get("operations") or {}, "clusters": data.get("clusters") or {}}
 
 
 def live_reports(testids: Iterable[str] | None = None) -> list[dict[str, Any]]:
@@ -268,9 +270,42 @@ def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str
                                         "where": {"realm": r.get("realm"), "namespace": r.get("namespace")},
                                         "who": {"service_account": r.get("account")},
                                         "serving": {"origin": r.get("origin")} if r.get("origin") else {}}, r)}
+    clusters = _by_cluster(record, runs, seen)
     used = {v["run"] for per in ops.values() for v in per.values()}
+    used |= {v["run"] for per_ops in clusters.values() for per in per_ops.values() for v in per.values()}
     return {"runs": {t: runs[t] for t in sorted(used) if runs.get(t)},
-            "operations": {k: dict(sorted(v.items())) for k, v in sorted(ops.items())}}
+            "operations": {k: dict(sorted(v.items())) for k, v in sorted(ops.items())},
+            "clusters": clusters}
+
+
+def cluster_of(run: dict[str, Any] | None) -> str:
+    return str((run or {}).get("served_by") or "unknown").split("/", 1)[0]
+
+
+def _by_cluster(record: dict[str, Any], runs: dict[str, Any], seen: list[dict[str, Any]]) -> dict[str, Any]:
+    """{cluster: {operation: {executor: {verdict, run}}}}: the latest live result per operation and executor on each
+    serving cluster (served_by of the run), so a run on one cluster never replaces another cluster's result. Rebuilt from
+    the reports every time; an entry of a run whose folder is gone is carried over to that run's current cluster."""
+    have = {rep["testid"] for rep in seen}
+    out: dict[str, dict[str, dict[str, Any]]] = {}
+
+    def put(run_id: str, key: str, asset: str, verdict: str) -> None:
+        per = out.setdefault(cluster_of(runs.get(run_id)), {}).setdefault(key, {})
+        old = per.get(asset)
+        if old is None or (runs.get(old["run"]) or {}).get("when_utc", "") <= (runs.get(run_id) or {}).get("when_utc", ""):
+            per[asset] = {"verdict": verdict, "run": run_id}
+
+    carried = [(key, asset, v) for per_ops in (record.get("clusters") or {}).values() for key, per in per_ops.items()
+               for asset, v in per.items()]
+    carried += [(key, asset, v) for key, per in (record.get("operations") or {}).items() for asset, v in per.items()]
+    for key, asset, v in carried:
+        if v.get("run") not in have and v.get("run") in runs:
+            put(v["run"], key, asset, v["verdict"])
+    for rep in seen:
+        for key, per_asset in extract(rep).items():
+            for asset, verdict in per_asset.items():
+                put(rep["testid"], key, asset, verdict)
+    return {c: {k: dict(sorted(v.items())) for k, v in sorted(per.items())} for c, per in sorted(out.items())}
 
 
 def dump(record: dict[str, Any]) -> str:

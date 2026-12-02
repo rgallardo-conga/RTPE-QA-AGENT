@@ -89,7 +89,10 @@ class Resolver:
         cfg = catalog.load("sweep")
         static: dict[str, Any] = {}
         discover: dict[str, Any] = dict(cfg.get("common", {}).get("discover", {}))
-        for name in self.target.service_account.datasets:
+        account = self.target.service_account
+        names = [*account.datasets, *(n for n, ds in (cfg.get("datasets") or {}).items()
+                                      if account.name in ((ds or {}).get("accounts") or []) and n not in account.datasets)]
+        for name in names:
             ds = cfg.get("datasets", {}).get(name) or {}
             static.update(ds.get("static") or {})
             discover.update(ds.get("discover") or {})
@@ -116,13 +119,30 @@ class Resolver:
             return f"<{key} from {rule['service']}.{rule['op']}>"
         try:
             data = self.fetch(rule["service"], rule["op"], {k: str(v) for k, v in (rule.get("path") or {}).items()})
-            value = str(extract(data, rule["extract"]))
+            exprs = rule["extract"] if isinstance(rule["extract"], list) else [rule["extract"]]
+            value = None
+            for i, expr in enumerate(exprs):  # alternatives in order: the first that resolves
+                try:
+                    value = str(extract(data, expr))
+                    break
+                except Unresolved:
+                    if i == len(exprs) - 1:
+                        raise
         except Unresolved as exc:
             self.cache[key] = Unresolved(f"{key}: {exc}")
             raise self.cache[key]
         self.cache[key] = value
         return value
 
+
+def fetcher(client: Any) -> Callable[[str, str, dict[str, str]], Any]:
+    """A live discovery read through the client's guards: one GET, its parsed body (any other status: Unresolved)."""
+    def fetch(service: str, op_id: str, path: dict[str, str]) -> Any:
+        res = client.call(client.plan(service, op_id, path=path), max_chars=200)
+        if res.status != 200:
+            raise Unresolved(f"{service}.{op_id} -> HTTP {res.status}")
+        return res.data
+    return fetch
 
 @dataclass
 class SweepResult:

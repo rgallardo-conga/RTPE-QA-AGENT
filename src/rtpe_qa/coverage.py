@@ -399,8 +399,6 @@ def build_matrix(service: str | None = None) -> dict:
     excluded = policy.excluded()
     record = verified.load()
     live = {k: {a: v["verdict"] for a, v in per.items()} for k, per in record["operations"].items()}
-    # the cluster that served each run (served_by in catalog/verified-live.yaml; catalog/serving.yaml, route-check)
-    run_cluster = {t: str(r.get("served_by") or "unknown").split("/", 1)[0] for t, r in record["runs"].items()}
     run_measured = _measured_for(record["runs"])
     cells: dict[str, dict[str, list[str]]] = {o.key: {c: [] for c in cols} for o in ops}
     for a in all_assets:
@@ -446,15 +444,27 @@ def build_matrix(service: str | None = None) -> dict:
         row["any"] += runnable_any
         row["any_blocked_only"] += (blocked_any and not runnable_any)
         row["verified_any"] += verified_any
-        on: dict[str, set[str]] = {}  # good executors per serving cluster of their latest live run
-        for a, v in (record["operations"].get(o.key) or {}).items():
-            if v["verdict"] in verified.GOOD:
-                on.setdefault(run_cluster.get(v["run"], "unknown"), set()).add(a)
-        for cluster, g in on.items():
-            if any(_good_for_column(g, c, type_cols) & set(cells[o.key][c]) for c in cols):
+        # per serving cluster: the latest result there of each executor (catalog/verified-live.yaml `clusters`)
+        for cluster, per_ops in (record.get("clusters") or {}).items():
+            entries = per_ops.get(o.key) or {}
+            g = {a for a, v in entries.items() if v["verdict"] in verified.GOOD}
+            if not g:
+                continue
+            hit_any = measured_any = False
+            for c in cols:
+                hit = _good_for_column(g, c, type_cols) & set(cells[o.key][c])
+                if not hit:
+                    continue
+                m = any(run_measured(v["run"], o.service) for a, v in entries.items()
+                        if a in g and a.partition("@")[0] in hit)
+                cc = row.setdefault("serving_columns", {}).setdefault(cluster, {}).setdefault(c, {"verified": 0, "measured": 0})
+                cc["verified"] += 1
+                cc["measured"] += m
+                hit_any, measured_any = True, measured_any or m
+            if hit_any:
                 sc = row["serving"].setdefault(cluster, {"verified": 0, "measured": 0})
                 sc["verified"] += 1
-                sc["measured"] += any(run_measured(record["operations"][o.key][a]["run"], o.service) for a in g)
+                sc["measured"] += measured_any
     unmatched = sorted({f"{suite}:{name}: {route}" for suite in ("k6_legacy", "k6_modern", "playwright")
                         for name, facts in inventory.entries(suite).items() for route in facts.get("unmatched", [])})
     data = {
@@ -732,6 +742,7 @@ def _serving_section(summary: dict, runs: dict) -> list[str]:
             sc = (row.get("serving") or {}).get(name)
             cells.append(f"{sc['verified']} ({sc['measured']} measured)" if sc else "0")
         out.append(f"| {service} | {row['eligible']} | " + " | ".join(cells) + " |")
+    out += _serving_type_table(summary, names)
     origins = ((cat.load("serving") or {}).get("origins") or {})
     out += ["", "Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace), per tenant measured: the",
             "routing can differ per tenant (verified-behavior `serving-cluster-depends-on-tenant`); another tenant uses the",
@@ -747,6 +758,30 @@ def _serving_section(summary: dict, runs: dict) -> list[str]:
             + (", environments of " + ", ".join(sorted(str(v.get("account")) for v in (e.get("environments") or {}).values()))
                if len(e.get("environments") or {}) > 1 else "") + ")"
             for k, holder in entrances.items() for t, e in routing.tenants_of(holder).items()) + ".")
+    return out
+
+
+def _serving_type_table(summary: dict, names: list[str]) -> list[str]:
+    """Verified (measured) per serving cluster and test type, all services together and per service (coordinator
+    2026-12-02: the user sees each cluster's coverage by type)."""
+    cols = columns()
+    used = [c for c in cols if any(((row.get("serving_columns") or {}).get(n) or {}).get(c)
+                                   for row in summary.values() for n in names)]
+    if not used:
+        return []
+    out = ["", "Verified live per serving cluster and test type: `verified (measured)` eligible operations, all services and",
+           "per service. Each cell counts the operations whose latest result on that cluster passed (or is known) with an",
+           "executor of that type.", "", "| cluster | service | " + " | ".join(used) + " |", "|---|---|" + "---:|" * len(used)]
+    for name in names:
+        rows = [(s, (row.get("serving_columns") or {}).get(name) or {}) for s, row in summary.items()]
+        if not any(r for _, r in rows):
+            continue
+        total = {c: (sum(r.get(c, {}).get("verified", 0) for _, r in rows), sum(r.get(c, {}).get("measured", 0) for _, r in rows))
+                 for c in used}
+        out.append(f"| **{name}** | **all** | " + " | ".join(f"**{v} ({m})**" if v else "0" for v, m in total.values()) + " |")
+        for service, r in rows:
+            out.append(f"| {name} | {service} | " + " | ".join(
+                f"{r[c]['verified']} ({r[c]['measured']})" if r.get(c) else "0" for c in used) + " |")
     return out
 
 

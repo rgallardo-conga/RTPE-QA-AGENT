@@ -512,7 +512,7 @@ def test_k6_targets_send_form_bodies_as_the_agent_sends_them():
     assert search.accepts(404) and search.accepts(200)
 
 
-def test_cli_load_and_load_plan_dry_runs(capsys):
+def test_cli_load_and_load_plan_dry_runs(capsys, busy_windows):
     assert cli.main(["load", "--realm", "qa2", "--service", "lookup", "--profile", "baseline"], env={}) == 0
     out = capsys.readouterr().out
     assert "reads-lookup-dataset1 (dataset1): 12 endpoints" in out and "known failure" in out and "Run-owned fixture" in out
@@ -521,7 +521,7 @@ def test_cli_load_and_load_plan_dry_runs(capsys):
     out = capsys.readouterr().out
     for service in readload.model()["services"]:
         assert f"\n{service} " in out
-    assert "Prometheus       : nothing is written" in out and "avoid (UTC)" in out
+    assert "Prometheus       : nothing is written" in out and "busy (UTC)       : Mon,Tue,Wed,Thu,Fri 04:40-13:00 UTC on qa2usc" in out
     assert cli.main(["load-plan", "--realm", "qa2", "--service-account", "company-p", "--service", "prontoui"], env={}) == 0
     assert "account gap" in capsys.readouterr().out
     assert cli.main(["load", "--realm", "qa2", "--service", "uom", "--profile", "stepped", "--record-baseline"], env={}) == 2

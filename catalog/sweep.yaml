@@ -67,6 +67,14 @@ datasets:
       method-id:   {service: evaluation, op: getByName, path: {method-name: EvaluationService-HighTraffic}, extract: "id"}
       version-id:  {service: evaluation, op: getVersionsByName, path: {method-name: EvaluationService-HighTraffic}, extract: "history[0].version"}
 
+  ec-own:                     # the RTPE-EC accounts hold no cataloged dataset (user request 2026-12-02: "usaría sus propios
+                              # datos con run tag"): recipes and tools build run-tagged fixtures. Only the currency their
+                              # lookup records are priced in comes from the tenant's own currency list (read-only, a value
+                              # only: never written; a common code first). No dataset1 value is ever used.
+    accounts: [rtpe-ec, rtpe-ec2, rtpe-ec3]
+    discover:
+      currency:    {service: conversion, op: currencyList, extract: ["currencies[id=USD].id", "currencies[id=EUR].id", "currencies[id=GBP].id"]}
+
 # Operations the sweep never sends even though they are GETs (they leak nothing but are not meaningful, or the
 # path parameter format is unknown). Add the reason.
 skip:

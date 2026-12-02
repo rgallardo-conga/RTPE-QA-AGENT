@@ -82,7 +82,8 @@ def test_matrix_separates_planned_from_verified_live():
         assert row["verified_any"] <= row["any"]
         assert all(v["verified"] <= v["covered"] + v["blocked_only"] for v in row["columns"].values())
         per_cluster = [s["verified"] for s in row["serving"].values()]  # an operation verified through two clusters counts in each
-        assert all(n <= row["verified_any"] for n in per_cluster) and sum(per_cluster) >= row["verified_any"]
+        # per cluster: its latest result there (an operation can pass on one cluster and fail on the other)
+        assert all(n <= row["eligible"] for n in per_cluster) and sum(per_cluster) >= row["verified_any"]
     text = coverage.matrix_markdown(m)
     assert "## Verified live" in text and "verified / planned" in text
     assert "### Verified live per serving cluster" in text
@@ -123,6 +124,25 @@ def test_verified_live_records_which_cluster_served_each_run(monkeypatch):
     summary = {"lookup": {"eligible": 3, "serving": {"qa1s1": {"verified": 2, "measured": 1}}}}
     text = "\n".join(coverage._serving_section(summary, rec["runs"]))
     assert "| service | eligible | qa1s1 | qa2usc |" in text and "| lookup | 3 | 2 (1 measured) | 0 |" in text
+    # per serving cluster: a later run on another cluster never replaces this cluster's result
+    first = {**_report("QA202612011800FFFF", "sweep", "2026-12-01T18:00", row("lookup.getTableMetadataByName")),
+             "where": {"realm": "staging", "namespace": "PODPPS"}, "who": {"service_account": "control-developers"}}
+    second = {**_report("QA202612021400GGGG", "sweep", "2026-12-02T14:00",
+                        [{"op": {"service": "lookup", "operation_id": "getTableMetadataByName"}, "verdict": "server"}]),
+              "where": {"realm": "staging", "namespace": "PODPPS"}, "who": {"service_account": "rtpe-ec"}}
+    ec = "d4b397ad-4a63-4dc7-83f3-af27853ffa53"
+    monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {"tenants": {
+        routing.default_tenant(): {"cluster": "qa1s1", "namespace": "podppss1", "run": "QA2026120202579SRR",
+                                   "verified_utc": "2026-12-02T02:59:10+00:00"},
+        ec: {"cluster": "qa2usc", "namespace": "podpps", "run": "QA202612020252OWX2", "verified_utc": "2026-12-02T02:54:50+00:00"}}}}
+        if o == "local" else {})
+    both = verified.merge({}, [first, second])
+    assert both["operations"]["lookup.getTableMetadataByName"]["sweep"] == {"verdict": "fail", "run": "QA202612021400GGGG"}
+    assert both["clusters"]["qa1s1"]["lookup.getTableMetadataByName"]["sweep"] == {"verdict": "pass", "run": "QA202612011800FFFF"}
+    assert both["clusters"]["qa2usc"]["lookup.getTableMetadataByName"]["sweep"]["verdict"] == "fail"
+    assert set(both["runs"]) == {"QA202612011800FFFF", "QA202612021400GGGG"}  # both kept: each is a cluster's latest
+    kept = verified.merge(both, [second])  # the first run's folder is gone: its cluster entry is carried over
+    assert kept["clusters"]["qa1s1"]["lookup.getTableMetadataByName"]["sweep"]["run"] == "QA202612011800FFFF"
 
 
 def test_a_run_is_measured_only_for_the_services_its_route_check_sent(monkeypatch):

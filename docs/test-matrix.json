@@ -3603,8 +3603,8 @@
      "measured": 28
     },
     "qa2usc": {
-     "verified": 27,
-     "measured": 11
+     "verified": 28,
+     "measured": 14
     }
    },
    "columns": {
@@ -3653,6 +3653,56 @@
      "blocked_only": 0,
      "verified": 0
     }
+   },
+   "serving_columns": {
+    "qa1s1": {
+     "contract": {
+      "verified": 19,
+      "measured": 19
+     },
+     "load": {
+      "verified": 15,
+      "measured": 15
+     },
+     "performance": {
+      "verified": 15,
+      "measured": 15
+     },
+     "security": {
+      "verified": 28,
+      "measured": 28
+     },
+     "smoke": {
+      "verified": 8,
+      "measured": 8
+     },
+     "functional": {
+      "verified": 11,
+      "measured": 11
+     },
+     "e2e": {
+      "verified": 11,
+      "measured": 11
+     }
+    },
+    "qa2usc": {
+     "smoke": {
+      "verified": 17,
+      "measured": 7
+     },
+     "functional": {
+      "verified": 28,
+      "measured": 14
+     },
+     "contract": {
+      "verified": 28,
+      "measured": 13
+     },
+     "e2e": {
+      "verified": 28,
+      "measured": 14
+     }
+    }
    }
   },
   "dimension": {
@@ -3663,13 +3713,13 @@
    "any_blocked_only": 0,
    "verified_any": 301,
    "serving": {
-    "qa2usc": {
-     "verified": 98,
-     "measured": 52
-    },
     "qa1s1": {
      "verified": 301,
      "measured": 301
+    },
+    "qa2usc": {
+     "verified": 283,
+     "measured": 62
     }
    },
    "columns": {
@@ -3718,6 +3768,56 @@
      "blocked_only": 0,
      "verified": 0
     }
+   },
+   "serving_columns": {
+    "qa1s1": {
+     "smoke": {
+      "verified": 79,
+      "measured": 79
+     },
+     "functional": {
+      "verified": 265,
+      "measured": 265
+     },
+     "contract": {
+      "verified": 272,
+      "measured": 272
+     },
+     "e2e": {
+      "verified": 265,
+      "measured": 265
+     },
+     "load": {
+      "verified": 101,
+      "measured": 101
+     },
+     "performance": {
+      "verified": 101,
+      "measured": 101
+     },
+     "security": {
+      "verified": 301,
+      "measured": 301
+     }
+    },
+    "qa2usc": {
+     "smoke": {
+      "verified": 9,
+      "measured": 8
+     },
+     "functional": {
+      "verified": 283,
+      "measured": 62
+     },
+     "contract": {
+      "verified": 281,
+      "measured": 50
+     },
+     "e2e": {
+      "verified": 283,
+      "measured": 62
+     }
+    }
    }
   },
   "evaluation": {
@@ -3734,7 +3834,7 @@
     },
     "qa2usc": {
      "verified": 42,
-     "measured": 17
+     "measured": 23
     }
    },
    "columns": {
@@ -3783,6 +3883,56 @@
      "blocked_only": 0,
      "verified": 0
     }
+   },
+   "serving_columns": {
+    "qa1s1": {
+     "smoke": {
+      "verified": 25,
+      "measured": 25
+     },
+     "functional": {
+      "verified": 33,
+      "measured": 33
+     },
+     "contract": {
+      "verified": 35,
+      "measured": 35
+     },
+     "e2e": {
+      "verified": 33,
+      "measured": 33
+     },
+     "load": {
+      "verified": 30,
+      "measured": 30
+     },
+     "performance": {
+      "verified": 30,
+      "measured": 30
+     },
+     "security": {
+      "verified": 42,
+      "measured": 42
+     }
+    },
+    "qa2usc": {
+     "functional": {
+      "verified": 41,
+      "measured": 22
+     },
+     "contract": {
+      "verified": 42,
+      "measured": 15
+     },
+     "e2e": {
+      "verified": 41,
+      "measured": 23
+     },
+     "smoke": {
+      "verified": 12,
+      "measured": 8
+     }
+    }
    }
   },
   "lookup": {
@@ -3793,13 +3943,13 @@
    "any_blocked_only": 0,
    "verified_any": 36,
    "serving": {
-    "qa2usc": {
-     "verified": 36,
-     "measured": 7
-    },
     "qa1s1": {
      "verified": 36,
      "measured": 36
+    },
+    "qa2usc": {
+     "verified": 36,
+     "measured": 9
     }
    },
    "columns": {
@@ -3848,6 +3998,60 @@
      "blocked_only": 0,
      "verified": 0
     }
+   },
+   "serving_columns": {
+    "qa1s1": {
+     "functional": {
+      "verified": 35,
+      "measured": 35
+     },
+     "contract": {
+      "verified": 36,
+      "measured": 36
+     },
+     "e2e": {
+      "verified": 35,
+      "measured": 35
+     },
+     "security": {
+      "verified": 36,
+      "measured": 36
+     },
+     "smoke": {
+      "verified": 8,
+      "measured": 8
+     },
+     "load": {
+      "verified": 12,
+      "measured": 12
+     },
+     "performance": {
+      "verified": 12,
+      "measured": 12
+     }
+    },
+    "qa2usc": {
+     "functional": {
+      "verified": 35,
+      "measured": 8
+     },
+     "contract": {
+      "verified": 36,
+      "measured": 0
+     },
+     "e2e": {
+      "verified": 35,
+      "measured": 8
+     },
+     "smoke": {
+      "verified": 5,
+      "measured": 4
+     },
+     "performance": {
+      "verified": 1,
+      "measured": 1
+     }
+    }
    }
   },
   "prontoui": {
@@ -3863,7 +4067,7 @@
      "measured": 24
     },
     "qa2usc": {
-     "verified": 3,
+     "verified": 6,
      "measured": 0
     }
    },
@@ -3912,6 +4116,56 @@
      "covered": 4,
      "blocked_only": 0,
      "verified": 0
+    }
+   },
+   "serving_columns": {
+    "qa1s1": {
+     "functional": {
+      "verified": 23,
+      "measured": 23
+     },
+     "contract": {
+      "verified": 24,
+      "measured": 24
+     },
+     "e2e": {
+      "verified": 23,
+      "measured": 23
+     },
+     "load": {
+      "verified": 21,
+      "measured": 21
+     },
+     "performance": {
+      "verified": 21,
+      "measured": 21
+     },
+     "security": {
+      "verified": 24,
+      "measured": 24
+     },
+     "smoke": {
+      "verified": 18,
+      "measured": 18
+     }
+    },
+    "qa2usc": {
+     "functional": {
+      "verified": 6,
+      "measured": 0
+     },
+     "e2e": {
+      "verified": 6,
+      "measured": 0
+     },
+     "smoke": {
+      "verified": 2,
+      "measured": 0
+     },
+     "contract": {
+      "verified": 1,
+      "measured": 0
+     }
     }
    }
   },
@@ -3977,6 +4231,56 @@
      "covered": 0,
      "blocked_only": 0,
      "verified": 0
+    }
+   },
+   "serving_columns": {
+    "qa1s1": {
+     "functional": {
+      "verified": 21,
+      "measured": 21
+     },
+     "contract": {
+      "verified": 20,
+      "measured": 20
+     },
+     "e2e": {
+      "verified": 21,
+      "measured": 21
+     },
+     "load": {
+      "verified": 11,
+      "measured": 11
+     },
+     "performance": {
+      "verified": 14,
+      "measured": 14
+     },
+     "security": {
+      "verified": 25,
+      "measured": 25
+     },
+     "smoke": {
+      "verified": 9,
+      "measured": 8
+     }
+    },
+    "qa2usc": {
+     "functional": {
+      "verified": 19,
+      "measured": 0
+     },
+     "contract": {
+      "verified": 17,
+      "measured": 0
+     },
+     "e2e": {
+      "verified": 19,
+      "measured": 0
+     },
+     "smoke": {
+      "verified": 8,
+      "measured": 0
+     }
     }
    }
   }
@@ -25390,6 +25694,26 @@
    "origin": "local",
    "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
+  "QA20261127232933OO": {
+   "kind": "sweep",
+   "when_utc": "2026-11-27T23:29:57+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA202611272329WT84": {
+   "kind": "sweep",
+   "when_utc": "2026-11-27T23:30:02+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
   "QA202611272330CJTE": {
    "kind": "eval-smoke",
    "when_utc": "2026-11-27T23:30:32+00:00",
@@ -25403,6 +25727,66 @@
   "QA202611272330IHIB": {
    "kind": "health",
    "when_utc": "2026-11-27T23:30:29+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA2026112803068F1N": {
+   "kind": "recipe-lifecycle-dimension-datasets",
+   "when_utc": "2026-11-28T03:06:44+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA202611280309B54Y": {
+   "kind": "recipe-lifecycle-lookup-tables",
+   "when_utc": "2026-11-28T03:09:18+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA202611280319ZRRZ": {
+   "kind": "recipe-lifecycle-lookup-records",
+   "when_utc": "2026-11-28T03:19:52+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA2026112803205IAL": {
+   "kind": "recipe-lifecycle-lookup-links",
+   "when_utc": "2026-11-28T03:21:08+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA202611280334IF9A": {
+   "kind": "recipe-lifecycle-evaluation-methods",
+   "when_utc": "2026-11-28T03:35:22+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA202611280336MFPY": {
+   "kind": "recipe-lifecycle-conversion-units",
+   "when_utc": "2026-11-28T03:36:57+00:00",
    "realm": "staging",
    "account": "control-developers",
    "namespace": "PODPPS",
@@ -25504,6 +25888,46 @@
    "origin": "local",
    "serving_basis": "nominal"
   },
+  "QA2026112805348N03": {
+   "kind": "sweep",
+   "when_utc": "2026-11-28T05:34:29+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "nominal"
+  },
+  "QA202611280534JEI5": {
+   "kind": "sweep",
+   "when_utc": "2026-11-28T05:34:19+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "nominal"
+  },
+  "QA202611280534JEZW": {
+   "kind": "sweep",
+   "when_utc": "2026-11-28T05:34:35+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "nominal"
+  },
+  "QA202611280534USMI": {
+   "kind": "sweep",
+   "when_utc": "2026-11-28T05:34:24+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "nominal"
+  },
   "QA202611280535EZUQ": {
    "kind": "recipe-companyp-smoke",
    "when_utc": "2026-11-28T05:35:55+00:00",
@@ -25557,6 +25981,26 @@
   "QA20261128054290SB": {
    "kind": "approved-cleanup",
    "when_utc": "2026-11-28T05:42:20+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "nominal"
+  },
+  "QA202611280548HLHK": {
+   "kind": "recipe-lifecycle-dimension-nodes",
+   "when_utc": "2026-11-28T05:49:14+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "nominal"
+  },
+  "QA202611280552J3SK": {
+   "kind": "recipe-lifecycle-dimension-attributes",
+   "when_utc": "2026-11-28T05:53:12+00:00",
    "realm": "staging",
    "account": "company-p",
    "namespace": "PODPPS",
@@ -25624,6 +26068,16 @@
    "origin": "local",
    "serving_basis": "nominal"
   },
+  "QA20261128060578D5": {
+   "kind": "recipe-lifecycle-dimension-structure",
+   "when_utc": "2026-11-28T06:05:24+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "nominal"
+  },
   "QA202611281545PIT6": {
    "kind": "tools-session",
    "when_utc": "2026-11-28T15:46:28.651+00:00",
@@ -25644,6 +26098,30 @@
    "origin": "local",
    "serving_basis": "nominal"
   },
+  "QA202611281548K90Q": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T15:52:15.642+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
+  },
+  "QA202611281559GJFQ": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T16:02:48.003+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
+  },
   "QA202611281616PNU4": {
    "kind": "tools-session",
    "when_utc": "2026-11-28T16:17:32.546+00:00",
@@ -25653,6 +26131,20 @@
    "served_by": "qa1s1/podppss1",
    "origin": "local",
    "serving_basis": "measured (route-check QA202612011741T2TW)"
+  },
+  "QA202611281620ELBT": {
+   "kind": "recipe-e2e-mini",
+   "when_utc": "2026-11-28T16:20:49+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611281620SMV8": {
    "kind": "recipe-lifecycle-conversion-currencies",
@@ -25697,6 +26189,16 @@
    "served_by": "qa1s1/podppss1",
    "origin": "local",
    "serving_basis": "measured (route-check QA202612011741T2TW)"
+  },
+  "QA202611281712N1LJ": {
+   "kind": "recipe-lifecycle-uom-units",
+   "when_utc": "2026-11-28T17:13:14+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611281713FBIR": {
    "kind": "recipe-lifecycle-uom-units",
@@ -25805,6 +26307,16 @@
     "prontoui",
     "uom"
    ]
+  },
+  "QA202611282222YHJA": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-28T22:23:02.736+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202611301431YSJU": {
    "kind": "security-operations",
@@ -25931,6 +26443,34 @@
   "QA202611301609Z4ZJ": {
    "kind": "recipe-lifecycle-conversion-currency-codes",
    "when_utc": "2026-11-30T16:09:03+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
+  },
+  "QA202611301622SHS4": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-30T16:25:48.983+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
+  },
+  "QA202611301626XBZI": {
+   "kind": "tools-session",
+   "when_utc": "2026-11-30T16:33:14.204+00:00",
    "realm": "staging",
    "account": "rtpe-ec",
    "namespace": "PODPPS",

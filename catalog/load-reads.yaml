@@ -212,14 +212,39 @@ gates:
 performance:
   per_endpoint_rps: 0.2        # with the 10 min hold of the baseline profile: about 120 samples per endpoint
 
-# When to run live in qa2 (shared environment). Scheduled jobs found in pronto-azure-devops (read-only, 2026-11-28).
-# Long runs (live, > 10 min) also need the user's explicit request and --allow-long (user decision 2026-11-28: no long
-# tests; rtpe_qa.longrun); the 2026-11-28 qa2 load plan is cancelled and void.
+# When to run live on qa2usc (shared environment): the daily ADO pipelines' busy windows (rtpe_qa.quiet).
+# Coordinator instruction 2026-12-02, read from ADO read-only by the coordinator: project RtpeDevops, scheduled builds on
+# `master`, 2026-11-30 to 2026-12-02 (the local pronto-azure-devops checkout is on feature branch PRONTO-11065, where most
+# crons are commented out: it is misleading; ADO's master still runs them every weekday). User request 2026-12-02: every
+# live qa2usc run of the EC validation pass stays outside these windows.
+# busy_utc: refused for a live load or route-check that could land on the cluster (its span [start, start + duration]
+# must not overlap one); the quiet periods are their complement (weekdays 13:00-14:00 and 15:10-04:40 UTC, weekends).
+# Before every live run on qa2usc the pipelines' own k6 metrics (remote-written to PrometheusAKSQA2 with a `pipeline`
+# label; the agent's k6 never writes there) and the RTPE services' request rate and CPU are read (rtpe-qa quiet-check);
+# during a load the k6 pipeline series are polled and the load is aborted (inconclusive) when one appears.
 window:
-  avoid_utc:
-    - {days: Mon-Fri, from: "04:30", to: "06:00", what: "qa-warm-up-rtpe-services (04:45 UTC)"}
-    - {days: Mon-Fri, from: "11:00", to: "12:30", what: "qa-perf-eval-service, small QA2USC load test (11:15 UTC)"}
-  companyp: "CompanyP daily performance pipelines (EvaluationService High/Default traffic 08:00-08:45 UTC, guidance and
-    scoring 09:00-09:30 UTC, weekdays) have their YAML schedules commented out today; avoid 08:00-09:30 UTC on weekdays
-    when the plan targets CompanyP."
-  proposal: "Saturday or Sunday (no scheduled qa2 jobs), or weekdays 00:00-04:30 UTC; one service at a time."
+  busy_utc:
+    - {cluster: qa2usc, days: Mon-Fri, from: "04:40", to: "13:00",
+       what: "warm-up 04:45-04:58, RTPE perf 06:03-06:28, RTPE default traffic 07:03-07:21, evaluation perf 08:00-08:21,
+         evaluation default traffic 09:00-09:11, evaluation high traffic 09:30-09:41, scoring 10:00-10:06, guidance
+         10:20-10:27, dimension perf 10:45-10:56, conversions perf 11:15-11:26, qa-perf-eval-service 11:15-12:53 (11-30
+         and 12-01; not 12-02), lookup perf 11:45-12:06"}
+    - {cluster: qa2usc, days: Mon-Fri, from: "14:00", to: "15:10",
+       what: "eval api alert test 14:15, ending between 14:29 and 15:02; Mondays only: uom UI test 14:01-14:09"}
+  evidence: >-
+    ADO RtpeDevops scheduled builds on master, 2026-11-30 to 2026-12-02 (start -> end observed, UTC), read by the
+    coordinator on 2026-12-02; nothing was running at 12:35 UTC on 2026-12-02 (Wednesday). PrometheusAKSQA2 shows the
+    same runs as k6 series by pipeline (2026-12-02): qa-rtpe-perf-test 06:07-06:27, qa-rtpe-perf-default-traffic
+    07:07-07:22, qa-evaluation-perf-test 08:02-08:22, qa-evaluation-default-traffic-perf-test 09:02-09:12,
+    qa-evaluation-high-traffic-perf-test 09:32-09:42, qa-dimension-perf-test 10:47-10:57, qa-conversions-perf-test
+    11:17-11:27, qa-lookup-perf-test 11:47-12:07.
+  date: 2026-12-02
+  pipeline_signal: 'count by (pipeline, load_level) (count_over_time(k6_data_sent_total[$w]))'   # PrometheusAKSQA2
+  traffic:                     # RTPE request rate and CPU on qa2usc against the last quiet night (rtpe-qa quiet-check)
+    reference_utc: ["02:00", "04:00"]   # the most recent occurrence before now
+    services: [conversion, dimension, evaluation, lookup, uom, prontoui]
+    busy_if: {rps_factor: 3.0, rps_margin: 5.0, cpu_factor: 2.0, cpu_margin_cores: 1.0}
+  watch_s: 60                  # during a load on qa2usc: poll the pipeline signal this often
+  companyp: "CompanyP daily performance pipelines (EvaluationService High/Default traffic and scoring/guidance, weekdays
+    08:00-10:30 UTC) fall inside the first busy window; avoid them too when the plan targets CompanyP on qa1s1."
+  proposal: "Weekdays 15:10-04:40 or 13:00-14:00 UTC, or weekends; one service at a time."

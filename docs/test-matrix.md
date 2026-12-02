@@ -32,7 +32,7 @@ eligible operations such an executor sent in a live run whose latest result pass
 `catalog/verified-behavior.yaml`), as `verified / planned`. Recorded with `rtpe-qa verified --record` into
 `catalog/verified-live.yaml`.
 
-Runs: 81 (qa1s1, staging; 2026-11-27 to 2026-12-02; accounts: company-p 14, control-developers 51, rtpe-ec 13, rtpe-ec2 2, rtpe-ec3 1).
+Runs: 103 (qa1s1, staging; 2026-11-27 to 2026-12-02; accounts: company-p 21, control-developers 62, rtpe-ec 17, rtpe-ec2 2, rtpe-ec3 1).
 
 | service | eligible | smoke | functional | contract | e2e | load | soak/spike/stress | performance | security | ui | any type |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -54,12 +54,33 @@ realm's own cluster: no route-check of that tenant, entrance and service).
 
 | service | eligible | qa1s1 | qa2usc |
 |---|---:|---:|---:|
-| conversion | 28 | 28 (28 measured) | 27 (11 measured) |
-| dimension | 301 | 301 (301 measured) | 98 (52 measured) |
-| evaluation | 42 | 42 (42 measured) | 42 (17 measured) |
-| lookup | 36 | 36 (36 measured) | 36 (7 measured) |
-| prontoui | 24 | 24 (24 measured) | 3 (0 measured) |
+| conversion | 28 | 28 (28 measured) | 28 (14 measured) |
+| dimension | 301 | 301 (301 measured) | 283 (62 measured) |
+| evaluation | 42 | 42 (42 measured) | 42 (23 measured) |
+| lookup | 36 | 36 (36 measured) | 36 (9 measured) |
+| prontoui | 24 | 24 (24 measured) | 6 (0 measured) |
 | uom | 25 | 25 (25 measured) | 21 (0 measured) |
+
+Verified live per serving cluster and test type: `verified (measured)` eligible operations, all services and
+per service. Each cell counts the operations whose latest result on that cluster passed (or is known) with an
+executor of that type.
+
+| cluster | service | smoke | functional | contract | e2e | load | performance | security |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **qa1s1** | **all** | **147 (146)** | **388 (388)** | **406 (406)** | **388 (388)** | **190 (190)** | **193 (193)** | **456 (456)** |
+| qa1s1 | conversion | 8 (8) | 11 (11) | 19 (19) | 11 (11) | 15 (15) | 15 (15) | 28 (28) |
+| qa1s1 | dimension | 79 (79) | 265 (265) | 272 (272) | 265 (265) | 101 (101) | 101 (101) | 301 (301) |
+| qa1s1 | evaluation | 25 (25) | 33 (33) | 35 (35) | 33 (33) | 30 (30) | 30 (30) | 42 (42) |
+| qa1s1 | lookup | 8 (8) | 35 (35) | 36 (36) | 35 (35) | 12 (12) | 12 (12) | 36 (36) |
+| qa1s1 | prontoui | 18 (18) | 23 (23) | 24 (24) | 23 (23) | 21 (21) | 21 (21) | 24 (24) |
+| qa1s1 | uom | 9 (8) | 21 (21) | 20 (20) | 21 (21) | 11 (11) | 14 (14) | 25 (25) |
+| **qa2usc** | **all** | **53 (27)** | **412 (106)** | **405 (78)** | **412 (107)** | 0 | **1 (1)** | 0 |
+| qa2usc | conversion | 17 (7) | 28 (14) | 28 (13) | 28 (14) | 0 | 0 | 0 |
+| qa2usc | dimension | 9 (8) | 283 (62) | 281 (50) | 283 (62) | 0 | 0 | 0 |
+| qa2usc | evaluation | 12 (8) | 41 (22) | 42 (15) | 41 (23) | 0 | 0 | 0 |
+| qa2usc | lookup | 5 (4) | 35 (8) | 36 (0) | 35 (8) | 0 | 1 (1) | 0 |
+| qa2usc | prontoui | 2 (0) | 6 (0) | 1 (0) | 6 (0) | 0 | 0 | 0 |
+| qa2usc | uom | 8 (0) | 19 (0) | 17 (0) | 19 (0) | 0 | 0 | 0 |
 
 Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace), per tenant measured: the
 routing can differ per tenant (verified-behavior `serving-cluster-depends-on-tenant`); another tenant uses the

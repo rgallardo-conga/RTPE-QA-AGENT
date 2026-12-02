@@ -28,6 +28,7 @@ import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable, Mapping
 
 import httpx
@@ -545,14 +546,44 @@ def verify_endpoints(endpoints: list[Endpoint], client: GenericClient, *, attemp
     return rows
 
 
+def _run_watched(cmd: list[str], env: Mapping[str, str], cwd: str, watch: Callable[[], str | None], every_s: float, *,
+                 popen: Callable[..., Any] = subprocess.Popen, clock: Callable[[], float] = time.monotonic,
+                 sleep: Callable[[float], None] = time.sleep) -> Any:
+    """k6 with a watcher (rtpe_qa.quiet): every `every_s` seconds watch() may return a reason to stop; then k6 is
+    terminated and the run is marked aborted (inconclusive)."""
+    proc = popen(cmd, env=env, cwd=cwd)
+    due = clock() + every_s
+    reason = None
+    while proc.poll() is None:
+        if clock() >= due:
+            reason = watch()
+            due = clock() + every_s
+            if reason:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+                break
+        sleep(1.0)
+    return SimpleNamespace(returncode=proc.returncode, aborted=reason)
+
+
 def run_k6(plan: LoadPlan, endpoints: list[Endpoint], client: GenericClient, *, run_dir: Path, env: Mapping[str, str],
-           prom_rw: str | None = None, k6: str = "k6", runner: Callable[..., Any] = subprocess.run) -> list[dict[str, Any]]:
-    """One k6 run per segment (fresh tokens each), gated before the next one: the first failed gate stops the run."""
+           prom_rw: str | None = None, k6: str = "k6", runner: Callable[..., Any] = subprocess.run,
+           watch: Callable[[], str | None] | None = None, watch_s: float | None = None,
+           popen: Callable[..., Any] = subprocess.Popen) -> list[dict[str, Any]]:
+    """One k6 run per segment (fresh tokens each), gated before the next one: the first failed gate stops the run.
+    watch: polled during each k6 run (rtpe_qa.quiet.watcher); a reason aborts the run, which is then inconclusive."""
+    from . import quiet
+
     run_dir.mkdir(parents=True, exist_ok=True)
     targets_file = run_dir / "targets.json"
     targets_file.write_text(json.dumps([e.to_k6() for e in endpoints]), encoding="utf-8")  # no tokens inside
     summaries: list[dict[str, Any]] = []
     reference: dict[str, Any] | None = None
+    every = float(watch_s if watch_s is not None else quiet.config().get("watch_s", 60))
     for i, (segment, start) in enumerate(zip(plan.segments, plan.segment_starts()), 1):
         child_env = dict(os.environ)
         child_env.update({k: v for k, v in env.items() if k in ("HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY")})
@@ -565,10 +596,18 @@ def run_k6(plan: LoadPlan, endpoints: list[Endpoint], client: GenericClient, *, 
         summary = run_dir / f"summary-{i}.json"
         cmd = k6_command(plan, targets_file=targets_file, summary_file=summary, segment=segment, realm=client.target.realm,
                          prom_rw=prom_rw, k6=k6, start_rps=start)
-        proc = runner(cmd, env=child_env, cwd=str(run_dir))
-        result = parse_summary(summary, endpoints) if summary.exists() else {"error": "no summary"}
+        if watch is not None:
+            proc = _run_watched(cmd, child_env, str(run_dir), watch, every, popen=popen)
+        else:
+            proc = runner(cmd, env=child_env, cwd=str(run_dir))
+        aborted = getattr(proc, "aborted", None)
+        result = parse_summary(summary, endpoints) if summary.exists() and not aborted else {"error": "no summary"}
         result.update({"exit_code": proc.returncode, "segment": i, "rate_rps": peak(segment)})
-        result["problems"] = gate_segment(plan, result, reference)
+        if aborted:  # inconclusive: no verdict comes from it, and it is not retried inside a busy window
+            result.update({"aborted": aborted, "per_op": {}})
+            result["problems"] = [f"inconclusive: aborted ({aborted})"]
+        else:
+            result["problems"] = gate_segment(plan, result, reference)
         summaries.append(result)
         if result["problems"] or proc.returncode != 0:
             break
@@ -593,7 +632,8 @@ class LoadResult:
 
 def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mapping[str, str], live_resolver: Resolver | None = None,
             prom_rw: str | None = None, k6: str = "k6", runner: Callable[..., Any] = subprocess.run,
-            sleep: Callable[[float], None] = time.sleep, allow_long: bool = False) -> LoadResult:
+            sleep: Callable[[float], None] = time.sleep, allow_long: bool = False,
+            watch: Callable[[], str | None] | None = None) -> LoadResult:
     """Live run: discovery (generated workloads), the run-owned fixture, the verification pass, k6, the fixture's
     cleanups (always, reverse order, also when the load fails). A run planned longer than 10 min is refused first
     unless allow_long (user decision 2026-11-28: no long tests; rtpe_qa.longrun)."""
@@ -625,12 +665,14 @@ def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mappin
         if not result.endpoints:
             result.problems.append("no endpoint answered as expected in the verification pass: nothing was loaded")
             return
-        result.summaries = run_k6(plan, result.endpoints, client, run_dir=run_dir, env=env, prom_rw=prom_rw, k6=k6, runner=runner)
+        result.summaries = run_k6(plan, result.endpoints, client, run_dir=run_dir, env=env, prom_rw=prom_rw, k6=k6, runner=runner,
+                                  watch=watch)
 
     if plan.fixture:
         from .recipe import RecipeRun
+        from .sweep import fetcher
 
-        run_ = RecipeRun(plan.fixture, client, Resolver(client.target), True)
+        run_ = RecipeRun(plan.fixture, client, Resolver(client.target, fetcher(client)), True)
 
         def between(completed: bool) -> None:
             result.fixture_completed = completed
