@@ -51,30 +51,33 @@ Si la variación de la carga de control es alta, la corrida se marca inconclusa 
 5. Plantilla ADO unificada con preflight.
 
 ## Pendientes
-Estado al 2026-12-01 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
+Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
 `docs/work-log-2026-11-28.md`, `docs/work-log-2026-11-30.md` y `docs/work-log-2026-12-01.md`, los registros del trabajo de
 herramientas y cobertura):
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
-- Clúster que sirve las peticiones (2026-12-01, `rtpe-qa route-check`, `catalog/serving.yaml`): desde la red del agente
-  las cuatro entradas (qa1 y qa2, hosts POD y PODPPS) llegan a qa1s1; ninguna llega a qa2usc. Pregunta al usuario
-  "¿es esperado?": "No lo sé"; queda abierta para el equipo de plataforma (DNS o ingress de `*.staging.proscloud.com`).
-  Validar qa2usc necesita la red de los agentes de ADO: el pipeline ya puede hacer la comprobación de ruta y las cargas
-  cortas, pero lo registra y lo ejecuta el usuario (`pipelines/README.md`; no se ejecutó nunca en esos pools). La
-  decisión del usuario del 2026-12-01 resolvió la duda de la carga: en qa1 puede y debe haber carga para validar sus
-  servicios; la instrucción provisional del coordinador ("todo como qa1, sin carga") quedó retirada. Solo se leen los
-  Prometheus de qa1s1 y qa2usc (regla 2 de CLAUDE.md).
+- Clúster que sirve las peticiones (`rtpe-qa route-check`, `catalog/serving.yaml`): desde la red del agente las cuatro
+  entradas (qa1 y qa2, hosts POD y PODPPS) llevan las peticiones de Control Developers a qa1s1 (2026-12-01), pero las de
+  RTPE-EC por los mismos hosts de qa2 llegaron a qa2usc (2026-12-02, `serving-cluster-depends-on-tenant`): el
+  enrutamiento depende del tenant. Cada medición vale solo para su tenant; los demás usan el clúster propio del realm y
+  el presupuesto más estricto de los clústeres medidos. Falta medir cada tenant que usa el agente (la comprobación de
+  ruta necesita una marca para un tenant sin dataset catalogado, p. ej. RTPE-EC) y la respuesta del equipo de
+  plataforma; el "No lo sé" del usuario vale ahora para Control Developers. El pipeline de ADO puede hacer la
+  comprobación y las cargas cortas desde la red de los agentes, pero lo registra y lo ejecuta el usuario
+  (`pipelines/README.md`; no se ejecutó nunca en esos pools). Carga en qa1: permitida (decisión del usuario del
+  2026-12-01). Solo se leen los Prometheus de qa1s1 y qa2usc (regla 2 de CLAUDE.md).
+- Prometheus: desde esta red los dos (qa1s1 y el proxy de Grafana) respondieron 403 el 2026-12-02 de 02:06 a 02:22 UTC;
+  la comprobación de ruta y la comparación del servidor lo necesitan. Los tres informes locales que se perdieron en ese
+  rato se recuperaron (mismos resultados).
 - Comparación del lado del servidor: resuelta el 2026-12-01 (`rtpe-qa compare --run <testid>`); uom y pronto-ui no
   exponen métricas de peticiones (solo CPU). Loki sigue pidiendo inicio de sesión (no se volvió a probar).
-- Carga y performance de lecturas: verificadas 190 y 179 operaciones (cargas cortas del 2026-11-30 por los hosts de qa2
-  y del 2026-12-01 por los de qa1; todas en los pods de qa1s1). Sin verificar: soak/spike/stress (carga larga o alta:
-  necesita un pedido explícito del usuario). Sin veredicto de performance en qa1: 71 endpoints (subconjuntos de
-  `--max-endpoints`, fixtures, conocidos; lista en `docs/work-log-2026-12-01.md`, 8.5). En observación:
-  `prontoui-transport-eof-burst` (4 respuestas sin HTTP en 5 s a 2,4 rps) y `uom-search-product-500` (un 500 aislado
-  otra vez). uom `GetUomCategoryById` y `GetUomById` (el descubrimiento de dataset1 no encuentra id ni código en Control
-  Developers: revisar los cuerpos de las listas, solo lectura); lookup `GET /table` y prontoui `getLookups` (500 conocido
-  en Control Developers; solo los tiene el workload companyp-default, con aprobación); 16 escrituras que solo cubren los
-  escenarios heavy y high de la suite k6 (EC, carga alta).
+- Carga y performance de lecturas: verificadas 190 y 194 operaciones (cargas cortas del 2026-11-30 por los hosts de qa2,
+  del 2026-12-01 y 2026-12-02 por los de qa1, y una con RTPE-EC por qa2 en qa2usc). Sin verificar: soak/spike/stress
+  (carga larga o alta: necesita un pedido explícito del usuario). Sin veredicto de performance en qa1 quedan 2 de los
+  71: lookup `GET /table` (500 conocido en Control Developers; tiene veredicto con RTPE-EC en qa2usc) y prontoui
+  `getLookups` (el mismo 500; `reads-prontoui-ec-lists` lo mide con una cuenta EC, no autorizada en esta pasada). En
+  observación: `prontoui-transport-eof-burst` (no se repitió en la nueva comprobación) y `uom-search-product-500` (200 el
+  2026-12-02). 16 escrituras que solo cubren los escenarios heavy y high de la suite k6 (EC, carga alta).
 - Herramientas: los 456 endpoints elegibles tienen herramienta propia desde el 2026-12-01 y 454 se verificaron en vivo
   con ella. Faltan dos: prontoui `searchSimpleQueryString` (`bff_search_nodes` necesita una jerarquía indexada con
   `index_dimension`, solo cuentas EC; la receta dimension-index sí la verificó) y uom `BatchDeleteUom` (500 conocido,
@@ -500,3 +503,30 @@ para validar sus srevicio"; ¿es esperado que qa2 lo sirvan los pods de qa1s1?, 
   (`uom-search-product-500`, otra vez; 5 reintentos con 200). Verificadas en vivo: carga 191 -> 190 (el 500 aislado),
   performance 170 -> 179 (los primeros 9 de pronto-ui); 191 operaciones tienen ahora clúster medido (qa1s1). Las
   primeras líneas base de performance de qa1s1 quedaron en `catalog/perf-baselines.yaml`.
+
+## Los 71 endpoints sin veredicto de performance en qa1 (2026-12-02)
+
+Pedido del usuario (opción elegida en el formulario del coordinador, verbatim): "Cubrir los 71 endpoints sin veredicto
+de performance en qa1 (lecturas de atributos de dimension con fixture, rutas de búsqueda, re-chequeo de prontoui):
+corridas de 5 min como máximo con control-developers". Detalle en `docs/work-log-2026-12-01.md`, parte E.
+- Herramientas: `rtpe-qa load --match REGEX` elige los endpoints de un workload por operationId (el fixture solo corre
+  si alguna de sus lecturas está elegida), para partir un servicio en varias corridas a 0,2 rps por endpoint bajo la
+  mitad del techo. El fixture de uom crea una categoría con su unidad base (GetUomCategoryById y GetUomById; borrar la
+  categoría borra la unidad); CompanyP conserva solo los datos de usuario (su alta de categoría da 500). `ec-lists`: las
+  cuentas EC no tienen dataset catalogado, así que sus workloads de lookup y pronto-ui leen solo lo que no lleva valores
+  (las listas del tenant). Las líneas base se fusionan: una corrida actualiza solo lo que midió.
+- Corridas (25 min de carga, 5 de 5 min, una por vez): dimension 42 lecturas de atributos con fixture (8,4 rps) y 12
+  rutas de búsqueda (2,4 rps); uom 4 (0,8 rps, fixture con categoría propia); lookup `GET /table` con RTPE-EC por qa2
+  (0,2 rps); pronto-ui 12 (2,4 rps, incluida la nueva comprobación de los 3 del corte EOF). Todas pasan: 0 5xx, 0
+  respuestas inesperadas, fixtures borrados y 0 restos. Lado del servidor: las de dimension coinciden en qa1s1.
+- Resultado: performance verificada 179 -> 194 (lookup 13 de 13, uom 14 de 14, pronto-ui 21 de 22); de los 71 quedan 2
+  sin veredicto en qa1, los dos por el 500 conocido de Control Developers (lookup `GET /table`, que sí tiene veredicto
+  con RTPE-EC, y pronto-ui `getLookups`). El corte EOF no se repitió. `searchAdvanced*` mide el 404 documentado.
+- Hallazgo (`serving-cluster-depends-on-tenant`): la corrida de RTPE-EC no apareció en qa1s1 sino en qa2usc (+0,21 req/s
+  por 0,28 enviados, p95 del servidor de 1 a 45 ms), mientras todo lo de Control Developers por los mismos hosts llega a
+  qa1s1: el enrutamiento depende del tenant. El agente ahora guarda cada medición por tenant, usa para los demás el
+  clúster propio del realm y el presupuesto más estricto (una carga EC en qa2 habría usado el techo de evaluation de
+  qa1s1, 231,5 rps, en lugar del de qa2usc, 106,3), y verified-live toma primero la comparación de la propia corrida.
+- Prometheus respondió 403 desde esta red de 02:06 a 02:22 UTC (los dos a la vez); tres reanálisis de rutas
+  reemplazaron en ese rato sus informes locales con "no se pudo leer ningún clúster": corregido (un reanálisis sin
+  lecturas ya no reemplaza el anterior) y recuperados al volver el acceso, con los mismos resultados.
