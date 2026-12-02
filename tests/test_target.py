@@ -49,8 +49,11 @@ def test_load_with_two_valid_accounts_uses_the_default():
     found = candidates("staging", "safe", "load", "dataset1")
     assert {c.name for c in found} == {"control-developers", "global-platform-qe"}
     assert resolve_target("qa2", suite="load", dataset="dataset1", env=NO_ENV).service_account.name == "control-developers"
-    with pytest.raises(NeedsChoice):  # without a default the user must choose
-        choose(found, None, None)
+    # global-platform-qe needs the user's approval before every use: never a default, even without one
+    assert choose(found, None, None).name == "control-developers"
+    with pytest.raises(NeedsChoice) as info:  # several accounts that need no approval and no default: the user chooses
+        choose(candidates("staging", "safe", "heavy"), None, None)
+    assert {c.name for c in info.value.candidates} == {"rtpe-ec", "rtpe-ec2", "rtpe-ec3"}
 
 
 def test_load_dataset2_has_a_single_account():
@@ -67,12 +70,17 @@ def test_choice_by_name_or_guid_only_from_valid_candidates():
         resolve_target("qa2", suite="load", dataset="dataset1", service_account="company-p", env=NO_ENV)
 
 
-def test_customer_like_uses_companyp():
-    t = resolve_target("qa1", suite="customer_like", env=NO_ENV)
+def test_customer_like_needs_companyp_chosen_explicitly():
+    """company-p is the only customer_like account, and it needs the user's approval before every use (user decision
+    2026-11-28; coordinator 2026-12-02): no default picks it, the refusal says so; chosen explicitly it resolves."""
+    with pytest.raises(GuardError, match="company-p needs the user's approval before every use.*--approval <id>"):
+        resolve_target("qa1", suite="customer_like", env=NO_ENV)
+    t = resolve_target("qa1", suite="customer_like", service_account="company-p", env=NO_ENV)
     assert t.service_account.name == "company-p"
+    assert "approval         : NEEDED, a live run is refused: company-p needs the user's approval" in t.describe()
 
 
-def test_companyp_is_explicit_or_by_its_dataset_and_its_environment_is_per_realm():
+def test_companyp_is_explicit_and_its_environment_is_per_realm():
     for realm in ("qa1", "qa2"):
         for suite in ("health", "smoke", "functional", "e2e"):
             assert resolve_target(realm, suite=suite, env=NO_ENV).service_account.name == "control-developers"
@@ -80,7 +88,10 @@ def test_companyp_is_explicit_or_by_its_dataset_and_its_environment_is_per_realm
     assert qa2.tenant_id == qa2.environment_id == "bdd00000-0000-0000-0000-bdd000000000"  # read live (by_realm.staging)
     qa1 = resolve_target("qa1", suite="e2e", service_account="company-p", env=NO_ENV).service_account
     assert qa1.tenant_id == "bdd00000-0000-0000-0000-bdd000000000" and qa1.environment_id == qa1.tenant_id  # read 2026-11-28
-    assert resolve_target("qa2", suite="smoke", dataset="companyp-default", env=NO_ENV).service_account.name == "company-p"
+    with pytest.raises(GuardError, match="Only company-p fits"):  # its dataset alone never picks it
+        resolve_target("qa2", suite="smoke", dataset="companyp-default", env=NO_ENV)
+    assert resolve_target("qa2", suite="smoke", dataset="companyp-default", service_account="company-p",
+                          env=NO_ENV).service_account.name == "company-p"
     for suite in ("heavy", "load"):  # never the EC pool, never load on its own
         with pytest.raises(GuardError):
             resolve_target("qa2", suite=suite, service_account="company-p", env=NO_ENV)
@@ -105,15 +116,22 @@ def test_prod_needs_allow_flag_and_only_smoke_account_and_suites():
     enabled = {"us1", "us1-preview", "e1.eu1"}
     with pytest.raises(GuardError, match="ALLOW_PROD"):
         resolve_target("us1", suite="health", env=NO_ENV, enabled=enabled)
-    t = resolve_target("us1", suite="health", env={"ALLOW_PROD": "true"}, enabled=enabled)
-    assert t.service_account.id == "2d88e8cd-5fa6-420d-b92b-f1f6402946dd" and t.cloud == "proscloud"
+    # the realm's own smoke account has no policy in the catalog: it counts as asking before every use (fail closed),
+    # so it is never a default; chosen explicitly it resolves (preview and prod are out of scope: CLAUDE.md rule 2)
+    with pytest.raises(GuardError, match="approval before every use"):
+        resolve_target("us1", suite="health", env={"ALLOW_PROD": "true"}, enabled=enabled)
+    prod_smoke = "2d88e8cd-5fa6-420d-b92b-f1f6402946dd"
+    t = resolve_target("us1", suite="health", service_account=prod_smoke, env={"ALLOW_PROD": "true"}, enabled=enabled)
+    assert t.service_account.id == prod_smoke and t.cloud == "proscloud"
     for suite in ("load", "performance", "heavy", "customer_like"):
         with pytest.raises(GuardError, match="not allowed in a prod"):
             resolve_target("us1", suite=suite, env={"ALLOW_PROD": "true"}, enabled=enabled)
     with pytest.raises(GuardError, match="ALLOW_PREVIEW"):
         resolve_target("us1-preview", suite="smoke", env=NO_ENV, enabled=enabled)
-    p = resolve_target("us1-preview", suite="smoke", env={"ALLOW_PREVIEW": "true"}, enabled=enabled)
-    assert p.service_account.id == "2c07ca72-c0cd-4cc8-9023-c52cc342d130"
+    preview_smoke = "2c07ca72-c0cd-4cc8-9023-c52cc342d130"
+    p = resolve_target("us1-preview", suite="smoke", service_account=preview_smoke, env={"ALLOW_PREVIEW": "true"},
+                       enabled=enabled)
+    assert p.service_account.id == preview_smoke
 
 
 def test_read_only_realm_only_allows_health():

@@ -43,7 +43,13 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    little data) without asking; load over 5 min or high load needs the user's approval (long-run limit 5 min).
    global-platform-qe (smoke only, or load/perf on its own data; daily staging load runs use it), company-p (daily runs)
    and smoke-test (RTPE Smoke Tests: keeps no data) need a fresh approval before every use: a session opens only with an
-   approval of `catalog/approvals.yaml` that covers the account and realm, and runs only its tools. No command picks one of
+   approval of `catalog/approvals.yaml` that covers the account and realm, and runs only its tools. Since 2026-12-02
+   (coordinator) the same holds on every live path, not only sessions: a CLI command (sweep, recipe run, security, load,
+   route-check, whoami, health, call, leftovers, approved-cleanup, eval-smoke, probe-lookup, k6-suite, k6-legacy,
+   Playwright, test) sends nothing with such an account without `--approval <id>` whose `commands` cover it, enforced
+   by `rtpe_qa.auth.authorize` before every token request and before the key reaches an external runner (a dry run plans
+   and prints `approval : NEEDED`), and no default (target selection, the planner, recipes, Playwright's account list)
+   ever picks such an account: with none other left, the command says the user's approval is needed. No command picks one of
    these accounts by itself: the security suite's cross-tenant check (S5) uses the first account of another tenant that
    needs no approval (control-developers or rtpe-ec; until 2026-12-02 an old catalog default sent it with smoke-test, an
    incident recorded in `docs/work-log-2026-12-02.md`). rtpe-ec, rtpe-ec2 and

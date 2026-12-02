@@ -121,24 +121,29 @@ class Target:
         suffix = "-pps" if use_pps else ""
         return f"https://{host_service}{suffix}.{self.realm}.{self.domain}/api"
 
-    def describe(self) -> str:
+    def describe(self, use: str | None = None) -> str:
+        """use: what will run, when it is not the command in progress (a planned command): the approval line says
+        whether the approval in effect covers it."""
         from . import routing
 
         sa = self.service_account
         shown_alias = f" (alias {self.alias})" if self.alias else ""
-        return "\n".join(
-            [
-                f"realm            : {self.realm}{shown_alias}",
-                f"cloud / tier     : {self.cloud} / {self.tier}",
-                f"namespace        : {self.namespace}",
-                f"served by        : {routing.serving(self.realm, self.namespace, tenant=sa.tenant_id, environment=sa.environment_id).text()}",
-                f"suite            : {self.suite}",
-                f"tenant           : {sa.tenant_id or 'n/a'}",
-                f"environment      : {sa.environment_id or 'n/a'}",
-                f"service account  : {sa.name} ({sa.id})",
-                f"login host       : {self.login_host}",
-            ]
-        )
+        lines = [
+            f"realm            : {self.realm}{shown_alias}",
+            f"cloud / tier     : {self.cloud} / {self.tier}",
+            f"namespace        : {self.namespace}",
+            f"served by        : {routing.serving(self.realm, self.namespace, tenant=sa.tenant_id, environment=sa.environment_id).text()}",
+            f"suite            : {self.suite}",
+            f"tenant           : {sa.tenant_id or 'n/a'}",
+            f"environment      : {sa.environment_id or 'n/a'}",
+            f"service account  : {sa.name} ({sa.id})",
+        ]
+        if needs_approval(sa.name):  # user decision 2026-11-28: ask before every use of this account
+            from .tools import tenancy
+
+            lines.append(f"approval         : {tenancy.approval_notice(sa.name, self.realm, use)}")
+        lines.append(f"login host       : {self.login_host}")
+        return "\n".join(lines)
 
 
 # ----------------------------------------------------------------------------- catalogs
@@ -225,6 +230,26 @@ def candidates(realm: str, tier: str, suite: str, dataset: str | None = None) ->
     return found
 
 
+def needs_approval(name_or_id: str | None) -> bool:
+    """The account needs the user's approval before every use (catalog/service-accounts.yaml policy ask_before: always,
+    user decision 2026-11-28): company-p, global-platform-qe, smoke-test. An account the catalog does not list counts as
+    one (fail closed)."""
+    for name, raw in catalog.load("service-accounts")["service_accounts"].items():
+        if name_or_id in (name, raw.get("id")):
+            return (raw.get("policy") or {}).get("ask_before", "always") == "always"
+    return True
+
+
+def approval_needed(names: list[str], what: str = "this realm, suite and dataset") -> str:
+    """The message when only accounts that need the user's approval before every use fit: no default picks them."""
+    who = ", ".join(names)
+    verb = "needs" if len(names) == 1 else "need"
+    return (f"only {who} fit{'s' if len(names) == 1 else ''} {what}, and {who} {verb} the user's approval before every use "
+            "(user decision 2026-11-28), so no default picks "
+            f"{'it' if len(names) == 1 else 'them'}: ask the user, record the approval in catalog/approvals.yaml, then run "
+            f"with --service-account {names[0]} --approval <id>")
+
+
 def choose(found: list[ServiceAccount], requested: str | None, default: str | None = None) -> ServiceAccount:
     if requested:
         for account in found:
@@ -234,12 +259,16 @@ def choose(found: list[ServiceAccount], requested: str | None, default: str | No
         raise GuardError(f"Service account {requested!r} is not valid for this realm/suite/dataset. Valid: {valid}.")
     if not found:
         raise GuardError("No service account is registered for this realm, suite and dataset (see catalog/service-accounts.yaml).")
-    if len(found) > 1:
-        for account in found:
+    free = [a for a in found if not needs_approval(a.name)]  # a default never picks an account that asks before every use
+    if not free:
+        message = approval_needed([a.name for a in found])
+        raise GuardError(message[0].upper() + message[1:] + ".")
+    if len(free) > 1:
+        for account in free:
             if account.name == default:
                 return account
-        raise NeedsChoice(found)
-    return found[0]
+        raise NeedsChoice(free)
+    return free[0]
 
 
 def default_account(tier: str) -> str | None:

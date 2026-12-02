@@ -7,20 +7,28 @@ catalog/service-accounts.yaml service_accounts.<name>.policy:
                 always          every use needs the user's approval for that use (an approval id of catalog/approvals.yaml)
   long_limit_s  live load-type runs planned longer than this need an explicit request for a long test (--allow-long)
 
-Approvals (catalog/approvals.yaml) name the accounts and realms they cover and the tools they allow. Restricted tools
-(e.g. creating currencies, user decision 2026-11-27) run only where an approval lifts the restriction.
+Approvals (catalog/approvals.yaml) name the accounts and realms they cover, the tools they allow (sessions) and the CLI
+commands they allow (`commands`). Restricted tools (e.g. creating currencies, user decision 2026-11-27) run only where an
+approval lifts the restriction.
+
+Every live use of an account goes through check_live_use (called by rtpe_qa.auth.authorize, the gate in front of every
+token request and of the key handed to an external runner): an `always` account is refused unless the approval in effect
+(`--approval <id>` of the CLI command, or the session's) covers the account, the realm and what runs.
 """
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterator
 
 import yaml
 
 from .. import catalog
-from ..target import GuardError, Target, ec_account
+from ..target import GuardError, Target, ec_account, needs_approval
 
 if TYPE_CHECKING:
     from .session import Session
@@ -129,13 +137,15 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def approval_for(approval_id: str, account: str, realm: str) -> dict[str, Any]:
+def approval_for(approval_id: str, account: str, realm: str, consumer: str | None = None) -> dict[str, Any]:
+    """The approval, if it exists, covers the account in the realm and was not used up by another run. consumer: the
+    session (or CLI run) in progress: a one-time approval it consumed itself still covers it."""
     found = approvals().get(approval_id)
     if found is None:
         raise PolicyError(f"No approval {approval_id!r} in catalog/approvals.yaml. Ask the user first, then record the "
-                          "approval there (who, when, accounts, realms, tools).")
+                          "approval there (who, when, accounts, realms, tools or commands).")
     used = consumed_by(found) if found.get("once") or found.get("consumed_by") else None
-    if used:
+    if used and used != consumer:
         raise PolicyError(f"Approval {approval_id} was one-time and session {used} consumed it: ask the user again before "
                           f"any further use of {account}.")
     if not covers(found, account, realm):
@@ -189,6 +199,132 @@ def check_tool(tool: str, side_effect: str, ec_only: bool, target: Target, appro
 
 def ec_tenant_wide() -> dict[str, str]:
     return dict(catalog.load("generic-client").get("ec_tenant_wide") or {})
+
+
+# ------------------------------------------------------------------------------------------------ live use (every path)
+
+# read-only checks of the account's own state: any approval that covers the account and realm covers them (as the
+# SESSION_TOOLS do in a session)
+CLI_IMPLICIT = frozenset({"leftovers", "whoami"})
+
+
+@dataclass
+class Grant:
+    """What runs now and the approval given for it. use: a CLI command as approvals name it ('sweep',
+    'recipe:companyp-smoke', 'security:operations', 'load:lookup') or a session tool ('tool:whoami'). approval: the
+    `--approval <id>` of the command, or the session's. consumer: the run that consumes a one-time approval (the session
+    tag, or the CLI run's tag; set at the first live use when nothing named it)."""
+
+    use: str
+    approval: str | None = None
+    consumer: str | None = None
+
+
+_GRANT: ContextVar[Grant | None] = ContextVar("rtpe_qa_live_grant", default=None)
+
+
+@contextmanager
+def live_use(use: str, approval: str | None = None, consumer: str | None = None) -> Iterator[Grant]:
+    """The grant in effect for what runs inside (the CLI command, or one tool call of a session)."""
+    grant = Grant(use, approval or None, consumer)
+    token = _GRANT.set(grant)
+    try:
+        yield grant
+    finally:
+        _GRANT.reset(token)
+
+
+def current_grant() -> Grant | None:
+    return _GRANT.get()
+
+
+def note_run(tag: str | None) -> None:
+    """The run tag of the CLI run in progress: it consumes a one-time approval (kept when a run already named itself)."""
+    grant = _GRANT.get()
+    if grant is not None and tag and grant.consumer is None:
+        grant.consumer = tag
+
+
+def asks_always(name_or_id: str | None) -> bool:
+    """The account needs the user's approval before every use (policy ask_before: always; an account the catalog does
+    not list counts as one)."""
+    return needs_approval(name_or_id)
+
+
+def approval_commands(approval: dict[str, Any], account: str) -> list[str] | str:
+    """The CLI commands an approval allows for this account (`commands`, narrowed by `commands_by_account`)."""
+    narrowed = (approval.get("commands_by_account") or {}).get(account)
+    return narrowed if narrowed is not None else (approval.get("commands") or [])
+
+
+def covers_use(approval: dict[str, Any], account: str, use: str) -> bool:
+    """A tool use ('tool:<name>') needs the tool in the approval's tools (the session tools always pass); a command
+    needs an entry equal to it or naming its command ('recipe' covers 'recipe:companyp-smoke'); leftovers and whoami
+    pass with any approval of the account and realm."""
+    if use.startswith("tool:"):
+        tool = use[len("tool:"):]
+        allowed = approval_tools(approval, account)
+        return tool in SESSION_TOOLS or allowed == "any" or tool in allowed
+    if use.split(":", 1)[0] in CLI_IMPLICIT:
+        return True
+    allowed = approval_commands(approval, account)
+    return allowed == "any" or any(use == c or use.startswith(f"{c}:") for c in allowed)
+
+
+def _allowed_text(approval: dict[str, Any], account: str) -> str:
+    commands = approval_commands(approval, account)
+    tools = approval_tools(approval, account)
+    parts = [f"commands {commands if commands == 'any' else ', '.join(commands)}" if commands else "",
+             f"session tools {tools if tools == 'any' else ', '.join(tools)}" if tools else ""]
+    return "; ".join(p for p in parts if p) or "nothing"
+
+
+def check_live_use(account: str, realm: str, grant: Grant | None, *, consume_once: bool = True) -> dict[str, Any] | None:
+    """The user's rule for a live use of an account (user decision 2026-11-28; coordinator 2026-12-02: on every live
+    path, not only sessions): an account whose policy is `ask_before: always` (company-p, global-platform-qe,
+    smoke-test) is refused unless the approval in effect covers the account, the realm and what runs, and a one-time
+    approval was not used up by another run. The first live use consumes a one-time approval (consume_once; never in a
+    dry run or a rehearsal). Returns the approval used; None for an account that needs none."""
+    if not asks_always(account):
+        return None
+    use = grant.use if grant else "this run"
+    if grant is None or not grant.approval:
+        raise PolicyError(f"{account} needs the user's approval before every use ({DECISION}): nothing is sent for {use} "
+                          f"in {realm} without --approval <id> of catalog/approvals.yaml that covers {account}, {realm} and "
+                          f"{use}. Ask the user first, then record the approval there (who, when, what).")
+    approval = approval_for(grant.approval, account, realm, consumer=grant.consumer)
+    if not covers_use(approval, account, use):
+        raise PolicyError(f"Approval {approval['id']} does not cover {use} for {account} (it allows: "
+                          f"{_allowed_text(approval, account)}). Ask the user before any other use of this account.")
+    if consume_once and approval.get("once") and consumed_by(approval) is None:
+        grant.consumer = grant.consumer or f"rtpe-qa {use} at {_now()}"
+        consume(approval, grant.consumer)
+    return approval
+
+
+def approval_problem(account: str, realm: str, grant: Grant | None = None) -> str | None:
+    """Why a live use of the account would be refused now (nothing consumed), or None."""
+    try:
+        check_live_use(account, realm, current_grant() if grant is None else grant, consume_once=False)
+    except PolicyError as exc:
+        return str(exc)
+    return None
+
+
+def approval_notice(account: str, realm: str, use: str | None = None) -> str | None:
+    """What a dry run prints about the approval rule for this account (Target.describe); None for an account that needs
+    no approval. use: what will run, when it differs from the grant in effect (a planned command)."""
+    if not asks_always(account):
+        return None
+    grant = current_grant()
+    if use is not None:
+        grant = Grant(use, grant.approval if grant else None, grant.consumer if grant else None)
+    problem = approval_problem(account, realm, grant)
+    if problem:
+        return f"NEEDED, a live run is refused: {problem}"
+    approval = approvals()[grant.approval]  # type: ignore[union-attr]
+    return (f"{approval['id']} covers {account} in {realm} for {grant.use}"  # type: ignore[union-attr]
+            + ("; one-time: the live run uses it up" if approval.get("once") else ""))
 
 
 def tenant_wide_allowed(op_key: str, target: Target, session: "Session | None", snapshots: set[str]) -> str | None:

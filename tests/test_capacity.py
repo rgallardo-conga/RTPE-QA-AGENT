@@ -34,7 +34,9 @@ def test_unknown_cost_uses_a_small_limit():
 
 
 def test_no_load_in_preview_or_prod():
-    target = resolve_target("us0s1", suite="smoke", env={"ALLOW_PREVIEW": "true"}, enabled={"us0s1"})
+    preview_smoke = "2c07ca72-c0cd-4cc8-9023-c52cc342d130"  # the realm's own smoke account: never a default (no policy)
+    target = resolve_target("us0s1", suite="smoke", service_account=preview_smoke, env={"ALLOW_PREVIEW": "true"},
+                            enabled={"us0s1"})
     with pytest.raises(GuardError, match="not allowed in a preview"):
         check_rate(target, "lookup", 1)
 

@@ -610,3 +610,13 @@ tiene dataset1, así que usaría sus propios datos con run tag". Detalle en `doc
   En qa2usc, carga y performance pasan de 0 y 1 a 172 operaciones medidas. Dos fallos de la primera corrida eran de
   nuestra carga (las lecturas de datos propios solo aceptaban 2xx, y RTPE-EC no tiene límites de iteración ni el método
   del fixture preprocesador: los 404 documentados); corregido y medido de nuevo (3 min).
+- Aprobación antes de cada uso en todos los caminos en vivo (instrucción del coordinador, 2026-12-02, tras el
+  incidente de S5): antes solo las sesiones de herramientas comprobaban la política. Ahora la regla vive en
+  `tenancy.check_live_use` y la puerta es `rtpe_qa.auth.authorize`, por la que pasa toda entrega de credenciales: cada
+  petición de token y la clave que reciben k6, los scripts heredados y Playwright. Una cuenta con `ask_before: always`
+  (company-p, global-platform-qe, smoke-test) no envía nada sin `--approval <id>` de `catalog/approvals.yaml` que cubra la
+  cuenta, el realm y el comando (`commands`: `sweep`, `recipe:<nombre>`, `security:operations`, `load:<servicio>`...) o,
+  en una sesión, la herramienta (`tools`); una aprobación de un solo uso la gasta la primera corrida en vivo. Los
+  comandos en vivo se detienen en la puerta justo después de resolver el destino; una corrida en seco planifica e imprime
+  `approval : NEEDED`. Ningún valor por defecto elige esas cuentas (selección de cuenta, planificador, recetas con hueco
+  de cuenta, Playwright en qa1): si no queda otra, el comando dice que hace falta la aprobación del usuario.

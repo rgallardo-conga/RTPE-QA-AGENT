@@ -46,7 +46,40 @@ def _add_target_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--realm", required=True, help="qa1, qa2 or a realm name from catalog/realms.yaml")
     parser.add_argument("--namespace", default="PODPPS", type=str.upper, choices=NAMESPACES)
     parser.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
+    parser.add_argument("--approval", help=APPROVAL_HELP)
     parser.add_argument("--cloud", choices=("proscloud", "congacloud"), help="only for realms without a cataloged cloud")
+
+
+APPROVAL_HELP = ("approval id of catalog/approvals.yaml: an account that needs the user's approval before every use "
+                 "(company-p, global-platform-qe, smoke-test) runs live only with one that covers the account, the realm "
+                 "and this command (user decision 2026-11-28)")
+
+
+def command_use(args: argparse.Namespace) -> str:
+    """What a CLI invocation runs, as catalog/approvals.yaml `commands` names it: the command, qualified for a recipe
+    (recipe:<name>), the per-operation security probes (security:operations), one call (call:<service>.<operationId>),
+    a session tool (tool:<name>) and a service's generated read load (load:<service>)."""
+    cmd = args.cmd
+    if cmd == "recipe":
+        return f"recipe:{args.name}" if getattr(args, "recipe_cmd", None) == "run" else "recipe"
+    if cmd == "security":
+        return "security:operations" if getattr(args, "operations", False) else "security"
+    if cmd == "call":
+        return f"call:{args.service}.{args.operation_id}"
+    if cmd == "tool":
+        return f"tool:{args.name}"
+    if cmd == "load" and getattr(args, "service", None):
+        return f"load:{args.service}"
+    return cmd
+
+
+def live_gate(target, live: bool) -> None:
+    """A live command stops here, right after resolving its target, when the approval gate refuses the account: the gate
+    that also stands before every credential release (rtpe_qa.auth.authorize), so nothing is sent, started or written."""
+    if live:
+        from .auth import authorize
+
+        authorize(target.service_account.name, target.realm)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -152,6 +185,7 @@ def _cmd_call(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 
     target = suite_target("health", args.realm, namespace=args.namespace, service_account=args.service_account,
                           cloud=args.cloud, env=env)  # reads only: an explicit EC account resolves to its heavy target
+    live_gate(target, is_live(args, env))
     http = Http(dry_run=not is_live(args, env))
     tokens = TokenProvider(target, http, dry_run=http.dry_run, env=env)
     client = generic.GenericClient(target, http, tokens)
@@ -214,6 +248,7 @@ def _cmd_eval_smoke(args: argparse.Namespace, env: Mapping[str, str]) -> int:
             print(f"  POST {evaluation.build_url(target, pm, version=args.version, currency=args.currency)}")
         print("\nEvaluating changes no data. Re-run with --live to send them.")
         return 0
+    live_gate(target, True)
     http = Http(dry_run=False)
     try:
         tokens = TokenProvider(target, http, dry_run=False, env=env)
@@ -257,6 +292,7 @@ def _cmd_probe_lookup(args: argparse.Namespace, env: Mapping[str, str]) -> int:
             print("  + GET /table/id/<uuid> for every UUID those methods reference (at most 200)")
         print("\nRe-run with --live to send them.")
         return 0
+    live_gate(target, True)
     http = Http(dry_run=False)
     try:
         tokens = TokenProvider(target, http, dry_run=False, env=env)
@@ -322,6 +358,7 @@ def _cmd_health(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         print(health_check.format_plan(plan))
         print("\nRe-run with --live to send them.")
         return 0
+    live_gate(target, True)
     http = Http(dry_run=False)
     try:
         tokens = TokenProvider(target, http, dry_run=False, env=env)
@@ -348,44 +385,16 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     _use_os_trust_store()
     args = build_parser().parse_args(argv)
     from .localsettings import for_live_run
+    from .tools import tenancy
 
     live = bool(getattr(args, "live", False)) or (env.get("DRY_RUN") or "").strip().lower() == "false"
     env = for_live_run(env, live=live, realm=getattr(args, "realm", None))
+    # what runs and the approval given for it: the approval gate (rtpe_qa.auth.authorize) checks every live use of an
+    # account against them; a leftover check is part of the run whose tag it checks (a one-time approval it consumed)
+    consumer = getattr(args, "run_tag", None) if args.cmd == "leftovers" else None
     try:
-        if args.cmd == "realms":
-            return _cmd_realms()
-        if args.cmd == "accounts":
-            return _cmd_accounts(args)
-        if args.cmd == "doctor":
-            return _cmd_doctor(args, env)
-        if args.cmd == "capacity":
-            from .capacity import format_realm
-
-            print(format_realm(canonical_realm(args.realm)[0], args.service))
-            return 0
-        if args.cmd == "health":
-            return _cmd_health(args, env)
-        if args.cmd == "probe-lookup":
-            return _cmd_probe_lookup(args, env)
-        if args.cmd == "eval-smoke":
-            return _cmd_eval_smoke(args, env)
-        if args.cmd == "ops":
-            return _cmd_ops(args)
-        if args.cmd == "run-tag":
-            from .protected import new_run_tag
-
-            print(new_run_tag())
-            return 0
-        if args.cmd == "call":
-            return _cmd_call(args, env)
-        if args.cmd == "coverage":
-            return _cmd_coverage(args)
-        from . import cli_more, cli_tools
-
-        if args.cmd in cli_tools.COMMANDS:
-            return cli_tools.run(args, env)
-        if args.cmd in cli_more.COMMANDS:
-            return cli_more.run(args, env)
+        with tenancy.live_use(command_use(args), getattr(args, "approval", None), consumer=consumer):
+            return _dispatch(args, env)
     except NeedsChoice as exc:
         print(f"Choose a service account (--service-account):", file=sys.stderr)
         for account in exc.candidates:
@@ -398,4 +407,41 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     except AuthError as exc:
         print(f"Auth error: {exc}", file=sys.stderr)
         return 1
+
+
+def _dispatch(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    if args.cmd == "realms":
+        return _cmd_realms()
+    if args.cmd == "accounts":
+        return _cmd_accounts(args)
+    if args.cmd == "doctor":
+        return _cmd_doctor(args, env)
+    if args.cmd == "capacity":
+        from .capacity import format_realm
+
+        print(format_realm(canonical_realm(args.realm)[0], args.service))
+        return 0
+    if args.cmd == "health":
+        return _cmd_health(args, env)
+    if args.cmd == "probe-lookup":
+        return _cmd_probe_lookup(args, env)
+    if args.cmd == "eval-smoke":
+        return _cmd_eval_smoke(args, env)
+    if args.cmd == "ops":
+        return _cmd_ops(args)
+    if args.cmd == "run-tag":
+        from .protected import new_run_tag
+
+        print(new_run_tag())
+        return 0
+    if args.cmd == "call":
+        return _cmd_call(args, env)
+    if args.cmd == "coverage":
+        return _cmd_coverage(args)
+    from . import cli_more, cli_tools
+
+    if args.cmd in cli_tools.COMMANDS:
+        return cli_tools.run(args, env)
+    if args.cmd in cli_more.COMMANDS:
+        return cli_more.run(args, env)
     return 0

@@ -25,3 +25,21 @@ def no_busy_windows(monkeypatch):
 @pytest.fixture()
 def busy_windows(monkeypatch):
     monkeypatch.setattr(quiet, "windows", REAL_WINDOWS)
+
+
+@pytest.fixture()
+def approvals(monkeypatch, tmp_path):
+    """A test set of user approvals (catalog/approvals.yaml is never read nor written) and a scratch consumption record:
+    approvals(id, {account: [realms]}, commands=[...], tools=[...], once=False) adds one and returns its id."""
+    from rtpe_qa.tools import tenancy
+
+    raw: dict = {"approvals": []}
+    monkeypatch.setattr(tenancy, "_approvals_raw", lambda: raw)
+    monkeypatch.setattr(tenancy, "consumed_path", lambda: tmp_path / "approvals-consumed.yaml")
+
+    def add(approval_id: str, accounts: dict, *, commands=None, tools=None, once: bool = False) -> str:
+        raw["approvals"].append({"id": approval_id, "date": "2026-12-02", "by": "user (test)", "accounts": accounts,
+                                 "commands": commands or [], "tools": tools or [], **({"once": True} if once else {})})
+        return approval_id
+
+    return add

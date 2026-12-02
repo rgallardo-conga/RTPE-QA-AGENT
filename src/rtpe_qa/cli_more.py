@@ -27,11 +27,13 @@ def _is_live(args: argparse.Namespace, env: Mapping[str, str]) -> bool:
 
 
 def _target_args(p: argparse.ArgumentParser, *, live: bool = True) -> None:
+    from .cli import APPROVAL_HELP
     from .target import NAMESPACES
 
     p.add_argument("--realm", required=True, help="qa1, qa2 or a realm name from catalog/realms.yaml")
     p.add_argument("--namespace", default="PODPPS", type=str.upper, choices=NAMESPACES)
     p.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
+    p.add_argument("--approval", help=APPROVAL_HELP)
     p.add_argument("--cloud", choices=("proscloud", "congacloud"))
     p.add_argument("--testid", help="report folder under runs/ (default: a new run tag)")
     if live:
@@ -118,6 +120,8 @@ def add_parsers(sub: Any) -> None:
     kl.add_argument("--realm", help="qa1, qa2 or a realm name from catalog/realms.yaml")
     kl.add_argument("--namespace", default="PODPPS", type=str.upper, choices=("POD", "PODPPS"))
     kl.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
+    kl.add_argument("--approval", help="approval id of catalog/approvals.yaml (accounts that need the user's approval "
+                                       "before every use: it must cover the account, the realm and k6-legacy)")
     kl.add_argument("--cloud", choices=("proscloud", "congacloud"))
     kl.add_argument("--run-tag", help="CODE of an earlier run, only for scripts that read its data (never writes or deletes)")
     kl.add_argument("--env", action="append", metavar="K=V", help="tuning knob for the scripts (rate, duration, sizes)")
@@ -223,6 +227,8 @@ def add_parsers(sub: Any) -> None:
     rk.add_argument("--realm", help="qa1, qa2 or a realm name from catalog/realms.yaml (not with --analyze)")
     rk.add_argument("--namespace", default="PODPPS", type=str.upper, choices=NAMESPACES)
     rk.add_argument("--service-account", help="name or GUID from catalog/service-accounts.yaml")
+    rk.add_argument("--approval", help="approval id of catalog/approvals.yaml (accounts that need the user's approval "
+                                       "before every use: it must cover the account, the realm and route-check)")
     rk.add_argument("--cloud", choices=("proscloud", "congacloud"))
     rk.add_argument("--testid", help="report folder under runs/ (default: a new run tag)")
     rk.add_argument("--live", action="store_true", help="really send the marker (default is a dry run)")
@@ -269,6 +275,11 @@ def _client(args: argparse.Namespace, env: Mapping[str, str], *, suite: str, dat
     tokens = TokenProvider(target, http, dry_run=not live, env=env)
     client = GenericClient(target, http, tokens, guard=DataGuard(tag or new_run_tag(), reused=tag is not None))
     testid = getattr(args, "testid", None) or client.guard.run_tag
+    from .cli import live_gate
+    from .tools import tenancy
+
+    tenancy.note_run(testid)  # the run that would use up a one-time approval
+    live_gate(target, live)
     return client, live, testid
 
 
@@ -512,6 +523,9 @@ def _whoami(args, env) -> int:
                                     cloud=args.cloud, env=env)
     print(target.describe())
     live = _is_live(args, env)
+    from .cli import live_gate
+
+    live_gate(target, live)
     http = Http(dry_run=not live)
     client = GenericClient(target, http, TokenProvider(target, http, dry_run=not live, env=env))  # reads only
     if not live:
@@ -548,6 +562,9 @@ def _approved_cleanup(args, env) -> int:
     print(target.describe())
     evidence = approved.check_target(e, target)
     live = _is_live(args, env)
+    from .cli import live_gate
+
+    live_gate(target, live)
     http = Http(dry_run=not live)
     client = GenericClient(target, http, TokenProvider(target, http, dry_run=not live, env=env),
                            guard=DataGuard.approved_cleanup(e["run_tag"], [e["object"]]))
@@ -611,6 +628,9 @@ def _leftovers(args, env) -> int:
     http = Http(dry_run=not live)
     client = GenericClient(target, http, TokenProvider(target, http, dry_run=not live, env=env))  # no guard: reads only
     print(target.describe())
+    from .cli import live_gate
+
+    live_gate(target, live)
     tag = None if args.any_tag else args.run_tag
     if not live:
         planned = leftovers.plan(client, tag, args.service)
@@ -657,6 +677,9 @@ def _k6_legacy(args, env) -> int:
     if not _is_live(args, env):
         print("\nDRY_RUN: k6 was not started. Re-run with --live (key path only from PRIVATE_KEY_PATH; tokens requested at run time).")
         return 0
+    from .cli import live_gate
+
+    live_gate(target, True)
     if long_items:  # before any token request or step, so a cleanup is never blocked after its creator ran
         longrun.check(None, allow_long=args.allow_long, what="k6-legacy " + ", ".join(long_items))
     http = Http(dry_run=False)
@@ -729,10 +752,12 @@ def _components(args) -> int:
 
 def _test(args, env) -> int:
     from . import cli, planner
+    from .tools import tenancy
 
     plan = planner.plan_test(service=args.service, test_type=args.type, realm=args.realm, operation_id=args.operation,
                              path=args.path, namespace=args.namespace, service_account=args.service_account, cloud=args.cloud,
-                             dataset=args.dataset, run_tag=args.run_tag, executor=args.executor, env=env)
+                             dataset=args.dataset, run_tag=args.run_tag, executor=args.executor, env=env,
+                             approval=args.approval)
     print(planner.format_plan(plan))
     if plan.chosen is None:
         return 2
@@ -747,6 +772,12 @@ def _test(args, env) -> int:
         if step.account_choice and not args.service_account:
             raise GuardError(f"{step.asset.id}: more than one service account is valid; choose one with --service-account "
                              "before a live run.")
+    for step in steps:  # every step's approval, before any of them runs (the gate refuses again in each command)
+        if step.target is not None and step.argv[0] != "ui":  # the browser suite signs in as the user
+            problem = tenancy.approval_problem(step.target.service_account.name, step.target.realm,
+                                               tenancy.Grant(planner.use_of(step.argv) or "test", args.approval))
+            if problem:
+                raise tenancy.PolicyError(f"{step.asset.id} (rtpe-qa {' '.join(step.argv)}): {problem}")
     for step in steps:  # every step, before any of them runs (user decision 2026-11-28: no long tests)
         if step.long:
             limit = longrun.limit_for(step.target.service_account.name) if step.target else longrun.LIMIT_S
@@ -1275,6 +1306,10 @@ def _suite(args, env) -> int:
                                     cloud=args.cloud, env=env)
     live = _is_live(args, env)
     print(target.describe())
+    from .cli import live_gate
+    from .tools import tenancy
+
+    live_gate(target, live)
     if args.cmd == "playwright":
         code = args.code or new_run_tag()
         extra = parse_kv(args.env)
@@ -1317,6 +1352,10 @@ def _suite(args, env) -> int:
     if not live:
         print("\nDRY_RUN: not started (k6 runs its own DRY_RUN rehearsal with DRY_RUN=true). Re-run with --live.")
         if env.get("PRIVATE_KEY_PATH") and all(_has(p) for p in plans + cleanup_plans):
+            problem = tenancy.approval_problem(target.service_account.name, target.realm)
+            if problem:  # the key never reaches a child process for an account the user has not approved
+                print(f"k6 rehearsal not started: {problem}")
+                return 0
             return max(executors.run(p, env) for p in plans + cleanup_plans)
         return 0
     if long_items:  # before any step starts, so a cleanup is never blocked after its create ran

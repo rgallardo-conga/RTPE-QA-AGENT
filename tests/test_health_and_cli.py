@@ -78,7 +78,9 @@ def test_failure_detail_shows_source_and_redacted_body(key_path):
     assert "GET https://lookup-pps.staging.proscloud.com/api/table" in text and "21/22" in text
 
 
-def test_known_issues_are_reported_as_known_not_fail(key_path):
+def test_known_issues_are_reported_as_known_not_fail(key_path, approvals):
+    from rtpe_qa.tools import tenancy
+
     target = resolve_target("qa2", suite="health", env={})  # Control Developers tenant
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -97,17 +99,19 @@ def test_known_issues_are_reported_as_known_not_fail(key_path):
 
     smoke = resolve_target("qa2", suite="health", service_account="smoke-test", env={})
     http2 = Http(dry_run=False, transport=httpx.MockTransport(handler))
-    results2 = health_check.run(smoke, http2, TokenProvider(smoke, http2, dry_run=False, key_path=key_path))
+    with tenancy.live_use("health", approvals("t-health", {"smoke-test": ["staging"]}, commands=["health"])):
+        results2 = health_check.run(smoke, http2, TokenProvider(smoke, http2, dry_run=False, key_path=key_path))
     assert not health_check.all_failures_known(results2)  # same failure in another tenant is NEW
 
 
-def test_account_gap_services_are_never_requested_and_are_not_failures(key_path):
+def test_account_gap_services_are_never_requested_and_are_not_failures(key_path, approvals):
     """qa2 2026-11-28: company-p gets no token for the rtpe application (prontoui), an account gap (verified-behavior
     company-p-prontoui-account-gap): no token request and no call for it, the other services run."""
     import dataclasses
 
     from rtpe_qa import verified
     from rtpe_qa.auth import AuthError
+    from rtpe_qa.tools import tenancy
 
     target = resolve_target("qa2", suite="health", service_account="company-p", env={})
     assert target.service_account.denied_reason("prontoui") and not target.service_account.denied_reason("lookup")
@@ -118,7 +122,8 @@ def test_account_gap_services_are_never_requested_and_are_not_failures(key_path)
     with pytest.raises(AuthError, match="account gap"):
         tokens.token("prontoui")
     assert http.calls == []  # refused before any request
-    results = health_check.run(target, http, tokens)
+    with tenancy.live_use("health", approvals("t-gap", {"company-p": ["staging"]}, commands=["health"])):
+        results = health_check.run(target, http, tokens)
     gaps = [r for r in results if r.gap]
     assert {r.request.service for r in gaps} == {"prontoui"} and len(gaps) == 5
     assert not any(str(c.url).startswith("https://rtpe.") for c in http.calls)

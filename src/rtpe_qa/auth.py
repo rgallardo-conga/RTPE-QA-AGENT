@@ -75,6 +75,28 @@ def load_private_key(path: str | None) -> rsa.RSAPrivateKey:
     return key
 
 
+def authorize(account: str, realm: str, *, rehearsal: bool = False) -> None:
+    """The gate of every live use of an account: credentials are released only through it (TokenProvider before a token
+    request, signing_key_path before the key reaches k6, the legacy scripts or Playwright). An account that needs the
+    user's approval before every use is refused unless the approval in effect covers the account, the realm and what
+    runs (rtpe_qa.tools.tenancy.check_live_use). A rehearsal (an external suite's own DRY_RUN) never uses up a one-time
+    approval. Raises PolicyError (a GuardError): nothing was sent."""
+    from .tools import tenancy
+
+    tenancy.check_live_use(account, realm, tenancy.current_grant(), consume_once=not rehearsal)
+
+
+def signing_key_path(account: str, realm: str, env: Mapping[str, str], *, rehearsal: bool = False) -> str:
+    """The signing key's path for an external runner, after authorize(): the only way the key reaches a child process."""
+    from .target import GuardError
+
+    authorize(account, realm, rehearsal=rehearsal)
+    path = env.get("PRIVATE_KEY_PATH")
+    if not path:
+        raise GuardError("PRIVATE_KEY_PATH is not set.")
+    return path
+
+
 def build_assertion(
     *, key: rsa.RSAPrivateKey, service_account_id: str, app_id: str, auth_url: str, now: int | None = None
 ) -> str:
@@ -120,6 +142,7 @@ class TokenProvider:
         self._clock = clock
         self._key: rsa.RSAPrivateKey | None = None
         self._cache: dict[str, _Cached] = {}
+        self._granted: object = _NOT_YET  # the grant authorize() passed for (rtpe_qa.tools.tenancy.Grant or None)
 
     def _scope_name(self, service: str) -> str:
         scope = self.target.host_service(service)
@@ -136,6 +159,7 @@ class TokenProvider:
         if gap:  # a request known to be refused is never sent (catalog/service-accounts.yaml by_realm.denied_services)
             raise AuthError(f"account gap: {self.target.service_account.name} may not call {service} in {self.target.realm} "
                             f"({gap}); no token was requested.")
+        self._authorize()
         cached = self._cache.get(scope)
         if cached and self._clock() < cached.refresh_at:
             return cached.token
@@ -167,3 +191,17 @@ class TokenProvider:
         refresh_at = self._clock() + max(expires_in - EARLY_REFRESH_SECONDS, 60)
         self._cache[scope] = _Cached(token, refresh_at)
         return token
+
+    def _authorize(self) -> None:
+        """authorize() once per grant in effect: no token is requested, nor a cached one handed out, for an account that
+        needs the user's approval unless the approval in effect covers it."""
+        from .tools import tenancy
+
+        grant = tenancy.current_grant()
+        if self._granted is grant:
+            return
+        authorize(self.target.service_account.name, self.target.realm)
+        self._granted = grant
+
+
+_NOT_YET = object()

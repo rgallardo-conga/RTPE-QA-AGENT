@@ -53,8 +53,9 @@ def execute(name: str, raw: Mapping[str, Any] | None, *, session: Session, live:
             pause.check_sizes(client.target.realm, spec.name, sizes)
         ctx = ToolContext(spec, params, session, client, live, _invocation(session), sleep=sleep)
         result = ctx.result
-        try:
-            spec.run(ctx)
+        try:  # the session's approval and this tool are what the approval gate (rtpe_qa.auth.authorize) checks
+            with tenancy.live_use(f"tool:{spec.name}", session.meta.get("approval"), consumer=session.tag):
+                spec.run(ctx)
         finally:
             if http is None:
                 client.http.close()

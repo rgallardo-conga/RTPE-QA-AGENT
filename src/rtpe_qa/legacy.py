@@ -277,7 +277,8 @@ def _exec_plan(script: Script, target: Target, run_tag: str, extra: Mapping[str,
     # script, anything the script writes (handleSummary) lands under runs/ (user decision 2026-11-27)
     return ExecPlan("k6-legacy", str(out), ["k6", "run", str(root() / script.name)], env, secret, script.writes, str(out),
                     long=longrun.is_load_type(script.types), label=script.name, realm=target.realm,
-                    smoke="smoke" in script.types and not longrun.is_load_type(script.types))
+                    smoke="smoke" in script.types and not longrun.is_load_type(script.types),
+                    account=target.service_account.name)
 
 
 def plan(target: Target, items: list[str], *, run_tag: str | None = None, extra: Mapping[str, str] | None = None) -> LegacyPlan:
@@ -335,9 +336,17 @@ _TOKEN_NOTE = re.compile(r"^(\w+) access token")
 
 
 def run(plan_: LegacyPlan, env: Mapping[str, str], *, token_for=None, k6: str = "k6", allow_long: bool = False) -> int:
-    """Run the steps (stop at the first failure), then every cleanup. Returns the worst exit code. A sequence with a
-    load-type script (its duration is set by the script: unknown, so long) is refused before anything starts unless
-    allow_long (user decision 2026-11-28: no long tests), so a cleanup is never blocked after its creator ran."""
+    """Run the steps (stop at the first failure), then every cleanup. Returns the worst exit code. The approval gate
+    comes first (rtpe_qa.auth: the key and the tokens reach a script only after it). A sequence with a load-type script
+    (its duration is set by the script: unknown, so long) is refused before anything starts unless allow_long (user
+    decision 2026-11-28: no long tests), so a cleanup is never blocked after its creator ran."""
+    from .auth import authorize, signing_key_path
+
+    account, realm = plan_.target.service_account.name, plan_.target.realm
+    needs_key = any("PRIVATE_KEY" in s.secret_env for s in plan_.steps + plan_.cleanups)
+    key_path = signing_key_path(account, realm, env) if needs_key else None
+    if not needs_key:
+        authorize(account, realm)  # the scripts get tokens only (token_for); the gate still comes before any of them
     long = [s.label or s.command[-1] for s in plan_.steps + plan_.cleanups if s.long]
     if long:
         longrun.check(None, allow_long=allow_long, what="k6-legacy " + ", ".join(long))
@@ -353,9 +362,6 @@ def run(plan_: LegacyPlan, env: Mapping[str, str], *, token_for=None, k6: str = 
         if not Path(step.out_dir).resolve().is_relative_to(runs_dir().resolve()):
             raise GuardError(f"k6 outputs must stay under {runs_dir()} (user decision 2026-11-27), got {step.out_dir}.")
         (Path(step.out_dir) / "tmp").mkdir(parents=True, exist_ok=True)
-    key_path = env.get("PRIVATE_KEY_PATH")
-    if any("PRIVATE_KEY" in s.secret_env for s in plan_.steps + plan_.cleanups) and not key_path:
-        raise GuardError("PRIVATE_KEY_PATH is not set.")
 
     def child_env(step: ExecPlan) -> dict[str, str]:
         child = dict(os.environ)

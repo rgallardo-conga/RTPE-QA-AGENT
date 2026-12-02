@@ -424,9 +424,13 @@ def test_planner_offers_the_read_workloads_and_respects_accounts():
     perf = planner.plan_test(service="uom", test_type="performance", realm="qa2")
     assert perf.service_wide and perf.cover[0].argv[2] == "baseline" and perf.cover[0].asset.id == "load:reads-uom-dataset1"
     assert all(openapi.classify(o) != "read" for o in perf.uncovered)  # writes under load stay with the k6 suite (EC account)
-    cp = planner.plan_test(service="lookup", operation_id="getAllIdAndNames", test_type="soak", realm="qa2", dataset="companyp-default")
+    cp = planner.plan_test(service="lookup", operation_id="getAllIdAndNames", test_type="soak", realm="qa2", dataset="companyp-default",
+                           service_account="company-p")  # company-p asks before every use: only when chosen explicitly
     assert cp.chosen.asset.id == "load:reads-lookup-companyp-default" and cp.chosen.target.suite == "customer_like"
     assert cp.chosen.target.service_account.name == "company-p"
+    alone = planner.plan_test(service="lookup", operation_id="getAllIdAndNames", test_type="soak", realm="qa2",
+                              dataset="companyp-default")
+    assert alone.chosen is None and any("needs the user's approval" in c.problem for c in alone.unusable)
     gap = planner.plan_test(service="prontoui", operation_id="getMenus", test_type="load", realm="qa2", service_account="company-p")
     assert any(c.asset.id == "load:reads-prontoui-companyp-default" and "account gap" in c.problem for c in gap.unusable)
 

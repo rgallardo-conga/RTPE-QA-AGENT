@@ -33,7 +33,8 @@ def max_pricing_method(target: Target) -> int:
     if "dataset1" not in target.service_account.datasets:
         raise GuardError(
             f"Account {target.service_account.name} does not hold dataset1 (DIM1..5, LOOKUP1..5, PM1..5). "
-            "Use control-developers or global-platform-qe."
+            "Use control-developers (global-platform-qe holds it too, but only with the user's approval before every "
+            "use: --approval <id>)."
         )
     return int(catalog.load("datasets")["datasets"]["dataset1"]["evaluation"].get("max_num_lookups", 5))
 

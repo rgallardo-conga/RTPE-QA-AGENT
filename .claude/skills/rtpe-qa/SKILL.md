@@ -76,7 +76,10 @@ tenant, environment and service account (`session_open` returns them). Ids and p
 | `smoke-test` (RTPE Smoke Tests) | qa1, qa2 | nothing | always (read-only or create -> delete smoke; keeps no data) |
 
 - "Ask first" accounts open a session only with an approval id of `catalog/approvals.yaml` that covers the account and
-  realm, and run only the tools it lists. Record an approval only after the user gave it (who, when, what).
+  realm, and run only the tools it lists. Every other live command takes `--approval <id>` too and runs only if its
+  `commands` cover it (`sweep`, `recipe:<name>`, `security:operations`, `load:<service>`...); the gate
+  (`rtpe_qa.auth.authorize`) refuses before any token request or external runner, a dry run prints `approval : NEEDED`,
+  and no default ever picks these accounts. Record an approval only after the user gave it (who, when, what).
 - One EC account per concurrent live session (lock). Heavy, destructive or disruptive work goes to the EC pool.
 - **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (RTPE-EC
   in qa2) before calling it a product bug. qa1 and qa2 share one data set (verified 2026-11-28): a write in qa1 is a

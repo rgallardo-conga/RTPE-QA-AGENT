@@ -119,8 +119,12 @@ def account_gap(recipe: dict[str, Any], account: Any) -> str | None:
     name = getattr(account, "name", account)
     gap = recipe.get("account_gap") or {}
     if name in (gap.get("accounts") or []):
+        from .target import needs_approval
+
+        asks = [a for a in gap["use"] if needs_approval(a)]
         return (f"account gap: {name} answers {gap['answer']} ({gap.get('evidence', 'catalog/lifecycles.yaml')}); "
-                f"run it with --service-account {' or '.join(gap['use'])}")
+                f"run it with --service-account {' or '.join(gap['use'])}"
+                + (f" ({', '.join(asks)}: only with the user's approval, --approval <id>)" if asks else ""))
     denied = dict(getattr(account, "denied", ()) or ())
     services = sorted({call.split(".", 1)[0] for call in recipe_calls(recipe)} & set(denied))
     if services:

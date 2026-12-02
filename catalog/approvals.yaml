@@ -1,9 +1,16 @@
 # User approvals for accounts that need one before every use, and tools restricted by an earlier user decision.
-# Read by rtpe_qa.tools.tenancy: a session of an account whose policy is `ask_before: always` opens only with an approval
-# id from here that covers the account and the realm, and runs only the tools it lists. A restricted tool runs only where
+# Read by rtpe_qa.tools.tenancy. Every live use of an account whose policy is `ask_before: always` (company-p,
+# global-platform-qe, smoke-test) needs an approval id from here that covers the account and the realm and what runs
+# (user decision 2026-11-28; on every live path since 2026-12-02, coordinator): a session (`rtpe-qa session open
+# --approval <id>`) runs only the `tools` it lists (`tools_by_account` narrows them); a CLI command (`--approval <id>`)
+# runs only if `commands` lists it (`commands_by_account` narrows them): the command name, which covers all its forms
+# (`recipe`, `load`), or one form: `recipe:<name>`, `security:operations`, `load:<service>`, `call:<service>.<operationId>`.
+# `leftovers` and `whoami` pass with any approval of the account and realm. The gate is rtpe_qa.auth.authorize: before
+# every token request and before the key reaches k6, the legacy scripts or Playwright. A restricted tool runs only where
 # an approval that lists it covers the account and realm. Add an approval only after the user gave it (who, when, what);
-# `by` says exactly who gave it. `once: true` = one live session consumes it (`consumed_by`, or the generated
-# catalog/approvals-consumed.yaml); a consumed approval is refused.
+# `by` says exactly who gave it. `once: true` = the first live session or run consumes it (`consumed_by`, or the
+# generated catalog/approvals-consumed.yaml); a consumed approval is refused (the run that consumed it keeps it, and so
+# does the read-only leftover check of that run's tag).
 # Realm names: staging = qa2 (proscloud), qa1s1 = qa1 (congacloud).
 
 restricted_tools:

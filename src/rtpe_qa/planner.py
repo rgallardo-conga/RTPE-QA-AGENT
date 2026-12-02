@@ -111,14 +111,27 @@ def _k6_currency_scenarios(items: list[str]) -> list[str]:
 # ----------------------------------------------------------------------------- per executor: command and target
 
 
-def _target_argv(ctx: dict, *, account: str | None = None) -> list[str]:
+def _target_argv(ctx: dict, *, account: str | None = None, command: str | None = None) -> list[str]:
     argv = ["--realm", ctx["realm"], "--namespace", ctx["namespace"]]
     account = ctx.get("service_account") or account
     if account:
         argv += ["--service-account", account]
+    if ctx.get("approval") and command != "ui":  # the browser suite signs in as the user, never as the account
+        argv += ["--approval", ctx["approval"]]
     if ctx.get("cloud"):
         argv += ["--cloud", ctx["cloud"]]
     return argv
+
+
+def _no_approval_needed(accounts: list[str], what: str) -> str:
+    """The first account of a catalog list that needs no approval before every use: a plan never picks the others by
+    itself (user decision 2026-11-28); with none left, the plan says the user's approval is needed."""
+    from .target import approval_needed, needs_approval
+
+    free = [a for a in accounts if not needs_approval(a)]
+    if not free:
+        raise GuardError(approval_needed(accounts, what))
+    return free[0]
 
 
 def _load_rates(ctx: dict, asset: Asset, test_type: str, generated: bool = False) -> list[str]:
@@ -205,13 +218,16 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                 raise GuardError(f"recipe {name} runs on {' or '.join(options)}, not {dataset}.")
             gap = data.get("account_gap") or {}
             if gap and not ctx.get("service_account"):
-                ctx = {**ctx, "service_account": gap["use"][0]}
+                use = _no_approval_needed(gap["use"], f"recipe {name} (account gap: {', '.join(gap['accounts'])} answer "
+                                                      f"{gap['answer']})")
+                ctx = {**ctx, "service_account": use}
                 choice.notes.append(f"account gap: {', '.join(gap['accounts'])} answer {gap['answer']}; planned with "
-                                    f"{gap['use'][0]} (catalog/lifecycles.yaml)")
+                                    f"{use} (catalog/lifecycles.yaml)")
             unblocked = [e for e in data.get("unblocked_for") or [] if e.get("realm") == _canonical(ctx["realm"])]
             if data.get("blocked") and unblocked and not ctx.get("service_account"):
-                ctx = {**ctx, "service_account": unblocked[0]["account"]}
-                choice.notes.append(f"blocked elsewhere by a finding; planned with {unblocked[0]['account']}, where it was "
+                use = _no_approval_needed([e["account"] for e in unblocked], f"recipe {name} (blocked elsewhere by a finding)")
+                ctx = {**ctx, "service_account": use}
+                choice.notes.append(f"blocked elsewhere by a finding; planned with {use}, where it was "
                                     "verified absent (unblocked_for)")
             ds = dataset if dataset in options else dataset_for(data, ctx.get("service_account"))
             choice.argv = ["recipe", "run", name] + (["--run-tag", ctx["run_tag"]] if ctx.get("run_tag") else [])
@@ -268,8 +284,9 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                            if e.get("realm") == _canonical(ctx["realm"])]
                 if not allowed:
                     raise GuardError(executors.k6_restricted(currency[0], "the default account", _canonical(ctx["realm"])))
-                ctx = {**ctx, "service_account": allowed[0]}
-                choice.notes.append(f"creates currencies (restricted, user decision 2026-11-27): planned with {allowed[0]}, "
+                account = _no_approval_needed(allowed, f"k6 {', '.join(currency)} (creates currencies)")
+                ctx = {**ctx, "service_account": account}
+                choice.notes.append(f"creates currencies (restricted, user decision 2026-11-27): planned with {account}, "
                                     "where it may run live (unblocked_for, catalog/executors.yaml)")
             choice.target = _suite_target(ctx, env, suite)
             for s in currency:
@@ -305,9 +322,10 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             runner = catalog.load("executors")["playwright_runner"]
             canonical = _canonical(ctx["realm"])
             allowed = runner["accounts_by_realm"].get(canonical) or []
-            account = ctx.get("service_account") or (allowed[0] if allowed else None)
-            if not account:
+            if not allowed:
                 raise GuardError(f"the Playwright suite allows no account in {canonical} (env.ts REALM_RULES).")
+            account = ctx.get("service_account") or _no_approval_needed(allowed, f"the Playwright suite in {canonical} "
+                                                                                  "(env.ts REALM_RULES)")
             creators = list((runner.get("cleanup") or {}))
             if name in (runner.get("cleanup") or {}).values():
                 items = creators  # a delete group is planned with the group that creates the data
@@ -345,7 +363,7 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
     if choice.long and choice.problem is None:
         limit = longrun.limit_for(choice.target.service_account.name) if choice.target else longrun.LIMIT_S
         choice.notes.append(longrun.note(choice.duration_s, allow_long=False, limit_s=limit))
-    choice.argv = choice.argv + _target_argv(ctx) if choice.argv else []
+    choice.argv = choice.argv + _target_argv(ctx, command=choice.argv[0]) if choice.argv else []
     return choice
 
 
@@ -385,15 +403,17 @@ def _suite_target(ctx: dict, env: Mapping[str, str], suite: str, dataset: str | 
 
 
 def _other_accounts(target: Target, suite: str, datasets: list[str]) -> list[str]:
-    """The other cataloged accounts valid for the recipe on this realm (with their tenant), for --service-account."""
-    from .target import candidates
+    """The other cataloged accounts valid for the recipe on this realm (with their tenant), for --service-account; the
+    ones that need the user's approval before every use say so."""
+    from .target import candidates, needs_approval
 
     if suite == "heavy" or target.tier != "safe":
         return []
     accounts = catalog.load("service-accounts")["service_accounts"]
     names = {a.name for ds in (datasets or [None]) for a in candidates(target.realm, target.tier, suite, ds)}
     names = {n for n in names if n in accounts and n != target.service_account.name}
-    return [f"{n} ({accounts[n].get('tenant') or accounts[n].get('tenant_id')})" for n in sorted(names)]
+    return [f"{n} ({accounts[n].get('tenant') or accounts[n].get('tenant_id')})"
+            + (" [the user's approval first: --approval <id>]" if needs_approval(n) else "") for n in sorted(names)]
 
 
 # ----------------------------------------------------------------------------- planning
@@ -402,7 +422,9 @@ def _other_accounts(target: Target, suite: str, datasets: list[str]) -> list[str
 def plan_test(*, service: str, test_type: str, realm: str, operation_id: str | None = None, path: str | None = None,
               namespace: str = "PODPPS", service_account: str | None = None, cloud: str | None = None,
               dataset: str | None = None, run_tag: str | None = None, executor: str | None = None,
-              env: Mapping[str, str] | None = None) -> TestPlan:
+              env: Mapping[str, str] | None = None, approval: str | None = None) -> TestPlan:
+    """approval: the approval id the user gave for an account that asks before every use; the planned commands carry
+    it (--approval), and nothing picks such an account unless --service-account names it."""
     env = {} if env is None else env
     column = coverage.column_of(test_type)
     ops = resolve_operations(service, operation_id, path)
@@ -412,7 +434,7 @@ def plan_test(*, service: str, test_type: str, realm: str, operation_id: str | N
         ops = [o for o in ops if not policy.exclusion(o)]
     keys = {o.key for o in ops if not policy.exclusion(o)}
     ctx = {"realm": realm, "namespace": namespace, "service_account": service_account, "cloud": cloud, "dataset": dataset,
-           "run_tag": run_tag, "service": service,
+           "run_tag": run_tag, "service": service, "approval": approval,
            "operation": ops[0].operation_id if not service_wide else None}
     found = candidates(keys, test_type)
     if executor:
@@ -539,6 +561,18 @@ def _line(label: str, value: str) -> str:
     return f"{label:<17}: {value}"
 
 
+def use_of(argv: list[str]) -> str | None:
+    """What a planned command runs, as approvals name it (rtpe_qa.cli.command_use)."""
+    from . import cli
+
+    if not argv:
+        return None
+    try:
+        return cli.command_use(cli.build_parser().parse_args(argv))
+    except SystemExit:  # not a command line of this CLI (never planned)
+        return argv[0]
+
+
 INDENT = " " * 19
 
 
@@ -564,7 +598,7 @@ def format_plan(plan: TestPlan) -> str:
     lines.append(_line("executor", f"{a.id} ({coverage.KIND_LABELS[a.kind]}; types {', '.join(a.types)}; {status})"))
     lines.append(_line("covers", f"{c.covers} of {len(plan.operations)} requested operation(s); source {a.source}"))
     if c.target is not None:
-        lines.append(c.target.describe())
+        lines.append(c.target.describe(use=use_of(c.argv)))
     lines.append(_line("dataset", (c.dataset or "-") + (" (read-only, catalog/datasets.yaml)" if c.dataset else "")))
     if c.duration_s is not None or c.long:
         limit = longrun.limit_for(c.target.service_account.name) if c.target else longrun.LIMIT_S

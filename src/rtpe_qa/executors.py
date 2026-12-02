@@ -37,6 +37,7 @@ class ExecPlan:
     realm: str = ""              # canonical realm of the target (rtpe_qa.pause)
     smoke: bool = False          # a smoke scenario (or its cleanup): writes allowed where only smoke tests write
     points: str = ""             # live smoke k6 runs: k6's JSON output (per-request points) for the run report
+    account: str = ""            # service account the suite signs in as (the approval gate, rtpe_qa.auth.authorize)
 
     def describe(self) -> str:
         shown = " ".join(f"{k}={v}" for k, v in self.env.items())
@@ -225,7 +226,7 @@ def k6_suite_plan(target: Target, scenario: str, *, live: bool, extra: Mapping[s
     return ExecPlan("k6", str(out), command + [str(Path(path) / sc["file"])], env,
                     {"PRIVATE_KEY_PATH": "from your environment"}, bool(sc.get("writes")), str(out),
                     long=longrun.is_load_type(sc.get("types") or ()), label=f"k6 scenario {scenario}", realm=target.realm,
-                    smoke=smoke, points=points)
+                    smoke=smoke, points=points, account=sa.name)
 
 
 def playwright_sequence(groups: list[str], *, code: str | None) -> tuple[list[str], list[str], list[str]]:
@@ -310,7 +311,7 @@ def playwright_plan(target: Target, group: str, *, code: str, extra: Mapping[str
     # --output (test-results, .last-run.json) inside the agent's folder
     command = ["node", PLAYWRIGHT_CLI, "test", "--reporter=line", f"--output={out / ('results-' + group)}", *files]
     return ExecPlan("playwright", str(path), command, env, {"PRIVATE_KEY": "PEM content read from PRIVATE_KEY_PATH"}, writes, str(out),
-                    label=f"playwright {group}", realm=target.realm)
+                    label=f"playwright {group}", realm=target.realm, account=target.service_account.name)
 
 
 PLAYWRIGHT_CLI = "node_modules/@playwright/test/cli.js"
@@ -322,8 +323,13 @@ def playwright_installed() -> bool:
 
 
 def run(plan: ExecPlan, env: Mapping[str, str], *, allow_long: bool = False) -> int:
-    """Start one external suite run. A live load-type step (duration set by the script: unknown, so long) is refused
-    first unless allow_long (user decision 2026-11-28: no long tests); the suite's own DRY_RUN rehearsal is not a load run."""
+    """Start one external suite run. The approval gate comes first (rtpe_qa.auth: the key reaches the child only after
+    it); then a live load-type step (duration set by the script: unknown, so long) is refused unless allow_long (user
+    decision 2026-11-28: no long tests); the suite's own DRY_RUN rehearsal is not a load run."""
+    from .auth import signing_key_path
+
+    rehearsal = str(plan.env.get("DRY_RUN", "false")).lower() == "true"
+    key_path = signing_key_path(plan.account, plan.realm, env, rehearsal=rehearsal)
     if plan.long and str(plan.env.get("DRY_RUN", "false")).lower() != "true":
         longrun.check(None, allow_long=allow_long, what=plan.label or " ".join(plan.command))
     if (plan.writes or plan.long) and str(plan.env.get("DRY_RUN", "false")).lower() != "true":
@@ -341,9 +347,6 @@ def run(plan: ExecPlan, env: Mapping[str, str], *, allow_long: bool = False) -> 
     (out / "tmp").mkdir(parents=True, exist_ok=True)
     child = dict(os.environ)
     child.update(plan.env)
-    key_path = env.get("PRIVATE_KEY_PATH")
-    if not key_path:
-        raise GuardError("PRIVATE_KEY_PATH is not set.")
     if plan.tool == "k6":
         child["PRIVATE_KEY_PATH"] = key_path
     else:
