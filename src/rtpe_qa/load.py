@@ -468,7 +468,8 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
         service, targets = build_targets(client, workload)
         dataset = workload_spec(workload).get("dataset")
         services = sorted({t.service for t in targets})
-    budgets = {s: capacity.budget(target.realm, s, target.namespace, tenant=target.service_account.tenant_id) for s in services}
+    budgets = {s: capacity.budget(target.realm, s, target.namespace, tenant=target.service_account.tenant_id,
+                                  environment=target.service_account.environment_id) for s in services}
     limits = {s: b.ceiling_rps for s, b in budgets.items()}
     limit = min(limits.values()) if limits else None
     start = min((b.start_rps for b in budgets.values()), default=1.0)

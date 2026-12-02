@@ -22,19 +22,21 @@ import json
 import math
 import statistics
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
 import httpx
 
-from . import capacity, catalog, load, readload, routing
+from . import capacity, catalog, load, openapi, readload, routing
 from .generic import GenericClient
 from .observability.prometheus import PromClient, PromError
+from .protected import RUN_TAG_RE
 from .target import GuardError
 
 KIND = "route-check"
+OWN = "own-lists"  # the marker of a tenant that holds no dataset: items of its own lists
 
 
 def config() -> dict[str, Any]:
@@ -94,11 +96,64 @@ def service_rate(service: str, requested: float) -> tuple[float, str]:
     return rate, f"min({requested:g} requested, {top:g} max, {low[0]:g} = the lowest budget ceiling, {low[1]})"
 
 
-def build_markers(client: GenericClient, services: list[str], dataset: str, tag: str) -> dict[str, list[MarkerEndpoint]]:
+def discover_own(client: GenericClient, services: list[str], fetch: Callable[[str, str, dict[str, str]], Any] | None
+                 ) -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
+    """The values of the own-lists marker: one read of each service's own list (catalog/route-check.yaml own_lists) and
+    the first item whose name carries no run tag (else the first item). fetch(service, op, query) -> the parsed answer;
+    it raises sweep.Unresolved for a non-200. None (dry run): nothing is read, placeholders. The tenant's known failures
+    are not read; an empty, unreadable or unexpected list gives no value (the service keeps its 404 marker)."""
+    from .sweep import Unresolved, _first_list, known_issue
+
+    rules = config().get("own_lists") or {}
+    values: dict[str, str] = {}
+    info: dict[str, dict[str, Any]] = {}
+    for service in services:
+        rule = rules.get(service)
+        if not rule:
+            continue
+        op = openapi.find(service, rule["op"])
+        row: dict[str, Any] = {"list": f"{service}.{rule['op']} (GET {op.path})", "picked": None, "reads": 0}
+        info[service] = row
+        issue = known_issue(client.target, service, op.path)
+        if issue:
+            row["why"] = f"a known failure of the tenant ({issue}): not read, the 404 marker alone"
+            continue
+        if fetch is None:
+            values[rule["value"]] = row["picked"] = f"<{rule['value']} from {service}.{rule['op']}>"
+            row["why"] = "dry run: read once before the burst"
+            continue
+        try:
+            row["reads"] = 1
+            answer = fetch(service, rule["op"], {k: str(v) for k, v in (rule.get("query") or {}).items()})
+        except Unresolved as exc:
+            row["why"] = f"not readable ({exc}): the 404 marker alone"
+            continue
+        except httpx.HTTPError as exc:
+            row["reads"] = 0
+            row["why"] = f"no answer ({type(exc).__name__}): the 404 marker alone"
+            continue
+        items = _first_list(answer) or []
+        names = [str(i[rule["field"]]) for i in items if isinstance(i, dict) and i.get(rule["field"]) not in (None, "")]
+        untagged = [n for n in names if not RUN_TAG_RE.search(n)]
+        pick = (untagged or names or [None])[0]
+        row["items"] = len(names)
+        if pick is None:
+            row["why"] = "the list holds no item: the 404 marker alone"
+            continue
+        values[rule["value"]] = row["picked"] = pick
+        row["why"] = "the first item" + (" without a run tag" if untagged else " (every item carries a run tag)")
+    return values, info
+
+
+def build_markers(client: GenericClient, services: list[str], dataset: str, tag: str,
+                  values: Mapping[str, str] | None = None) -> dict[str, list[MarkerEndpoint]]:
     specs = (config().get("markers") or {}).get(dataset)
     if not specs:
         raise GuardError(f"catalog/route-check.yaml has no marker for dataset {dataset}.")
-    static = {**((catalog.load("sweep").get("datasets") or {}).get(dataset) or {}).get("static", {}), "tag": tag}
+    if dataset == OWN:  # the tenant's own items only: never a dataset value
+        static = {**(values or {}), "tag": tag}
+    else:
+        static = {**((catalog.load("sweep").get("datasets") or {}).get(dataset) or {}).get("static", {}), "tag": tag}
 
     def render(value: Any) -> Any:
         if isinstance(value, str):
@@ -113,6 +168,8 @@ def build_markers(client: GenericClient, services: list[str], dataset: str, tag:
             raise GuardError(f"catalog/route-check.yaml has no marker for {service} ({dataset}).")
         eps = []
         for spec in specs[service]:
+            if spec.get("needs") and spec["needs"] not in static:  # its list gave no item
+                continue
             planned = client.plan(service, spec["op"], path=render(spec.get("path") or {}))
             if planned.operation.method != "GET":  # the analysis reads the GET counter: the marker is GETs only
                 raise GuardError(f"route-check marker {service}.{spec['op']} is {planned.operation.method}: markers are GETs.")
@@ -148,6 +205,7 @@ class Plan:
     duration: str
     testid: str
     skipped: dict[str, str]
+    own: dict[str, dict[str, Any]] = field(default_factory=dict)  # own-lists: the list read per service and the item picked
 
     @property
     def total_rps(self) -> float:
@@ -156,8 +214,9 @@ class Plan:
     def describe(self) -> str:
         w = config()["window"]
         secs = load.seconds(self.duration)
+        source = ("items of the tenant's own lists" if self.dataset == OWN else self.dataset)
         lines = [f"entrance         : {self.entrance} (the {self.realm} hosts for {self.namespace}), from {routing.ORIGINS[self.origin]}",
-                 f"marker           : {secs} s at {self.total_rps:g} rps in total, read-only GETs ({self.dataset}), k6 "
+                 f"marker           : {secs} s at {self.total_rps:g} rps in total, read-only GETs ({source}), k6 "
                  f"constant arrival rate; one verification pass first",
                  "rates per service:"]
         for s in self.services:
@@ -165,6 +224,10 @@ class Plan:
             lines.append(f"  {s:<11} {r['rate_rps']:g} rps  ({r['why']}; {r['slots']} slots of {config()['slot_rps']} rps)")
         for s, why in self.skipped.items():
             lines.append(f"  {s:<11} not sent: {why}")
+        if self.own:
+            lines.append("own lists (one GET each before the burst):")
+            for s, o in self.own.items():
+                lines.append(f"  {s:<11} {o['list']} -> {o['picked'] or '-'}  ({o['why']})")
         lines.append("markers:")
         for s in self.services:
             for e in self.markers[s]:
@@ -179,10 +242,15 @@ class Plan:
 
 
 def plan(client: GenericClient, *, services: list[str] | None, rate: float | None, duration: str | None, dataset: str,
-         env: Mapping[str, str] | None = None) -> Plan:
+         env: Mapping[str, str] | None = None, fetch: Callable[[str, str, dict[str, str]], Any] | None = None) -> Plan:
+    """dataset: a dataset the account holds (its marker values), or own-lists (items of the tenant's own lists, read
+    with fetch before the burst; no fetch: a dry run, placeholders)."""
     target = client.target
     if target.tier != "safe":
         raise GuardError(f"route-check sends a marker burst: only safe realms (qa1, qa2), not {target.realm}.")
+    if dataset != OWN and dataset not in target.service_account.datasets:
+        raise GuardError(f"route-check: {target.service_account.name} does not hold {dataset}: its values are not this "
+                         f"tenant's objects (use --marker {OWN}).")
     cfg = config()
     duration = duration or cfg["defaults"]["duration"]
     if load.seconds(duration) > int(cfg["limits"]["duration_max_s"]):
@@ -198,7 +266,8 @@ def plan(client: GenericClient, *, services: list[str] | None, rate: float | Non
     if not chosen:
         raise GuardError("route-check: no service to send through this entrance.")
     requested = float(rate if rate is not None else cfg["defaults"]["rate_rps"])
-    markers = build_markers(client, chosen, dataset, client.guard.run_tag)
+    values, own = discover_own(client, chosen, fetch) if dataset == OWN else (None, {})
+    markers = build_markers(client, chosen, dataset, client.guard.run_tag, values)
     slot = float(cfg["slot_rps"])
     rates, why = {}, {}
     for s in chosen:
@@ -207,7 +276,7 @@ def plan(client: GenericClient, *, services: list[str] | None, rate: float | Non
     counts = {s: sum(1 for e in slot_list if e.service == s) for s in chosen}
     info = {s: {"rate_rps": counts[s] * slot, "slots": counts[s], "why": why[s]} for s in chosen}
     return Plan(target.realm, target.namespace, routing.entrance_key(target.realm, target.namespace), routing.origin(env),
-                dataset, chosen, markers, info, slot_list, duration, client.guard.run_tag, skipped)
+                dataset, chosen, markers, info, slot_list, duration, client.guard.run_tag, skipped, own)
 
 
 # ----------------------------------------------------------------------------- the burst
@@ -247,7 +316,8 @@ def send(p: Plan, client: GenericClient, *, run_dir: Path, env: Mapping[str, str
         keys = {e.key for e in p.markers[s]}
         verified = [r for r in verification if r["key"] in keys and r.get("status") is not None]
         k6_counts = {k: int((per_op.get(k) or {}).get("count") or 0) for k in keys}
-        requests = sum(k6_counts.values()) + len(verified)
+        # the own list read just before (inside the counted window) is a GET of the marker too
+        requests = sum(k6_counts.values()) + len(verified) + int((p.own.get(s) or {}).get("reads") or 0)
         n404 = sum(n for k, n in k6_counts.items() if k.endswith("#404")) + sum(1 for r in verified if r["key"].endswith("#404"))
         nbytes = sum(n * sizes.get(k, 0) for k, n in k6_counts.items()) + sum(r.get("bytes") or 0 for r in verified)
         sent[s] = {"requests": requests, "404": n404, "bytes": nbytes}

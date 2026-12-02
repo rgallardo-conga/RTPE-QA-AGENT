@@ -103,18 +103,49 @@ def test_verified_live_records_which_cluster_served_each_run(monkeypatch):
     monkeypatch.setattr(routing, "_entrances", lambda o: first if o == "local" else {})
     rec = verified.merge({}, [measured, older])
     new, old = rec["runs"]["QA202612011800AAAA"], rec["runs"]["QA202611281000BBBB"]
-    assert (new["served_by"], new["serving_basis"], new["namespace"]) == ("qa1s1/pods1", "measured (QA202612011745GNXL)", "POD")
-    assert (old["served_by"], old["serving_basis"]) == ("qa1s1/podppss1", "inferred (QA2026120117306UCX)")
+    assert (new["served_by"], new["serving_basis"], new["namespace"]) == \
+        ("qa1s1/pods1", "measured (route-check QA202612011745GNXL)", "POD")  # its report's own route-check
+    # coordinator 2026-12-02: measured wherever a route-check of the run's tenant and entrance exists (here: after the run)
+    assert (old["served_by"], old["serving_basis"]) == ("qa1s1/podppss1", "measured (route-check QA2026120117306UCX)")
+    later = {**_report("QA202612021100DDDD", "sweep", "2026-12-02T11:00", row("dimension.listDimensions")),
+             "where": {"realm": "staging", "namespace": "PODPPS"}}
     monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {
-        "cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021000CCCC",
-        "history": [{"cluster": "qa1s1", "namespace": "podppss1", "run": "QA2026120117306UCX"}]}})
-    assert verified.merge(rec, [older])["runs"]["QA202611281000BBBB"]["served_by"] == "qa1s1/podppss1"  # history kept
+        "cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021000CCCC", "verified_utc": "2026-12-02T10:00:00+00:00",
+        "history": [{"cluster": "qa1s1", "namespace": "podppss1", "run": "QA2026120117306UCX",
+                     "verified_utc": "2026-12-01T17:33:04+00:00"}]}})
+    both = verified.merge(rec, [older, later])["runs"]
+    assert both["QA202611281000BBBB"]["serving_basis"] == "measured (route-check QA2026120117306UCX)"  # in force at its time
+    assert (both["QA202612021100DDDD"]["served_by"], both["QA202612021100DDDD"]["serving_basis"]) == \
+        ("qa2usc/podpps", "measured (route-check QA202612021000CCCC)")
     monkeypatch.setattr(routing, "_entrances", lambda o: {})
     fresh = verified.merge({}, [older])["runs"]["QA202611281000BBBB"]
     assert (fresh["served_by"], fresh["serving_basis"]) == ("qa2usc/podpps", "nominal")  # nothing measured: the realm's own
     summary = {"lookup": {"eligible": 3, "serving": {"qa1s1": {"verified": 2, "measured": 1}}}}
     text = "\n".join(coverage._serving_section(summary, rec["runs"]))
     assert "| service | eligible | qa1s1 | qa2usc |" in text and "| lookup | 3 | 2 (1 measured) | 0 |" in text
+
+
+def test_a_run_is_measured_only_for_the_services_its_route_check_sent(monkeypatch):
+    """2026-12-02: the RTPE-EC route-checks sent conversion, dimension, evaluation and lookup only: an RTPE-EC run's uom
+    and prontoui operations count as verified on qa2usc but not as measured there."""
+    from rtpe_qa import routing, verified
+
+    ec = "d4b397ad-4a63-4dc7-83f3-af27853ffa53"
+    four = {s: "qa2usc/podpps" for s in ("conversion", "dimension", "evaluation", "lookup")}
+    monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {"tenants": {ec: {
+        "cluster": "qa2usc", "namespace": "podpps", "run": "QA202612020252OWX2", "services": four}}}} if o == "local" else {})
+    runs = {"EC": {"realm": "staging", "namespace": "PODPPS", "account": "rtpe-ec2", "origin": "local",
+                   "serving_basis": "measured (route-check QA202612020252OWX2)", "serving_unmeasured": ["prontoui", "uom"]},
+            "CMP": {"realm": "staging", "account": "rtpe-ec", "serving_basis": "measured (server-side comparison)"},
+            "NOM": {"realm": "staging", "account": "company-p", "serving_basis": "nominal"}}
+    measured = coverage._measured_for(runs)
+    assert measured("EC", "lookup") and not measured("EC", "uom") and not measured("EC", "prontoui")
+    assert measured("CMP", "lookup") and not measured("NOM", "lookup")
+    ec_run = {**_report("QA202612021200EEEE", "sweep", "2026-12-02T12:00", [{"op": {"service": "uom", "operation_id":
+              "GetUom"}, "verdict": "pass"}]), "who": {"service_account": "rtpe-ec2"}, "where": {"realm": "staging",
+                                                                                         "namespace": "PODPPS"}}
+    rec = verified.merge({}, [ec_run])["runs"]["QA202612021200EEEE"]  # recorded: which services its route-check skipped
+    assert (rec["serving_basis"], rec["serving_unmeasured"]) == ("measured (route-check QA202612020252OWX2)", ["prontoui", "uom"])
 
 
 def test_a_measurement_holds_for_its_tenant_and_a_comparison_says_where_a_run_landed(monkeypatch, tmp_path):

@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Callable
 
 from . import catalog, openapi, policy
 from .components import health_check
@@ -400,7 +401,7 @@ def build_matrix(service: str | None = None) -> dict:
     live = {k: {a: v["verdict"] for a, v in per.items()} for k, per in record["operations"].items()}
     # the cluster that served each run (served_by in catalog/verified-live.yaml; catalog/serving.yaml, route-check)
     run_cluster = {t: str(r.get("served_by") or "unknown").split("/", 1)[0] for t, r in record["runs"].items()}
-    run_measured = {t: str(r.get("serving_basis") or "").startswith("measured") for t, r in record["runs"].items()}
+    run_measured = _measured_for(record["runs"])
     cells: dict[str, dict[str, list[str]]] = {o.key: {c: [] for c in cols} for o in ops}
     for a in all_assets:
         a_cols = sorted({type_cols[t] for t in a.types}, key=cols.index)
@@ -453,7 +454,7 @@ def build_matrix(service: str | None = None) -> dict:
             if any(_good_for_column(g, c, type_cols) & set(cells[o.key][c]) for c in cols):
                 sc = row["serving"].setdefault(cluster, {"verified": 0, "measured": 0})
                 sc["verified"] += 1
-                sc["measured"] += any(run_measured.get(record["operations"][o.key][a]["run"]) for a in g)
+                sc["measured"] += any(run_measured(record["operations"][o.key][a]["run"], o.service) for a in g)
     unmatched = sorted({f"{suite}:{name}: {route}" for suite in ("k6_legacy", "k6_modern", "playwright")
                         for name, facts in inventory.entries(suite).items() for route in facts.get("unmatched", [])})
     data = {
@@ -698,6 +699,19 @@ def _verified_section(m: dict) -> list[str]:
     return out
 
 
+def _measured_for(runs: dict[str, dict]) -> Callable[[str, str], bool]:
+    """(run, service) -> whether the cluster that served that service in the run was measured: the run's own server-side
+    comparison, or a route-check of its tenant through its entrance that sent that service (`serving_unmeasured` in
+    catalog/verified-live.yaml lists the services its route-check did not send: the RTPE-EC route-checks of 2026-12-02
+    sent no uom or prontoui marker)."""
+
+    def measured(run: str, service: str) -> bool:
+        r = runs.get(run) or {}
+        return str(r.get("serving_basis") or "").startswith("measured") and service not in (r.get("serving_unmeasured") or [])
+
+    return measured
+
+
 def _serving_section(summary: dict, runs: dict) -> list[str]:
     """Verified live per serving cluster, and where each entrance lands per origin (catalog/serving.yaml)."""
     from . import catalog as cat, routing
@@ -707,10 +721,10 @@ def _serving_section(summary: dict, runs: dict) -> list[str]:
     out = ["", "### Verified live per serving cluster", "",
            "The cluster that served the runs behind each verified operation (`served_by` of the run in",
            "`catalog/verified-live.yaml`, from `catalog/serving.yaml`, written by `rtpe-qa route-check`). An operation verified",
-           "through several clusters counts in each. In brackets: how many of them come from a run with a measured serving",
-           "cluster (its own server-side comparison, or a route-check of its tenant before it); the rest were assigned: inferred",
-           "from a measurement of the same entrance, network and tenant, or nominal (the realm's own cluster, for a tenant",
-           "not measured).",
+           "through several clusters counts in each. In brackets: how many of them come from a run whose serving cluster was",
+           "measured for the operation's service: its own server-side comparison, or a route-check of its tenant through its",
+           "entrance that sent that service (the latest before the run, else the first after it); the rest are nominal (the",
+           "realm's own cluster: no route-check of that tenant, entrance and service).",
            "", "| service | eligible | " + " | ".join(names) + " |", "|---|---:|" + "---:|" * len(names)]
     for service, row in summary.items():
         cells = []
@@ -729,7 +743,9 @@ def _serving_section(summary: dict, runs: dict) -> list[str]:
             continue
         out.append(f"- From {what}: " + "; ".join(
             f"{k} -> {e.get('cluster')} {e.get('namespace')} for {routing.tenant_label(t)} "
-            f"({str(e.get('verified_utc') or '')[:10]}, {e.get('run')})"
+            f"({str(e.get('verified_utc') or '')[:10]}, {e.get('run')}"
+            + (", environments of " + ", ".join(sorted(str(v.get("account")) for v in (e.get("environments") or {}).values()))
+               if len(e.get("environments") or {}) > 1 else "") + ")"
             for k, holder in entrances.items() for t, e in routing.tenants_of(holder).items()) + ".")
     return out
 

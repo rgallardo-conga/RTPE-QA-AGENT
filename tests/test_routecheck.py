@@ -17,6 +17,7 @@ from rtpe_qa.generic import GenericClient
 from rtpe_qa.http import Http
 from rtpe_qa.observability.prometheus import PromError
 from rtpe_qa.protected import DataGuard
+from rtpe_qa.sweep import Unresolved
 from rtpe_qa.target import GuardError, resolve_target
 
 TAG = "QA202612011800ROUT"
@@ -44,6 +45,55 @@ def _dry_client(realm="qa2", namespace="PODPPS"):
     target = resolve_target(realm, suite="load", namespace=namespace, dataset="dataset1", env={})
     http = Http(dry_run=True)
     return GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(TAG))
+
+
+def _ec_client(account="rtpe-ec", namespace="PODPPS"):
+    target = resolve_target("qa2", suite="heavy", namespace=namespace, service_account=account, env={})
+    http = Http(dry_run=True)
+    return GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(TAG))
+
+
+def test_route_check_marks_a_tenant_without_dataset1_with_items_of_its_own_lists():
+    """Coordinator 2026-12-02: the RTPE-EC accounts hold no dataset. One read of each own list picks the marker's item
+    (never a dataset1 value); a list that gives none leaves the run-tagged 404 marker alone."""
+    client = _ec_client()
+    with pytest.raises(GuardError, match="does not hold dataset1"):
+        routecheck.plan(client, services=None, rate=None, duration=None, dataset="dataset1")
+    dry = routecheck.plan(client, services=["conversion", "dimension"], rate=None, duration=None, dataset=routecheck.OWN)
+    assert dry.own["dimension"]["picked"] == "<dimName from dimension.listDimensions>" and dry.own["dimension"]["reads"] == 0
+    lists = {"currencyList": {"currencies": [{"id": "QA202611300101ABCD_K"}, {"id": "EUR"}]},
+             "listDimensions": [{"name": "QA202612010101WXYZ_DIM"}],  # only a run-tagged one: still the tenant's own
+             "getAll_3": {"meta": {}, "data": []}}                    # empty
+    reads = []
+
+    def fetch(service, op_id, query):
+        reads.append((op_id, query))
+        if op_id == "getAllIdAndNames":
+            raise Unresolved("lookup.getAllIdAndNames -> HTTP 503")
+        return lists[op_id]
+
+    p = routecheck.plan(client, services=["conversion", "dimension", "evaluation", "lookup"], rate=None, duration=None,
+                        dataset=routecheck.OWN, fetch=fetch)
+    assert reads == [("currencyList", {}), ("listDimensions", {}), ("getAll_3", {"pageSize": "20"}), ("getAllIdAndNames", {})]
+    assert (p.own["conversion"]["picked"], p.own["dimension"]["picked"]) == ("EUR", "QA202612010101WXYZ_DIM")
+    assert p.own["evaluation"]["picked"] is None and "no item" in p.own["evaluation"]["why"]
+    assert p.own["lookup"]["picked"] is None and "HTTP 503" in p.own["lookup"]["why"] and p.own["lookup"]["reads"] == 1
+    urls = {e.key: e.variants[0].url for es in p.markers.values() for e in es}
+    assert urls["conversion.currencyOne"].endswith("/currency/id/EUR")
+    assert {k for k in urls if k.startswith(("evaluation", "lookup"))} == {"evaluation.getByName#404",
+                                                                           "lookup.getTableMetadataByName#404"}
+    assert not any(v in url for url in urls.values() for v in ("CURR1", "DIM1", "PM1", "LOOKUP1"))
+    assert "own lists (one GET each before the burst):" in p.describe()
+
+
+def test_own_lists_never_read_a_known_failure_of_the_tenant():
+    """Control Developers' GET /table is a known 500 (lookup-list-500-control-developers): not read, the 404 alone."""
+    reads = []
+    p = routecheck.plan(_dry_client(), services=["lookup", "dimension"], rate=None, duration=None, dataset=routecheck.OWN,
+                        fetch=lambda s, op, q: reads.append(op) or [{"name": "DIM1"}])
+    assert reads == ["listDimensions"] and "lookup-list-500-control-developers" in p.own["lookup"]["why"]
+    assert [e.key for e in p.markers["lookup"]] == ["lookup.getTableMetadataByName#404"]
+    assert p.own["lookup"]["reads"] == 0 and p.own["dimension"]["reads"] == 1
 
 
 def test_the_origin_and_the_serving_cluster_of_an_entrance(measured, monkeypatch):
@@ -131,9 +181,11 @@ def test_route_check_sends_a_verified_marker_and_counts_what_reached_each_servic
             json.dump({"metrics": metrics}, handle)
         return SimpleNamespace(returncode=0)
 
+    p.own["dimension"] = {"list": "dimension.listDimensions (GET /dimensions)", "picked": "D", "reads": 1}
     burst = routecheck.send(p, client, run_dir=tmp_path / TAG, env={}, runner=k6)
     assert len(seen) == 3  # the verification pass: every marker once
-    assert burst["sent"]["dimension"] == {"requests": 602, "404": 301, "bytes": burst["sent"]["dimension"]["bytes"]}
+    # k6 600 + the verification pass 2 + the own list read just before the burst 1
+    assert burst["sent"]["dimension"] == {"requests": 603, "404": 301, "bytes": burst["sent"]["dimension"]["bytes"]}
     assert burst["sent"]["uom"]["requests"] == 601 and burst["sent"]["uom"]["bytes"] > 600 * 1000
     (call,) = calls
     stages = json.loads(next(c for c in call["cmd"] if c.startswith("STAGES="))[len("STAGES="):])
@@ -221,6 +273,74 @@ def test_route_check_finds_the_cluster_whose_counters_received_the_marker_and_re
     routecheck.record_result({**data, "testid": "QA202612020200ECEC", "account": "rtpe-ec", "tenant_id": ec,
                               "analysis": {**a, "entrance": "qa2usc/podpps"}}, path)  # another tenant: its own entry
     assert stored(ec)["cluster"] == "qa2usc" and stored()["run"] == "QA202612011900ABCD"
+    # 2026-12-02: the RTPE-EC accounts share a tenant, not an environment: the entry keeps each environment's measurement
+    ec2_env = routing.environment_of("rtpe-ec2")
+    routecheck.record_result({**data, "testid": "QA202612020210ECE2", "account": "rtpe-ec2", "tenant_id": ec,
+                              "environment_id": ec2_env, "analysis": {**a, "entrance": "qa2usc/podpps"}}, path)
+    entry = stored(ec)
+    assert (entry["account"], entry["environment"], entry["history"][0]["run"]) == ("rtpe-ec2", ec2_env, "QA202612020200ECEC")
+    assert {e["account"]: e["run"] for e in entry["environments"].values()} == {"rtpe-ec": "QA202612020200ECEC",
+                                                                                "rtpe-ec2": "QA202612020210ECE2"}
+    assert set(stored()["environments"]) == {routing.environment_of("control-developers")}  # from the account's catalog entry
+
+
+def test_a_service_a_tenants_route_checks_never_sent_stays_unmeasured_for_it(tmp_path, monkeypatch):
+    """2026-12-02: the RTPE-EC route-checks sent only the four services with request counters. uom and prontoui (their own
+    hosts) stay unmeasured for RTPE-EC (stricter budget), and Control Developers' four-service control keeps the uom and
+    prontoui results of its earlier six-service route-check, with that run."""
+    path, cd, ec = tmp_path / "serving.yaml", routing.default_tenant(), "d4b397ad-4a63-4dc7-83f3-af27853ffa53"
+    six = {s: "qa1s1/podppss1" for s in ("conversion", "dimension", "evaluation", "lookup", "uom", "prontoui")}
+    four = {s: p for s, p in six.items() if s not in ("uom", "prontoui")}
+    base = {"origin": "local", "entrance": "staging/PODPPS", "cluster": "qa1s1", "namespace": "podppss1", "how": "route-check"}
+    routing.record({**base, "tenant_id": cd, "account": "control-developers", "run": "QA2026120117306UCX",
+                    "verified_utc": "2026-12-01T17:33:04+00:00", "services": six}, path)
+    routing.record({**base, "tenant_id": cd, "account": "control-developers", "run": "QA2026120202579SRR",
+                    "verified_utc": "2026-12-02T02:59:10+00:00", "services": four}, path)
+    routing.record({**base, "tenant_id": ec, "account": "rtpe-ec", "run": "QA202612020239N9PK", "cluster": "qa2usc",
+                    "namespace": "podpps", "verified_utc": "2026-12-02T02:41:39+00:00",
+                    "services": {s: "qa2usc/podpps" for s in four}}, path)
+    stored = yaml.safe_load(path.read_text(encoding="utf-8"))["origins"]["local"]["entrances"]
+    monkeypatch.setattr(routing, "_entrances", lambda o: stored if o == "local" else {})
+    entry = stored["staging/PODPPS"]["tenants"][cd]
+    assert entry["services"]["uom"] == "qa1s1/podppss1"
+    assert entry["services_from"] == {"prontoui": "QA2026120117306UCX", "uom": "QA2026120117306UCX"}
+    uom_cd = routing.serving("staging", "PODPPS", "uom", tenant=cd)
+    assert (uom_cd.cluster, uom_cd.measured, uom_cd.run) == ("qa1s1", True, "QA2026120117306UCX") and "2026-12-01" in uom_cd.basis
+    assert routing.serving("staging", "PODPPS", "lookup", tenant=cd).run == "QA2026120202579SRR"
+    uom_ec = routing.serving("staging", "PODPPS", "uom", tenant=ec)
+    assert (uom_ec.cluster, uom_ec.measured) == ("qa2usc", False) and "uom was not in RTPE-EC's route-checks" in uom_ec.basis
+    assert routing.serving("staging", "PODPPS", "dimension", tenant=ec).measured
+    assert len(capacity.budget("staging", "uom", "PODPPS", tenant=ec).stricter_of) == 2  # qa2usc's and qa1s1's: the lower
+
+
+def test_a_tenants_measurement_holds_for_its_environments_until_they_differ(monkeypatch):
+    """2026-12-02: rtpe-ec, rtpe-ec2 and rtpe-ec3 (one tenant, three environments) all landed on qa2usc through the qa2
+    PODPPS hosts. While its environments agree, the tenant's measurement holds for each of them; if they differed, only
+    for the environment measured. A run takes the route-check in force at its time (else the first one after it)."""
+    ec = "d4b397ad-4a63-4dc7-83f3-af27853ffa53"
+    e1, e2, e3 = (routing.environment_of(a) for a in ("rtpe-ec", "rtpe-ec2", "rtpe-ec3"))
+    n9pk = {"account": "rtpe-ec", "cluster": "qa2usc", "namespace": "podpps", "run": "QA202612020239N9PK",
+            "verified_utc": "2026-12-02T02:41:39+00:00"}
+    owx2 = {**n9pk, "account": "rtpe-ec3", "run": "QA202612020252OWX2", "verified_utc": "2026-12-02T02:54:50+00:00"}
+    agree = {"staging/PODPPS": {"tenants": {ec: {**owx2, "environments": {e1: n9pk, e3: owx2}, "history": [n9pk]}}}}
+    monkeypatch.setattr(routing, "_entrances", lambda o: agree if o == "local" else {})
+    s = routing.serving("staging", "PODPPS", tenant=ec, environment=e2)  # e2 not measured, but the environments agree
+    assert (s.cluster, s.measured, s.run) == ("qa2usc", True, "QA202612020252OWX2")
+    b = capacity.budget("staging", "evaluation", "PODPPS", tenant=ec, environment=e2)  # EC load in qa2: qa2usc's budget
+    assert (b.start_rps, b.ceiling_rps, b.stricter_of) == (29.0, 106.3, ())
+    assert routing.measured_at("staging", "PODPPS", ec, "2026-11-30T21:00:00+00:00")["run"] == "QA202612020239N9PK"
+    assert routing.measured_at("staging", "PODPPS", ec, "2026-12-02T03:00:00+00:00")["run"] == "QA202612020252OWX2"
+    assert routing.measured_at("staging", "POD", ec, "2026-12-02T03:00:00+00:00") is None  # no route-check of that entrance
+    split = {"staging/PODPPS": {"tenants": {ec: {**owx2, "history": [n9pk], "environments": {
+        e1: {**n9pk, "cluster": "qa1s1", "namespace": "podppss1"}, e3: owx2}}}}}
+    monkeypatch.setattr(routing, "_entrances", lambda o: split if o == "local" else {})
+    mine = routing.serving("staging", "PODPPS", tenant=ec, environment=e1)
+    assert (mine.cluster, mine.measured) == ("qa1s1", True) and "this environment only" in mine.basis
+    other = routing.serving("staging", "PODPPS", tenant=ec, environment=e2)
+    assert (other.cluster, other.measured, other.others) == ("qa2usc", False, ("qa1s1/podppss1", "qa2usc/podpps"))
+    assert "this one was not measured" in other.basis
+    assert routing.measured_at("staging", "PODPPS", ec, "2026-12-02T03:00:00+00:00", environment=e2) is None
+    assert routing.measured_at("staging", "PODPPS", ec, "2026-12-02T03:00:00+00:00", environment=e3)["run"] == "QA202612020252OWX2"
 
 
 def test_route_check_says_split_not_seen_or_not_read_and_skips_busy_baselines():

@@ -30,8 +30,19 @@ counters:
   get: 'sum by (namespace) (max by (namespace, pod) (io_dropwizard_jetty_MutableServletContextHandler_get_requests_count{namespace=~"$nss",pod=~"$svc-.*"}))'
   4xx: 'sum by (namespace) (max by (namespace, pod) (io_dropwizard_jetty_MutableServletContextHandler_4xx_responses_total{namespace=~"$nss",pod=~"$svc-.*"}))'
   net_tx: 'sum by (namespace) (max by (namespace, pod) (container_network_transmit_bytes_total{namespace=~"$nss",pod=~"$svc-.*"}))'
-# Marker GETs per dataset and service. ${name}: the dataset's static values (catalog/sweep.yaml); ${tag}: the run tag
-# (a name no object has: 404). Big answers are sent uncompressed (identity) so the transmitted bytes stand out.
+# Tenants that hold no dataset (the RTPE-EC accounts; coordinator decision 2026-12-02): `--marker own-lists` reads each
+# service's own list once before the burst (one GET, counted with what was sent) and marks with an item of it (the first
+# whose name carries no run tag, else the first), plus the run-tagged 404. The tenant's known failures are not read; an
+# empty, unreadable or unexpected list leaves the 404 marker alone. No dataset value is ever used.
+# value: the ${name} the item fills in the `own-lists` markers; field: the item's field (the items are the first list of the answer).
+own_lists:
+  conversion: {op: currencyList,     field: id,   value: currency}
+  dimension:  {op: listDimensions,   field: name, value: dimName}
+  evaluation: {op: getAll_3,         field: name, value: method-name, query: {pageSize: 20}}
+  lookup:     {op: getAllIdAndNames, field: name, value: table-name}
+# Marker GETs per dataset and service. ${name}: the dataset's static values (catalog/sweep.yaml), or for own-lists the
+# item read from the tenant's list (a marker with `needs` is left out when its list gave none); ${tag}: the run tag (a
+# name no object has: 404). Big answers are sent uncompressed (identity) so the transmitted bytes stand out.
 markers:
   dataset1:
     conversion:
@@ -45,6 +56,23 @@ markers:
       - {op: getByName, path: {method-name: "${tag}_ROUTE"}, accept: [404]}
     lookup:
       - {op: getTableMetadataByName, path: {table-name: "${table-name}"}}
+      - {op: getTableMetadataByName, path: {table-name: "${tag}_ROUTE"}, accept: [404]}
+    uom:
+      - {op: getResources, identity: true}
+    prontoui:
+      - {op: getResources, identity: true}
+  own-lists:
+    conversion:
+      - {op: currencyOne, path: {id: "${currency}"}, needs: currency}
+      - {op: currencyOne, path: {id: "${tag}_ROUTE"}, accept: [404]}
+    dimension:
+      - {op: getDimensionMetadata_1, path: {dimName: "${dimName}"}, needs: dimName}
+      - {op: getDimensionMetadata_1, path: {dimName: "${tag}_ROUTE"}, accept: [404]}
+    evaluation:
+      - {op: getByName, path: {method-name: "${method-name}"}, needs: method-name}
+      - {op: getByName, path: {method-name: "${tag}_ROUTE"}, accept: [404]}
+    lookup:
+      - {op: getTableMetadataByName, path: {table-name: "${table-name}"}, needs: table-name}
       - {op: getTableMetadataByName, path: {table-name: "${tag}_ROUTE"}, accept: [404]}
     uom:
       - {op: getResources, identity: true}

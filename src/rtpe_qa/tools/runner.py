@@ -191,7 +191,7 @@ def build_report(session: Session, cleanups: list[ToolResult] | None = None, che
         "testid": session.tag, "session": session.tag, "kind": "tools-session", "live": session.live,
         "when_utc": ended or now_utc(), "where": session.where(),
         "serving": m.get("serving") or routing.serving(m["realm"], m["namespace"], origin_="local",
-                                                      tenant=m.get("tenant_id")).as_dict(),
+                                                      tenant=m.get("tenant_id"), environment=m.get("environment_id")).as_dict(),
         "who": {"service_account": m["account"], "service_account_id": m["account_id"], "tenant": m["tenant_id"],
                 "environment": m["environment_id"]},
         "approval": session.meta.get("approval"), "purpose": session.meta.get("purpose"),

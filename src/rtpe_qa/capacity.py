@@ -72,12 +72,12 @@ class Budget:
 
 
 def budget(realm: str, service: str, namespace: str, *, env: Mapping[str, str] | None = None,
-           tenant: str | None = None) -> Budget:
+           tenant: str | None = None, environment: str | None = None) -> Budget:
     """Start (p95) and ceiling of the cluster that serves `realm`/`namespace` for `service` and `tenant` (default: the
-    default account's). A realm without a measured or nominal cluster uses its own capacity entry. When the tenant's
-    routing was not measured but another tenant's was (verified-behavior serving-cluster-depends-on-tenant), the
-    requests may land on either cluster: the lower start and ceiling of them apply."""
-    srv = routing.serving(realm, namespace, service, env=env, tenant=tenant)
+    default account's) and its `environment`. A realm without a measured or nominal cluster uses its own capacity entry.
+    When the tenant's routing was not measured but another tenant's was (verified-behavior
+    serving-cluster-depends-on-tenant), the requests may land on either cluster: the lower start and ceiling of them apply."""
+    srv = routing.serving(realm, namespace, service, env=env, tenant=tenant, environment=environment)
     places = [(srv.capacity_realm, srv.kind, f"{srv.cluster} {srv.namespace}")] if srv.capacity_realm else [(realm, namespace, realm)]
     if not srv.measured:
         for other in srv.others:
@@ -104,7 +104,8 @@ def check_rate(target: Target, service: str, rps: float, *, allow_above_budget: 
     cluster that serves the target's entrance for its tenant)."""
     if target.tier != "safe":
         raise GuardError(f"Load is not allowed in a {target.tier} realm ({target.realm}). Use qa1 or qa2.")
-    b = budget(target.realm, service, target.namespace, env=env, tenant=target.service_account.tenant_id)
+    b = budget(target.realm, service, target.namespace, env=env, tenant=target.service_account.tenant_id,
+               environment=target.service_account.environment_id)
     if rps > b.ceiling_rps and not allow_above_budget:
         raise GuardError(
             f"{rps} rps against {service} ({target.namespace}) in {target.realm} is above the budget ceiling "

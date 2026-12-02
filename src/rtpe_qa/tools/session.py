@@ -308,7 +308,8 @@ class Session:
             "environment_id": account.environment_id, "approval": granted["id"] if granted else None,
             "policy": tenancy.account_policy(account.name).ask_before,
             # the cluster that serves the session's entrance from where it runs (catalog/serving.yaml, rtpe-qa route-check)
-            "serving": routing.serving(target.realm, target.namespace, env=env, tenant=account.tenant_id).as_dict(),
+            "serving": routing.serving(target.realm, target.namespace, env=env, tenant=account.tenant_id,
+                                       environment=account.environment_id).as_dict(),
         }
         session = cls(tag, meta)
         if session.folder.exists() and (session.folder / "session.json").exists():

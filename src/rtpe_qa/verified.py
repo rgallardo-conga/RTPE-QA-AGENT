@@ -29,9 +29,10 @@ _HEADER = ("# Live results per operation and executor, recorded from the live ru
            "# wins. Verdicts: pass, known (open issue in verified-behavior.yaml), warn, fail. docs/test-matrix.md shows it.\n"
            "# Runs: served_by = the cluster/namespace that served the run's entrance for its tenant (catalog/serving.yaml, rtpe-qa\n"
            "# route-check; the routing can differ per tenant). serving_basis: measured (server-side comparison) = rtpe-qa compare\n"
-           "# --run found the run's requests on that cluster; measured (<route-check run>) = in the run's report, from a\n"
-           "# route-check of its tenant before it; inferred (<run>) = the run predates route-check, assigned from that measurement\n"
-           "# of the same entrance, origin and tenant; nominal = the realm's own cluster, not measured for that origin and tenant.\n")
+           "# --run found the run's requests on that cluster; measured (route-check <run>) = a route-check of the run's tenant\n"
+           "# through the run's entrance, from where it ran (the latest made before the run, else the first made after it);\n"
+           "# nominal = the realm's own cluster: no route-check of that tenant and entrance. serving_unmeasured: the services\n"
+           "# that route-check sent no marker for (their cluster is not measured for the run; uom and prontoui have own hosts).\n")
 
 
 def record_path() -> Path:
@@ -181,44 +182,67 @@ def _tenant_of(account: str | None) -> str | None:
     return ((catalog.load("service-accounts").get("service_accounts") or {}).get(account or "") or {}).get("tenant_id")
 
 
+def _unmeasured(realm: str, namespace: str, origin_: str, tenant: str | None, environment: str | None) -> dict[str, Any]:
+    """{"serving_unmeasured": [...]}: the services whose cluster no route-check of the tenant at the entrance measured
+    (it sent no marker for them: uom and prontoui have their own hosts), or {} when it measured every service."""
+    from . import routing
+
+    cfg = catalog.load("route-check")
+    missing = sorted(s for s in [*cfg["counter_services"], *cfg["net_services"]]
+                     if not routing.serving(realm, namespace, s, origin_=origin_, tenant=tenant, environment=environment).measured)
+    return {"serving_unmeasured": missing} if missing else {}
+
+
 def _serving(rep: dict[str, Any], old: dict[str, Any] | None) -> dict[str, Any]:
     """Which cluster served the run, best evidence first:
-    1. its server-side comparison (`rtpe-qa compare --run`) found its requests on one cluster: measured;
-    2. the report's own `serving` (since 2026-12-01; resolved for the run's tenant since 2026-12-02). A report written
-       before measurements were per tenant holds a route-check measurement of the default account's tenant (every
-       route-check then used control-developers): it applies only to runs of that tenant (verified-behavior
-       serving-cluster-depends-on-tenant);
-    3. a measured value recorded before is kept;
-    4. inferred from catalog/serving.yaml for the run's tenant (the runs before route-check all came from this computer)."""
+    1. its server-side comparison (`rtpe-qa compare --run`) found its requests on one cluster (kept when the run's folder,
+       which holds the comparison, is gone);
+    2. a route-check of its tenant through its entrance, from where it ran (catalog/serving.yaml): the latest made before
+       the run, else the first made after it. Coordinator decision 2026-12-02: a run is measured wherever a route-check of
+       its tenant and entrance exists (verified-behavior serving-cluster-depends-on-tenant: the routing follows the tenant);
+    3. a measured value recorded before for its tenant (a route-check no longer in catalog/serving.yaml), or the report's
+       own measured `serving` for its tenant;
+    4. nominal: the realm's own cluster."""
     from . import routing
 
     where, who = rep.get("where") or {}, rep.get("who") or {}
-    tenant = who.get("tenant") or where.get("tenant_id") or _tenant_of(who.get("service_account") or where.get("account"))
+    account = who.get("service_account") or where.get("account")
+    tenant = who.get("tenant") or where.get("tenant_id") or _tenant_of(account) or routing.default_tenant()
+    environment = who.get("environment") or where.get("environment_id") or routing.environment_of(account)
     s = rep.get("serving") or {}
+    origin_ = s.get("origin") or "local"
     found = _compare_evidence(rep.get("testid", ""))
     if found:
-        return {"served_by": found, "origin": s.get("origin") or "local", "serving_basis": "measured (server-side comparison)"}
-    own = (s.get("tenant") or routing.default_tenant()) == (tenant or routing.default_tenant())
-    if s.get("cluster") and (own or not s.get("measured")):
-        basis = f"measured ({s['run']})" if s.get("measured") and s.get("run") else ("measured" if s.get("measured") else "nominal")
-        return {"served_by": f"{s['cluster']}/{s.get('namespace')}", "origin": s.get("origin"), "serving_basis": basis}
-    if old and old.get("served_by"):  # kept, so a later measurement does not rewrite history, unless made for another tenant
-        basis = str(old.get("serving_basis") or "")
-        made = re.search(r"\((QA[0-9A-Z]+)\)", basis)
-        made_for = routing.measurement_tenant(made.group(1)) if made else None
-        mine = tenant or routing.default_tenant()
-        if (basis.startswith("measured") and made_for in (None, mine)) or (basis.startswith("inferred") and made_for == mine):
-            return {k: old[k] for k in ("served_by", "origin", "serving_basis") if old.get(k)}
+        return {"served_by": found, "origin": origin_, "serving_basis": "measured (server-side comparison)"}
+    if old and old.get("serving_basis") == "measured (server-side comparison)" and old.get("served_by"):
+        return {k: old[k] for k in ("served_by", "origin", "serving_basis") if old.get(k)}
     if not where.get("realm"):
         return {}
+    namespace = where.get("namespace") or "PODPPS"
     try:
-        s2 = routing.serving(where["realm"], where.get("namespace") or "PODPPS", origin_="local", tenant=tenant)
+        m = routing.measured_at(where["realm"], namespace, tenant, str(rep.get("when_utc") or ""), origin_=origin_,
+                                environment=environment)
     except Exception:  # noqa: BLE001 - an unknown realm: no serving cluster
+        return {}
+    if m:
+        return {"served_by": f"{m['cluster']}/{m['namespace']}", "origin": origin_,
+                "serving_basis": f"measured (route-check {m['run']})",
+                **_unmeasured(where["realm"], namespace, origin_, tenant, environment)}
+    if old and old.get("served_by") and str(old.get("serving_basis") or "").startswith("measured"):
+        made = re.search(r"\((?:route-check )?(QA[0-9A-Z]+)\)", str(old.get("serving_basis")))
+        if made and routing.measurement_tenant(made.group(1)) in (None, tenant):
+            return {k: old[k] for k in ("served_by", "origin", "serving_basis", "serving_unmeasured") if old.get(k)}
+    if s.get("cluster") and s.get("measured") and s.get("run") and (s.get("tenant") or routing.default_tenant()) == tenant:
+        return {"served_by": f"{s['cluster']}/{s.get('namespace')}", "origin": origin_,
+                "serving_basis": f"measured (route-check {s['run']})",
+                **_unmeasured(where["realm"], namespace, origin_, tenant, environment)}
+    try:
+        s2 = routing.serving(where["realm"], namespace, origin_=origin_, tenant=tenant, environment=environment)
+    except Exception:  # noqa: BLE001
         return {}
     if not s2.cluster:
         return {}
-    return {"served_by": f"{s2.cluster}/{s2.namespace}", "origin": "local",
-            "serving_basis": f"inferred ({s2.run})" if s2.measured and s2.run else ("inferred" if s2.measured else "nominal")}
+    return {"served_by": f"{s2.cluster}/{s2.namespace}", "origin": origin_, "serving_basis": "nominal"}
 
 
 def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str, Any]:
@@ -239,8 +263,11 @@ def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str
                     ops.setdefault(key, {})[asset] = {"verdict": verdict, "run": rep["testid"]}
     for t, r in runs.items():  # recorded runs whose folder is gone (runs/ is local to one machine)
         if not any(rep["testid"] == t for rep in seen):
-            runs[t] = {**r, **_serving({"testid": t, "where": {"realm": r.get("realm"), "namespace": r.get("namespace")},
-                                        "who": {"service_account": r.get("account")}}, r)}
+            runs[t] = {**{k: v for k, v in r.items() if k != "serving_unmeasured"},
+                       **_serving({"testid": t, "when_utc": r.get("when_utc"),
+                                        "where": {"realm": r.get("realm"), "namespace": r.get("namespace")},
+                                        "who": {"service_account": r.get("account")},
+                                        "serving": {"origin": r.get("origin")} if r.get("origin") else {}}, r)}
     used = {v["run"] for per in ops.values() for v in per.values()}
     return {"runs": {t: runs[t] for t in sorted(used) if runs.get(t)},
             "operations": {k: dict(sorted(v.items())) for k, v in sorted(ops.items())}}

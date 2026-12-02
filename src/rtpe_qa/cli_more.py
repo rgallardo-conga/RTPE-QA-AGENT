@@ -228,6 +228,9 @@ def add_parsers(sub: Any) -> None:
     rk.add_argument("--rate", type=float, help="marker rps per service (default 5; at most 5 and the lowest budget ceiling)")
     rk.add_argument("--duration", help="marker duration (default 2m; at most 120 s)")
     rk.add_argument("--record", action="store_true", help="write a conclusive result to catalog/serving.yaml")
+    rk.add_argument("--marker", help="the marker's values: a dataset the account holds (default: the first with a marker), "
+                                     "or own-lists (one read of each service's own list picks an item; the default for "
+                                     "an account that holds no dataset, such as the RTPE-EC accounts)")
     rk.add_argument("--analyze", metavar="TESTID", help="analyze the burst of an earlier run from its report (read-only "
                                                         "Prometheus queries; nothing is sent to the services)")
 
@@ -356,9 +359,10 @@ def _route_check_finish(data: dict[str, Any], path_json: Path, env: Mapping[str,
     data["analysis"] = fresh
     text = routecheck.format_analysis(data)
     rep = json.loads(path_json.read_text(encoding="utf-8"))
-    who = rep.get("who") or {}  # the measurement holds for the tenant of the account that sent the marker
+    who = rep.get("who") or {}  # the measurement holds for the tenant and environment of the account that sent the marker
     data.setdefault("account", who.get("service_account"))
     data.setdefault("tenant_id", who.get("tenant"))
+    data.setdefault("environment_id", who.get("environment"))
     rep["data"] = data
     rep["result"] = "pass" if data["analysis"]["conclusive"] else "fail"
     path_json.write_text(json.dumps(rep, indent=2, default=str), encoding="utf-8")
@@ -391,11 +395,21 @@ def _route_check(args, env) -> int:
     client, live, testid = _client(args, env, suite="load")
     target = client.target
     markers = routecheck.config().get("markers") or {}
-    dataset = next((d for d in target.service_account.datasets if d in markers), None)
-    if dataset is None:
-        raise GuardError(f"route-check: {target.service_account.name} holds no dataset with a marker in catalog/route-check.yaml.")
+    dataset = args.marker or next((d for d in target.service_account.datasets if d in markers), routecheck.OWN)
+    if dataset not in markers:
+        raise GuardError(f"route-check: no marker {dataset!r} in catalog/route-check.yaml (" + ", ".join(markers) + ").")
     print(target.describe())
-    p = routecheck.plan(client, services=args.service, rate=args.rate, duration=args.duration, dataset=dataset, env=env)
+
+    def fetch(service: str, op_id: str, query: dict[str, str]) -> Any:  # the own lists, read once before the burst
+        from .sweep import Unresolved
+
+        res = client.call(client.plan(service, op_id, query=query), max_chars=200)
+        if res.status != 200:
+            raise Unresolved(f"{service}.{op_id} -> HTTP {res.status}")
+        return res.data
+
+    p = routecheck.plan(client, services=args.service, rate=args.rate, duration=args.duration, dataset=dataset, env=env,
+                        fetch=fetch if live else None)
     print()
     print(p.describe())
     if not live:
@@ -412,7 +426,8 @@ def _route_check(args, env) -> int:
         client.http.close()
     data = {"testid": testid, "origin": p.origin, "entrance": p.entrance, "realm": target.realm, "namespace": target.namespace,
             "account": target.service_account.name, "tenant_id": target.service_account.tenant_id,
-            "dataset": dataset, "services": p.services, "rates": p.rates, "skipped": p.skipped,
+            "environment_id": target.service_account.environment_id,
+            "dataset": dataset, "own_lists": p.own, "services": p.services, "rates": p.rates, "skipped": p.skipped,
             "markers": [{"key": e.key, "url": e.variants[0].url, "accept": e.accept_text(), "identity": e.identity}
                         for s in p.services for e in p.markers[s]],
             "burst": burst, "analysis": None}
@@ -1051,7 +1066,8 @@ def _load_plan(args, env) -> int:
     print(f"dataset          : {dataset} (read-only, catalog/datasets.yaml)")
     from . import routing
 
-    sources = {routing.serving(target.realm, target.namespace, s, tenant=target.service_account.tenant_id).text()
+    sources = {routing.serving(target.realm, target.namespace, s, tenant=target.service_account.tenant_id,
+                               environment=target.service_account.environment_id).text()
                for s in args.service or readload.model()["services"]}
     print("budgets from     : capacity of " + "; ".join(sorted(sources)) + " (catalog/capacity.yaml, catalog/serving.yaml)")
     profiles = args.profile or list(LOAD_PLAN_PROFILES)
