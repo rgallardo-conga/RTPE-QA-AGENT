@@ -55,10 +55,13 @@ Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de
 `docs/work-log-2026-11-28.md`, `docs/work-log-2026-11-30.md`, `docs/work-log-2026-12-01.md` y
 `docs/work-log-2026-12-02.md`, los registros del trabajo de herramientas y cobertura):
 - Validación de qa2usc con las cuentas EC (pedido del usuario del 2026-12-02): hechos smoke, funcional, e2e, contrato,
-  S1-S11 y las sondas de seguridad por operación (1824, 0 fallos), con 0 restos. Falta: las cargas cortas en qa2usc
-  (unos 50 min, con `compare --run --prometheus staging`). Las rutas de unidades de conversion siguen verificadas en
-  qa2usc solo con company-p (nominal): las tres cuentas EC responden 403 (hueco de cuenta). Dónde caen las sondas de uom y
-  pronto-ui no se puede medir desde aquí (sin contadores de peticiones).
+  S1-S11, las sondas de seguridad por operación (1824, 0 fallos) y las cargas cortas (13 corridas, 53 min, rtpe-ec con
+  sus datos propios: 0 % de respuestas inesperadas, sin 5xx, todo coincide del lado del servidor), con 0 restos. Quedan
+  23 lecturas sin veredicto de carga ni de performance en qa2usc (`docs/work-log-2026-12-02.md`, sección 6: divisas sin
+  par propio en el fixture, nombres de funciones y operadores, uom por id sin categoría posible en RTPE-EC, unidades de
+  conversion, rutas de escala). Las rutas de unidades de conversion siguen verificadas en qa2usc solo con company-p
+  (nominal): las tres cuentas EC responden 403 (hueco de cuenta). Dónde caen las sondas de uom y pronto-ui no se puede
+  medir desde aquí (sin contadores de peticiones).
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
 - Clúster que sirve las peticiones (`rtpe-qa route-check`, `catalog/serving.yaml`): el enrutamiento sigue al tenant
@@ -598,3 +601,12 @@ tiene dataset1, así que usaría sus propios datos con run tag". Detalle en `doc
 - Incidente: el primer S1-S11 usó smoke-test para S5 (un token y tres GET de solo lectura, 404) por un valor antiguo del
   catálogo; también todas las corridas anteriores de `rtpe-qa security`. Corregido: S5 usa la primera cuenta de otro
   tenant que no necesita aprobación (control-developers o rtpe-ec).
+- Cargas cortas (15:59-17:10 UTC, ventana tranquila): rtpe-ec con sus datos propios (`--dataset ec-own`: el fixture
+  `ec_own` creado antes de cada corrida y borrado después), una por servicio a la vez, comprobación de calma antes de
+  cada una, 5 min como máximo, presupuestos de qa2usc. Carga al p95 de inicio de qa2usc (evaluation 29 rps, el resto 1
+  rps) y performance a 0,2 rps por endpoint bajo la mitad del techo (pronto-ui en dos subconjuntos). 13 corridas, 53 min:
+  0 % de respuestas inesperadas, sin 5xx; del lado del servidor (PrometheusAKSQA2) lo añadido coincide con lo enviado,
+  p95 5-44 ms, p99 6-123 ms, CPU +0,09 núcleos como mucho, sin throttling ni reinicios (pronto-ui solo tiene CPU).
+  En qa2usc, carga y performance pasan de 0 y 1 a 172 operaciones medidas. Dos fallos de la primera corrida eran de
+  nuestra carga (las lecturas de datos propios solo aceptaban 2xx, y RTPE-EC no tiene límites de iteración ni el método
+  del fixture preprocesador: los 404 documentados); corregido y medido de nuevo (3 min).

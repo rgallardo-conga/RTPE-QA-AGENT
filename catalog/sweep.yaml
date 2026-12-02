@@ -94,8 +94,8 @@ expect:
   - {service: dimension,  op: searchAdvanced_3,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
   - {service: dimension,  op: searchAdvanced_4,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
   - {service: dimension,  op: searchAdvanced_5,         status: 404, error: DIM-010006,  reason: "DIM1 has no search index"}
-  - {service: evaluation, op: get_1,                    status: 404, error: EVAL-016011, reason: "iteration limits are not configured for the tenant"}
-  - {service: evaluation, op: get_3,                    status: 404, error: EVAL-017002, reason: "PM1 has no preprocessor"}
+  - {service: evaluation, op: get_1,                    status: 404, error: EVAL-016011, reason: "iteration limits are not configured for the tenant (also RTPE-EC: qa2usc load QA202612021706PUYZ)"}
+  - {service: evaluation, op: get_3,                    status: 404, error: EVAL-017002, reason: "PM1 has no preprocessor (and the ec_own fixture method on RTPE-EC: QA202612021706PUYZ)"}
   # CompanyP (company-p), qa2 2026-11-28, run QA202611280456272F: Control Developers answers 200
-  - {service: conversion, op: getProductDim,            status: 404, error: CONV-001400, reason: "the tenant has no product dimension configured (CompanyP)"}
-  - {service: uom,        op: SearchProduct,            status: 400, error: PRODUCT_DIMENSION_NOT_CONFIGURED, reason: "the tenant has no product dimension configured (CompanyP, sweep QA202611280531SY8U)"}
+  - {service: conversion, op: getProductDim,            status: 404, error: CONV-001400, reason: "the tenant has no product dimension configured (CompanyP; RTPE-EC: qa2usc load QA2026120216316IM8)"}
+  - {service: uom,        op: SearchProduct,            status: 400, error: PRODUCT_DIMENSION_NOT_CONFIGURED, reason: "the tenant has no product dimension configured (CompanyP, sweep QA202611280531SY8U; RTPE-EC: qa2usc load QA2026120216410P4B)"}
