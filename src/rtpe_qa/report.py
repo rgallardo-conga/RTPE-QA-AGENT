@@ -24,7 +24,7 @@ def write(testid: str, kind: str, target: Target, *, live: bool, summary_text: s
     folder = runs_dir() / testid
     folder.mkdir(parents=True, exist_ok=True)
     sa = target.service_account
-    serving = routing.serving(target.realm, target.namespace)  # the cluster that serves the entrance (catalog/serving.yaml)
+    serving = routing.serving(target.realm, target.namespace, tenant=sa.tenant_id)  # the cluster that serves the entrance for this tenant
     meta = {
         "testid": testid,
         "kind": kind,

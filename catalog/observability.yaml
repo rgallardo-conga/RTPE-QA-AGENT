@@ -34,12 +34,13 @@ clusters:
   qa2usc: {realm: staging, prometheus: staging, capacity: staging, namespaces: {POD: pod, PODPPS: podpps}}
 
 # Which cluster serves the agent's requests to each entrance (a realm's hosts for one namespace) is measured, not assumed:
-# `rtpe-qa route-check` (read-only marker burst + the request counters of both clusters) records it per origin in
-# catalog/serving.yaml, and rtpe_qa.routing reads it (compare, load budgets, run reports, verified-live). Without a
-# measurement for the origin, the nominal cluster of the realm applies. First evidence (2026-12-01, part A): from the
-# agent's network the staging hosts are served by the qa1s1 cluster (request counters of the 2026-11-30 load runs; the
-# qa1s1 cluster's ingresses name only *.qa1s1.congacloud.com hosts: the forwarding from the staging F5 is not visible in
-# the metrics). Compare runs that the ADO pipelines send with --prometheus staging.
+# `rtpe-qa route-check` (read-only marker burst + the request counters of both clusters) records it per origin and tenant
+# in catalog/serving.yaml, and rtpe_qa.routing reads it (compare, load budgets, run reports, verified-live). Without a
+# measurement for the origin and tenant, the nominal cluster of the realm applies. First evidence (2026-12-01, part A):
+# from the agent's network the staging hosts serve Control Developers from the qa1s1 cluster (request counters of the
+# 2026-11-30 load runs; the qa1s1 cluster's ingresses name only *.qa1s1.congacloud.com hosts: the forwarding from the
+# staging F5 is not visible in the metrics); RTPE-EC's requests landed on qa2usc (2026-12-02,
+# serving-cluster-depends-on-tenant). Compare runs that the ADO pipelines send with --prometheus staging.
 
 qa2:   # realm staging, proscloud
   grafana:

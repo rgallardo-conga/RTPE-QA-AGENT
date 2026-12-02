@@ -407,13 +407,15 @@ def analyze(data: dict[str, Any], proms: Mapping[str, PromClient | Exception], *
 
 
 def record_result(data: dict[str, Any], path: Any = None) -> Path | None:
-    """catalog/serving.yaml for the origin and entrance of a conclusive analysis (rtpe_qa.routing.record)."""
+    """catalog/serving.yaml for the origin, entrance and tenant of a conclusive analysis (rtpe_qa.routing.record): the
+    measurement holds for the tenant of the account that sent the marker."""
     a = data.get("analysis") or {}
     if not a.get("conclusive"):
         return None
     cluster, ns = a["entrance"].split("/", 1)
     sent = ", ".join(f"{s} {v['requests']}" for s, v in data["burst"]["sent"].items())
     return routing.record({"origin": data["origin"], "entrance": data["entrance"], "cluster": cluster, "namespace": ns,
+                           "tenant_id": data.get("tenant_id"), "account": data.get("account"),
                            "verified_utc": data["burst"]["end_utc"], "run": data["testid"],
                            "how": f"rtpe-qa route-check: marker burst {data['burst']['start_utc'][11:19]}-"
                                   f"{data['burst']['end_utc'][11:19]} UTC ({sent} requests), request counters of both clusters",

@@ -345,11 +345,20 @@ def _route_check_finish(data: dict[str, Any], path_json: Path, env: Mapping[str,
         sleep(wait)
     http = Http(dry_run=False)
     try:
-        data["analysis"] = routecheck.analyze(data, _route_check_proms(http, env))
+        fresh = routecheck.analyze(data, _route_check_proms(http, env))
     finally:
         http.close()
+    if data.get("analysis") and not any("error" not in c for r in fresh["services"].values() for c in r["candidates"]):
+        print("\n" + routecheck.format_analysis({**data, "analysis": fresh}))  # no cluster could be read: keep what the report holds
+        print(f"\nNo cluster could be read: runs/{data['testid']}/{routecheck.KIND}.json keeps its earlier analysis "
+              f"({'conclusive' if data['analysis'].get('conclusive') else 'not conclusive'}); nothing recorded.")
+        return 1
+    data["analysis"] = fresh
     text = routecheck.format_analysis(data)
     rep = json.loads(path_json.read_text(encoding="utf-8"))
+    who = rep.get("who") or {}  # the measurement holds for the tenant of the account that sent the marker
+    data.setdefault("account", who.get("service_account"))
+    data.setdefault("tenant_id", who.get("tenant"))
     rep["data"] = data
     rep["result"] = "pass" if data["analysis"]["conclusive"] else "fail"
     path_json.write_text(json.dumps(rep, indent=2, default=str), encoding="utf-8")
@@ -402,6 +411,7 @@ def _route_check(args, env) -> int:
     finally:
         client.http.close()
     data = {"testid": testid, "origin": p.origin, "entrance": p.entrance, "realm": target.realm, "namespace": target.namespace,
+            "account": target.service_account.name, "tenant_id": target.service_account.tenant_id,
             "dataset": dataset, "services": p.services, "rates": p.rates, "skipped": p.skipped,
             "markers": [{"key": e.key, "url": e.variants[0].url, "accept": e.accept_text(), "identity": e.identity}
                         for s in p.services for e in p.markers[s]],
@@ -1041,7 +1051,8 @@ def _load_plan(args, env) -> int:
     print(f"dataset          : {dataset} (read-only, catalog/datasets.yaml)")
     from . import routing
 
-    sources = {routing.serving(target.realm, target.namespace, s).text() for s in args.service or readload.model()["services"]}
+    sources = {routing.serving(target.realm, target.namespace, s, tenant=target.service_account.tenant_id).text()
+               for s in args.service or readload.model()["services"]}
     print("budgets from     : capacity of " + "; ".join(sorted(sources)) + " (catalog/capacity.yaml, catalog/serving.yaml)")
     profiles = args.profile or list(LOAD_PLAN_PROFILES)
     limit = longrun.limit_for(target.service_account.name)

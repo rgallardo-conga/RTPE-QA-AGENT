@@ -18,9 +18,10 @@ namespaces: [POD, PODPPS]
 realms:
   # safe. The twins qa1s1 and staging share one data set (verified 2026-11-28, verified-behavior realm-twins-share-data):
   # a write in one is a write to the other's data; confirm product failures in another tenant, not in the twin. Shared
-  # compute too, from the agent's network (verified 2026-12-01 by request counters): the agent's requests to the staging
-  # hosts run on the qa1s1 cluster; which cluster serves each entrance (realm hosts x namespace) is measured by
-  # `rtpe-qa route-check` and recorded in catalog/serving.yaml (the load budgets follow it).
+  # compute too, from the agent's network (verified 2026-12-01 by request counters) for Control Developers: its requests
+  # to the staging hosts run on the qa1s1 cluster (RTPE-EC's landed on qa2usc: the routing can depend on the tenant);
+  # which cluster serves each entrance (realm hosts x namespace) per tenant is measured by `rtpe-qa route-check` and
+  # recorded in catalog/serving.yaml (the load budgets follow it).
   # writes (rtpe_qa.pause): all (default) | smoke (the agent's small create -> evaluate -> delete flows in the smoke, e2e
   # and functional suites, at most smoke_max_items per tool list or count, the external suites' smoke scenarios and, where
   # load is allowed, the small run-owned fixture of a read load; no security write probes) | none (reads only).

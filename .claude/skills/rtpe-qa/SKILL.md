@@ -35,8 +35,10 @@ How to call the tools:
   `catalog/realms.yaml`, the code refuses the rest). Preview and prod are out of scope for every kind of access,
   observability reads included (only the qa1s1 and PrometheusAKSQA2 Prometheus): refuse.
 - **Which cluster serves you:** an entrance (a realm's hosts for one namespace) does not necessarily reach its own
-  cluster. From the agent's computer all four (qa1 and qa2, POD and PODPPS) land on qa1s1 (route-check 2026-12-01,
-  `catalog/serving.yaml`): qa2usc is reached only from the ADO agents' network (`pipelines/README.md`).
+  cluster. From the agent's computer all four (qa1 and qa2, POD and PODPPS) served Control Developers from qa1s1
+  (route-check 2026-12-01), but RTPE-EC's requests through the qa2 hosts landed on qa2usc (2026-12-02): the routing can
+  depend on the tenant, so a measurement in `catalog/serving.yaml` holds only for its tenant (others: the realm's own
+  cluster; budgets: the stricter of the clusters measured). The ADO agents' network may differ again (`pipelines/README.md`).
   `rtpe-qa route-check --realm qa1|qa2 --namespace POD|PODPPS --live --record` measures it (read-only marker, at most
   2 min and 5 rps per service); load budgets, `compare`, run reports and verified-live follow it.
 - **API contract:** `API-Documentation/` and `specs/` are the guide; `catalog/verified-behavior.yaml` wins when they
@@ -71,7 +73,7 @@ tenant, environment and service account (`session_open` returns them). Ids and p
 - **Cross-tenant confirmation:** when an endpoint fails in one tenant, reproduce it in another allowed tenant (RTPE-EC
   in qa2) before calling it a product bug. qa1 and qa2 share one data set (verified 2026-11-28): a write in qa1 is a
   write to qa2's data, and the twin realm never confirms a product failure (from the agent's network both realms also
-  run on the qa1s1 cluster: route-check 2026-12-01). In qa1 writes stay smoke-size (create -> delete of little data, at
+  ran Control Developers' requests on the qa1s1 cluster: route-check 2026-12-01; RTPE-EC's went to qa2usc). In qa1 writes stay smoke-size (create -> delete of little data, at
   most 100 items per tool call); short load is allowed (user decision 2026-12-01). Classify
   every failure: product bug, account gap
   (permission), data-dependent, our request, propagation timing, or environment (network, realm).

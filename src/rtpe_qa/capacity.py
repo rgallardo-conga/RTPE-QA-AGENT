@@ -56,33 +56,55 @@ def limit_rps(realm: str, service: str, namespace: str) -> float:
 
 @dataclass(frozen=True)
 class Budget:
-    """The budget of `service` for load through an entrance: the serving cluster's capacity (rtpe_qa.routing)."""
+    """The budget of `service` for load through an entrance: the serving cluster's capacity (rtpe_qa.routing); for a
+    tenant whose routing was not measured, the stricter of every cluster it could land on."""
     service: str
     start_rps: float
     ceiling_rps: float
     serving: routing.Serving
+    stricter_of: tuple[str, ...] = ()
 
     def text(self) -> str:
+        if self.stricter_of:
+            return (f"the stricter capacity of {', '.join(self.stricter_of)} (not measured for this tenant: "
+                    f"{self.serving.text()})")
         return f"capacity of {self.serving.text()}"
 
 
-def budget(realm: str, service: str, namespace: str, *, env: Mapping[str, str] | None = None) -> Budget:
-    """Start (p95) and ceiling of the cluster that serves `realm`/`namespace` for `service`; a realm without a measured or
-    nominal cluster uses its own capacity entry."""
-    srv = routing.serving(realm, namespace, service, env=env)
-    cap_realm, kind = (srv.capacity_realm, srv.kind) if srv.capacity_realm else (realm, namespace)
-    entry = service_entry(cap_realm, service, kind)
-    start = float((entry.get("budget") or {}).get("start_rps") or 1)
-    return Budget(service, start, limit_rps(cap_realm, service, kind), srv)
+def budget(realm: str, service: str, namespace: str, *, env: Mapping[str, str] | None = None,
+           tenant: str | None = None) -> Budget:
+    """Start (p95) and ceiling of the cluster that serves `realm`/`namespace` for `service` and `tenant` (default: the
+    default account's). A realm without a measured or nominal cluster uses its own capacity entry. When the tenant's
+    routing was not measured but another tenant's was (verified-behavior serving-cluster-depends-on-tenant), the
+    requests may land on either cluster: the lower start and ceiling of them apply."""
+    srv = routing.serving(realm, namespace, service, env=env, tenant=tenant)
+    places = [(srv.capacity_realm, srv.kind, f"{srv.cluster} {srv.namespace}")] if srv.capacity_realm else [(realm, namespace, realm)]
+    if not srv.measured:
+        for other in srv.others:
+            cluster, ns = other.split("/", 1)
+            cap, kind = (routing.clusters().get(cluster) or {}).get("capacity"), routing.kind_of(cluster, ns)
+            if cap and kind and (cap, kind) not in [(p[0], p[1]) for p in places]:
+                places.append((cap, kind, f"{cluster} {ns}"))
+    found = []
+    for cap_realm, kind, label in places:
+        try:
+            entry = service_entry(cap_realm, service, kind)
+        except GuardError:
+            continue  # no such deployment there
+        found.append((float((entry.get("budget") or {}).get("start_rps") or 1), limit_rps(cap_realm, service, kind), label))
+    if not found:
+        entry = service_entry(places[0][0], service, places[0][1])  # raises the usual error
+    start, ceiling = min(f[0] for f in found), min(f[1] for f in found)
+    return Budget(service, start, ceiling, srv, tuple(f[2] for f in found) if len(found) > 1 else ())
 
 
 def check_rate(target: Target, service: str, rps: float, *, allow_above_budget: bool = False,
                env: Mapping[str, str] | None = None) -> float:
     """Raise unless `rps` of load against `service` fits the target. Returns the applicable limit (the ceiling of the
-    cluster that serves the target's entrance)."""
+    cluster that serves the target's entrance for its tenant)."""
     if target.tier != "safe":
         raise GuardError(f"Load is not allowed in a {target.tier} realm ({target.realm}). Use qa1 or qa2.")
-    b = budget(target.realm, service, target.namespace, env=env)
+    b = budget(target.realm, service, target.namespace, env=env, tenant=target.service_account.tenant_id)
     if rps > b.ceiling_rps and not allow_above_budget:
         raise GuardError(
             f"{rps} rps against {service} ({target.namespace}) in {target.realm} is above the budget ceiling "

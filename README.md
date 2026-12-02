@@ -21,10 +21,13 @@ allowed, and wanted, to validate its services within the general limits (user de
 of 2026-11-28; `writes: smoke`, `load: all` in `catalog/realms.yaml`).
 
 Which cluster serves the agent's requests is measured, not assumed (`rtpe-qa route-check`, `catalog/serving.yaml`): from
-this computer every qa1 and qa2 entrance (POD and PODPPS hosts) lands on the qa1s1 cluster (2026-12-01), so qa2usc can
-only be validated from the ADO agents' network (`pipelines/README.md`). Load budgets use the capacity of the serving
-cluster; `compare`, run reports ("Served by"), tool sessions and `catalog/verified-live.yaml` (`served_by` per run)
-record it, and the matrix shows verified results per serving cluster.
+this computer every qa1 and qa2 entrance (POD and PODPPS hosts) served Control Developers from the qa1s1 cluster
+(2026-12-01), but RTPE-EC's requests through the qa2 hosts landed on qa2usc (2026-12-02, verified-behavior
+`serving-cluster-depends-on-tenant`): the routing can depend on the tenant, so a measurement holds only for the tenant it
+was made with (other tenants use the realm's own cluster; load budgets the stricter of the clusters measured). The ADO
+agents' network may differ again (`pipelines/README.md`). Load budgets use the capacity of the serving
+cluster; `compare`, run reports ("Served by"), tool sessions and `catalog/verified-live.yaml` (`served_by` per run: a
+run's own server-side comparison first) record it, and the matrix shows verified results per serving cluster.
 
 ## Commands
 

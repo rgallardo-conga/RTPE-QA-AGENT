@@ -105,8 +105,9 @@ def test_verified_live_records_which_cluster_served_each_run(monkeypatch):
     new, old = rec["runs"]["QA202612011800AAAA"], rec["runs"]["QA202611281000BBBB"]
     assert (new["served_by"], new["serving_basis"], new["namespace"]) == ("qa1s1/pods1", "measured (QA202612011745GNXL)", "POD")
     assert (old["served_by"], old["serving_basis"]) == ("qa1s1/podppss1", "inferred (QA2026120117306UCX)")
-    monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {"cluster": "qa2usc", "namespace": "podpps",
-                                                                            "run": "QA202612021000CCCC"}})
+    monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {
+        "cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021000CCCC",
+        "history": [{"cluster": "qa1s1", "namespace": "podppss1", "run": "QA2026120117306UCX"}]}})
     assert verified.merge(rec, [older])["runs"]["QA202611281000BBBB"]["served_by"] == "qa1s1/podppss1"  # history kept
     monkeypatch.setattr(routing, "_entrances", lambda o: {})
     fresh = verified.merge({}, [older])["runs"]["QA202611281000BBBB"]
@@ -114,6 +115,46 @@ def test_verified_live_records_which_cluster_served_each_run(monkeypatch):
     summary = {"lookup": {"eligible": 3, "serving": {"qa1s1": {"verified": 2, "measured": 1}}}}
     text = "\n".join(coverage._serving_section(summary, rec["runs"]))
     assert "| service | eligible | qa1s1 | qa2usc |" in text and "| lookup | 3 | 2 (1 measured) | 0 |" in text
+
+
+def test_a_measurement_holds_for_its_tenant_and_a_comparison_says_where_a_run_landed(monkeypatch, tmp_path):
+    """2026-12-02: through the same qa2 PODPPS hosts, from the same computer, Control Developers' requests land on qa1s1
+    (route-check) while RTPE-EC's landed on qa2usc (QA202612020143DZMO: qa2usc lookup +0.21 req/s for 0.28 sent, qa1s1
+    +0.00). A measurement applies only to its tenant; budgets for an unmeasured tenant take the stricter cluster."""
+    from rtpe_qa import capacity, report as report_mod, routing, verified
+
+    cd, ec = routing.default_tenant(), "d4b397ad-4a63-4dc7-83f3-af27853ffa53"
+    first = {"staging/PODPPS": {"cluster": "qa1s1", "namespace": "podppss1", "verified_utc": "2026-12-01T17:33:04+00:00",
+                                "run": "QA2026120117306UCX"}}  # written before measurements were per tenant: the default's
+    monkeypatch.setattr(routing, "_entrances", lambda o: first if o == "local" else {})
+    monkeypatch.delenv("TF_BUILD", raising=False)
+    monkeypatch.delenv("RTPE_QA_ORIGIN", raising=False)
+    assert routing.serving("staging", "PODPPS", tenant=cd).cluster == "qa1s1" and routing.measurement_tenant("QA2026120117306UCX") == cd
+    other = routing.serving("staging", "PODPPS", tenant=ec)
+    assert (other.cluster, other.namespace, other.measured, other.others) == ("qa2usc", "podpps", False, ("qa1s1/podppss1",))
+    assert "not measured for RTPE-EC" in other.basis
+    strict = capacity.budget("staging", "evaluation", "PODPPS", tenant=ec)  # qa2usc 29 / 106.3, qa1s1 23 / 231.5
+    assert (strict.start_rps, strict.ceiling_rps) == (23.0, 106.3) and strict.stricter_of
+    assert capacity.budget("staging", "evaluation", "PODPPS", tenant=cd).ceiling_rps == 231.5
+    run = tmp_path / "QA202612020143DZMO"
+    run.mkdir()
+    (run / "compare-server.json").write_text(json.dumps({"entries": [
+        {"prometheus": "qa1s1", "namespace": "podppss1", "verdict": "mismatch (server-side added -0.00 rps vs client 0.28 rps)"},
+        {"prometheus": "staging", "namespace": "podpps", "verdict": "match"}]}), encoding="utf-8")
+    monkeypatch.setattr(report_mod, "runs_dir", lambda: tmp_path)
+    measured_for_cd = {"origin": "local", "entrance": "staging/PODPPS", "cluster": "qa1s1", "namespace": "podppss1",
+                       "basis": "measured 2026-12-01, QA2026120117306UCX", "measured": True, "run": "QA2026120117306UCX"}
+    ec_run = {**_report("QA202612020143DZMO", "sweep", "2026-12-02T01:48", [{"op": {"service": "lookup", "operation_id":
+              "getAllIdAndNames"}, "verdict": "pass"}]), "who": {"service_account": "rtpe-ec", "tenant": ec},
+              "where": {"realm": "staging", "namespace": "PODPPS"}, "serving": measured_for_cd}
+    runs = verified.merge({}, [ec_run])["runs"]["QA202612020143DZMO"]
+    assert (runs["served_by"], runs["serving_basis"]) == ("qa2usc/podpps", "measured (server-side comparison)")
+    (run / "compare-server.json").unlink()  # without the comparison: the report's measurement was another tenant's
+    runs = verified.merge({}, [ec_run])["runs"]["QA202612020143DZMO"]
+    assert (runs["served_by"], runs["serving_basis"]) == ("qa2usc/podpps", "nominal")
+    stale = {"QA202612020143DZMO": {"served_by": "qa1s1/podppss1", "serving_basis": "inferred (QA2026120117306UCX)",
+                                    "realm": "staging", "account": "rtpe-ec"}}  # inferred before measurements were per tenant
+    assert verified.merge({"runs": stale}, [ec_run])["runs"]["QA202612020143DZMO"]["served_by"] == "qa2usc/podpps"
 
 
 def test_matrix_shows_where_executors_run_companyp_and_the_account_gap():

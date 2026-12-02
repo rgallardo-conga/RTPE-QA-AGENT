@@ -126,7 +126,7 @@ def _load_rates(ctx: dict, asset: Asset, test_type: str, generated: bool = False
         return []  # rtpe-qa load derives them from the budget (catalog/load-reads.yaml, catalog/load-profiles.yaml)
     services = sorted({k.split(".")[0] for k in asset.ops})
     try:  # the capacity of the cluster that serves the entrance (rtpe_qa.routing)
-        budgets = [capacity.budget(ctx["target_realm"], s, ctx["namespace"]) for s in services]
+        budgets = [capacity.budget(ctx["target_realm"], s, ctx["namespace"], tenant=ctx.get("tenant")) for s in services]
         start = min(b.start_rps for b in budgets)
         ceiling = min(b.ceiling_rps for b in budgets)
     except (GuardError, ValueError):
@@ -240,6 +240,7 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
                 suite = {"soak": "soak", "spike": "spike"}.get(profile, "load")
             choice.target = _resolve(ctx, env, suite=suite, dataset=ds)
             ctx["target_realm"] = choice.target.realm
+            ctx["tenant"] = choice.target.service_account.tenant_id  # the routing, so the budget, can differ per tenant
             gap = choice.target.service_account.denied_reason(spec["service"]) if spec.get("generated") else None
             if gap:
                 raise GuardError(f"account gap: {choice.target.service_account.name} may not call {spec['service']} here ({gap})")

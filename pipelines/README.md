@@ -3,9 +3,10 @@
 `rtpe-qa-agent.yml` runs any `rtpe-qa` test from an Azure DevOps agent, with the same guards as on the agent's computer.
 The agent never creates, changes or queues anything in ADO: you register and run it.
 
-## Why it matters: qa2usc is reached only from the ADO agents' network
+## Why it matters: which cluster the requests reach depends on where they come from, and on the tenant
 
-`rtpe-qa route-check` (2026-12-01) measured where the agent's requests land from its computer:
+`rtpe-qa route-check` (2026-12-01, control-developers) measured where Control Developers' requests land from the agent's
+computer:
 
 | Entrance (hosts) | Served by | Run |
 |---|---|---|
@@ -14,10 +15,12 @@ The agent never creates, changes or queues anything in ADO: you register and run
 | qa1 PODPPS | qa1s1 podppss1 | QA202612011741T2TW |
 | qa1 POD | qa1s1 pods1 | QA202612011745GNXL |
 
-So every live result recorded so far ran on the qa1s1 cluster, and the qa2usc cluster (PrometheusAKSQA2, where the daily
-qa2 loads run) cannot be validated from there. On an ADO agent the agent's origin is `ado` (`TF_BUILD`): its route check
-is recorded apart (`origins.ado` in `catalog/serving.yaml`), and until it is measured the budgets use the realm's own
-cluster (qa2usc for qa2).
+So Control Developers' live results so far ran on the qa1s1 cluster. RTPE-EC's requests through the same qa2 PODPPS
+hosts landed on qa2usc instead (QA202612020143DZMO, 2026-12-02: verified-behavior `serving-cluster-depends-on-tenant`),
+so qa2usc (PrometheusAKSQA2, where the daily qa2 loads run) is reachable from this computer for at least one tenant, and a
+measurement holds only for the tenant it was made with. The ADO agents' network may route differently again: on an ADO
+agent the agent's origin is `ado` (`TF_BUILD`), its route check is recorded apart (`origins.ado` in
+`catalog/serving.yaml`), and until it is measured the budgets use the realm's own cluster (qa2usc for qa2).
 
 ## Register it (once)
 

@@ -286,13 +286,14 @@ def run_windows(testid: str) -> list[RunWindow]:
 
 def run_serving(realm: str, window: RunWindow, override: str | None = None) -> tuple[str, str]:
     """(Prometheus key, namespace) to read for a run: --prometheus when given, else the serving cluster its report
-    recorded, else the one catalog/serving.yaml measures now."""
+    recorded (measured or nominal: the report resolved it for the run's own tenant), else the one catalog/serving.yaml
+    gives now for the default tenant."""
     from . import routing
 
     if override:
         return serving_realm(realm, override), namespace(override, window.namespace_kind)
     rec = window.serving or {}
-    cluster = (routing.clusters().get(rec.get("cluster") or "") or {}) if rec.get("measured") else {}
+    cluster = routing.clusters().get(rec.get("cluster") or "") or {}
     if cluster.get("prometheus") and rec.get("namespace"):
         return cluster["prometheus"], rec["namespace"]
     return (serving_realm(realm, None, window.namespace_kind, window.service),

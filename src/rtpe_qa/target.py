@@ -131,7 +131,7 @@ class Target:
                 f"realm            : {self.realm}{shown_alias}",
                 f"cloud / tier     : {self.cloud} / {self.tier}",
                 f"namespace        : {self.namespace}",
-                f"served by        : {routing.serving(self.realm, self.namespace).text()}",
+                f"served by        : {routing.serving(self.realm, self.namespace, tenant=sa.tenant_id).text()}",
                 f"suite            : {self.suite}",
                 f"tenant           : {sa.tenant_id or 'n/a'}",
                 f"environment      : {sa.environment_id or 'n/a'}",

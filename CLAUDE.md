@@ -48,9 +48,12 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    one tenant, confirm it in another allowed tenant before calling it a product bug. qa1 and qa2 share one data set
    (verified 2026-11-28, `shares_data_with` in `catalog/realms.yaml`): a write in qa1 is a write to qa2's data, and the
    twin realm never confirms a product failure. Compute is shared too from the agent's network (verified 2026-12-01 by
-   request counters): the agent's qa2 requests run on the qa1s1 cluster. Which cluster serves each entrance (realm hosts
-   x namespace, from where the agent runs) is measured by `rtpe-qa route-check` and recorded in `catalog/serving.yaml`;
-   load budgets follow the serving cluster's capacity, and every live report records the cluster that served it.
+   request counters) for Control Developers: its qa2 requests run on the qa1s1 cluster, while RTPE-EC's through the same
+   qa2 hosts landed on qa2usc (2026-12-02, verified-behavior `serving-cluster-depends-on-tenant`): the routing can depend
+   on the tenant. Which cluster serves each entrance (realm hosts x namespace, from where the agent runs, per tenant) is
+   measured by `rtpe-qa route-check` and recorded in `catalog/serving.yaml`; a measurement holds only for its tenant
+   (others use the realm's own cluster, and load budgets the stricter of the clusters measured); load budgets follow the
+   serving cluster's capacity, and every live report records the cluster that served it.
    User decision 2026-11-28 (qa1): qa1 may be used to create and delete data with smoke tests (`writes: smoke` in
    `catalog/realms.yaml`, enforced by `rtpe_qa.pause`): the agent's small create -> evaluate -> delete flows (tool
    sessions and recipes in the smoke, e2e and functional suites, at most 100 items per tool list or count) and the k6

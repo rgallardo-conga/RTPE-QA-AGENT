@@ -707,8 +707,10 @@ def _serving_section(summary: dict, runs: dict) -> list[str]:
     out = ["", "### Verified live per serving cluster", "",
            "The cluster that served the runs behind each verified operation (`served_by` of the run in",
            "`catalog/verified-live.yaml`, from `catalog/serving.yaml`, written by `rtpe-qa route-check`). An operation verified",
-           "through several clusters counts in each. In brackets: how many of them come from a run whose report recorded a",
-           "measured serving cluster; the rest predate the route-check and were assigned from it (same entrance, same network).",
+           "through several clusters counts in each. In brackets: how many of them come from a run with a measured serving",
+           "cluster (its own server-side comparison, or a route-check of its tenant before it); the rest were assigned: inferred",
+           "from a measurement of the same entrance, network and tenant, or nominal (the realm's own cluster, for a tenant",
+           "not measured).",
            "", "| service | eligible | " + " | ".join(names) + " |", "|---|---:|" + "---:|" * len(names)]
     for service, row in summary.items():
         cells = []
@@ -717,15 +719,18 @@ def _serving_section(summary: dict, runs: dict) -> list[str]:
             cells.append(f"{sc['verified']} ({sc['measured']} measured)" if sc else "0")
         out.append(f"| {service} | {row['eligible']} | " + " | ".join(cells) + " |")
     origins = ((cat.load("serving") or {}).get("origins") or {})
-    out += ["", "Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace):", ""]
+    out += ["", "Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace), per tenant measured: the",
+            "routing can differ per tenant (verified-behavior `serving-cluster-depends-on-tenant`); another tenant uses the",
+            "realm's own cluster until it is measured.", ""]
     for o, what in routing.ORIGINS.items():
         entrances = (origins.get(o) or {}).get("entrances") or {}
         if not entrances:
             out.append(f"- From {what}: not measured yet.")
             continue
         out.append(f"- From {what}: " + "; ".join(
-            f"{k} -> {e.get('cluster')} {e.get('namespace')} ({str(e.get('verified_utc') or '')[:10]}, {e.get('run')})"
-            for k, e in entrances.items()) + ".")
+            f"{k} -> {e.get('cluster')} {e.get('namespace')} for {routing.tenant_label(t)} "
+            f"({str(e.get('verified_utc') or '')[:10]}, {e.get('run')})"
+            for k, holder in entrances.items() for t, e in routing.tenants_of(holder).items()) + ".")
     return out
 
 

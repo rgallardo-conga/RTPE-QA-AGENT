@@ -480,6 +480,8 @@
     (three through the qa1 host, two through qa2's) answered 200 in 0.6-0.8 s, and the performance run that followed
     (QA202612011902EI56, 2.4 rps) loaded it with no unexpected answer. Two isolated 500s (2026-11-28 with q,
     2026-12-01 without), each not reproduced right after: still a watch item.
+    2026-12-02: its verification read answered 200 again (QA202612020137U4MI, qa1) and 62 loaded requests at 0.2 rps
+    had no unexpected answer (p99 329 ms).
 
 - id: prontoui-transport-eof-burst
   services: [prontoui]
@@ -492,7 +494,11 @@
     and every earlier prontoui load had no transport error.
   hypothesis: "Not verified: several pooled connections closed at once by the edge or ingress in front of the BFF (no pod event). Not a 5xx."
   verified: {date: 2026-12-01, realm: qa1s1, tool: "rtpe-qa load --realm qa1 --service prontoui --profile baseline --max-endpoints 12 --live"}
-  status: "watch: one burst, not reproduced (the load budget of that session was used). Three endpoints failed their per-endpoint gate on it (1-2 of about 56 samples)."
+  recheck_2026_12_02: >
+    Not reproduced: QA2026120201488SY8 (qa1, Control Developers, 01:48-01:53 UTC) loaded the same three endpoints with
+    nine others at the same 2.4 rps for 5 min: 678 requests, 0 transport errors, 0 unexpected answers (getRecordByNameKey
+    p99 201 ms over 56 samples, getResources 286 ms over 57, getUser 140 ms over 57).
+  status: "watch: one burst in two runs at that rate; not reproduced in the re-check. Look again if it recurs."
 
 - id: evaluation-method-update-response
   services: [evaluation]
@@ -583,7 +589,35 @@
     qa2usc, namespaces pod/podpps, where the ADO pipelines' load shows, e.g. 2026-12-01 12:00 UTC) did not move in any
     of the 11 windows. So the agent's qa2 load ran on the qa1s1 cluster. Compute and data are shared: the twin realm
     confirms nothing (unchanged rule).
+  tenant_note_2026_12_02: >
+    Every request counted above was Control Developers'. An RTPE-EC load through the same qa2 hosts landed on qa2usc
+    instead (serving-cluster-depends-on-tenant): the routing to the shared data depends on the tenant.
   verified: {date: 2026-11-28, realm: "qa1s1 and staging", tool: "read-only list comparison (.tmp script on GenericClient); rtpe-qa call conversion currencyOne --live in both realms; Resolve-DnsName"}
+- id: serving-cluster-depends-on-tenant
+  services: [lookup]
+  observed: >
+    From the agent's computer, through the same entrance (qa2 PODPPS hosts, *-pps.staging.proscloud.com) and in the same
+    hour, two tenants were served by different clusters. Control Developers (control-developers): the route-check
+    QA2026120117306UCX and every load of 2026-11-30 and 2026-12-01 landed on qa1s1 (podppss1), on its request counters at
+    0.88-1.10 of what was sent, and the 2026-12-02 runs of the same pass too (qa1 hosts, e.g. QA202612020125VBVI +8.62
+    req/s for 7.66). RTPE-EC (rtpe-ec), 2026-12-02 01:43-01:48 UTC, QA202612020143DZMO (lookup GET /table, 83 requests,
+    0.28 rps): qa1s1 podppss1's lookup counters did not move (+0.00 req/s; server p95 1 ms, as the day before), while
+    qa2usc podpps's did (+0.21 req/s; server p95 45 ms against 1 ms the day before: the GET /table reads, client p95 183
+    ms). Read-only, the two allowed Prometheus (rtpe-qa compare --run QA202612020143DZMO, and with --prometheus staging).
+  hypothesis: >
+    Not verified: the edge or the API gateway routes by tenant (or environment), so each tenant has a home cluster over
+    the shared data. The 2026-12-01 conclusion "from this network every entrance lands on qa1s1" holds for Control
+    Developers; qa2usc is reachable from here for at least one tenant, so validating it does not strictly need the ADO
+    agents' network.
+  agent_side: >
+    rtpe_qa.routing: a route-check measurement now holds for the tenant of the account that sent the marker
+    (catalog/serving.yaml per tenant); any other tenant gets the realm's own cluster, and load budgets the stricter of it
+    and the clusters measured for other tenants. verified-live takes a run's own server-side comparison first
+    (served_by of QA202612020143DZMO: qa2usc/podpps); the inferences made before for runs of other tenants were redone.
+  verified: {date: 2026-12-02, realm: staging, tenant: RTPE-EC, tool: "rtpe-qa compare --run QA202612020143DZMO (qa1s1, and --prometheus staging)"}
+  status: >
+    open: one observation at a low rate. Needs a route-check with each tenant the agent uses (its marker reads a dataset
+    the tenant holds; RTPE-EC holds none, so route-check cannot measure it yet) and an answer from the platform team.
 - id: conversion-currency-code-undeletable
   services: [conversion]
   spec_says: "POST /currency/code/upsert creates currency codes; GET /currency/code and /currency/code/{code} read them; there is no DELETE route"

@@ -202,16 +202,25 @@ def test_route_check_finds_the_cluster_whose_counters_received_the_marker_and_re
     assert len(a["baseline_ends_utc"]) == 6 and "served by qa1s1 podppss1" in routecheck.format_analysis(data)
 
     path = tmp_path / "serving.yaml"
+    cd, ec = routing.default_tenant(), "d4b397ad-4a63-4dc7-83f3-af27853ffa53"
+    data.update(account="control-developers", tenant_id=cd)  # the measurement holds for the tenant of the marker's account
+
+    def stored(tenant=cd):
+        return yaml.safe_load(path.read_text(encoding="utf-8"))["origins"]["local"]["entrances"]["staging/PODPPS"]["tenants"][tenant]
+
     routecheck.record_result(data, path)
-    entry = yaml.safe_load(path.read_text(encoding="utf-8"))["origins"]["local"]["entrances"]["staging/PODPPS"]
-    assert (entry["cluster"], entry["namespace"], entry["run"]) == ("qa1s1", "podppss1", TAG)
-    assert entry["services"]["uom"] == "qa1s1/podppss1" and entry["history"] == []
+    entry = stored()
+    assert (entry["cluster"], entry["namespace"], entry["run"], entry["account"]) == ("qa1s1", "podppss1", TAG, "control-developers")
+    assert entry["services"]["uom"] == "qa1s1/podppss1" and entry["history"] == [] and entry["tenant"].startswith("Control Developers")
     routecheck.record_result(data, path)  # a re-analysis of the same run replaces its entry
-    same = yaml.safe_load(path.read_text(encoding="utf-8"))["origins"]["local"]["entrances"]["staging/PODPPS"]
+    same = stored()
     assert same["run"] == TAG and same["history"] == []
     routecheck.record_result({**data, "testid": "QA202612011900ABCD"}, path)
-    again = yaml.safe_load(path.read_text(encoding="utf-8"))["origins"]["local"]["entrances"]["staging/PODPPS"]
+    again = stored()
     assert again["run"] == "QA202612011900ABCD" and again["history"][0]["run"] == TAG  # the previous measurement is kept
+    routecheck.record_result({**data, "testid": "QA202612020200ECEC", "account": "rtpe-ec", "tenant_id": ec,
+                              "analysis": {**a, "entrance": "qa2usc/podpps"}}, path)  # another tenant: its own entry
+    assert stored(ec)["cluster"] == "qa2usc" and stored()["run"] == "QA202612011900ABCD"
 
 
 def test_route_check_says_split_not_seen_or_not_read_and_skips_busy_baselines():
@@ -247,3 +256,20 @@ def test_route_check_tells_the_marker_from_someone_elses_traffic():
     assert ev["verdict"] == "serves" and (ev["cluster"], ev["namespace"]) == ("qa1s1", "pods1") and a["conclusive"]
     assert len(ev["other_traffic"]) == 1 and ev["other_traffic"][0].startswith("qa1s1 podppss1: requests +188")
     assert "other traffic, qa1s1 podppss1" in routecheck.format_analysis(data)
+
+
+def test_a_re_analysis_that_reads_no_cluster_keeps_the_report(tmp_path, monkeypatch):
+    """2026-12-02: re-analyzing three earlier bursts while both Prometheus answered 403 replaced their conclusive
+    analyses with "no cluster could be read". A re-analysis that reads no cluster now keeps what the report holds."""
+    from rtpe_qa import cli_more
+
+    data = _burst({"dimension": {"requests": 600, "404": 300, "bytes": 0}})
+    data["analysis"] = {"conclusive": True, "entrance": "qa1s1/pods1", "services": {}, "served": {}}
+    path = tmp_path / "route-check.json"
+    path.write_text(json.dumps({"testid": TAG, "result": "pass", "data": data}), encoding="utf-8")
+    before = path.read_text(encoding="utf-8")
+    denied = {"qa1s1": PromError("qa1s1: Prometheus query answered HTTP 403."),
+              "staging": PromError("staging: Prometheus query answered HTTP 403.")}
+    monkeypatch.setattr(cli_more, "_route_check_proms", lambda http, env: denied)
+    assert cli_more._route_check_finish(data, path, {}, True, sleep=lambda s: None) == 1
+    assert path.read_text(encoding="utf-8") == before and data["analysis"]["conclusive"]
