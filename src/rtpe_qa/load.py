@@ -253,7 +253,8 @@ class LoadPlan:
     notes: list[str] = field(default_factory=list)
     budget_from: str = ""  # the serving cluster whose capacity gives the budget (rtpe_qa.routing)
     max_endpoints: int | None = None  # a subset of the dataset endpoints, without the run-owned fixture (subset())
-    skip_keys: set[str] = field(default_factory=set)  # the run-owned fixture's reads, left out with --max-endpoints
+    skip_keys: set[str] = field(default_factory=set)  # the run-owned fixture's reads left out (--match, --max-endpoints)
+    match: str | None = None  # only the endpoints whose operationId matches (select())
 
     @property
     def endpoint_count(self) -> int:
@@ -377,12 +378,36 @@ def subset(endpoints: list[Endpoint], n: int) -> tuple[list[Endpoint], list[tupl
     return ranked[:n], [(e.key, reason) for e in ranked[n:]]
 
 
+def matches(match: str | None, key: str) -> bool:
+    """--match: a regex searched in the operationId of an endpoint key (service.operationId)."""
+    return not match or re.search(match, key.split(".", 1)[1]) is not None
+
+
+def select(endpoints: list[Endpoint], match: str | None, max_endpoints: int | None) -> tuple[list[Endpoint], list[tuple[str, str]]]:
+    """The endpoints a limited run loads: those whose operationId matches --match, then the first --max-endpoints of
+    them (subset()). The others are listed as not sent and get no verdict."""
+    dropped = [(e.key, f"not in this run (--match {match})") for e in endpoints if not matches(match, e.key)]
+    endpoints = [e for e in endpoints if matches(match, e.key)]
+    if max_endpoints is not None:
+        endpoints, more = subset(endpoints, max_endpoints)
+        dropped += more
+    return endpoints, dropped
+
+
+def _skip_reason(match: str | None, max_endpoints: int | None) -> str:
+    if max_endpoints is not None:
+        return f"not in this run (--max-endpoints {max_endpoints}: no run-owned fixture)"
+    return f"not in this run (--match {match})"
+
+
 def plan_load(client: GenericClient, profile_name: str, *, workload: str | None, rate: float | None, base: float | None,
               duration: str | None, testid: str, allow_above_budget: bool = False, p99_ms: float | None = None,
-              resolver: Resolver | None = None, seed: int = 1, max_endpoints: int | None = None) -> LoadPlan:
+              resolver: Resolver | None = None, seed: int = 1, max_endpoints: int | None = None,
+              match: str | None = None) -> LoadPlan:
     """Plan a run (nothing is sent). Generated workloads plan their dataset endpoints with `resolver` (default: dry,
     discovered values are read before the load); the fixture's own endpoints are counted from the model.
-    max_endpoints: only that many dataset endpoints (subset()), and no run-owned fixture (nothing is written)."""
+    match / max_endpoints: only the selected endpoints (select()); the run-owned fixture runs only when one of its
+    reads is selected (never with max_endpoints), otherwise nothing is written."""
     target = client.target
     if target.tier != "safe":
         raise GuardError(f"Load is not allowed in a {target.tier} realm.")
@@ -400,32 +425,43 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
     dataset = None
     skip_keys: set[str] = set()
     subset_note = ""
-    if max_endpoints is not None and (max_endpoints < 1 or not readload.is_generated(workload)):
-        raise GuardError("--max-endpoints takes a number >= 1 and a generated read workload (--service).")
+    limited = match is not None or max_endpoints is not None
+    if limited and not readload.is_generated(workload):
+        raise GuardError("--match and --max-endpoints take a generated read workload (--service).")
+    if max_endpoints is not None and max_endpoints < 1:
+        raise GuardError("--max-endpoints takes a number >= 1.")
+    if match is not None:
+        try:
+            re.compile(match)
+        except re.error as exc:
+            raise GuardError(f"--match: invalid regex {match!r} ({exc}).") from exc
     if readload.is_generated(workload):
         service, dataset = readload.parse(workload)
-        if dataset not in target.service_account.datasets:
+        if not readload.holds(target.service_account, dataset):
             raise GuardError(f"{workload} reads {dataset}, which {target.service_account.name} does not hold.")
         targets, excluded = readload.dataset_endpoints(client, service, dataset, resolver or Resolver(target), seed=seed)
-        owned = readload.owned_spec(service, target.service_account.name)
+        total = len(targets)
+        owned = readload.owned_for(service, target.service_account.name, dataset)
         if owned:
             fixture = readload.fixture_recipe(service, target.service_account.name, workload)
             owned_keys = {op.key for op in readload.owned_ops(service, owned)}
             targets = [t for t in targets if t.key not in owned_keys]  # the fixture's own objects replace them
             excluded = [(k, r) for k, r in excluded if k not in owned_keys]
-            owned_count = len(owned_keys)
-            if max_endpoints is not None:  # a subset reads the dataset only: no fixture, nothing written
-                skip_keys = owned_keys
-                excluded += [(k, f"not in this run (--max-endpoints {max_endpoints}: no run-owned fixture)")
-                             for k in sorted(owned_keys)]
+            total = len(targets) + len(owned_keys)
+            keep = set() if max_endpoints is not None else {k for k in owned_keys if matches(match, k)}
+            skip_keys = owned_keys - keep
+            excluded += [(k, _skip_reason(match, max_endpoints)) for k in sorted(skip_keys)]
+            owned_count = len(keep)
+            if not keep:  # none of the fixture's reads is selected: no fixture, nothing written
                 fixture = owned = None
-                owned_count = 0
-        if max_endpoints is not None:
-            total = len(targets) + len(skip_keys)
-            targets, dropped = subset(targets, max_endpoints)
+        if limited:
+            targets, dropped = select(targets, match, max_endpoints)
             excluded += dropped
-            subset_note = (f"subset: {len(targets)} of {total} endpoints (--max-endpoints {max_endpoints}); the other "
-                           f"{total - len(targets)} are not sent and get no verdict")
+            flags = " ".join(([f"--match {match}"] if match is not None else [])
+                             + ([f"--max-endpoints {max_endpoints}"] if max_endpoints is not None else []))
+            loaded = len(targets) + owned_count
+            subset_note = (f"subset: {loaded} of {total} endpoints ({flags}); the other {total - loaded} are not sent and "
+                           f"get no verdict")
         services = [service]
     else:
         service, targets = build_targets(client, workload)
@@ -458,7 +494,7 @@ def plan_load(client: GenericClient, profile_name: str, *, workload: str | None,
     return LoadPlan(profile_name, workload, service, stages, segs, limit, targets, float(prof.get("error_rate", 0.01)), p99_ms,
                     testid, services, start_rps=first, gate_kind=gate_kind, dataset=dataset, excluded=excluded, fixture=fixture,
                     owned=owned, owned_count=owned_count, budget_start=start, baseline_key=key, baseline=baseline, notes=notes,
-                    budget_from=budget_from, max_endpoints=max_endpoints, skip_keys=skip_keys)
+                    budget_from=budget_from, max_endpoints=max_endpoints, skip_keys=skip_keys, match=match)
 
 
 # ----------------------------------------------------------------------------- run
@@ -569,16 +605,15 @@ def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mappin
     if live_resolver is not None and readload.is_generated(plan.workload):
         _, dataset = readload.parse(plan.workload)
         endpoints, plan.excluded = readload.dataset_endpoints(client, plan.service, dataset, live_resolver)
+        owned_keys = set(plan.skip_keys)
         if plan.owned:
-            owned_keys = {op.key for op in readload.owned_ops(plan.service, plan.owned)}
+            owned_keys |= {op.key for op in readload.owned_ops(plan.service, plan.owned)}
+        if owned_keys:
             endpoints = [e for e in endpoints if e.key not in owned_keys]
             plan.excluded = [(k, r) for k, r in plan.excluded if k not in owned_keys]
-        if plan.max_endpoints is not None:  # the same subset as planned, over the endpoints discovered live
-            endpoints = [e for e in endpoints if e.key not in plan.skip_keys]
-            plan.excluded = [(k, r) for k, r in plan.excluded if k not in plan.skip_keys]
-            plan.excluded += [(k, f"not in this run (--max-endpoints {plan.max_endpoints}: no run-owned fixture)")
-                              for k in sorted(plan.skip_keys)]
-            endpoints, dropped = subset(endpoints, plan.max_endpoints)
+        if plan.match is not None or plan.max_endpoints is not None:  # the same selection as planned, over what discovery found
+            plan.excluded += [(k, _skip_reason(plan.match, plan.max_endpoints)) for k in sorted(plan.skip_keys)]
+            endpoints, dropped = select(endpoints, plan.match, plan.max_endpoints)
             plan.excluded += dropped
 
     def load(owned: list[Endpoint]) -> None:
@@ -599,7 +634,8 @@ def execute(plan: LoadPlan, client: GenericClient, *, run_dir: Path, env: Mappin
             result.fixture_completed = completed
             if not completed:
                 result.problems.append("the run-owned fixture did not complete: its endpoints were not loaded")
-            load(readload.owned_endpoints(client, plan.service, plan.owned or {}, run_.render) if completed else [])
+            owned = readload.owned_endpoints(client, plan.service, plan.owned or {}, run_.render) if completed else []
+            load([e for e in owned if e.key not in plan.skip_keys])  # only the selected reads of the fixture
 
         try:
             run_.run(between)

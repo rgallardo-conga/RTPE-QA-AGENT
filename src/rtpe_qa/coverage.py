@@ -317,7 +317,8 @@ def assets() -> tuple[Asset, ...]:
         service, dataset = readload.parse(name)
         account = readload.default_account(dataset) or ""
         out.append(Asset(f"load:{name}", "load", tuple(agent["load"]["types"]), readload.static_ops(name),
-                         suite=readload.suite_of(dataset), dataset=dataset, writes=readload.owned_spec(service, account) is not None,
+                         suite=readload.suite_of(dataset), dataset=dataset,
+                         writes=readload.owned_for(service, account, dataset) is not None,
                          role="read-load", source="catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"))
     ex = catalog.load("executors")
     modern = inventory.entries("k6_modern")

@@ -58,6 +58,14 @@ datasets:
       'prontoui\.getRecordByNameKey(WithId)?': {columnSpec: "nameKey;Customer=CID10000;Product=PID10000;Plant=PLID_8000;Sales_Person=Person1"}
     batch: {body: {batchItems: [{key: "${item_key}"}]}}  # one item: EvaluationService-HighTraffic makes ~100 lookup calls per item
     variants: 1
+  ec-lists:                 # the RTPE-EC accounts (qa2 only) hold no cataloged dataset: only the reads that take no value (the
+                            # tenant's lists). It measures the lists the dataset tenants cannot answer: lookup GET /table and the
+                            # BFF's lookup list answer 500 for Control Developers (verified-behavior lookup-list-500-control-developers).
+    suite: heavy            # the EC pool (rtpe-qa load --service-account rtpe-ec)
+    accounts: [rtpe-ec, rtpe-ec2, rtpe-ec3]
+    tenant_id: d4b397ad-4a63-4dc7-83f3-af27853ffa53   # RTPE-EC (catalog/service-accounts.yaml): its known failures apply
+    services: [lookup, prontoui]
+    values_free: true       # no path, query or body values, no negative endpoints, no run-owned fixture; a 2xx only
 
 # Read-only POSTs (regex on operationId, per service). ${name}: the dataset's values, the sweep's values, ${tag}.
 # A whole-string ${name} keeps the value's type (lists and objects).
@@ -141,12 +149,20 @@ owned:
     bind: {linkID: "${link_id}", linkName: "${K}"}
     scope: '^/link/'
   uom:
-    vars: {UD: "${tag}_UD"}
+    vars: {UD: "${tag}_UD", CAT: "${tag}_CAT", BASE: "${tag}_BASE"}
     setup:
       - {id: save_user_data, call: uom.saveUserData, path: {name: "${UD}"}, body: {owner: "${tag}", value: "1"},
          cleanup: {call: uom.deleteUserData, path: {name: "${UD}"}, expect: {status: [200, 202, 204, 404]}}}
-    bind: {name: "${UD}"}
-    scope: '^/user/data/'
+      # one write: the category creates its base unit, which its delete removes (no unit delete: uom-batch-delete-500).
+      # dataset1 parameterizes neither GetUomCategoryById nor GetUomById (coordinator 2026-12-01: a small own fixture).
+      - {id: create_uom_category, call: uom.CreateUomCategory,
+         body: {categoryId: "${CAT}", categoryDescription: "${CAT}", precision: 1, roundingMode: HALF_UP,
+                baseUom: {uomCode: "${BASE}", uomDescription: "${BASE}"}},
+         expect: {status: [201]}, cleanup: {call: uom.DeleteCategory, path: {categoryId: "${CAT}"}, expect: {status: [204, 404]}}}
+    bind: {name: "${UD}", categoryId: "${CAT}", uomCode: "${BASE}"}
+    scope: '^/user/data/|^/pop/uom/(category|unit)/id/'
+    accounts:   # CompanyP's category create answers 500 (verified-behavior uom-create-category-500-companyp): user data only
+      company-p: {scope: '^/user/data/', skip_steps: [create_uom_category]}
   prontoui:
     vars: {UD: "${tag}_UD"}
     setup:

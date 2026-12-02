@@ -95,6 +95,8 @@ def _switches_account(asset: Asset, service_account: str | None) -> bool:
         return False
     if asset.kind == "k6":
         return bool(_k6_currency_scenarios(_k6_items(asset)))
+    if asset.kind == "load" and asset.dataset and (readload.model()["datasets"].get(asset.dataset) or {}).get("accounts"):
+        return _other_dataset(asset)  # a read workload of the EC tenant's lists runs only with an EC account
     if asset.kind != "recipe":
         return False
     data = load_recipe(asset.id.split(":", 1)[1])
@@ -232,8 +234,8 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             ds = spec.get("dataset")
             if dataset and ds and dataset != ds:
                 raise GuardError(f"workload {name} reads {ds}, not {dataset}.")
-            if spec.get("generated") and readload.suite_of(ds) == "customer_like":
-                suite = "customer_like"  # company-p serves the companyp-default tests (user decision 2026-11-27)
+            if spec.get("generated") and readload.suite_of(ds) in ("customer_like", "heavy"):
+                suite = readload.suite_of(ds)  # company-p serves companyp-default (user 2026-11-27); EC lists: the EC pool
             else:
                 suite = {"soak": "soak", "spike": "spike"}.get(profile, "load")
             choice.target = _resolve(ctx, env, suite=suite, dataset=ds)
@@ -448,14 +450,18 @@ def _cover(usable: list[Choice], keys: set[str]) -> list[Choice]:
 
 
 def _other_dataset(asset: Asset) -> bool:
-    """True when the executor reads a cataloged dataset the default account does not hold (companyp-default): it is
-    offered after the default account's executors; choosing --dataset or --service-account selects it."""
+    """True when the executor reads a dataset the default account does not hold (companyp-default, or the EC tenant's
+    lists, which name their accounts): it is offered after the default account's executors; choosing --dataset or
+    --service-account selects it."""
     from .target import load_service_accounts
 
+    default = (catalog.load("service-accounts").get("selection") or {}).get("default_in_safe_realms")
+    named = ((readload.model()["datasets"].get(asset.dataset) or {}).get("accounts") or []) if asset.dataset else []
+    if named:
+        return default not in named
     cataloged = catalog.load("datasets").get("datasets") or {}
     if not asset.dataset or asset.dataset not in cataloged:
         return False
-    default = (catalog.load("service-accounts").get("selection") or {}).get("default_in_safe_realms")
     account = load_service_accounts().get(default)
     return account is not None and asset.dataset not in account.datasets
 

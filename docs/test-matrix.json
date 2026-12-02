@@ -713,6 +713,25 @@
    "account_gap": null,
    "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
   },
+  "load:reads-lookup-ec-lists": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 1,
+   "writes": false,
+   "suite": "heavy",
+   "dataset": "ec-lists",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
   "load:reads-prontoui-companyp-default": {
    "kind": "load",
    "types": [
@@ -745,6 +764,25 @@
    "writes": true,
    "suite": "load",
    "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": "read-load",
+   "account_gap": null,
+   "source": "catalog/load-reads.yaml + k6/rtpe-load.js (generated read workload)"
+  },
+  "load:reads-prontoui-ec-lists": {
+   "kind": "load",
+   "types": [
+    "load",
+    "soak",
+    "spike",
+    "stress",
+    "performance"
+   ],
+   "operations": 8,
+   "writes": false,
+   "suite": "heavy",
+   "dataset": "ec-lists",
    "datasets": [],
    "blocked": null,
    "role": "read-load",
@@ -20811,13 +20849,16 @@
      "sweep"
     ],
     "load": [
-     "load:reads-lookup-companyp-default"
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-ec-lists"
     ],
     "soak/spike/stress": [
-     "load:reads-lookup-companyp-default"
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-ec-lists"
     ],
     "performance": [
-     "load:reads-lookup-companyp-default"
+     "load:reads-lookup-companyp-default",
+     "load:reads-lookup-ec-lists"
     ],
     "security": [
      "security-operations"
@@ -22376,15 +22417,18 @@
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security-operations"
@@ -22425,15 +22469,18 @@
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security-operations"
@@ -22477,15 +22524,18 @@
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security-operations"
@@ -22531,15 +22581,18 @@
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security",
@@ -22592,15 +22645,18 @@
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security-operations"
@@ -22974,15 +23030,18 @@
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security-operations"
@@ -23080,15 +23139,18 @@
     ],
     "load": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
      "load:reads-prontoui-companyp-default",
-     "load:reads-prontoui-dataset1"
+     "load:reads-prontoui-dataset1",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security-operations"
@@ -23352,13 +23414,16 @@
      "tool:bff_lookups"
     ],
     "load": [
-     "load:reads-prontoui-companyp-default"
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-ec-lists"
     ],
     "soak/spike/stress": [
-     "load:reads-prontoui-companyp-default"
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-ec-lists"
     ],
     "performance": [
-     "load:reads-prontoui-companyp-default"
+     "load:reads-prontoui-companyp-default",
+     "load:reads-prontoui-ec-lists"
     ],
     "security": [
      "security-operations"

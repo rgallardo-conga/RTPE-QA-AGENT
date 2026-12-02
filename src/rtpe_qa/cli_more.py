@@ -86,6 +86,10 @@ def add_parsers(sub: Any) -> None:
                     help="generated read workloads: only N dataset endpoints (dataset ones first, by key) and no run-owned "
                          "fixture; with --profile baseline the rate is N x 0.2 rps, so a lower rate still gives each loaded "
                          "endpoint enough samples for a performance verdict (the others get none)")
+    ld.add_argument("--match", metavar="REGEX",
+                    help="generated read workloads: only the endpoints whose operationId matches (searched), e.g. "
+                         "'Attribute' or '^search'; the run-owned fixture runs only when one of its reads matches; "
+                         "with --profile baseline the rate is the selected endpoints x 0.2 rps")
     ld.add_argument("--allow-long", action="store_true",
                     help="allow a live run planned longer than 10 min: only when the user explicitly asks for a long test "
                          "in that request (user decision 2026-11-28: no long tests)")
@@ -879,11 +883,12 @@ def _load_workload(args) -> tuple[str | None, str | None, bool]:
 
 
 def _load_suite(profile_name: str, dataset: str | None, generated: bool) -> str:
-    """Target suite of a load run: companyp-default runs as customer_like (company-p, user decision 2026-11-27)."""
+    """Target suite of a load run: companyp-default runs as customer_like (company-p, user decision 2026-11-27), the EC
+    tenant's lists as heavy (the EC pool)."""
     from . import readload
 
-    if generated and dataset and readload.suite_of(dataset) == "customer_like":
-        return "customer_like"
+    if generated and dataset and readload.suite_of(dataset) in ("customer_like", "heavy"):
+        return readload.suite_of(dataset)
     return "soak" if profile_name == "soak" else ("spike" if profile_name == "spike" else "load")
 
 
@@ -896,7 +901,8 @@ def _load_dry_run(plan, client: GenericClient, testid: str, prom_rw: str | None)
     fixture_lines: list[str] = []
     if plan.fixture:
         run_ = RecipeRun(plan.fixture, client, Resolver(client.target), False)
-        run_.run(lambda completed: owned.extend(readload.owned_endpoints(client, plan.service, plan.owned or {}, run_.render)))
+        run_.run(lambda completed: owned.extend(e for e in readload.owned_endpoints(client, plan.service, plan.owned or {},
+                                                                                    run_.render) if e.key not in plan.skip_keys))
         fixture_lines = [f"  {'~ cleanup' if r.cleanup else 'setup  '} {r.url}" + ("" if r.ok else f"  REFUSED: {r.detail}")
                          for r in run_.results]
     endpoints = list(plan.targets) + owned
@@ -941,7 +947,7 @@ def _load(args, env) -> int:
     print(client.target.describe())
     plan = load.plan_load(client, args.profile, workload=workload, rate=args.rate, base=args.base, duration=args.duration,
                           testid=testid, allow_above_budget=args.allow_above_budget, p99_ms=args.p99_ms,
-                          max_endpoints=args.max_endpoints)
+                          max_endpoints=args.max_endpoints, match=args.match)
     print()
     print(plan.describe())
     seconds = load.total_seconds(plan.stages)

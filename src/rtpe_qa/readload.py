@@ -37,9 +37,16 @@ def model() -> dict[str, Any]:
     return catalog.load("load-reads")
 
 
+def services_of(dataset: str) -> list[str]:
+    """The services a dataset's workloads cover (`services` of the dataset entry, default: every service)."""
+    m = model()
+    return list((m["datasets"].get(dataset) or {}).get("services") or m["services"])
+
+
 def names() -> list[str]:
     m = model()
-    return [workload_name(service, dataset) for service in m["services"] for dataset in m["datasets"]]
+    return [workload_name(service, dataset) for service in m["services"] for dataset in m["datasets"]
+            if service in services_of(dataset)]
 
 
 def workload_name(service: str, dataset: str) -> str:
@@ -56,14 +63,25 @@ def parse(name: str) -> tuple[str, str]:
         rest = name[len(PREFIX):]
         for dataset in m["datasets"]:
             service = rest[: -len(dataset) - 1]
-            if rest.endswith(f"-{dataset}") and service in m["services"]:
+            if rest.endswith(f"-{dataset}") and service in services_of(dataset):
                 return service, dataset
     raise GuardError(f"Unknown read workload {name!r}. Known: {', '.join(names())}.")
 
 
+def holds(account: Any, dataset: str) -> bool:
+    """The account may run the dataset's workloads: it holds the cataloged dataset, or the entry names it (`accounts`:
+    the EC tenant's values-free lists, which need no cataloged data)."""
+    return dataset in account.datasets or account.name in ((model()["datasets"].get(dataset) or {}).get("accounts") or [])
+
+
+def values_free(dataset: str) -> bool:
+    return bool((model()["datasets"].get(dataset) or {}).get("values_free"))
+
+
 def dataset_for_account(account: Any) -> str | None:
-    """The first dataset of the model the account holds (dataset1 for control-developers, companyp-default for company-p)."""
-    return next((d for d in model()["datasets"] if d in account.datasets), None)
+    """The first dataset of the model the account holds (dataset1 for control-developers, companyp-default for company-p,
+    ec-lists for the EC accounts)."""
+    return next((d for d in model()["datasets"] if holds(account, d)), None)
 
 
 def suite_of(dataset: str) -> str:
@@ -219,15 +237,20 @@ def _sweep_skips() -> dict[tuple[str, str], str]:
 
 def _requests(service: str, dataset: str, values: Values) -> Iterator[tuple]:
     """For every eligible read of the service: ("ok", op, source, accept, why, [(path, query, body) per variant]) or
-    ("excluded", op, reason). Shared by the live builder and the static analysis (coverage)."""
+    ("excluded", op, reason). Shared by the live builder and the static analysis (coverage). A values-free dataset
+    (the EC tenant's lists) keeps only the reads that take no value at all, accepted only with a 2xx."""
     m = model()
     negative = m.get("negative") or {}
     posts = (m.get("posts") or {}).get(service) or {}
     expects = _expected_by_dataset()
     skips = _sweep_skips()
     overrides = values.spec.get("op_values") or {}
+    free = bool(values.spec.get("values_free"))
     for op in eligible_reads(service):
-        entry = negative.get(op.key)
+        if free and (op.path_params or op.has_body or any(p.where == "query" and p.required for p in op.params)):
+            yield ("excluded", op, f"takes values: {dataset} holds no cataloged data, only the reads without values")
+            continue
+        entry = None if free else negative.get(op.key)
         template = None
         if op.has_body:
             template = copy.deepcopy(entry["body"]) if entry and "body" in entry else _post_template(posts, op)
@@ -250,7 +273,7 @@ def _requests(service: str, dataset: str, values: Values) -> Iterator[tuple]:
         if entry:
             yield ("ok", op, "negative", tuple(entry["expect"]), entry.get("why", ""), requests)
         else:
-            accept = OK_2XX + expects.get((service, op.operation_id), ())
+            accept = OK_2XX + (() if free else expects.get((service, op.operation_id), ()))
             why = "documented answer of the dataset tenant accepted (catalog/sweep.yaml expect)" if len(accept) > 1 else ""
             yield ("ok", op, "dataset", accept, why, requests)
 
@@ -294,11 +317,24 @@ def dataset_endpoints(client: GenericClient, service: str, dataset: str, resolve
 
 
 def owned_spec(service: str, account: str) -> dict[str, Any] | None:
-    """The run-owned fixture for the service's reads, or None (none, or an account gap)."""
+    """The run-owned fixture for the service's reads, or None (none, or an account gap). `accounts` narrows it for an
+    account: a smaller scope and the setup steps that account must skip (e.g. a create it cannot do)."""
     spec = (model().get("owned") or {}).get(service)
     if not spec or account in (spec.get("account_gap") or []):
         return None
-    return spec
+    narrow = (spec.get("accounts") or {}).get(account)
+    if not narrow:
+        return spec
+    out = copy.deepcopy(spec)
+    out["scope"] = narrow.get("scope", spec["scope"])
+    skip = set(narrow.get("skip_steps") or [])
+    out["setup"] = [s for s in out.get("setup") or [] if s.get("id") not in skip]
+    return out
+
+
+def owned_for(service: str, account: str, dataset: str) -> dict[str, Any] | None:
+    """The fixture a workload of this dataset uses with this account: none for a values-free dataset."""
+    return None if values_free(dataset) else owned_spec(service, account)
 
 
 def owned_ops(service: str, spec: dict[str, Any]) -> list[openapi.Operation]:
@@ -354,6 +390,9 @@ def owned_endpoints(client: GenericClient, service: str, spec: dict[str, Any], r
 
 
 def _dataset_tenant(dataset: str) -> str | None:
+    own = (model()["datasets"].get(dataset) or {}).get("tenant_id")  # values-free datasets name their tenant
+    if own:
+        return own
     data = catalog.load("datasets")
     tenant = ((data.get("datasets") or {}).get(dataset) or {}).get("tenant")
     return ((data.get("tenants") or {}).get(tenant) or {}).get("tenant_id")
@@ -369,9 +408,13 @@ def _known_paths(tenant_id: str | None) -> set[tuple[str, str]]:
 
 
 def default_account(dataset: str) -> str | None:
-    """The account a dataset's load runs resolve to by default (control-developers for dataset1)."""
+    """The account a dataset's load runs resolve to by default (control-developers for dataset1; the first named
+    account for a dataset that names its accounts)."""
     from .target import load_service_accounts
 
+    named = (model()["datasets"].get(dataset) or {}).get("accounts") or []
+    if named:
+        return named[0]
     accounts = catalog.load("service-accounts")
     default = (accounts.get("selection") or {}).get("default_in_safe_realms")
     holders = [a.name for a in load_service_accounts().values() if dataset in a.datasets]
@@ -387,7 +430,7 @@ def static_endpoints(name: str) -> dict[str, list[tuple[str, str]]]:
     known = _known_paths(_dataset_tenant(dataset))
     out: dict[str, list[tuple[str, str]]] = {"dataset": [], "negative": [], "owned": [], "excluded": []}
     owned_keys: set[str] = set()
-    spec = owned_spec(service, default_account(dataset) or "")
+    spec = owned_for(service, default_account(dataset) or "", dataset)
     if spec:
         owned_keys = {op.key for op in owned_ops(service, spec)}
         out["owned"] = [(k, f"run-owned fixture ({spec.get('fixture') or 'setup steps'})") for k in sorted(owned_keys)]

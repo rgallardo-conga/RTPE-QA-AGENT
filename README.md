@@ -109,6 +109,8 @@ uv run rtpe-qa load --realm qa2 --service dimension --profile baseline   # perfo
 uv run rtpe-qa load --realm qa2 --service lookup --profile short        # load (and performance with >= 50 samples): the p95 rate for 5 min
 uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --duration 4m --record-baseline   # performance within 5 min
 uv run rtpe-qa load --realm qa1 --service dimension --profile baseline --duration 4m --max-endpoints 47   # 47 endpoints x 0.2 rps = 9.4 rps (under half the ceiling), no fixture
+uv run rtpe-qa load --realm qa1 --service dimension --profile baseline --duration 4m --match Attribute   # only the 42 attribute reads (their fixture runs), 8.4 rps
+uv run rtpe-qa load --realm qa2 --service lookup --service-account rtpe-ec --profile baseline --duration 4m --rate 0.2   # the EC tenant's lists: GET /table
 uv run rtpe-qa load --realm qa2 --service dimension --profile stepped    # load: x1.5 per step from the p95 rate to the ceiling, gated per step
 uv run rtpe-qa load --realm qa2 --service lookup --profile baseline --live --record-baseline --allow-long   # 11 min: long, only on the user's explicit request
 uv run rtpe-qa load --realm qa2 --profile sanity --workload evaluation-dataset1 --live
@@ -198,10 +200,12 @@ lists them apart, never as gaps.
 Read load (`catalog/load-reads.yaml`, `rtpe_qa.readload`): load, performance and soak/spike/stress for every eligible
 read endpoint (GETs and the allowlisted read-only POSTs), one generated workload per service and dataset,
 `reads-<service>-<dataset>` (dataset1 with control-developers by default; companyp-default runs as customer_like with
-company-p). Requests come from the sweep's parameterization of the dataset plus the model's values and bodies;
+company-p; `ec-lists`, lookup and prontoui only, runs with the EC accounts in qa2: they hold no cataloged dataset, so it
+reads only what takes no value, the tenant's lists, among them lookup GET /table and the BFF's lookup list, which answer
+500 for Control Developers). Requests come from the sweep's parameterization of the dataset plus the model's values and bodies;
 endpoints whose only answer on the dataset tenants is an error run on that path with the expected status (`negative`);
-endpoints only own objects parameterize (attributes, links, user data, unit conversions) read a small run-tagged fixture
-created before the load and deleted after it, never under load. Known failures of the tenant and account gaps are not
+endpoints only own objects parameterize (attributes, links, user data, unit conversions, UoM categories and units by id)
+read a small run-tagged fixture created before the load and deleted after it, never under load. Known failures of the tenant and account gaps are not
 sent. Before k6, a verification pass sends every endpoint once; what does not answer as expected is not loaded. Rates
 come from `catalog/capacity.yaml`:
 - performance (`baseline` profile): about 0.2 rps per endpoint for 10 min; per-endpoint p95/p99 gated at 1.2x the
@@ -211,7 +215,8 @@ come from `catalog/capacity.yaml`:
   at least 50 samples (at 1 rps that is evaluation's 29 rps only; `baseline` --duration 4m gives the others 0.2 rps per
   endpoint in 5 min). Where endpoints x 0.2 rps is too high for the serving cluster (for example over half its ceiling),
   `--max-endpoints N` loads only N dataset endpoints (dataset ones first, by key) at 0.2 rps each, without the run-owned
-  fixture; the others are listed as not sent and get no verdict;
+  fixture, and `--match REGEX` only the endpoints whose operationId matches (the fixture runs only when one of its reads
+  matches), so a service can be split into several runs; the others are listed as not sent and get no verdict;
 - load (`stepped`): from the p95 rate, x1.5 per step up to the budget ceiling. Each step is its own k6 run and is gated
   before the next one, so the first failed gate stops the ramp;
 - soak: the p95 rate for 4 h in 80-minute segments, with a drift gate;

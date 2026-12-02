@@ -209,6 +209,86 @@ def test_a_subset_keeps_0_2_rps_per_endpoint_at_a_lower_rate_and_writes_nothing(
                        testid=TAG, max_endpoints=5)  # hand-written workloads have no subset
 
 
+def test_match_selects_the_reads_and_runs_the_fixture_only_for_its_own(key_path, tmp_path, monkeypatch):
+    """Coordinator 2026-12-01 (the 71 endpoints without a qa1 performance verdict): dimension's 42 attribute reads with
+    their fixture in one run, its 12 search routes without it in another, each at 0.2 rps per selected endpoint."""
+    monkeypatch.setattr(load.shutil, "which", lambda name: name)
+    client = _dry_client()
+    search = load.plan_load(client, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration="4m",
+                            testid=TAG, match="^search")
+    assert search.fixture is None and search.owned_count == 0 and len(search.targets) == 12 and load.peak(search.stages) == 2.4
+    assert {t.op.rstrip("_012345") for t in search.targets} == {"searchAdvanced", "searchSimpleQueryString"}
+    assert len(search.skip_keys) == 42 and dict(search.excluded)["dimension.getAttributeValue_10"] == "not in this run (--match ^search)"
+    assert any(n.startswith("subset: 12 of 101 endpoints (--match ^search)") for n in search.notes)
+    log, calls = [], []
+    live = _mock_client(key_path, _dimension_service(log))
+    attrs = load.plan_load(live, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration="4m",
+                           testid=TAG, match="Attribute")
+    assert attrs.fixture and attrs.owned_count == 42 and attrs.targets == [] and load.peak(attrs.stages) == 8.4
+    result = load.execute(attrs, live, run_dir=tmp_path / "runs" / TAG, env={}, runner=_fake_k6(calls, [{}], log),
+                          sleep=lambda s: None, live_resolver=Resolver(live.target, fetch=None))
+    assert len(result.endpoints) == 42 and {e.source for e in result.endpoints} == {"owned"} and not result.problems
+    sent = {t["key"] for t in json.loads((tmp_path / "runs" / TAG / "targets.json").read_text(encoding="utf-8"))}
+    assert sent == {e.key for e in result.endpoints} and all("Attribute" in k for k in sent)
+    assert log[0] == "POST /api/dimensions" and log[-1] == f"DELETE /api/dimensions/name/{TAG}_D"  # the fixture, then its cleanup
+    with pytest.raises(GuardError, match="--match"):
+        load.plan_load(client, "baseline", workload="reads-dimension-dataset1", rate=None, base=None, duration=None,
+                       testid=TAG, match="(")
+
+
+def test_uom_reads_by_id_use_an_own_category_and_companyp_keeps_user_data_only():
+    """dataset1 parameterizes neither GetUomCategoryById nor GetUomById: the uom fixture creates one run-tagged category
+    with its base unit (deleted with the category: no unit delete, uom-batch-delete-500). CompanyP's category create is
+    a known 500 (uom-create-category-500-companyp): its fixture keeps the user data only."""
+    cd = readload.owned_spec("uom", "control-developers")
+    assert {o.key for o in readload.owned_ops("uom", cd)} == {"uom.GetUomById", "uom.GetUomCategoryById", "uom.getUserData"}
+    steps = readload.fixture_recipe("uom", "control-developers", "reads-uom-dataset1")["steps"]
+    assert [s["id"] for s in steps] == ["save_user_data", "create_uom_category"]
+    assert steps[1]["cleanup"]["call"] == "uom.DeleteCategory" and steps[1]["body"]["baseUom"]["uomCode"] == "${BASE}"
+    cp = readload.owned_spec("uom", "company-p")
+    assert {o.key for o in readload.owned_ops("uom", cp)} == {"uom.getUserData"}
+    assert [s["id"] for s in readload.fixture_recipe("uom", "company-p", "reads-uom-companyp-default")["steps"]] == ["save_user_data"]
+    client = _dry_client()
+    plan = load.plan_load(client, "baseline", workload="reads-uom-dataset1", rate=0.8, base=None, duration="4m", testid=TAG,
+                          match="^(GetUomById|GetUomCategoryById|getUserData|SearchProduct)$")
+    assert [t.key for t in plan.targets] == ["uom.SearchProduct"] and plan.owned_count == 3 and len(plan.fixture["steps"]) == 2
+    rendered = readload.owned_endpoints(client, "uom", plan.owned, lambda v: str(v).replace("${CAT}", f"{TAG}_CAT")
+                                        .replace("${BASE}", f"{TAG}_BASE").replace("${UD}", f"{TAG}_UD"))
+    urls = {e.key: e.variants[0].url for e in rendered}
+    assert urls["uom.GetUomCategoryById"].endswith(f"/pop/uom/category/id/{TAG}_CAT")
+    assert urls["uom.GetUomById"].endswith(f"/pop/uom/unit/id/{TAG}_BASE")
+
+
+def test_the_ec_tenant_lists_take_no_values_and_run_only_with_an_ec_account():
+    """Coordinator 2026-12-01: lookup GET /table answers 500 for Control Developers (lookup-list-500-control-developers);
+    measure it with rtpe-ec in qa2, where it answers 200. The EC accounts hold no cataloged dataset: their workloads
+    read only what takes no value, accepted only with a 2xx, without a fixture."""
+    from rtpe_qa.target import load_service_accounts
+
+    assert readload.static_ops("reads-lookup-ec-lists") == frozenset({"lookup.getAllIdAndNames"})
+    prontoui = readload.static_ops("reads-prontoui-ec-lists")
+    assert "prontoui.getLookups" in prontoui and "prontoui.getMenus" in prontoui
+    for key in readload.static_ops("reads-lookup-ec-lists") | prontoui:
+        op = openapi.find(*key.split(".", 1))
+        assert not op.path_params and not op.has_body and not any(p.where == "query" and p.required for p in op.params), key
+    assert "reads-dimension-ec-lists" not in readload.names()
+    with pytest.raises(GuardError, match="Unknown read workload"):
+        readload.parse("reads-dimension-ec-lists")
+    assert readload.dataset_for_account(load_service_accounts()["rtpe-ec"]) == "ec-lists"
+    ec = _dry_client("rtpe-ec", suite="heavy", dataset=None)
+    plan = load.plan_load(ec, "baseline", workload="reads-lookup-ec-lists", rate=0.2, base=None, duration="4m", testid=TAG)
+    only = plan.targets[0]
+    assert [t.key for t in plan.targets] == ["lookup.getAllIdAndNames"] and only.accepts(200) and not only.accepts(404)
+    assert plan.fixture is None and load.peak(plan.stages) == 0.2 and only.variants[0].url.endswith("/api/table")
+    with pytest.raises(GuardError, match="does not hold"):
+        load.plan_load(_dry_client(), "baseline", workload="reads-lookup-ec-lists", rate=None, base=None, duration=None, testid=TAG)
+    default = planner.plan_test(service="prontoui", operation_id="getMenus", test_type="performance", realm="qa2")
+    assert default.chosen.asset.id == "load:reads-prontoui-dataset1"  # the default account's workload stays first
+    chosen = planner.plan_test(service="lookup", operation_id="getAllIdAndNames", test_type="performance", realm="qa2",
+                               service_account="rtpe-ec")
+    assert chosen.chosen.asset.id == "load:reads-lookup-ec-lists" and chosen.chosen.target.suite == "heavy"
+
+
 def test_verification_pass_keeps_only_endpoints_that_answer_as_expected(key_path, tmp_path, monkeypatch):
     monkeypatch.setattr(load.shutil, "which", lambda name: name)
 
