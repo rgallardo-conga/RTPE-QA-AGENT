@@ -544,7 +544,7 @@ def test_the_ec_accounts_read_their_own_run_tagged_mini_dataset():
     assert spec["scope"] == "." and spec["bind"]["name"] == "${UD}" and spec["bind"]["columnSpec"] == "nameKey;${D}=1"
     assert readload.owned_for("lookup", "rtpe-ec", "ec-own")["bind"]["columnSpec"] == "data;col1"
     plan = load.plan_load(client, "baseline", workload="reads-dimension-ec-own", rate=None, base=None, duration="4m", testid=TAG)
-    assert plan.fixture and plan.owned_count == 95 and not [t for t in plan.targets if t.source == "dataset"]
+    assert plan.fixture and plan.owned_count == 101 and not [t for t in plan.targets if t.source == "dataset"]
     assert plan.fixture["steps"][0]["call"] == "dimension.createDimension" and all(s["critical"] for s in plan.fixture["steps"])
     text = json.dumps(plan.fixture)
     assert not any(v in text for v in ('"DIM1"', '"LOOKUP1"', '"PM1"', '"CURR1"'))  # no dataset1 value
@@ -563,3 +563,37 @@ def test_the_contract_sweep_of_an_ec_account_reads_its_run_owned_fixture(capsys)
     assert "DRY_RUN: nothing was sent. Fixture of 19 steps" in out and f"/dimensions/name/" in out
     planned = [line for line in out.splitlines() if line.strip().startswith("GET ")]
     assert len(planned) > 150 and not any(v in line for line in planned for v in ("/DIM1", "/LOOKUP1", "/PM1"))
+
+
+def test_the_own_data_covers_the_reads_qa2usc_had_no_verdict_for_and_creates_currencies_only_where_deletes_work():
+    """2026-12-02: the 23 reads without a load verdict on qa2usc. The own pair of currencies exists only for the accounts of
+    the standing currency rule (catalog/approvals.yaml restricted_tools.upsert_currency), the uom category only for rtpe-ec3."""
+    from rtpe_qa import catalog
+
+    standing = set(catalog.load("approvals")["restricted_tools"]["upsert_currency"]["standing"]["accounts"])
+    own = readload.model()["ec_own"]
+    currency_steps = [st for st in own["load_steps"] if str(st["call"]).startswith("conversion.upsertCurrency")]
+    assert currency_steps and all(set(st["accounts"]) <= standing for st in currency_steps)
+    for account, dataset_services in (("rtpe-ec", None), ("rtpe-ec2", None), ("rtpe-ec3", None)):
+        conversion = readload.owned_for("conversion", account, "ec-own")
+        calls = [st["call"] for st in conversion["fixture_steps"]]
+        assert ("conversion.upsertCurrencyOne" in calls) == (account in standing)
+        keys = {op.key for op in readload.owned_ops("conversion", conversion)}
+        assert ("conversion.conversionFetch" in keys) == (account in standing)
+        uom = readload.owned_ops("uom", readload.owned_for("uom", account, "ec-own"))
+        assert ({"uom.GetUomById", "uom.GetUomCategoryById"} <= {op.key for op in uom}) == (account == "rtpe-ec3")
+        assert "uom.ResolveProductUom" in {op.key for op in uom}
+        assert {"evaluation.getFunctionByName", "evaluation.getScaleMetadata", "evaluation.get"} <= {
+            op.key for op in readload.owned_ops("evaluation", readload.owned_for("evaluation", account, "ec-own"))}
+    search = {op.key for op in readload.owned_ops("dimension", readload.owned_for("dimension", "rtpe-ec", "ec-own"))}
+    assert {"dimension.searchAdvanced", *(f"dimension.searchAdvanced_{i}" for i in range(1, 6))} <= search
+    # the negative reads keep their documented answers and the real ones stay 2xx only
+    target = resolve_target("qa2", suite="heavy", service_account="rtpe-ec", env={})
+    http = Http(dry_run=True)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(TAG))
+    evaluation = {e.key: e for e in readload.owned_endpoints(client, "evaluation", readload.owned_for("evaluation", "rtpe-ec", "ec-own"),
+                                                             lambda v: v)}
+    assert evaluation["evaluation.get"].accepts(404) and not evaluation["evaluation.get"].accepts(200)
+    assert evaluation["evaluation.requestBatch"].accepts(200) and not evaluation["evaluation.requestBatch"].accepts(404)
+    assert evaluation["evaluation.getFunctionByName"].accepts(200) and not evaluation["evaluation.getFunctionByName"].accepts(404)
+    assert evaluation["evaluation.getFunctionByName"].variants[0].url.endswith("/formula/function/ABS")

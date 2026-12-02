@@ -341,12 +341,30 @@ def own_data(dataset: str) -> dict[str, Any] | None:
     return model().get(name) if name else None
 
 
-def own_spec(service: str, own: dict[str, Any]) -> dict[str, Any]:
+def _applies(entry: dict[str, Any], service: str, account: str) -> bool:
+    """An entry of `load_steps` or `by_op` that names `services` and `accounts` applies only to them."""
+    return (not entry.get("services") or service in entry["services"]) and            (not entry.get("accounts") or account in entry["accounts"])
+
+
+def own_spec(service: str, own: dict[str, Any], account: str = "") -> dict[str, Any]:
     """The owned spec of one service over a whole-dataset fixture: every read it can bind (scope: all). Like a dataset,
-    its reads accept the documented answers of an unconfigured tenant or object (catalog/sweep.yaml expect)."""
-    return {"fixture_steps": own.get("steps") or [], "vars": dict(own.get("vars") or {}), "setup": [], "scope": ".",
+    its reads accept the documented answers of an unconfigured tenant or object (catalog/sweep.yaml expect).
+
+    Two additions serve the load only (the contract sweep reads `steps` as they are):
+    - `load_steps`: setup steps of this service and account (e.g. the own currency pair, only for the accounts whose
+      currency deletes work, the uom category, only where its create works), appended after `steps`;
+    - `by_op`: reads that need their own path values, body or expected answers (`bind`, `body`, `expect`, `why`), for the
+      service and account (a read of an object the account's fixture does not hold is not sent for it)."""
+    extra = [{k: v for k, v in step.items() if k not in ("services", "accounts")}
+             for step in own.get("load_steps") or [] if _applies(step, service, account)]
+    by_op = {key: {k: v for k, v in entry.items() if k not in ("services", "accounts")}
+             for key, entry in (own.get("by_op") or {}).items()
+             if key.split(".", 1)[0] == service and _applies(entry, service, account)}
+    return {"fixture_steps": (own.get("steps") or []) + extra,
+            "vars": {**(own.get("vars") or {}), **((own.get("vars_by_service") or {}).get(service) or {})},
+            "setup": [], "scope": ".",
             "bind": {**(own.get("bind") or {}), **((own.get("bind_by_service") or {}).get(service) or {})},
-            "posts": (own.get("posts") or {}).get(service) or {}, "documented": True}
+            "posts": (own.get("posts") or {}).get(service) or {}, "by_op": by_op, "documented": True}
 
 
 def owned_for(service: str, account: str, dataset: str) -> dict[str, Any] | None:
@@ -354,7 +372,7 @@ def owned_for(service: str, account: str, dataset: str) -> dict[str, Any] | None
     (ec-own), none for another values-free dataset, else the service's owned fixture."""
     own = own_data(dataset)
     if own is not None:
-        return own_spec(service, own)
+        return own_spec(service, own, account)
     return None if values_free(dataset) else owned_spec(service, account)
 
 
@@ -362,7 +380,11 @@ def owned_ops(service: str, spec: dict[str, Any]) -> list[openapi.Operation]:
     scope = re.compile(spec["scope"])
     bind = spec.get("bind") or {}
     out = []
+    by_op = spec.get("by_op") or {}
     for op in eligible_reads(service):
+        if op.key in by_op:  # its own values, body and expected answers
+            out.append(op)
+            continue
         if not scope.search(op.path) or any(p not in bind for p in op.path_params):
             continue
         if any(p.where == "query" and p.required and p.name not in bind for p in op.params):
@@ -397,14 +419,18 @@ def owned_endpoints(client: GenericClient, service: str, spec: dict[str, Any], r
     out = []
     expects = _expected_by_dataset() if spec.get("documented") else {}
     for op in owned_ops(service, spec):
-        bind = spec.get("bind") or {}
+        entry = (spec.get("by_op") or {}).get(op.key) or {}
+        bind = {**(spec.get("bind") or {}), **(entry.get("bind") or {})}
         path = {p: str(render(bind[p])) for p in op.path_params}
         query = {p.name: str(render(bind[p.name])) for p in op.params if p.where == "query" and p.required}
-        template = _post_template(spec.get("posts") or {}, op) if op.has_body else None
+        template = (copy.deepcopy(entry["body"]) if "body" in entry else _post_template(spec.get("posts") or {}, op))             if op.has_body else None
         body = render(template) if template is not None else None
         planned = client.plan(service, op.operation_id, path=path, query=query, body=body)
         if planned.kind != "read":
             raise GuardError(f"{op.key} is not a read")
+        if entry.get("expect"):  # a read measured on its documented error answer, as the dataset tenants' negative reads
+            out.append(Endpoint(op.key, "negative", [planned], tuple(int(x) for x in entry["expect"]), entry.get("why", "")))
+            continue
         accept = OK_2XX + expects.get((service, op.operation_id), ())
         why = f"run-owned fixture ({spec.get('fixture') or 'setup steps'})" + (
             "; documented answer accepted (catalog/sweep.yaml expect)" if len(accept) > len(OK_2XX) else "")

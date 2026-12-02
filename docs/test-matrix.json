@@ -608,7 +608,7 @@
     "stress",
     "performance"
    ],
-   "operations": 7,
+   "operations": 10,
    "writes": true,
    "suite": "heavy",
    "dataset": "ec-own",
@@ -665,7 +665,7 @@
     "stress",
     "performance"
    ],
-   "operations": 95,
+   "operations": 101,
    "writes": true,
    "suite": "heavy",
    "dataset": "ec-own",
@@ -722,7 +722,7 @@
     "stress",
     "performance"
    ],
-   "operations": 24,
+   "operations": 30,
    "writes": true,
    "suite": "heavy",
    "dataset": "ec-own",
@@ -931,7 +931,7 @@
     "stress",
     "performance"
    ],
-   "operations": 11,
+   "operations": 12,
    "writes": true,
    "suite": "heavy",
    "dataset": "ec-own",
@@ -4808,15 +4808,18 @@
     ],
     "load": [
      "load:reads-conversion-companyp-default",
-     "load:reads-conversion-dataset1"
+     "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-conversion-companyp-default",
-     "load:reads-conversion-dataset1"
+     "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own"
     ],
     "performance": [
      "load:reads-conversion-companyp-default",
-     "load:reads-conversion-dataset1"
+     "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own"
     ],
     "security": [
      "security-operations"
@@ -4906,6 +4909,7 @@
     "load": [
      "load:reads-conversion-companyp-default",
      "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own",
      "legacy:RTPE-E2E/currency-conversions.js",
      "legacy:conversion/currencies-conversions.js",
      "legacy:conversion/bridge-currency-conversions/get-bridge-conversions.js",
@@ -4913,11 +4917,13 @@
     ],
     "soak/spike/stress": [
      "load:reads-conversion-companyp-default",
-     "load:reads-conversion-dataset1"
+     "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own"
     ],
     "performance": [
      "load:reads-conversion-companyp-default",
      "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own",
      "legacy:RTPE-E2E/currency-conversions.js",
      "legacy:conversion/currencies-conversions.js"
     ],
@@ -4997,15 +5003,18 @@
     ],
     "load": [
      "load:reads-conversion-companyp-default",
-     "load:reads-conversion-dataset1"
+     "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-conversion-companyp-default",
-     "load:reads-conversion-dataset1"
+     "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own"
     ],
     "performance": [
      "load:reads-conversion-companyp-default",
-     "load:reads-conversion-dataset1"
+     "load:reads-conversion-dataset1",
+     "load:reads-conversion-ec-own"
     ],
     "security": [
      "security-operations"
@@ -8260,15 +8269,18 @@
     ],
     "load": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "performance": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "security": [
      "security-operations"
@@ -9997,15 +10009,18 @@
     ],
     "load": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "performance": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "security": [
      "security-operations"
@@ -12290,15 +12305,18 @@
     ],
     "load": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "performance": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "security": [
      "security-operations"
@@ -14559,15 +14577,18 @@
     ],
     "load": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "performance": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "security": [
      "security-operations"
@@ -16485,16 +16506,19 @@
     "load": [
      "load:reads-dimension-companyp-default",
      "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own",
      "legacy:RTPE-E2E/dimension-nodes-search.js",
      "legacy:dimension/dimension-nodes-search.js"
     ],
     "soak/spike/stress": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "performance": [
      "load:reads-dimension-companyp-default",
      "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own",
      "legacy:dimension/dimension-nodes-search.js"
     ],
     "security": [
@@ -18934,15 +18958,18 @@
     ],
     "load": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "performance": [
      "load:reads-dimension-companyp-default",
-     "load:reads-dimension-dataset1"
+     "load:reads-dimension-dataset1",
+     "load:reads-dimension-ec-own"
     ],
     "security": [
      "security-operations"
@@ -19385,15 +19412,18 @@
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "performance": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "security": [
      "security-operations"
@@ -20141,15 +20171,18 @@
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "performance": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "security": [
      "security-operations"
@@ -20195,15 +20228,18 @@
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "performance": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "security": [
      "security-operations"
@@ -21513,15 +21549,18 @@
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "performance": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "security": [
      "security-operations"
@@ -21560,15 +21599,18 @@
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "performance": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "security": [
      "security-operations"
@@ -21607,15 +21649,18 @@
     ],
     "load": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "performance": [
      "load:reads-evaluation-companyp-default",
-     "load:reads-evaluation-dataset1"
+     "load:reads-evaluation-dataset1",
+     "load:reads-evaluation-ec-own"
     ],
     "security": [
      "security-operations"
@@ -26014,15 +26059,18 @@
     ],
     "load": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "performance": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "security": [
      "security-operations"

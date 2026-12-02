@@ -215,7 +215,71 @@ owned:
 # the reads (bind_by_service overrides per service); posts: bodies of the read-only POSTs; skip: reads it cannot serve.
 ec_own:
   vars: {D: "${tag}_D", L1: L1, L2: L2, L: "${tag}_L", M: "${tag}_M", K: "${tag}_K", UD: "${tag}_UD", A1: A1,
-         C: "${param.currency}", START: "2025-01-01T00:00:00", END: "2035-01-01T00:00:00"}
+         C: "${param.currency}", START: "2025-01-01T00:00:00", END: "2035-01-01T00:00:00",
+         C1: "${tag}_C1", C2: "${tag}_C2", CAT: "${tag}_CAT", BASE: "${tag}_BASE"}
+  # Only the read load uses what follows (the contract sweep reads `steps` as they are). Each entry names the `services`
+  # and `accounts` it applies to. 2026-12-02, the 23 reads of qa2usc without a load verdict (work-log-2026-12-02 section 6).
+  vars_by_service:
+    conversion: {CODE: "${param.code}"}      # an existing currency code of the tenant's own list (read-only, a value only)
+  load_steps:
+    # The own currency pair of conversionFetch and deprecatedConversionBatch. Currencies are created only where their
+    # deletes work: rtpe-ec and rtpe-ec2 in qa2 (CLAUDE.md rule 4, `restricted_tools.upsert_currency` in
+    # catalog/approvals.yaml; a unit test keeps this list inside it). Created before the load, deleted after it.
+    - {id: create_currency_1, services: [conversion], accounts: [rtpe-ec, rtpe-ec2], call: conversion.upsertCurrencyOne,
+       body: {id: "${C1}", label: {locale: en-US, value: "${C1}"}, precision: {numerator: 1, denominator: 100}, rounding: {mode: HALF_UP},
+              source: default, symbol: {locale: en-US, left: "", right: c1}},
+       expect: {status: [200, 201]},
+       cleanup: {call: conversion.deleteCurrency, path: {id: "${C1}"}, expect: {status: [200, 204, 404]}}}
+    - {id: create_currency_2, services: [conversion], accounts: [rtpe-ec, rtpe-ec2], call: conversion.upsertCurrency,
+       body: {currencies: [{id: "${C2}", label: {locale: en-US, value: "${C2}"}, labels: [{locale: en-US, value: "${C2}"}],
+                            precision: {numerator: 1, denominator: 100}, rounding: {mode: UP},
+                            symbol: {locale: en-US, left: "", right: c2}, symbols: [{locale: en-US, left: "", right: c2}]}]},
+       expect: {status: [200]},
+       cleanup: {call: conversion.deleteCurrency, path: {id: "${C2}"}, expect: {status: [200, 204, 404]}}}
+    - {id: upsert_conversion, services: [conversion], accounts: [rtpe-ec, rtpe-ec2], call: conversion.upsertConversion,
+       body: {base: "${C1}", quote: "${C2}", effectiveOn: ["2025-01-01T00:00"], rates: [{numerator: 1, denominator: 2}], source: default},
+       expect: {status: [200]},
+       cleanup: {call: conversion.deleteConversion, path: {base: "${C1}", quote: "${C2}"}, expect: {status: [204, 404]}}}
+    # The own uom category (its create gives its base unit; its delete removes it) of GetUomCategoryById and GetUomById:
+    # RTPE-EC and RTPE-EC-2 answer 500 or hang on the create (uom-create-category-500-companyp), RTPE-EC-3 answers 201.
+    - {id: create_uom_category, services: [uom], accounts: [rtpe-ec3], call: uom.CreateUomCategory,
+       body: {categoryId: "${CAT}", categoryDescription: "${CAT}", precision: 1, roundingMode: HALF_UP,
+              baseUom: {uomCode: "${BASE}", uomDescription: "${BASE}"}},
+       expect: {status: [201]},
+       cleanup: {call: uom.DeleteCategory, path: {categoryId: "${CAT}"}, expect: {status: [204, 404]}}}
+  by_op:
+    # Reads of the dataset tenants' negative list, measured here on the same documented answers (no credential and no scale
+    # component exist, creating a credential is disruptive: heavy lifecycle) ...
+    evaluation.get: {bind: {name: "${tag}_NO_CREDENTIAL"}, expect: [404], why: "no credential exists in the own data; creating one is disruptive"}
+    evaluation.getScaleMetadata: {bind: {component: "${tag}_NO_SCALE"}, expect: [400, 404], why: "no scale component exists and no API creates one"}
+    evaluation.request:
+      bind: {component: "${tag}_NO_SCALE"}
+      body: {key: [{dimName: "${D}", nodeName: "1"}], currency: "${C}", "on": "2026-01-01T00:00:00"}
+      expect: [400, 404]
+      why: "no scale component exists and no API creates one"
+    evaluation.requestBatch:
+      bind: {component: "${tag}_NO_SCALE"}
+      body: {scales: [{key: [{dimName: "${D}", nodeName: "1"}], baseValue: 1, currency: "${C}", "on": "2026-01-01T00:00:00"}]}
+      expect: [200]
+      why: "no scale component exists: 200 with a per-item error EVAL-018002"
+    uom.ResolveProductUom:
+      body: {productNames: ["${tag}_NO_PRODUCT"]}
+      expect: [200, 400]
+      why: "no product UoM in the own data (200, or 400 PRODUCT_DIMENSION_NOT_CONFIGURED where the tenant has no product dimension)"
+    # ... and the reads of names that exist in every tenant (formula functions and operators; the sweep reads the same ones)
+    evaluation.getFunctionByName: {bind: {name: ABS}}
+    evaluation.getOperatorByName: {bind: {name: ADDITION}}
+    # The own currency pair and an existing code of the tenant's list
+    conversion.currencyCodeOne: {accounts: [rtpe-ec, rtpe-ec2], bind: {code: "${CODE}"}}
+    conversion.conversionFetch:
+      accounts: [rtpe-ec, rtpe-ec2]
+      body: {conversions: [{base: "${C1}", quote: "${C2}", effectiveOn: "2026-01-01T12:00", source: default}]}
+    conversion.deprecatedConversionBatch:
+      accounts: [rtpe-ec, rtpe-ec2]
+      body: {conversions: [{base: "${C1}", quote: "${C2}", effectiveOn: "2026-01-01T12:00", source: default}]}
+    # The own category
+    uom.GetUomCategoryById: {accounts: [rtpe-ec3], bind: {categoryId: "${CAT}"}}
+    uom.GetUomById: {accounts: [rtpe-ec3], bind: {uomCode: "${BASE}"}}
   steps:
     - {id: create_dimension, call: dimension.createDimension,
        body: {name: "${D}", defaultLocale: en, locales: [en, es], labels: [{locale: en, value: "${D}"}]},
@@ -297,6 +361,7 @@ ec_own:
     uom: {name: "${UD}"}
   posts:
     dimension:
+      '^searchAdvanced(_\d+)?$': {body: {query: {query: N1}, options: {pageSize: 50, pageNumber: 1}}}   # 404 DIM-010006: no search index (catalog/sweep.yaml expect)
       '^batchRetrieveNodesById(_\d+)?$':   {body: {id: ["${nn1_id}"]}}
       '^batchRetrieveNodesByName(_\d+)?$': {body: {name: [N1]}}
       '^batchResolve$': {body: {nodes: [{dimName: "${D}", nodeName: N1}, {dimID: "${dim_id}", nodeName: N1}, {dimName: "${D}", nodeID: "${nn1_id}"}]}}
