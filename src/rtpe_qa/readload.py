@@ -342,10 +342,11 @@ def own_data(dataset: str) -> dict[str, Any] | None:
 
 
 def own_spec(service: str, own: dict[str, Any]) -> dict[str, Any]:
-    """The owned spec of one service over a whole-dataset fixture: every read it can bind (scope: all)."""
+    """The owned spec of one service over a whole-dataset fixture: every read it can bind (scope: all). Like a dataset,
+    its reads accept the documented answers of an unconfigured tenant or object (catalog/sweep.yaml expect)."""
     return {"fixture_steps": own.get("steps") or [], "vars": dict(own.get("vars") or {}), "setup": [], "scope": ".",
             "bind": {**(own.get("bind") or {}), **((own.get("bind_by_service") or {}).get(service) or {})},
-            "posts": (own.get("posts") or {}).get(service) or {}}
+            "posts": (own.get("posts") or {}).get(service) or {}, "documented": True}
 
 
 def owned_for(service: str, account: str, dataset: str) -> dict[str, Any] | None:
@@ -394,6 +395,7 @@ def fixture_recipe(service: str, account: str, workload: str) -> dict[str, Any] 
 def owned_endpoints(client: GenericClient, service: str, spec: dict[str, Any], render: Callable[[Any], Any]) -> list[Endpoint]:
     """Endpoints of the fixture's objects. render: the fixture run's templating (its captures and variables)."""
     out = []
+    expects = _expected_by_dataset() if spec.get("documented") else {}
     for op in owned_ops(service, spec):
         bind = spec.get("bind") or {}
         path = {p: str(render(bind[p])) for p in op.path_params}
@@ -403,7 +405,10 @@ def owned_endpoints(client: GenericClient, service: str, spec: dict[str, Any], r
         planned = client.plan(service, op.operation_id, path=path, query=query, body=body)
         if planned.kind != "read":
             raise GuardError(f"{op.key} is not a read")
-        out.append(Endpoint(op.key, "owned", [planned], OK_2XX, f"run-owned fixture ({spec.get('fixture') or 'setup steps'})"))
+        accept = OK_2XX + expects.get((service, op.operation_id), ())
+        why = f"run-owned fixture ({spec.get('fixture') or 'setup steps'})" + (
+            "; documented answer accepted (catalog/sweep.yaml expect)" if len(accept) > len(OK_2XX) else "")
+        out.append(Endpoint(op.key, "owned", [planned], accept, why))
     return out
 
 

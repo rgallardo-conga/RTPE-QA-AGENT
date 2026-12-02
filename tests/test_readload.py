@@ -545,6 +545,13 @@ def test_the_ec_accounts_read_their_own_run_tagged_mini_dataset():
     text = json.dumps(plan.fixture)
     assert not any(v in text for v in ('"DIM1"', '"LOOKUP1"', '"PM1"', '"CURR1"'))  # no dataset1 value
     assert "${param.currency}" in text  # the tenant's own currency, read from its list (a value only)
+    # an unconfigured tenant or object answers its documented 404 (catalog/sweep.yaml expect), as for a dataset tenant:
+    # RTPE-EC has no iteration limits and the fixture method no preprocessor (QA202612021559RQWW, verification pass)
+    evaluation = readload.owned_endpoints(client, "evaluation", readload.owned_for("evaluation", "rtpe-ec", "ec-own"),
+                                          lambda v: v)
+    by_key = {e.key: e for e in evaluation}
+    assert by_key["evaluation.get_1"].accepts(404) and by_key["evaluation.get_3"].accepts(404)
+    assert not by_key["evaluation.getAll_3"].accepts(404) and by_key["evaluation.getAll_3"].accepts(200)
 
 def test_the_contract_sweep_of_an_ec_account_reads_its_run_owned_fixture(capsys):
     assert cli.main(["sweep", "--realm", "qa2", "--service-account", "rtpe-ec", "--fixture", "ec_own"], env={}) == 0
