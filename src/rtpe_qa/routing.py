@@ -282,9 +282,66 @@ def record(result: dict[str, Any], path: Any = None) -> Any:
     if result.get("note"):
         entry["note"] = result["note"]
     tenants[tenant] = entry
-    raw[result["entrance"]] = {"tenants": dict(sorted(tenants.items()))}
+    kept = {k: v for k, v in (raw.get(result["entrance"]) or {}).items() if k == "probes"}
+    raw[result["entrance"]] = {"tenants": dict(sorted(tenants.items())), **kept}
     origins[o]["entrances"] = dict(sorted(raw.items()))
+    return _write(path, origins)
+
+
+def _write(path: Any, origins: dict[str, Any]) -> Any:
     text = HEADER + yaml.safe_dump({"origins": origins}, sort_keys=False, default_flow_style=None, width=120, allow_unicode=True)
     path.write_text(text, encoding="utf-8", newline="\n")
     catalog.load.cache_clear()
     return path
+
+
+TENANT_FREE_PROBES = ("none", "malformed")  # no tenant in the request: one place for every tenant
+
+
+def record_probe(result: dict[str, Any], path: Any = None) -> Any:
+    """Where the security probes of one kind (no token, a malformed token, an unsigned JWT, another service's token) land
+    through an entrance: `probes.<kind>` of the entrance (the tenant's routing does not say where a request without a
+    valid token of that tenant goes). The kinds that carry the account (an unsigned JWT naming it, another service's
+    valid token) are kept per tenant (`probes.<kind>.tenants.<tenant id>`)."""
+    from pathlib import Path
+
+    path = Path(path) if path else catalog.root() / "catalog" / "serving.yaml"
+    data = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}) or {}
+    origins = data.setdefault("origins", {})
+    for name, what in ORIGINS.items():
+        origins.setdefault(name, {"what": what, "entrances": {}})
+        origins[name].setdefault("entrances", {})
+    raw = origins[result["origin"]]["entrances"]
+    holder = raw.get(result["entrance"]) or {}
+    if "tenants" not in holder:
+        holder = {"tenants": tenants_of(holder)} if holder else {"tenants": {}}
+    probes = dict(holder.get("probes") or {})
+    entry = {"cluster": result["cluster"], "namespace": result["namespace"], "verified_utc": result["verified_utc"],
+             "run": result["run"], "account": result.get("account"), "how": result.get("how"),
+             "services": dict(sorted((result.get("services") or {}).items()))}
+    kind = result["auth"]
+    if kind in TENANT_FREE_PROBES:
+        probes[kind] = entry
+    else:
+        tenant = result.get("tenant_id") or default_tenant()
+        per = dict((probes.get(kind) or {}).get("tenants") or {})
+        per[tenant] = {"tenant": tenant_label(tenant), **entry}
+        probes[kind] = {"tenants": dict(sorted(per.items()))}
+    holder["probes"] = dict(sorted(probes.items()))
+    raw[result["entrance"]] = holder
+    origins[result["origin"]]["entrances"] = dict(sorted(raw.items()))
+    return _write(path, origins)
+
+
+def probe_places(realm: str, namespace: str = "PODPPS", *, tenant: str | None = None, origin_: str = "local"
+                 ) -> dict[str, dict[str, Any]]:
+    """{probe kind: measurement} of the entrance for a tenant's security probes (catalog/serving.yaml probes): the
+    tenant-free kinds for anyone, the others only as measured for that tenant."""
+    probes = ((_entrances(origin_).get(entrance_key(realm, namespace)) or {}).get("probes")) or {}
+    tenant = tenant or default_tenant()
+    out = {}
+    for kind, entry in probes.items():
+        found = entry if kind in TENANT_FREE_PROBES else ((entry or {}).get("tenants") or {}).get(tenant)
+        if found and found.get("cluster"):
+            out[kind] = dict(found)
+    return out

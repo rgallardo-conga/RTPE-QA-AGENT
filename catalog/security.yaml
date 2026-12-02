@@ -7,12 +7,19 @@ probes:            # one representative GET per service (avoid known failures su
   conversion: {op: currencyOne, path: {id: CUR1}, missing_param: id}
   uom:        {op: GetUomCategory, path: {}}
   prontoui:   {op: getMenus, path: {}}
-cross_tenant:      # objects of the dataset tenant that another tenant must NOT see (expect 404/403)
-  other_account: smoke-test
-  objects:
+cross_tenant:      # objects of the main account's tenant that another tenant must NOT see (expect 404/403)
+  # The other account: the first of these that belongs to another tenant, is valid in the realm and needs no approval
+  # before use (rtpe_qa.tools.tenancy policies). Until 2026-12-02 it was smoke-test, which needs the user's approval
+  # before every use (user decision 2026-11-28): the security command now refuses such an account (S5 is skipped).
+  other_accounts: [control-developers, rtpe-ec]
+  objects:          # the main account's dataset objects (dataset1, Control Developers)
     - {service: dimension,  op: getDimensionMetadata_1, path: {dimName: DIM1}}
     - {service: lookup,     op: getTableMetadataByName, path: {table-name: LOOKUP1}}
     - {service: evaluation, op: getByName,              path: {method-name: PM1}}
+  own_lists:        # an account without a dataset (the RTPE-EC accounts): the first item of its tenant's own lists
+    - {service: dimension,  list: listDimensions,   field: name, op: getDimensionMetadata_1, param: dimName}
+    - {service: lookup,     list: getAllIdAndNames, field: name, op: getTableMetadataByName, param: table-name}
+    - {service: evaluation, list: getAll_3,         field: name, op: getByName,              param: method-name, query: {pageSize: 20}}
 hostile_inputs:    # sent only in GET path parameters of read operations; must never give 5xx or be reflected raw
   - "' OR '1'='1"
   - "../../../../etc/passwd"

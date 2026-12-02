@@ -73,7 +73,7 @@ datasets:
                               # only: never written; a common code first). No dataset1 value is ever used.
     accounts: [rtpe-ec, rtpe-ec2, rtpe-ec3]
     discover:
-      currency:    {service: conversion, op: currencyList, extract: ["currencies[id=USD].id", "currencies[id=EUR].id", "currencies[id=GBP].id"]}
+      currency:    {service: conversion, op: currencyList, extract: ["currencies[id=USD].id", "currencies[id=EUR].id", "first.id"]}
 
 # Operations the sweep never sends even though they are GETs (they leak nothing but are not meaningful, or the
 # path parameter format is unknown). Add the reason.

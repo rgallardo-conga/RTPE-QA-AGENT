@@ -37,8 +37,11 @@ def names_from(ctx: ToolContext, names: list[str] | None, count: int | None, pre
     return [f"{prefix}{i}" for i in range(start, start + count)]
 
 
-def dataset_value(target: Any, key: str) -> str | None:
-    """A static value of the target account's dataset (catalog/sweep.yaml), e.g. the read-only currency CURR1."""
+def dataset_value(target: Any, key: str, client: Any = None, live: bool = False) -> str | None:
+    """A static value of the target account's dataset (catalog/sweep.yaml), e.g. the read-only currency CURR1. An account
+    without one (the RTPE-EC accounts) gets the value its datasets' discovery rule reads from the tenant's own lists
+    (catalog/sweep.yaml ec-own: the first currency of its list, read-only, a value only) when a client is given; in a
+    dry run the placeholder of that read."""
     from .. import catalog
 
     cfg = catalog.load("sweep")
@@ -46,7 +49,18 @@ def dataset_value(target: Any, key: str) -> str | None:
         static = ((cfg.get("datasets") or {}).get(name) or {}).get("static") or {}
         if key in static:
             return str(static[key])
-    return None
+    if client is None:
+        return None
+    from ..sweep import Resolver, Unresolved, fetcher
+
+    _, discover = Resolver(target)._rules()
+    rule = discover.get(key)
+    if not rule or rule.get("for_param"):
+        return None
+    try:
+        return Resolver(target, fetcher(client) if live else None)._discover(key, rule)
+    except Unresolved:
+        return None
 
 
 def expect_values(ctx: ToolContext, label: str, got: dict[str, Any], expected: dict[str, Any]) -> bool:

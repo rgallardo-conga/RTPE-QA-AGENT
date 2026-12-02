@@ -53,17 +53,30 @@ def _iso(t: float) -> str:
 @dataclass
 class MarkerEndpoint(readload.Endpoint):
     identity: bool = False  # sent with Accept-Encoding: identity (the transmitted bytes are the marker)
+    auth: str = "default"   # default (the account's token) | none | malformed | unsigned | other-service (S1-S4 probe kinds)
+    auth_value: str | None = None      # the bearer value of malformed/unsigned (no secret: not a valid token)
+    token_service: str | None = None   # other-service: whose (valid) token is sent
 
     def to_k6(self) -> dict[str, Any]:
         out = super().to_k6()
-        if self.identity:
-            for v in out["variants"]:
+        for v in out["variants"]:
+            if self.identity:
                 v.setdefault("headers", {})["Accept-Encoding"] = "identity"
+            if self.auth == "none":
+                v["noauth"] = True
+            elif self.auth in ("malformed", "unsigned"):
+                v.setdefault("headers", {})["Authorization"] = f"Bearer {self.auth_value}"
+            elif self.auth == "other-service":
+                v["token_service"] = self.token_service
         return out
 
     @property
     def marker_404(self) -> bool:
-        return self.key.endswith("#404")
+        return "#" in self.key  # an error marker: every answer is a 4xx (a run-tagged 404, or a refused token)
+
+    def call_auth(self) -> str | None:
+        """The `auth` of GenericClient.call for the verification pass."""
+        return {"none": None, "default": "default"}.get(self.auth, self.auth_value)
 
 
 def candidates(service: str) -> list[tuple[str, str]]:
@@ -206,6 +219,7 @@ class Plan:
     testid: str
     skipped: dict[str, str]
     own: dict[str, dict[str, Any]] = field(default_factory=dict)  # own-lists: the list read per service and the item picked
+    auth: str = "default"  # the probe kind of an auth route-check (none, malformed, unsigned, other-service)
 
     @property
     def total_rps(self) -> float:
@@ -215,6 +229,8 @@ class Plan:
         w = config()["window"]
         secs = load.seconds(self.duration)
         source = ("items of the tenant's own lists" if self.dataset == OWN else self.dataset)
+        if self.auth != "default":
+            source = f"security probe kind '{self.auth}': {AUTH_KINDS[self.auth]}; every answer a 401/403"
         lines = [f"entrance         : {self.entrance} (the {self.realm} hosts for {self.namespace}), from {routing.ORIGINS[self.origin]}",
                  f"marker           : {secs} s at {self.total_rps:g} rps in total, read-only GETs ({source}), k6 "
                  f"constant arrival rate; one verification pass first",
@@ -241,14 +257,44 @@ class Plan:
         return "\n".join(lines)
 
 
+def auth_markers(client: GenericClient, services: list[str], tag: str, auth: str) -> dict[str, list[MarkerEndpoint]]:
+    """Markers of a security probe kind (S1-S4 of rtpe-qa security): the run-tagged 404 GET of each service sent with no
+    token, a malformed one, an unsigned JWT or another service's token; planned as probes (never sent with the
+    operation's own valid token). Every answer is a refusal (401/403): where those land is what the probes validate."""
+    from .security import _unsigned_jwt
+
+    specs = (config().get("markers") or {}).get(OWN) or {}
+    refused = tuple(catalog.load("security")["expected_auth_failure"])
+    out: dict[str, list[MarkerEndpoint]] = {}
+    for service in services:
+        spec = next((s for s in specs.get(service) or [] if 404 in (s.get("accept") or [])), None)
+        if spec is None:
+            raise GuardError(f"catalog/route-check.yaml has no run-tagged 404 marker for {service}: no auth probe marker.")
+        path = {k: str(v).replace("${tag}", tag) for k, v in (spec.get("path") or {}).items()}
+        planned = client.plan(service, spec["op"], path=path, probe=True)
+        other = next(s for s in config()["counter_services"] if client.target.host_service(s) != client.target.host_service(service))
+        value = {"malformed": "not-a-jwt", "unsigned": _unsigned_jwt(client.target)}.get(auth)
+        out[service] = [MarkerEndpoint(f"{service}.{spec['op']}#{auth}", "negative", [planned], refused, AUTH_KINDS[auth],
+                                       auth=auth, auth_value=value, token_service=other if auth == "other-service" else None)]
+    return out
+
+
+AUTH_KINDS = {"none": "S1, no token", "malformed": "S2, a malformed token", "unsigned": "S3, an unsigned JWT",
+              "other-service": "S4, a valid token issued for another service"}
+
+
 def plan(client: GenericClient, *, services: list[str] | None, rate: float | None, duration: str | None, dataset: str,
-         env: Mapping[str, str] | None = None, fetch: Callable[[str, str, dict[str, str]], Any] | None = None) -> Plan:
+         env: Mapping[str, str] | None = None, fetch: Callable[[str, str, dict[str, str]], Any] | None = None,
+         auth: str = "default") -> Plan:
     """dataset: a dataset the account holds (its marker values), or own-lists (items of the tenant's own lists, read
-    with fetch before the burst; no fetch: a dry run, placeholders)."""
+    with fetch before the burst; no fetch: a dry run, placeholders). auth: a security probe kind (AUTH_KINDS): the
+    markers are refused requests of that kind (where the per-operation probes land)."""
     target = client.target
     if target.tier != "safe":
         raise GuardError(f"route-check sends a marker burst: only safe realms (qa1, qa2), not {target.realm}.")
-    if dataset != OWN and dataset not in target.service_account.datasets:
+    if auth != "default" and auth not in AUTH_KINDS:
+        raise GuardError(f"route-check --auth: one of {', '.join(AUTH_KINDS)}.")
+    if auth == "default" and dataset != OWN and dataset not in target.service_account.datasets:
         raise GuardError(f"route-check: {target.service_account.name} does not hold {dataset}: its values are not this "
                          f"tenant's objects (use --marker {OWN}).")
     cfg = config()
@@ -261,13 +307,19 @@ def plan(client: GenericClient, *, services: list[str] | None, rate: float | Non
     for s in wanted:
         if s in routing.SHARED_HOST and target.namespace != "PODPPS":
             skipped[s] = f"its one host serves both namespaces: checked with the PODPPS entrance of {target.realm}"
+        elif auth != "default" and s in cfg["net_services"]:
+            skipped[s] = "no request counters: a refused request transmits too few bytes to be seen"
         else:
             chosen.append(s)
     if not chosen:
         raise GuardError("route-check: no service to send through this entrance.")
     requested = float(rate if rate is not None else cfg["defaults"]["rate_rps"])
-    values, own = discover_own(client, chosen, fetch) if dataset == OWN else (None, {})
-    markers = build_markers(client, chosen, dataset, client.guard.run_tag, values)
+    if auth != "default":
+        values, own = None, {}
+        markers = auth_markers(client, chosen, client.guard.run_tag, auth)
+    else:
+        values, own = discover_own(client, chosen, fetch) if dataset == OWN else (None, {})
+        markers = build_markers(client, chosen, dataset, client.guard.run_tag, values)
     slot = float(cfg["slot_rps"])
     rates, why = {}, {}
     for s in chosen:
@@ -276,7 +328,7 @@ def plan(client: GenericClient, *, services: list[str] | None, rate: float | Non
     counts = {s: sum(1 for e in slot_list if e.service == s) for s in chosen}
     info = {s: {"rate_rps": counts[s] * slot, "slots": counts[s], "why": why[s]} for s in chosen}
     return Plan(target.realm, target.namespace, routing.entrance_key(target.realm, target.namespace), routing.origin(env),
-                dataset, chosen, markers, info, slot_list, duration, client.guard.run_tag, skipped, own)
+                dataset, chosen, markers, info, slot_list, duration, client.guard.run_tag, skipped, own, auth)
 
 
 # ----------------------------------------------------------------------------- the burst
@@ -293,7 +345,8 @@ def send(p: Plan, client: GenericClient, *, run_dir: Path, env: Mapping[str, str
     for s in p.services:
         for e in p.markers[s]:
             try:
-                res = client.call(e.variants[0], max_chars=200)
+                auth = client.tokens.token(e.token_service) if e.auth == "other-service" else e.call_auth()
+                res = client.call(e.variants[0], max_chars=200, auth=auth)
             except httpx.HTTPError as exc:  # recorded; the marker is dropped
                 verification.append({"key": e.key, "status": None, "ok": False, "detail": type(exc).__name__})
                 continue
@@ -318,7 +371,7 @@ def send(p: Plan, client: GenericClient, *, run_dir: Path, env: Mapping[str, str
         k6_counts = {k: int((per_op.get(k) or {}).get("count") or 0) for k in keys}
         # the own list read just before (inside the counted window) is a GET of the marker too
         requests = sum(k6_counts.values()) + len(verified) + int((p.own.get(s) or {}).get("reads") or 0)
-        n404 = sum(n for k, n in k6_counts.items() if k.endswith("#404")) + sum(1 for r in verified if r["key"].endswith("#404"))
+        n404 = sum(n for k, n in k6_counts.items() if "#" in k) + sum(1 for r in verified if "#" in r["key"])  # error markers
         nbytes = sum(n * sizes.get(k, 0) for k, n in k6_counts.items()) + sum(r.get("bytes") or 0 for r in verified)
         sent[s] = {"requests": requests, "404": n404, "bytes": nbytes}
     return {"start_epoch": start, "k6_start_epoch": k6_start, "end_epoch": end, "start_utc": _iso(start), "end_utc": _iso(end),
@@ -468,7 +521,9 @@ def analyze(data: dict[str, Any], proms: Mapping[str, PromClient | Exception], *
                           + ": the entrance may be served by a cluster the agent does not read")
         services[service] = result
     served = {s: f"{r['cluster']}/{r['namespace']}" for s, r in services.items() if r.get("verdict") == "serves"}
-    counted = [s for s in services if s not in cfg["net_services"]]
+    # the entrance's cluster: the counter services' (uom and prontoui have their own hosts), or theirs when the burst
+    # sent only them (the RTPE-EC uom/prontoui route-check of 2026-12-02)
+    counted = [s for s in services if s not in cfg["net_services"]] or list(services)
     places = {served.get(s) for s in counted}
     entrance = next(iter(places)) if len(places) == 1 and None not in places else None
     return {"window_utc": [_iso(end - length), _iso(end)], "window_s": length, "baseline_ends_utc": [_iso(p) for p in clean],
@@ -476,19 +531,49 @@ def analyze(data: dict[str, Any], proms: Mapping[str, PromClient | Exception], *
             "conclusive": entrance is not None, "analyzed_utc": _iso(time.time())}
 
 
+def _probe_place(a: dict[str, Any]) -> tuple[str, str, str] | None:
+    """(cluster, namespace, note) of a security probe kind's burst when every service that answers 'serves' agrees on one
+    place (a service whose refusals moved only the 4xx channel is noted, not counted); None otherwise."""
+    places = {(r["cluster"], r["namespace"]) for r in a["services"].values() if r.get("verdict") == "serves"}
+    if len(places) != 1:
+        return None
+    cluster, ns = places.pop()
+    notes = []
+    for service, r in a["services"].items():
+        if r.get("verdict") == "serves":
+            continue
+        moved = [c for c in r.get("candidates") or [] if (c.get("4xx") or {}).get("verdict") == "moved"]
+        notes.append(f"{service}: {r.get('text')}" + "".join(
+            f"; 4xx {c['4xx']['delta']:+.0f} of {c['4xx']['expected']} on {c['cluster']} {c['namespace']}" for c in moved))
+    return cluster, ns, "; ".join(notes)
+
+
 def record_result(data: dict[str, Any], path: Any = None) -> Path | None:
     """catalog/serving.yaml for the origin, entrance and tenant of a conclusive analysis (rtpe_qa.routing.record): the
-    measurement holds for the tenant of the account that sent the marker."""
+    measurement holds for the tenant of the account that sent the marker. A security probe kind's burst (data auth) is
+    recorded apart, under the entrance's `probes` (rtpe_qa.routing.record_probe), when the services that answered agree."""
     a = data.get("analysis") or {}
+    sent = ", ".join(f"{s} {v['requests']}" for s, v in data["burst"]["sent"].items())
+    how = (f"rtpe-qa route-check: marker burst {data['burst']['start_utc'][11:19]}-{data['burst']['end_utc'][11:19]} UTC "
+           f"({sent} requests), request counters of both clusters")
+    if data.get("auth") not in (None, "default") and a:
+        place = _probe_place(a)
+        if place is None:
+            return None
+        cluster, ns, note = place
+        return routing.record_probe({"origin": data["origin"], "entrance": data["entrance"], "auth": data["auth"],
+                                     "cluster": cluster, "namespace": ns, "verified_utc": data["burst"]["end_utc"],
+                                     "run": data["testid"], "account": data.get("account"), "tenant_id": data.get("tenant_id"),
+                                     "how": how + f"; probe kind {data['auth']} ({AUTH_KINDS[data['auth']]})"
+                                            + (f"; {note}" if note else ""),
+                                     "services": a["served"]}, path)
     if not a.get("conclusive"):
         return None
     cluster, ns = a["entrance"].split("/", 1)
-    sent = ", ".join(f"{s} {v['requests']}" for s, v in data["burst"]["sent"].items())
     return routing.record({"origin": data["origin"], "entrance": data["entrance"], "cluster": cluster, "namespace": ns,
                            "tenant_id": data.get("tenant_id"), "account": data.get("account"),
-                           "verified_utc": data["burst"]["end_utc"], "run": data["testid"],
-                           "how": f"rtpe-qa route-check: marker burst {data['burst']['start_utc'][11:19]}-"
-                                  f"{data['burst']['end_utc'][11:19]} UTC ({sent} requests), request counters of both clusters",
+                           "environment_id": data.get("environment_id"),
+                           "verified_utc": data["burst"]["end_utc"], "run": data["testid"], "how": how,
                            "services": a["served"]}, path)
 
 

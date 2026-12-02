@@ -332,8 +332,26 @@ def owned_spec(service: str, account: str) -> dict[str, Any] | None:
     return out
 
 
+def own_data(dataset: str) -> dict[str, Any] | None:
+    """The dataset's own run-owned mini dataset (`owned: <section>` of the dataset entry, e.g. ec_own for the EC
+    accounts), or None."""
+    name = (model()["datasets"].get(dataset) or {}).get("owned")
+    return model().get(name) if name else None
+
+
+def own_spec(service: str, own: dict[str, Any]) -> dict[str, Any]:
+    """The owned spec of one service over a whole-dataset fixture: every read it can bind (scope: all)."""
+    return {"fixture_steps": own.get("steps") or [], "vars": dict(own.get("vars") or {}), "setup": [], "scope": ".",
+            "bind": {**(own.get("bind") or {}), **((own.get("bind_by_service") or {}).get(service) or {})},
+            "posts": (own.get("posts") or {}).get(service) or {}}
+
+
 def owned_for(service: str, account: str, dataset: str) -> dict[str, Any] | None:
-    """The fixture a workload of this dataset uses with this account: none for a values-free dataset."""
+    """The fixture a workload of this dataset uses with this account: the dataset's own mini dataset where it has one
+    (ec-own), none for another values-free dataset, else the service's owned fixture."""
+    own = own_data(dataset)
+    if own is not None:
+        return own_spec(service, own)
     return None if values_free(dataset) else owned_spec(service, account)
 
 
@@ -356,11 +374,12 @@ def fixture_recipe(service: str, account: str, workload: str) -> dict[str, Any] 
     """Recipe of the fixture (fixture of catalog/lifecycles.yaml plus the setup steps, all critical), or None."""
     from . import lifecycle
 
-    spec = owned_spec(service, account)
+    _, dataset = parse(workload) if is_generated(workload) else (service, "")
+    spec = owned_for(service, account, dataset) if dataset else owned_spec(service, account)
     if spec is None:
         return None
     fx_vars: dict[str, Any] = {}
-    fx_steps: list[dict[str, Any]] = []
+    fx_steps: list[dict[str, Any]] = copy.deepcopy(spec.get("fixture_steps") or [])
     if spec.get("fixture"):
         fixture = lifecycle.model()["fixtures"][spec["fixture"]]
         fx_vars, fx_steps = dict(fixture.get("vars") or {}), copy.deepcopy(fixture.get("steps") or [])

@@ -122,7 +122,7 @@ def _load_lookup_records(ctx: ToolContext) -> None:
     ctx.require("lookup_table", table)
     nodes = names_from(ctx, p["nodes"], p["count"], p["prefix"], p["start"])
     values = _values(p, len(nodes))
-    currency = p["currency"] or dataset_value(ctx.client.target, "currency")
+    currency = p["currency"] or dataset_value(ctx.client.target, "currency", ctx.client, ctx.live)
     if not currency:
         raise ToolError("load_lookup_records: no currency (pass one: a currency this session created, or the account "
                         "dataset's, used only as a value).")
@@ -297,7 +297,7 @@ def _update_lookup_records(ctx: ToolContext) -> None:
     missing = sorted(set(nodes) - _loaded_keys(ctx, table))
     if missing:
         raise ToolError(f"update_lookup_records: {', '.join(missing)} were not loaded into {table} by this session.")
-    currency = p["currency"] or dataset_value(ctx.client.target, "currency")
+    currency = p["currency"] or dataset_value(ctx.client.target, "currency", ctx.client, ctx.live)
     batch = [{"key": [{"dimName": p["dimension"], "nodeName": n}],
               "records": [{"start": START, "end": END, "values": [{"name": p["column"], "value": v, "type": "DECIMAL",
                                                                   "unit": p["unit"], "currency": currency, "perQuantity": 1}]}]}

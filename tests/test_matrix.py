@@ -250,3 +250,31 @@ def test_broken_manifests_are_reported(tmp_path, monkeypatch):
     assert "upsertCurrencyCode cannot run" not in problems  # runnable with rtpe-ec since the user decision of 2026-11-30
     assert "k6_modern: smoke-cleanup cannot run (deletes the smoke data of an earlier run" in problems
     assert "unknown_op.yaml: operations must be non-empty keys of specs/" in problems
+
+def test_a_security_probe_run_counts_where_each_probe_kind_landed(monkeypatch):
+    """2026-12-02: no-token and malformed-token probes through the qa2 PODPPS hosts land on qa2usc for every tenant; the
+    probe kinds that carry the account (unsigned JWT, another service's token) land where they were measured for its
+    tenant, else (not measured) on the run's own serving cluster, unmeasured."""
+    from rtpe_qa import routing, verified
+
+    cd = routing.default_tenant()
+    probes = {"none": {"cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021348ABCD"},
+              "malformed": {"cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021352ABCD"},
+              "other-service": {"tenants": {cd: {"cluster": "qa1s1", "namespace": "podppss1", "run": "QA202612021520ABCD"}}}}
+    monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {"tenants": {cd: {
+        "cluster": "qa1s1", "namespace": "podppss1", "run": "QA2026120202579SRR", "verified_utc": "2026-12-02T02:59:10+00:00"}},
+        "probes": probes}} if o == "local" else {})
+    findings = [{"check": c, "service": "lookup.getTableMetadataByName", "verdict": v}
+                for c, v in (("S1 no token", "pass"), ("S2 malformed token", "pass"), ("S3 unsigned JWT", "fail"),
+                             ("S4 token of another service", "pass"))]
+    rep = {**_report("QA202611301431ZZZZ", "security-operations", "2026-11-30T14:31", findings),
+           "who": {"service_account": "control-developers", "tenant": cd}, "where": {"realm": "staging", "namespace": "PODPPS"}}
+    rec = verified.merge({}, [rep])
+    run = rec["runs"]["QA202611301431ZZZZ"]
+    assert run["served_by"] == "qa1s1/podppss1" and run["served_by_probes"] == {
+        "malformed": "qa2usc/podpps", "none": "qa2usc/podpps", "other-service": "qa1s1/podppss1"}
+    by = rec["clusters"]
+    assert by["qa2usc"]["lookup.getTableMetadataByName"]["security-operations"]["verdict"] == "pass"  # S1, S2
+    assert by["qa1s1"]["lookup.getTableMetadataByName"]["security-operations"]["verdict"] == "fail"   # S3 (not measured), S4
+    measured = coverage._measured_for(rec["runs"])
+    assert measured("QA202611301431ZZZZ", "lookup", "qa2usc") and measured("QA202611301431ZZZZ", "lookup", "qa1s1")

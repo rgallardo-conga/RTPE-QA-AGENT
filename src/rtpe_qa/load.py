@@ -588,7 +588,8 @@ def run_k6(plan: LoadPlan, endpoints: list[Endpoint], client: GenericClient, *, 
         child_env = dict(os.environ)
         child_env.update({k: v for k, v in env.items() if k in ("HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY")})
         child_env["K6_NO_USAGE_REPORT"] = "true"
-        for service in sorted({e.service for e in endpoints}):
+        token_services = {e.service for e in endpoints} | {s for e in endpoints if (s := getattr(e, "token_service", None))}
+        for service in sorted(token_services):
             child_env[f"RTPE_TOKEN_{service.upper()}"] = client.tokens.token(service)  # fresh token per k6 run
         if prom_rw:
             child_env["K6_PROMETHEUS_RW_SERVER_URL"] = prom_rw

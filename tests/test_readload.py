@@ -525,3 +525,26 @@ def test_cli_load_and_load_plan_dry_runs(capsys, busy_windows):
     assert cli.main(["load-plan", "--realm", "qa2", "--service-account", "company-p", "--service", "prontoui"], env={}) == 0
     assert "account gap" in capsys.readouterr().out
     assert cli.main(["load", "--realm", "qa2", "--service", "uom", "--profile", "stepped", "--record-baseline"], env={}) == 2
+
+def test_the_ec_accounts_read_their_own_run_tagged_mini_dataset():
+    """User request 2026-12-02 ("RTPE-EC no tiene dataset1, así que usaría sus propios datos con run tag"): the EC accounts'
+    read workloads read the tenant's lists and the objects of one run-owned fixture (ec_own), never a dataset value."""
+    target = resolve_target("qa2", suite="heavy", service_account="rtpe-ec", env={})
+    http = Http(dry_run=True)
+    client = GenericClient(target, http, TokenProvider(target, http, dry_run=True), guard=DataGuard(TAG))
+    spec = readload.owned_for("prontoui", "rtpe-ec", "ec-own")
+    assert spec["scope"] == "." and spec["bind"]["name"] == "${UD}" and spec["bind"]["columnSpec"] == "nameKey;${D}=1"
+    assert readload.owned_for("lookup", "rtpe-ec", "ec-own")["bind"]["columnSpec"] == "data;col1"
+    plan = load.plan_load(client, "baseline", workload="reads-dimension-ec-own", rate=None, base=None, duration="4m", testid=TAG)
+    assert plan.fixture and plan.owned_count == 95 and not [t for t in plan.targets if t.source == "dataset"]
+    assert plan.fixture["steps"][0]["call"] == "dimension.createDimension" and all(s["critical"] for s in plan.fixture["steps"])
+    text = json.dumps(plan.fixture)
+    assert not any(v in text for v in ('"DIM1"', '"LOOKUP1"', '"PM1"', '"CURR1"'))  # no dataset1 value
+    assert "${param.currency}" in text  # the tenant's own currency, read from its list (a value only)
+
+def test_the_contract_sweep_of_an_ec_account_reads_its_run_owned_fixture(capsys):
+    assert cli.main(["sweep", "--realm", "qa2", "--service-account", "rtpe-ec", "--fixture", "ec_own"], env={}) == 0
+    out = capsys.readouterr().out
+    assert "DRY_RUN: nothing was sent. Fixture of 19 steps" in out and f"/dimensions/name/" in out
+    planned = [line for line in out.splitlines() if line.strip().startswith("GET ")]
+    assert len(planned) > 150 and not any(v in line for line in planned for v in ("/DIM1", "/LOOKUP1", "/PM1"))

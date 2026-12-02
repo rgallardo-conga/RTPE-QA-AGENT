@@ -25,7 +25,7 @@ from typing import Any, Callable
 
 import httpx
 
-from . import catalog
+from . import catalog, openapi
 from .auth import TokenProvider
 from .generic import GenericClient
 from .http import Http
@@ -53,7 +53,9 @@ def build_plan(target: Target) -> list[str]:
     lines = []
     for service, probe in cfg["probes"].items():
         lines.append(f"{service}: S1-S4 auth, S6 headers, S7 error body, S8 {len(cfg['hostile_inputs'])} hostile inputs, S9 http, S10 CORS, S11 TRACE via {probe['op']}")
-    lines.append(f"cross-tenant: {len(cfg['cross_tenant']['objects'])} objects read with {cfg['cross_tenant']['other_account']} (expect 403/404)")
+    lines.append(f"cross-tenant: the main tenant's objects (its dataset's, else the first of its own lists) read with the "
+                 f"first of {', '.join(cfg['cross_tenant']['other_accounts'])} of another tenant that needs no approval "
+                 f"(expect 403/404)")
     return lines
 
 
@@ -156,21 +158,48 @@ def run(target: Target, http: Http, tokens: TokenProvider, *, env: dict[str, str
         except httpx.HTTPError as exc:
             add("S11 TRACE", service, "pass", f"refused ({type(exc).__name__})")
 
-    # S5 cross tenant
+    # S5 cross tenant: objects of the main account's tenant read with another tenant's account (expect 403/404)
     if other_tokens is not None:
+        objects = cross_tenant_objects(client, cfg["cross_tenant"])
         other_target, other_provider = other_tokens()
         other_client = GenericClient(other_target, http, other_provider)
-        for obj in cfg["cross_tenant"]["objects"]:
+        for obj in objects:
             p = other_client.plan(obj["service"], obj["op"], path=obj["path"])
             res = _safe_call(other_client, p, "default")
             if res is None:
                 add("S5 cross-tenant", obj["service"], "warn", "transport error")
             else:
                 add("S5 cross-tenant", obj["service"], "fail" if res.status == 200 else "pass",
-                    f"{other_target.service_account.name} reads {list(obj['path'].values())[0]} -> HTTP {res.status}")
+                    f"{other_target.service_account.name} reads {target.service_account.name}'s "
+                    f"{list(obj['path'].values())[0]} -> HTTP {res.status}")
+        if not objects:
+            add("S5 cross-tenant", "-", "skip", f"no object of {target.service_account.name}'s tenant to read")
     else:
-        add("S5 cross-tenant", "-", "skip", "no second account available")
+        add("S5 cross-tenant", "-", "skip", "no second account that needs no approval (rtpe_qa.tools.tenancy)")
     return findings
+
+
+def cross_tenant_objects(client: GenericClient, cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """The main account's objects: its dataset's (catalog/security.yaml objects), or for an account without a dataset the
+    first item of each of its tenant's own lists (read-only; a known failure of the tenant is not read)."""
+    from .sweep import _first_list, known_issue
+
+    if client.target.service_account.datasets:
+        return list(cfg.get("objects") or [])
+    out = []
+    for spec in cfg.get("own_lists") or []:
+        op = openapi.find(spec["service"], spec["list"])
+        if known_issue(client.target, spec["service"], op.path):
+            continue
+        try:
+            res = client.call(client.plan(spec["service"], spec["list"], query={k: str(v) for k, v in (spec.get("query") or {}).items()}),
+                              max_chars=0)
+        except httpx.HTTPError:
+            continue
+        items = [i for i in (_first_list(res.data) or []) if isinstance(i, dict) and i.get(spec["field"])] if res.status == 200 else []
+        if items:
+            out.append({"service": spec["service"], "op": spec["op"], "path": {spec["param"]: str(items[0][spec["field"]])}})
+    return out
 
 
 def _safe_call(client: GenericClient, planned, auth):
@@ -348,10 +377,25 @@ def summarize_operations(findings: list[Finding]) -> str:
 
 
 def other_account_provider(target: Target, http: Http, env) -> Callable[[], tuple[Target, TokenProvider]] | None:
-    name = catalog.load("security")["cross_tenant"]["other_account"]
-    if name == target.service_account.name:
-        return None
-    def make() -> tuple[Target, TokenProvider]:
-        other = resolve_target(target.realm, suite="health", namespace=target.namespace, service_account=name, env=env)
-        return other, TokenProvider(other, http, dry_run=False, env=env)
-    return make
+    """The cross-tenant account: the first of catalog/security.yaml cross_tenant.other_accounts of another tenant, valid
+    in the realm, that needs no approval before use (never an ask-before-every-use account: company-p,
+    global-platform-qe, smoke-test). None when there is none."""
+    from .target import ec_account
+    from .tools.tenancy import account_policy
+
+    cfg = catalog.load("security")["cross_tenant"]
+    for name in cfg.get("other_accounts") or []:
+        if name == target.service_account.name or account_policy(name).ask_before == "always":
+            continue
+        try:
+            other = resolve_target(target.realm, suite="heavy" if ec_account(name) else "health", namespace=target.namespace,
+                                   service_account=name, env=env)
+        except GuardError:
+            continue  # not valid in this realm (the EC accounts are qa2 only)
+        if other.service_account.tenant_id == target.service_account.tenant_id:
+            continue
+
+        def make(other: Target = other) -> tuple[Target, TokenProvider]:
+            return other, TokenProvider(other, http, dry_run=False, env=env)
+        return make
+    return None

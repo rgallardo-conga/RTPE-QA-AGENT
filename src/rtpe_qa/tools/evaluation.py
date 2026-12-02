@@ -524,7 +524,7 @@ def _scale_request(ctx: ToolContext) -> None:
     p = ctx.params
     component, missing = p["component"], p["expect_missing"]
     key = [{"dimName": p["dimension"], "nodeName": str(p["node"])}]
-    currency = p["currency"] or dataset_value(ctx.client.target, "currency") or "USD"
+    currency = p["currency"] or dataset_value(ctx.client.target, "currency", ctx.client, ctx.live) or "USD"
     what = p["what"] or ["request", "batch", "metadata"]
     if missing:
         ctx.note("documented error path: no scale component exists and no API creates one; this measures the error "

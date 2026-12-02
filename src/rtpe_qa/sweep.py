@@ -84,6 +84,9 @@ class Resolver:
     target: Target
     fetch: Callable[[str, str, dict[str, str]], Any] | None = None  # (service, op, path) -> JSON; None in dry run
     cache: dict[str, Any] = field(default_factory=dict)
+    # values of a run-owned fixture (rtpe-qa sweep --fixture): they win over every other source; by_service overrides
+    extra: dict[str, Any] = field(default_factory=dict)
+    extra_by_service: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def _rules(self) -> tuple[dict[str, Any], dict[str, Any]]:
         cfg = catalog.load("sweep")
@@ -99,6 +102,9 @@ class Resolver:
         return static, discover
 
     def value(self, param: str, op: openapi.Operation) -> str:
+        own = {**self.extra, **(self.extra_by_service.get(op.service) or {})}
+        if param in own:
+            return str(own[param])
         static, discover = self._rules()
         for key, rule in discover.items():  # rules aimed at a specific param of specific ops win
             if rule.get("for_param") == param and op.operation_id in (rule.get("for_ops") or []):

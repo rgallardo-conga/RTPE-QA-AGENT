@@ -184,6 +184,27 @@ def _tenant_of(account: str | None) -> str | None:
     return ((catalog.load("service-accounts").get("service_accounts") or {}).get(account or "") or {}).get("tenant_id")
 
 
+def _probes_served(rep: dict[str, Any]) -> dict[str, Any]:
+    """{"served_by_probes": {probe kind: cluster/namespace}} of a security-operations run: where catalog/serving.yaml
+    `probes` measured each kind for the run's tenant through its entrance (coordinator 2026-12-02: the probes carry no
+    valid token of the tenant, so the tenant's routing does not say where they land). {} otherwise."""
+    from . import routing
+
+    if rep.get("kind") != "security-operations":
+        return {}
+    where, who = rep.get("where") or {}, rep.get("who") or {}
+    if not where.get("realm"):
+        return {}
+    tenant = who.get("tenant") or _tenant_of(who.get("service_account") or where.get("account"))
+    try:
+        places = routing.probe_places(where["realm"], where.get("namespace") or "PODPPS", tenant=tenant,
+                                      origin_=(rep.get("serving") or {}).get("origin") or "local")
+    except Exception:  # noqa: BLE001 - an unknown realm
+        return {}
+    found = {k: f"{v['cluster']}/{v['namespace']}" for k, v in places.items()}
+    return {"served_by_probes": dict(sorted(found.items()))} if found else {}
+
+
 def _unmeasured(realm: str, namespace: str, origin_: str, tenant: str | None, environment: str | None) -> dict[str, Any]:
     """{"serving_unmeasured": [...]}: the services whose cluster no route-check of the tenant at the entrance measured
     (it sent no marker for them: uom and prontoui have their own hosts), or {} when it measured every service."""
@@ -257,7 +278,8 @@ def merge(record: dict[str, Any], reports: Iterable[dict[str, Any]]) -> dict[str
         runs[rep["testid"]] = {"kind": rep["kind"], "when_utc": rep["when_utc"], "realm": where.get("realm"),
                                "account": who.get("service_account") or where.get("account"),
                                **({"namespace": where["namespace"]} if where.get("namespace") else {}),
-                               **_serving(rep, runs.get(rep["testid"]))}
+                               **_serving(rep, runs.get(rep["testid"])),
+                               **_probes_served(rep)}
         for key, per_asset in extract(rep).items():
             for asset, verdict in per_asset.items():
                 old = ops.get(key, {}).get(asset)
@@ -282,26 +304,52 @@ def cluster_of(run: dict[str, Any] | None) -> str:
     return str((run or {}).get("served_by") or "unknown").split("/", 1)[0]
 
 
+PROBE_KINDS = {"S1 no token": "none", "S2 malformed token": "malformed", "S3 unsigned JWT": "unsigned",
+               "S4 token of another service": "other-service"}
+
+
+def _probe_clusters(rep: dict[str, Any], run: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """A security-operations run, per cluster its probes reached: {cluster: {operation: worst verdict}}. Each probe kind
+    lands where catalog/serving.yaml `probes` measured it for the run's tenant (served_by_probes); a kind not measured
+    counts on the run's own serving cluster."""
+    places = run.get("served_by_probes") or {}
+    out: dict[str, dict[str, str]] = {}
+    for f in rep.get("data") or []:
+        verdict = {"pass": "pass", "warn": "warn", "fail": "fail"}.get(f.get("verdict"))
+        if not verdict or not f.get("service"):
+            continue
+        cluster = str(places.get(PROBE_KINDS.get(f.get("check", ""), "")) or run.get("served_by") or "unknown").split("/", 1)[0]
+        per = out.setdefault(cluster, {})
+        per[f["service"]] = _worse(per.get(f["service"]), verdict)
+    return out
+
+
 def _by_cluster(record: dict[str, Any], runs: dict[str, Any], seen: list[dict[str, Any]]) -> dict[str, Any]:
     """{cluster: {operation: {executor: {verdict, run}}}}: the latest live result per operation and executor on each
     serving cluster (served_by of the run), so a run on one cluster never replaces another cluster's result. Rebuilt from
-    the reports every time; an entry of a run whose folder is gone is carried over to that run's current cluster."""
+    the reports every time; an entry of a run whose folder is gone is carried over to that run's current cluster. A
+    security-operations run counts on every cluster its probe kinds reached (served_by_probes)."""
     have = {rep["testid"] for rep in seen}
     out: dict[str, dict[str, dict[str, Any]]] = {}
 
-    def put(run_id: str, key: str, asset: str, verdict: str) -> None:
-        per = out.setdefault(cluster_of(runs.get(run_id)), {}).setdefault(key, {})
+    def put(run_id: str, key: str, asset: str, verdict: str, cluster: str | None = None) -> None:
+        per = out.setdefault(cluster or cluster_of(runs.get(run_id)), {}).setdefault(key, {})
         old = per.get(asset)
         if old is None or (runs.get(old["run"]) or {}).get("when_utc", "") <= (runs.get(run_id) or {}).get("when_utc", ""):
             per[asset] = {"verdict": verdict, "run": run_id}
 
-    carried = [(key, asset, v) for per_ops in (record.get("clusters") or {}).values() for key, per in per_ops.items()
+    carried = [(c, key, asset, v) for c, per_ops in (record.get("clusters") or {}).items() for key, per in per_ops.items()
                for asset, v in per.items()]
-    carried += [(key, asset, v) for key, per in (record.get("operations") or {}).items() for asset, v in per.items()]
-    for key, asset, v in carried:
+    carried += [(None, key, asset, v) for key, per in (record.get("operations") or {}).items() for asset, v in per.items()]
+    for c, key, asset, v in carried:
         if v.get("run") not in have and v.get("run") in runs:
-            put(v["run"], key, asset, v["verdict"])
+            put(v["run"], key, asset, v["verdict"], c if asset == "security-operations" else None)
     for rep in seen:
+        if rep.get("kind") == "security-operations" and (runs.get(rep["testid"]) or {}).get("served_by_probes"):
+            for cluster, per in _probe_clusters(rep, runs[rep["testid"]]).items():
+                for key, verdict in per.items():
+                    put(rep["testid"], key, "security-operations", verdict, cluster)
+            continue
         for key, per_asset in extract(rep).items():
             for asset, verdict in per_asset.items():
                 put(rep["testid"], key, asset, verdict)

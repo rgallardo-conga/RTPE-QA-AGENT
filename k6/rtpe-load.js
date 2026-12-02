@@ -89,8 +89,11 @@ export default function () {
   const v = e.variants[Math.floor(Math.random() * e.variants.length)];
   // Accept-Encoding as browsers and the agent's own client send it (k6 decompresses the answer): without it a tenant's
   // big lists travel uncompressed (conversion listUom, Control Developers 2026-11-30: 3.56 MB in 4.2 s vs 0.23 MB in 1.2 s)
+  // Security probe markers (rtpe-qa route-check --auth): noauth sends no Authorization header; token_service sends the
+  // valid token issued for another service; a variant's own Authorization header (a malformed or unsigned value) wins.
+  const auth = v.noauth ? {} : { Authorization: `Bearer ${token(v.token_service || e.service)}` };
   const params = {
-    headers: Object.assign({ Authorization: `Bearer ${token(e.service)}`, 'Accept-Encoding': 'gzip, deflate' }, v.headers || {}),
+    headers: Object.assign(auth, { 'Accept-Encoding': 'gzip, deflate' }, v.headers || {}),
     tags: { service: e.service, op: e.op, source: e.source },
     timeout: '60s',
     responseCallback: callbacks[e.key],

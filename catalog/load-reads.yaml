@@ -66,6 +66,15 @@ datasets:
     tenant_id: d4b397ad-4a63-4dc7-83f3-af27853ffa53   # RTPE-EC (catalog/service-accounts.yaml): its known failures apply
     services: [lookup, prontoui]
     values_free: true       # no path, query or body values, no negative endpoints, no run-owned fixture; a 2xx only
+  ec-own:                   # the RTPE-EC accounts' own run-tagged data (user request 2026-12-02: "usaría sus propios datos con
+                            # run tag"; coordinator: run-owned fixtures plus read-only reads of the tenant's lists). The
+                            # reads without values read the tenant's lists; every other read reads the objects of `ec_own`
+                            # below, created before the load and deleted after it (never under load). No dataset value.
+    suite: heavy
+    accounts: [rtpe-ec, rtpe-ec2, rtpe-ec3]
+    tenant_id: d4b397ad-4a63-4dc7-83f3-af27853ffa53
+    values_free: true
+    owned: ec_own
 
 # Read-only POSTs (regex on operationId, per service). ${name}: the dataset's values, the sweep's values, ${tag}.
 # A whole-string ${name} keeps the value's type (lists and objects).
@@ -199,6 +208,106 @@ owned:
       '^fetch$': {body: {conversions: [{key: {origin: "${UA}", target: "${UB}"}}]}}
     scope: '^/unit/conversion/fetch$'
 
+# The EC accounts' own mini dataset (dataset ec-own above, and `rtpe-qa sweep --fixture ec_own`): one run-tagged fixture
+# for every service's reads, created before the reads and deleted after them in reverse order (recipe runner: DataGuard,
+# ledger, run report). The payloads are the ones the lifecycles verified live (qa2, 2026-11-28 to 12-02). Its records are
+# priced in a currency of the tenant's own list (catalog/sweep.yaml ec-own: read-only, a value only). bind: path values of
+# the reads (bind_by_service overrides per service); posts: bodies of the read-only POSTs; skip: reads it cannot serve.
+ec_own:
+  vars: {D: "${tag}_D", L1: L1, L2: L2, L: "${tag}_L", M: "${tag}_M", K: "${tag}_K", UD: "${tag}_UD", A1: A1,
+         C: "${param.currency}", START: "2025-01-01T00:00:00", END: "2035-01-01T00:00:00"}
+  steps:
+    - {id: create_dimension, call: dimension.createDimension,
+       body: {name: "${D}", defaultLocale: en, locales: [en, es], labels: [{locale: en, value: "${D}"}]},
+       expect: {status: [201]}, capture: {dim_id: id},
+       cleanup: {call: dimension.deleteDimension_1, path: {dimName: "${D}"}, expect: {status: [204, 404]}, retry: {attempts: 4, delay_s: 5}}}
+    - {id: create_level_L1, call: dimension.createAspect_1, path: {dimName: "${D}"}, body: {name: "${L1}", labels: [{locale: en, value: "${L1}"}]},
+       expect: {status: [201]}, capture: {l1_id: id}}
+    - {id: create_level_L2, call: dimension.createAspect, path: {dimID: "${dim_id}"}, body: {name: "${L2}", labels: [{locale: en, value: "${L2}"}]},
+       expect: {status: [201]}, capture: {l2_id: id}}
+    - {id: create_nodes_L1, call: dimension.createDimensionNodesBatch_4, path: {dimName: "${D}", aspectName: "${L1}"},
+       body: {nodes: [{name: "1", labels: [{locale: en, value: "1"}], ancestors: []}, {name: "2", labels: [{locale: en, value: "2"}], ancestors: []},
+                      {name: "3", labels: [{locale: en, value: "3"}], ancestors: []}]},
+       expect: {status: [200]}, retry: {attempts: 5, delay_s: 2}}
+    - {id: create_nodes_L2, call: dimension.createDimensionNodesBatch, path: {dimID: "${dim_id}", aspectID: "${l2_id}"},
+       body: {nodes: [{name: N1, labels: [{locale: en, value: N1}], ancestors: [{aspectName: "${L1}", nodeName: "1"}]},
+                      {name: N2, labels: [{locale: en, value: N2}], ancestors: [{aspectName: "${L1}", nodeName: "1"}]}]},
+       expect: {status: [200]}, retry: {attempts: 5, delay_s: 2}}
+    - {id: read_node_1, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L1}", nodeName: "1"},
+       headers: {pros-dimension-consistency: HIGHEST}, retry: {attempts: 10, delay_s: 2}, expect: {status: [200]}, capture: {n1_id: id}}
+    - {id: read_node_N1, call: dimension.getNodeMetadata_9, path: {dimName: "${D}", aspectName: "${L2}", nodeName: N1},
+       headers: {pros-dimension-consistency: HIGHEST}, retry: {attempts: 10, delay_s: 2}, expect: {status: [200]}, capture: {nn1_id: id}}
+    - {id: create_attribute_A1, call: dimension.createAttributeDefinition_1, path: {dimName: "${D}"},
+       body: {name: "${A1}", labels: [{locale: en, value: "${A1}"}], constraints: {type: integer-constraints, min: 0}},
+       expect: {status: [201]}}
+    - {id: read_attribute_A1, call: dimension.getAttributeDefinitionMetadata_3, path: {dimName: "${D}", attributeName: "${A1}"},
+       headers: {pros-dimension-consistency: HIGHEST}, retry: {attempts: 5, delay_s: 2}, expect: {status: [200]},
+       capture: {a1_id: [id, "[0].id"]}}
+    - {id: set_value_A1_on_N1, call: dimension.updateAttributeValue_19,
+       path: {dimName: "${D}", aspectName: "${L2}", nodeName: N1, attributeName: "${A1}"},
+       body: {type: integer, integer: "7"}, retry: {attempts: 5, delay_s: 2}, expect: {status: [204]}}
+    - {id: create_table, call: lookup.createTableMetadata,
+       body: {name: "${L}", columns: [{name: col1, dataType: DECIMAL, required: "true"}],
+              accessSequence: [{accessLevel: [{dimName: "${D}", aspectName: "${L1}"}]}]},
+       expect: {status: [201]}, capture: {table_id: id},
+       cleanup: {call: lookup.deleteTableMetadataByName, path: {table-name: "${L}"}, expect: {status: [204, 404]}}}
+    - id: load_records
+      call: lookup.upsertMultipleScopeBatchRecords
+      path: {table-id: "${table_id}", columnSpec: data}
+      body:
+        batch:
+          - key: [{dimName: "${D}", nodeName: "1"}]
+            records: [{start: "${START}", end: "${END}", values: [{name: col1, value: "10", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]
+          - key: [{dimName: "${D}", nodeName: "2"}]
+            records: [{start: "${START}", end: "${END}", values: [{name: col1, value: "20", type: DECIMAL, unit: Each, currency: "${C}", perQuantity: 1}]}]
+      expect: {status: [200]}
+      retry: {attempts: 5, delay_s: 3}
+    - {id: read_record_1, call: lookup.retrieveRecord_2, path: {table-name: "${L}", columnSpec: "data;col1", scope: "nameKey;${D}=1"},
+       retry: {attempts: 15, delay_s: 2}, expect: {status: [200]}}
+    - id: create_method
+      call: evaluation.add
+      body:
+        name: "${M}"
+        effectiveStart: "2025-01-01"
+        effectiveEnd: "2035-12-31"
+        description: "rtpe-qa-agent ec-own ${tag}"
+        elements:
+          - {name: Element1, type: DECIMAL, internal: false,
+             formula: "LOOKUP_RESULT(LOOKUP(SEARCH,\"${L}\",CURRDATE(\"CST\")),DECIMAL_COLUMN,\"col1\")"}
+      expect: {status: [201]}
+      cleanup: {call: evaluation.deleteByName, path: {method-name: "${M}"}, expect: {status: [204, 404]}}
+    - {id: read_method, call: evaluation.getByName, path: {method-name: "${M}"}, retry: {attempts: 10, delay_s: 2},
+       expect: {status: [200]}, capture: {method_id: id}}
+    - {id: read_versions, call: evaluation.getVersionsByName, path: {method-name: "${M}"}, retry: {attempts: 10, delay_s: 2},
+       expect: {status: [200]}, capture: {version_id: "history[0].version"}}
+    - {id: create_link, call: lookup.create, body: {name: "${K}", tableID: "${table_id}"}, expect: {status: [201]}, capture: {link_id: id},
+       cleanup: {call: lookup.deleteLinkByName, path: {linkName: "${K}"}, expect: {status: [204, 404]}}}
+    - {id: save_user_data_prontoui, call: prontoui.saveUserData, path: {name: "${UD}"}, body: {owner: "${tag}", value: "1"},
+       cleanup: {call: prontoui.deleteUserData, path: {name: "${UD}"}, expect: {status: [200, 202, 204, 404]}}}
+    - {id: save_user_data_uom, call: uom.saveUserData, path: {name: "${UD}"}, body: {owner: "${tag}", value: "1"},
+       cleanup: {call: uom.deleteUserData, path: {name: "${UD}"}, expect: {status: [200, 202, 204, 404]}}}
+  bind: {dimName: "${D}", dimensionName: "${D}", dimID: "${dim_id}", dimensionId: "${dim_id}", aspectName: "${L2}",
+         aspectID: "${l2_id}", nodeName: N1, nodeID: "${nn1_id}", nodeId: "${nn1_id}", attributeName: "${A1}",
+         attributeId: "${a1_id}", table-name: "${L}", table-id: "${table_id}", columnSpec: "data;col1",
+         scope: "nameKey;${D}=1", accessLevel: "exact;${D}=${L1}", method-name: "${M}", methodName: "${M}",
+         method-id: "${method_id}", method-reference-type: name, method-reference: "${M}", version-id: "${version_id}",
+         values: values, key: "key;${D}=1", linkName: "${K}", linkID: "${link_id}", id: "${C}"}
+  bind_by_service:
+    prontoui: {name: "${UD}", columnSpec: "nameKey;${D}=1"}
+    uom: {name: "${UD}"}
+  posts:
+    dimension:
+      '^batchRetrieveNodesById(_\d+)?$':   {body: {id: ["${nn1_id}"]}}
+      '^batchRetrieveNodesByName(_\d+)?$': {body: {name: [N1]}}
+      '^batchResolve$': {body: {nodes: [{dimName: "${D}", nodeName: N1}, {dimID: "${dim_id}", nodeName: N1}, {dimName: "${D}", nodeID: "${nn1_id}"}]}}
+    evaluation:
+      '^getValues(V2)?$': {body: {batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}]}}
+      '^debugMethod$': {body: {request: {batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}]}}}
+      '^getGuidanceSupportInfo$': {body: {batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}]}}
+      '^getDetailedFunctions$': {body: [SUM]}
+    prontoui:
+      '^methodEvaluateBy(Id|Name)Debug$': {body: {shared: {key: [], elements: [], overrides: [], scales: [], itemContext: {}},
+                                                  batchItems: [{key: [{dimName: "${D}", nodeName: "1"}]}]}}
 # Client-side gates (server-side: rtpe-qa compare against the Prometheus baseline, catalog/observability.yaml gates).
 gates:
   error_rate_max: 0.01         # unexpected answers (an expected error of a negative endpoint is not one)

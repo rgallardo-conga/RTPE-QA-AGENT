@@ -455,7 +455,7 @@ def build_matrix(service: str | None = None) -> dict:
                 hit = _good_for_column(g, c, type_cols) & set(cells[o.key][c])
                 if not hit:
                     continue
-                m = any(run_measured(v["run"], o.service) for a, v in entries.items()
+                m = any(run_measured(v["run"], o.service, cluster) for a, v in entries.items()
                         if a in g and a.partition("@")[0] in hit)
                 cc = row.setdefault("serving_columns", {}).setdefault(cluster, {}).setdefault(c, {"verified": 0, "measured": 0})
                 cc["verified"] += 1
@@ -709,14 +709,18 @@ def _verified_section(m: dict) -> list[str]:
     return out
 
 
-def _measured_for(runs: dict[str, dict]) -> Callable[[str, str], bool]:
-    """(run, service) -> whether the cluster that served that service in the run was measured: the run's own server-side
-    comparison, or a route-check of its tenant through its entrance that sent that service (`serving_unmeasured` in
-    catalog/verified-live.yaml lists the services its route-check did not send: the RTPE-EC route-checks of 2026-12-02
-    sent no uom or prontoui marker)."""
+def _measured_for(runs: dict[str, dict]) -> Callable[..., bool]:
+    """(run, service, cluster) -> whether the cluster that served that service in the run was measured: the run's own
+    server-side comparison, or a route-check of its tenant through its entrance that sent that service (`serving_unmeasured`
+    in catalog/verified-live.yaml lists the services its route-check did not send: the RTPE-EC route-checks of 2026-12-02
+    sent no uom or prontoui marker). A security-operations run: the clusters its probe kinds were measured to reach
+    (served_by_probes)."""
 
-    def measured(run: str, service: str) -> bool:
+    def measured(run: str, service: str, cluster: str | None = None) -> bool:
         r = runs.get(run) or {}
+        probes = r.get("served_by_probes")
+        if probes and cluster is not None:
+            return cluster in {str(p).split("/", 1)[0] for p in probes.values()}
         return str(r.get("serving_basis") or "").startswith("measured") and service not in (r.get("serving_unmeasured") or [])
 
     return measured

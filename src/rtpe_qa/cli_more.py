@@ -44,6 +44,9 @@ def add_parsers(sub: Any) -> None:
     sw.add_argument("--service", action="append", help="limit to a service (repeatable)")
     sw.add_argument("--operation", help="limit to one operationId (with --service)")
     sw.add_argument("--pause", type=float, default=0.0, help="seconds between requests")
+    sw.add_argument("--fixture", help="read the objects of a run-owned fixture instead of a dataset: ec_own (the EC "
+                                      "accounts' own run-tagged mini dataset, catalog/load-reads.yaml), created before the "
+                                      "GETs and deleted after them")
 
     rc = sub.add_parser("recipe", help="functional / e2e scenarios from recipes/*.yaml")
     rsub = rc.add_subparsers(dest="recipe_cmd", required=True)
@@ -231,6 +234,10 @@ def add_parsers(sub: Any) -> None:
     rk.add_argument("--marker", help="the marker's values: a dataset the account holds (default: the first with a marker), "
                                      "or own-lists (one read of each service's own list picks an item; the default for "
                                      "an account that holds no dataset, such as the RTPE-EC accounts)")
+    rk.add_argument("--auth", choices=("none", "malformed", "unsigned", "other-service"),
+                    help="where a security probe kind lands: the markers are refused requests sent with no token (S1), a "
+                         "malformed token (S2), an unsigned JWT (S3) or another service's token (S4); recorded under the "
+                         "entrance's probes in catalog/serving.yaml")
     rk.add_argument("--analyze", metavar="TESTID", help="analyze the burst of an earlier run from its report (read-only "
                                                         "Prometheus queries; nothing is sent to the services)")
 
@@ -460,7 +467,7 @@ def _route_check(args, env) -> int:
         return res.data
 
     p = routecheck.plan(client, services=args.service, rate=args.rate, duration=args.duration, dataset=dataset, env=env,
-                        fetch=fetch if live else None)
+                        fetch=fetch if live else None, auth=args.auth or "default")
     print()
     print(p.describe())
     if not live:
@@ -484,7 +491,7 @@ def _route_check(args, env) -> int:
         client.http.close()
     data = {"testid": testid, "origin": p.origin, "entrance": p.entrance, "realm": target.realm, "namespace": target.namespace,
             "account": target.service_account.name, "tenant_id": target.service_account.tenant_id,
-            "environment_id": target.service_account.environment_id,
+            "environment_id": target.service_account.environment_id, "auth": args.auth or "default",
             "dataset": dataset, "own_lists": p.own, "services": p.services, "rates": p.rates, "skipped": p.skipped,
             "markers": [{"key": e.key, "url": e.variants[0].url, "accept": e.accept_text(), "identity": e.identity}
                         for s in p.services for e in p.markers[s]],
@@ -761,16 +768,11 @@ def _test(args, env) -> int:
 def _sweep(args, env) -> int:
     from . import sweep
 
-    client, live, testid = _client(args, env, suite="health")
+    client, live, testid = _client(args, env, suite="health" if not args.fixture else "functional")
     print(client.target.describe())
-
-    def fetch(service: str, op_id: str, path: dict[str, str]) -> Any:
-        res = client.call(client.plan(service, op_id, path=path), max_chars=200)
-        if res.status != 200:
-            raise sweep.Unresolved(f"{service}.{op_id} -> HTTP {res.status}")
-        return res.data
-
-    resolver = sweep.Resolver(client.target, fetch if live else None)
+    resolver = sweep.Resolver(client.target, sweep.fetcher(client) if live else None)
+    if args.fixture:
+        return _sweep_fixture(args, client, live, testid, resolver)
     if not live:
         planned = sweep.plan(client, resolver, args.service, operation=args.operation)
         sent = [p for p in planned if p[1] is not None]
@@ -787,6 +789,59 @@ def _sweep(args, env) -> int:
     _report("sweep", client, live, testid, text, results, not bad,
             "triage the server errors first, then add drift/contract differences to catalog/verified-behavior.yaml")
     return 1 if bad else 0
+
+
+def _sweep_fixture(args, client, live: bool, testid: str, resolver) -> int:
+    """The sweep over a run-owned fixture (catalog/load-reads.yaml `<fixture>`): created before the GETs (recipe runner:
+    DataGuard, ledger, run report), the GETs read its objects, its cleanups run after them in reverse order (always)."""
+    from . import readload, recipe as rec, sweep
+
+    own = readload.model().get(args.fixture)
+    if not isinstance(own, dict) or not own.get("steps"):
+        raise GuardError(f"No run-owned fixture {args.fixture!r} in catalog/load-reads.yaml.")
+    recipe = {"name": f"sweepfix-{args.fixture}", "suite": "functional", "writes": True, "keep_going": False, "contract": False,
+              "description": f"run-owned fixture of the contract sweep ({args.fixture}): created before the GETs, deleted after them",
+              "vars": dict(own.get("vars") or {}), "steps": [{**s, "critical": True} for s in own.get("steps") or []]}
+    run_ = rec.RecipeRun(recipe, client, resolver, live)
+    out: dict[str, Any] = {"results": [], "planned": []}
+
+    def between(completed: bool) -> None:
+        if not completed:
+            return
+        resolver.extra = {k: run_.render(v) for k, v in (own.get("bind") or {}).items()}
+        resolver.extra_by_service = {s: {k: run_.render(v) for k, v in b.items()}
+                                     for s, b in (own.get("bind_by_service") or {}).items()}
+        if live:
+            out["results"] = sweep.run(client, resolver, args.service, pause_s=args.pause, operation=args.operation)
+        else:
+            out["planned"] = sweep.plan(client, resolver, args.service, operation=args.operation)
+
+    try:
+        run_.run(between)
+    finally:
+        client.http.close()
+    fix_text = rec.summarize(run_)
+    print(fix_text)
+    if not live:
+        sent = [p for p in out["planned"] if p[1] is not None]
+        print(f"\nDRY_RUN: nothing was sent. Fixture of {len(recipe['steps'])} steps, then {len(sent)} GETs planned, "
+              f"{len(out['planned']) - len(sent)} skipped.")
+        for op, p, reason in out["planned"]:
+            print(f"  {'GET ' + p.url if p else 'skip':<110} {op.key}" + (f"  ({reason})" if reason else ""))
+        return 0 if rec.passed(run_) else 2
+    _report(f"recipe-{recipe['name']}", client, live, testid, fix_text, run_.results, rec.passed(run_),
+            "if a cleanup failed, the objects named with this run's tag remain: rtpe-qa leftovers")
+    if not out["results"]:
+        print("\nThe fixture did not complete: no GET was sent.")
+        return 1
+    text = sweep.summarize(out["results"])
+    print(text)
+    bad = [r for r in out["results"] if r.verdict in ("server", "error")]
+    _report("sweep", client, live, testid, text, out["results"], not bad,
+            "triage the server errors first, then add drift/contract differences to catalog/verified-behavior.yaml")
+    print(f"\nNext (read-only): rtpe-qa leftovers --run-tag {client.guard.run_tag} --realm {args.realm}"
+          + (f" --service-account {args.service_account}" if args.service_account else "") + " --live")
+    return 1 if bad or not rec.passed(run_) else 0
 
 
 def _recipe(args, env) -> int:
@@ -1130,7 +1185,11 @@ def _load_plan(args, env) -> int:
     from . import load, readload
 
     dataset = _load_dataset(args)
-    suite = "customer_like" if readload.suite_of(dataset) == "customer_like" else "load"
+    suite = _load_suite("baseline", dataset, True)
+    from .target import ec_account
+
+    if ec_account(args.service_account):
+        suite = "heavy"
     target = resolve_target(args.realm, suite=suite, namespace=args.namespace, service_account=args.service_account,
                             dataset=dataset, cloud=args.cloud, env=env)
     http = Http(dry_run=True)

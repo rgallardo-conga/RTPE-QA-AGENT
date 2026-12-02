@@ -252,6 +252,9 @@ def test_route_check_finds_the_cluster_whose_counters_received_the_marker_and_re
     assert a["services"]["uom"]["signal"].startswith("transmitted bytes")
     assert all('pod=~"dimension-service-.*"' in q or "lookup" in q or "uom" in q for q in prom.queries)
     assert len(a["baseline_ends_utc"]) == 6 and "served by qa1s1 podppss1" in routecheck.format_analysis(data)
+    only_net = routecheck.analyze({**_burst({"uom": sent["uom"]})}, {"qa1s1": RecordedProm(moved), "staging": RecordedProm({})},
+                                  busy=[])  # a burst of the own-host services alone (uom, prontoui) is conclusive too
+    assert only_net["conclusive"] and only_net["entrance"] == "qa1s1/podppss1"
 
     path = tmp_path / "serving.yaml"
     cd, ec = routing.default_tenant(), "d4b397ad-4a63-4dc7-83f3-af27853ffa53"
@@ -393,3 +396,46 @@ def test_a_re_analysis_that_reads_no_cluster_keeps_the_report(tmp_path, monkeypa
     monkeypatch.setattr(cli_more, "_route_check_proms", lambda http, env: denied)
     assert cli_more._route_check_finish(data, path, {}, True, sleep=lambda s: None) == 1
     assert path.read_text(encoding="utf-8") == before and data["analysis"]["conclusive"]
+
+def test_a_security_probe_kind_has_its_own_marker_of_refused_requests():
+    """Coordinator 2026-12-02: the per-operation probes carry no valid token of a tenant, so the tenant's routing does not
+    say where they land: each probe kind (S1-S4) gets a marker of refused requests (401/403), counted on both clusters."""
+    client = _ec_client()
+    p = routecheck.plan(client, services=None, rate=None, duration=None, dataset=routecheck.OWN, auth="none")
+    assert set(p.services) == {"conversion", "dimension", "evaluation", "lookup"} and set(p.skipped) == {"uom", "prontoui"}
+    (e,) = p.markers["dimension"]
+    assert e.key == "dimension.getDimensionMetadata_1#none" and e.marker_404 and e.variants[0].probe
+    assert e.accepts(401) and e.accepts(403) and not e.accepts(404) and TAG in e.variants[0].url
+    assert e.to_k6()["variants"][0]["noauth"] is True and e.call_auth() is None
+    unsigned = routecheck.plan(client, services=["lookup"], rate=None, duration=None, dataset=routecheck.OWN, auth="unsigned")
+    v = unsigned.markers["lookup"][0].to_k6()["variants"][0]
+    assert v["headers"]["Authorization"].startswith("Bearer ") and v["headers"]["Authorization"].endswith(".")  # alg none
+    other = routecheck.plan(client, services=["conversion"], rate=None, duration=None, dataset=routecheck.OWN, auth="other-service")
+    m = other.markers["conversion"][0]
+    assert m.to_k6()["variants"][0]["token_service"] == m.token_service != "conversion" and "token" not in json.dumps(m.to_k6()).lower().replace("token_service", "")
+    assert not p.own  # no list is read for a probe marker
+    with pytest.raises(GuardError, match="one of none"):
+        routecheck.plan(client, services=None, rate=None, duration=None, dataset=routecheck.OWN, auth="forged")
+
+def test_where_a_security_probe_kind_lands_is_recorded_apart_from_the_tenants_routing(tmp_path):
+    """2026-12-02 (RTPE-EC-2, qa2 PODPPS): no-token (S1) and malformed-token (S2) probes land on qa2usc podpps; lookup's
+    refusals moved only its 4xx channel (its GETs within the noise): noted, not counted."""
+    serves = lambda c, n, share: {"verdict": "serves", "cluster": c, "namespace": n, "text": f"served by {c} {n} ({share})"}  # noqa: E731
+    a = {"services": {"conversion": serves("qa2usc", "podpps", 0.99), "dimension": serves("qa2usc", "podpps", 0.91),
+                      "lookup": {"verdict": "unclear", "text": "counters moved, but not the marker's own channels (GETs and 4xx)",
+                                 "candidates": [{"cluster": "qa2usc", "namespace": "podpps",
+                                                 "4xx": {"verdict": "moved", "delta": 96.0, "expected": 121}}]}},
+         "served": {"conversion": "qa2usc/podpps", "dimension": "qa2usc/podpps"}, "entrance": None, "conclusive": False}
+    data = {"testid": "QA202612021348ABCD", "origin": "local", "entrance": "staging/PODPPS", "auth": "none", "account": "rtpe-ec2",
+            "burst": {"start_utc": "2026-12-02T13:48:20+00:00", "end_utc": "2026-12-02T13:50:23+00:00",
+                      "sent": {"conversion": {"requests": 601}, "dimension": {"requests": 600}, "lookup": {"requests": 121}}},
+            "analysis": a}
+    path = tmp_path / "serving.yaml"
+    assert routecheck.record_result(data, path) == path
+    stored = yaml.safe_load(path.read_text(encoding="utf-8"))["origins"]["local"]["entrances"]["staging/PODPPS"]
+    probe = stored["probes"]["none"]
+    assert (probe["cluster"], probe["namespace"], probe["run"]) == ("qa2usc", "podpps", "QA202612021348ABCD")
+    assert "lookup: counters moved" in probe["how"] and "4xx +96 of 121 on qa2usc podpps" in probe["how"]
+    assert stored["tenants"] == {}  # the tenants' routing is untouched
+    split = {**a, "services": {**a["services"], "lookup": serves("qa1s1", "podppss1", 1.0)}}
+    assert routecheck.record_result({**data, "analysis": split}, tmp_path / "other.yaml") is None  # disagreeing places: not recorded
