@@ -47,25 +47,25 @@ Runs: 81 (qa1s1, staging; 2026-11-27 to 2026-12-02; accounts: company-p 14, cont
 
 The cluster that served the runs behind each verified operation (`served_by` of the run in
 `catalog/verified-live.yaml`, from `catalog/serving.yaml`, written by `rtpe-qa route-check`). An operation verified
-through several clusters counts in each. In brackets: how many of them come from a run with a measured serving
-cluster (its own server-side comparison, or a route-check of its tenant before it); the rest were assigned: inferred
-from a measurement of the same entrance, network and tenant, or nominal (the realm's own cluster, for a tenant
-not measured).
+through several clusters counts in each. In brackets: how many of them come from a run whose serving cluster was
+measured for the operation's service: its own server-side comparison, or a route-check of its tenant through its
+entrance that sent that service (the latest before the run, else the first after it); the rest are nominal (the
+realm's own cluster: no route-check of that tenant, entrance and service).
 
 | service | eligible | qa1s1 | qa2usc |
 |---|---:|---:|---:|
-| conversion | 28 | 28 (15 measured) | 27 (0 measured) |
-| dimension | 301 | 301 (101 measured) | 98 (0 measured) |
-| evaluation | 42 | 42 (30 measured) | 42 (0 measured) |
-| lookup | 36 | 36 (12 measured) | 36 (1 measured) |
-| prontoui | 24 | 24 (21 measured) | 3 (0 measured) |
-| uom | 25 | 25 (14 measured) | 21 (0 measured) |
+| conversion | 28 | 28 (28 measured) | 27 (11 measured) |
+| dimension | 301 | 301 (301 measured) | 98 (52 measured) |
+| evaluation | 42 | 42 (42 measured) | 42 (17 measured) |
+| lookup | 36 | 36 (36 measured) | 36 (7 measured) |
+| prontoui | 24 | 24 (24 measured) | 3 (0 measured) |
+| uom | 25 | 25 (25 measured) | 21 (0 measured) |
 
 Where each entrance lands (`rtpe-qa route-check`; a realm's hosts for one namespace), per tenant measured: the
 routing can differ per tenant (verified-behavior `serving-cluster-depends-on-tenant`); another tenant uses the
 realm's own cluster until it is measured.
 
-- From this computer (the agent's network): qa1s1/POD -> qa1s1 pods1 for Control Developers / Rafael Gallardo (2026-12-01, QA202612011745GNXL); qa1s1/PODPPS -> qa1s1 podppss1 for Control Developers / Rafael Gallardo (2026-12-01, QA202612011741T2TW); staging/POD -> qa1s1 pods1 for Control Developers / Rafael Gallardo (2026-12-01, QA202612011736R0QD); staging/PODPPS -> qa1s1 podppss1 for Control Developers / Rafael Gallardo (2026-12-01, QA2026120117306UCX).
+- From this computer (the agent's network): qa1s1/POD -> qa1s1 pods1 for Control Developers / Rafael Gallardo (2026-12-01, QA202612011745GNXL); qa1s1/PODPPS -> qa1s1 podppss1 for Control Developers / Rafael Gallardo (2026-12-01, QA202612011741T2TW); staging/POD -> qa1s1 pods1 for Control Developers / Rafael Gallardo (2026-12-01, QA202612011736R0QD); staging/POD -> qa2usc pod for RTPE-EC (2026-12-02, QA202612020243APIV); staging/PODPPS -> qa1s1 podppss1 for Control Developers / Rafael Gallardo (2026-12-02, QA2026120202579SRR); staging/PODPPS -> qa2usc podpps for RTPE-EC (2026-12-02, QA202612020252OWX2, environments of rtpe-ec, rtpe-ec2, rtpe-ec3).
 - From an Azure DevOps agent (TF_BUILD set): not measured yet.
 
 Latest live result is not a pass (10; details in the run reports):

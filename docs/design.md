@@ -56,16 +56,17 @@ Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de
 herramientas y cobertura):
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
-- Clúster que sirve las peticiones (`rtpe-qa route-check`, `catalog/serving.yaml`): desde la red del agente las cuatro
-  entradas (qa1 y qa2, hosts POD y PODPPS) llevan las peticiones de Control Developers a qa1s1 (2026-12-01), pero las de
-  RTPE-EC por los mismos hosts de qa2 llegaron a qa2usc (2026-12-02, `serving-cluster-depends-on-tenant`): el
-  enrutamiento depende del tenant. Cada medición vale solo para su tenant; los demás usan el clúster propio del realm y
-  el presupuesto más estricto de los clústeres medidos. Falta medir cada tenant que usa el agente (la comprobación de
-  ruta necesita una marca para un tenant sin dataset catalogado, p. ej. RTPE-EC) y la respuesta del equipo de
-  plataforma; el "No lo sé" del usuario vale ahora para Control Developers. El pipeline de ADO puede hacer la
-  comprobación y las cargas cortas desde la red de los agentes, pero lo registra y lo ejecuta el usuario
-  (`pipelines/README.md`; no se ejecutó nunca en esos pools). Carga en qa1: permitida (decisión del usuario del
-  2026-12-01). Solo se leen los Prometheus de qa1s1 y qa2usc (regla 2 de CLAUDE.md).
+- Clúster que sirve las peticiones (`rtpe-qa route-check`, `catalog/serving.yaml`): el enrutamiento sigue al tenant
+  (`serving-cluster-depends-on-tenant`, confirmado el 2026-12-02). Desde la red del agente las cuatro entradas (qa1 y
+  qa2, hosts POD y PODPPS) llevan a Control Developers a qa1s1, y el tenant RTPE-EC (rtpe-ec, rtpe-ec2 y rtpe-ec3, tres
+  entornos) llega a qa2usc por los hosts POD y PODPPS de qa2. Por eso qa2usc se valida desde esta red con las cuentas
+  EC (sus presupuestos de carga en qa2 son los de qa2usc); el pipeline de ADO queda para los tenants que aquí llegan a
+  qa1s1 y para la red propia de los agentes, y lo registra y lo ejecuta el usuario (`pipelines/README.md`; no se
+  ejecutó nunca en esos pools). Cada medición vale solo para su tenant (y, si sus entornos llegaran a diferir, solo para
+  el entorno medido); los demás usan el clúster propio del realm y el presupuesto más estricto. Falta: el porqué
+  (equipo de plataforma) y los tenants sin medir (company-p, global-platform-qe y smoke-test necesitan aprobación del
+  usuario; sus corridas quedan nominales); uom y pronto-ui no están medidos para RTPE-EC. Carga en qa1: permitida
+  (decisión del usuario del 2026-12-01). Solo se leen los Prometheus de qa1s1 y qa2usc (regla 2 de CLAUDE.md).
 - Prometheus: desde esta red los dos (qa1s1 y el proxy de Grafana) respondieron 403 el 2026-12-02 de 02:06 a 02:22 UTC;
   la comprobación de ruta y la comparación del servidor lo necesitan. Los tres informes locales que se perdieron en ese
   rato se recuperaron (mismos resultados).
@@ -530,3 +531,31 @@ corridas de 5 min como máximo con control-developers". Detalle en `docs/work-lo
 - Prometheus respondió 403 desde esta red de 02:06 a 02:22 UTC (los dos a la vez); tres reanálisis de rutas
   reemplazaron en ese rato sus informes locales con "no se pudo leer ningún clúster": corregido (un reanálisis sin
   lecturas ya no reemplaza el anterior) y recuperados al volver el acceso, con los mismos resultados.
+
+## El enrutamiento sigue al tenant: confirmado (2026-12-02)
+
+Decisión del coordinador (no es una aprobación nueva del usuario), dentro del pedido del usuario del 2026-12-01 ("tu
+debes tener la capacidad de probar y validar también esos escenarios"); las cuentas RTPE-EC aceptan cualquier prueba.
+Detalle en `docs/work-log-2026-12-01.md`, parte F.
+- Herramienta: `rtpe-qa route-check --marker own-lists` (por defecto para una cuenta sin dataset, como las RTPE-EC) marca
+  con elementos de las listas propias del tenant: antes de la ráfaga lee una vez la lista de divisas, dimensiones,
+  métodos y tablas y toma el primer elemento sin etiqueta de corrida, más el 404 con la etiqueta de la corrida; nunca un
+  valor de dataset1. Un fallo conocido del tenant no se lee (el `GET /table` de Control Developers: solo el 404).
+- Corridas (desde esta computadora, 02:39-03:01 UTC, cinco ráfagas de lectura de 2 min a 12,5 rps): rtpe-ec por qa2
+  PODPPS -> qa2usc podpps (recibido/enviado 1,00, 1,00, 1,05, 1,03); rtpe-ec por qa2 POD -> qa2usc pod (1,00, 1,00, 1,02,
+  1,04); rtpe-ec2 por qa2 PODPPS -> qa2usc podpps (1,00, 1,00, 1,00, 0,94); rtpe-ec3 por qa2 PODPPS -> qa2usc podpps
+  (1,00, 1,00, 1,02, 1,03); control en la misma hora, control-developers por qa2 PODPPS -> qa1s1 podppss1 (1,00, 1,00,
+  1,00, 1,14). Los demás candidatos quedaron planos. Sin escrituras, sin restos.
+- Conclusión: `serving-cluster-depends-on-tenant` confirmado; lo más probable es que el borde o el gateway enrute por
+  tenant (sin confirmar por el equipo de plataforma). qa2usc se valida desde esta red con las cuentas EC y sus
+  presupuestos de carga en qa2 son los de qa2usc (p. ej. dimension PODPPS de 1 / 18,9 a 1 / 219,5 rps; evaluation de 23
+  a 29 rps de inicio); el pipeline de ADO queda para los tenants que aquí llegan a qa1s1 y para la red de los agentes.
+- `catalog/serving.yaml` sigue por tenant y entrada, y además guarda cada entorno medido (`environments`) y de qué
+  comprobación viene cada servicio que la última no envió (`services_from`). Un servicio que las comprobaciones del
+  tenant nunca enviaron no está medido para él (uom y pronto-ui para RTPE-EC: presupuesto más estricto).
+- verified-live: `served_by` sale primero de la comparación del servidor de la propia corrida, después de una
+  comprobación de ruta de su tenant y su entrada (la última anterior a la corrida o, si no hay, la primera posterior:
+  "measured (route-check <corrida>)", con `serving_unmeasured` para los servicios que no envió) y si no, nominal. 57 de
+  81 corridas quedan medidas por una comprobación de ruta, 10 por su comparación y 14 nominales (todas de company-p).
+  En la matriz, verificado (medido) por clúster: qa1s1 pasa a tener todo medido (por ejemplo dimension 301 (101) -> 301
+  (301)); qa2usc pasa de 1 medido a 87 (conversion 11, dimension 52, evaluation 17, lookup 7; uom y pronto-ui 0).

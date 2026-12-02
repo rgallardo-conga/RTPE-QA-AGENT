@@ -39,8 +39,9 @@ clusters:
 # measurement for the origin and tenant, the nominal cluster of the realm applies. First evidence (2026-12-01, part A):
 # from the agent's network the staging hosts serve Control Developers from the qa1s1 cluster (request counters of the
 # 2026-11-30 load runs; the qa1s1 cluster's ingresses name only *.qa1s1.congacloud.com hosts: the forwarding from the
-# staging F5 is not visible in the metrics); RTPE-EC's requests landed on qa2usc (2026-12-02,
-# serving-cluster-depends-on-tenant). Compare runs that the ADO pipelines send with --prometheus staging.
+# staging F5 is not visible in the metrics); the RTPE-EC tenant's requests land on qa2usc through the qa2 POD and PODPPS
+# hosts (route-check 2026-12-02, its three environments: the routing follows the tenant, serving-cluster-depends-on-tenant).
+# Compare runs that the ADO pipelines send with --prometheus staging.
 
 qa2:   # realm staging, proscloud
   grafana:

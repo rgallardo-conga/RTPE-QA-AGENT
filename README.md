@@ -21,13 +21,16 @@ allowed, and wanted, to validate its services within the general limits (user de
 of 2026-11-28; `writes: smoke`, `load: all` in `catalog/realms.yaml`).
 
 Which cluster serves the agent's requests is measured, not assumed (`rtpe-qa route-check`, `catalog/serving.yaml`): from
-this computer every qa1 and qa2 entrance (POD and PODPPS hosts) served Control Developers from the qa1s1 cluster
-(2026-12-01), but RTPE-EC's requests through the qa2 hosts landed on qa2usc (2026-12-02, verified-behavior
-`serving-cluster-depends-on-tenant`): the routing can depend on the tenant, so a measurement holds only for the tenant it
-was made with (other tenants use the realm's own cluster; load budgets the stricter of the clusters measured). The ADO
-agents' network may differ again (`pipelines/README.md`). Load budgets use the capacity of the serving
+this computer every qa1 and qa2 entrance (POD and PODPPS hosts) serves Control Developers from the qa1s1 cluster
+(2026-12-01, again 2026-12-02), while the RTPE-EC tenant's requests (rtpe-ec, rtpe-ec2, rtpe-ec3) through the same qa2
+POD and PODPPS hosts land on qa2usc (route-check 2026-12-02, verified-behavior `serving-cluster-depends-on-tenant`,
+confirmed): the routing follows the tenant, so a measurement holds only for the tenant it was made with (other tenants use
+the realm's own cluster; load budgets the stricter of the clusters measured). qa2usc can therefore be validated from
+this computer with the EC accounts (their qa2 load budgets are qa2usc's); the ADO pipeline (`pipelines/README.md`) stays
+for the tenants that land on qa1s1 and for the ADO agents' own network. Load budgets use the capacity of the serving
 cluster; `compare`, run reports ("Served by"), tool sessions and `catalog/verified-live.yaml` (`served_by` per run: a
-run's own server-side comparison first) record it, and the matrix shows verified results per serving cluster.
+run's own server-side comparison first, then a route-check of its tenant and entrance) record it, and the matrix shows
+verified results per serving cluster.
 
 ## Commands
 
@@ -65,6 +68,8 @@ uv run rtpe-qa ui run --realm qa2 --live               # headless checks of the 
 uv run rtpe-qa realms                                  # enabled realms: qa1 (= qa1s1, congacloud), qa2 (= staging, proscloud)
 uv run rtpe-qa route-check --realm qa2 --namespace PODPPS               # DRY RUN: the marker burst (read-only GETs of dataset1, <= 2 min, <= 5 rps per service)
 uv run rtpe-qa route-check --realm qa2 --namespace POD --live --record  # which cluster's counters received it -> catalog/serving.yaml
+uv run rtpe-qa route-check --realm qa2 --service-account rtpe-ec --service conversion --service dimension --service evaluation --service lookup
+                                                                        # a tenant without a dataset: items of its own lists (--marker own-lists)
 uv run rtpe-qa route-check --analyze <TESTID> --record                  # analyze an earlier burst (e.g. one an ADO agent sent): Prometheus reads only
 uv run rtpe-qa accounts --realm qa2 --suite load --dataset dataset1
 uv run rtpe-qa capacity --realm qa2                    # resources, last-month load and load budget

@@ -5,7 +5,11 @@
 # budgets (capacity of the serving cluster), rtpe-qa compare, run reports, verified-live. A tenant without a
 # measurement uses the realm's own cluster (nominal; budgets: the stricter of it and the clusters measured for other
 # tenants). Do not edit by hand.
-# services: <cluster>/<namespace> per service (uom and prontoui have one host for both namespaces: the PODPPS entrance).
+# services: <cluster>/<namespace> per service (uom and prontoui have one host for both namespaces: the PODPPS entrance);
+# a service the tenant's route-checks never sent is not measured for it. services_from: the earlier route-check that
+# measured a service the latest one did not send.
+# environments: the latest measurement per environment of the tenant (account, cluster, run). While they agree the
+# tenant's measurement holds for each of its environments; if they differ, only for the environments measured.
 origins:
   local:
     what: this computer (the agent's network)
@@ -50,21 +54,64 @@ origins:
               lookup 122 requests), request counters of both clusters'
             services: {conversion: qa1s1/pods1, dimension: qa1s1/pods1, evaluation: qa1s1/pods1, lookup: qa1s1/pods1}
             history: []
+          d4b397ad-4a63-4dc7-83f3-af27853ffa53:
+            tenant: RTPE-EC
+            account: rtpe-ec
+            environment: d4b397ad-4a63-4dc7-83f3-af27853ffa53
+            cluster: qa2usc
+            namespace: pod
+            verified_utc: '2026-12-02T02:46:00+00:00'
+            run: QA202612020243APIV
+            how: 'rtpe-qa route-check: marker burst 02:43:59-02:46:00 UTC (conversion 603, dimension 603, evaluation 183,
+              lookup 123 requests), request counters of both clusters'
+            services: {conversion: qa2usc/pod, dimension: qa2usc/pod, evaluation: qa2usc/pod, lookup: qa2usc/pod}
+            environments:
+              d4b397ad-4a63-4dc7-83f3-af27853ffa53: {account: rtpe-ec, cluster: qa2usc, namespace: pod, verified_utc: '2026-12-02T02:46:00+00:00',
+                run: QA202612020243APIV}
+            history: []
       staging/PODPPS:
         tenants:
           16ec632f-7bb3-4b3d-8af8-d332088b9f2d:
             tenant: Control Developers / Rafael Gallardo
             account: control-developers
+            environment: d783b71e-5977-481e-8bd8-e7bb1e2c5384
             cluster: qa1s1
             namespace: podppss1
-            verified_utc: '2026-12-01T17:33:04+00:00'
-            run: QA2026120117306UCX
-            how: 'rtpe-qa route-check: marker burst 17:30:54-17:33:04 UTC (conversion 602, dimension 602, evaluation 182,
-              lookup 122, uom 601, prontoui 601 requests), request counters of both clusters'
+            verified_utc: '2026-12-02T02:59:10+00:00'
+            run: QA2026120202579SRR
+            how: 'rtpe-qa route-check: marker burst 02:57:08-02:59:10 UTC (conversion 603, dimension 602, evaluation 183,
+              lookup 121 requests), request counters of both clusters'
             services: {conversion: qa1s1/podppss1, dimension: qa1s1/podppss1, evaluation: qa1s1/podppss1, lookup: qa1s1/podppss1,
               prontoui: qa1s1/podppss1, uom: qa1s1/podppss1}
+            services_from: {prontoui: QA2026120117306UCX, uom: QA2026120117306UCX}
+            environments:
+              d783b71e-5977-481e-8bd8-e7bb1e2c5384: {account: control-developers, cluster: qa1s1, namespace: podppss1, verified_utc: '2026-12-02T02:59:10+00:00',
+                run: QA2026120202579SRR}
             history:
+            - {account: control-developers, cluster: qa1s1, namespace: podppss1, verified_utc: '2026-12-01T17:33:04+00:00',
+              run: QA2026120117306UCX}
             - {cluster: qa1s1, namespace: podppss1, verified_utc: '2026-12-01T15:00:00+00:00', run: null}
+          d4b397ad-4a63-4dc7-83f3-af27853ffa53:
+            tenant: RTPE-EC
+            account: rtpe-ec3
+            environment: 7ab75da6-1f77-4be3-9653-cb32f65275ca
+            cluster: qa2usc
+            namespace: podpps
+            verified_utc: '2026-12-02T02:54:50+00:00'
+            run: QA202612020252OWX2
+            how: 'rtpe-qa route-check: marker burst 02:52:48-02:54:50 UTC (conversion 603, dimension 602, evaluation 183,
+              lookup 123 requests), request counters of both clusters'
+            services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps, lookup: qa2usc/podpps}
+            environments:
+              06e7bdf2-1981-4a1c-82a9-6e9f1e73c81c: {account: rtpe-ec2, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:50:24+00:00',
+                run: QA202612020248YVVW}
+              7ab75da6-1f77-4be3-9653-cb32f65275ca: {account: rtpe-ec3, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:54:50+00:00',
+                run: QA202612020252OWX2}
+              d4b397ad-4a63-4dc7-83f3-af27853ffa53: {account: rtpe-ec, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:41:39+00:00',
+                run: QA202612020239N9PK}
+            history:
+            - {account: rtpe-ec2, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:50:24+00:00', run: QA202612020248YVVW}
+            - {account: rtpe-ec, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:41:39+00:00', run: QA202612020239N9PK}
   ado:
     what: an Azure DevOps agent (TF_BUILD set)
     entrances: {}

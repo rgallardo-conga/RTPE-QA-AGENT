@@ -594,7 +594,7 @@
     instead (serving-cluster-depends-on-tenant): the routing to the shared data depends on the tenant.
   verified: {date: 2026-11-28, realm: "qa1s1 and staging", tool: "read-only list comparison (.tmp script on GenericClient); rtpe-qa call conversion currencyOne --live in both realms; Resolve-DnsName"}
 - id: serving-cluster-depends-on-tenant
-  services: [lookup]
+  services: [conversion, dimension, evaluation, lookup]
   observed: >
     From the agent's computer, through the same entrance (qa2 PODPPS hosts, *-pps.staging.proscloud.com) and in the same
     hour, two tenants were served by different clusters. Control Developers (control-developers): the route-check
@@ -604,20 +604,38 @@
     0.28 rps): qa1s1 podppss1's lookup counters did not move (+0.00 req/s; server p95 1 ms, as the day before), while
     qa2usc podpps's did (+0.21 req/s; server p95 45 ms against 1 ms the day before: the GET /table reads, client p95 183
     ms). Read-only, the two allowed Prometheus (rtpe-qa compare --run QA202612020143DZMO, and with --prometheus staging).
+  confirmed_2026_12_02: >
+    Coordinator decision 2026-12-02: route-check per tenant, from the agent's computer, 02:39-03:01 UTC, five read-only
+    marker bursts of 2 min (conversion 5, dimension 5, evaluation 1.5, lookup 1 rps), each marking with items of the
+    tenant's own lists (one read of its currency, dimension, method and table lists; never a dataset value) plus a
+    run-tagged 404, the GET and 4xx counters of both clusters read. Added/sent on the serving cluster's GET counters
+    (conversion, dimension, evaluation, lookup; every other candidate stayed flat):
+    rtpe-ec qa2 PODPPS -> qa2usc podpps (QA202612020239N9PK: 1.00, 1.00, 1.05, 1.03);
+    rtpe-ec qa2 POD -> qa2usc pod (QA202612020243APIV: 1.00, 1.00, 1.02, 1.04);
+    rtpe-ec2 qa2 PODPPS -> qa2usc podpps (QA202612020248YVVW: 1.00, 1.00, 1.00, 0.94);
+    rtpe-ec3 qa2 PODPPS -> qa2usc podpps (QA202612020252OWX2: 1.00, 1.00, 1.02, 1.03);
+    control, same hour, same marker method: control-developers qa2 PODPPS -> qa1s1 podppss1 (QA2026120202579SRR: 1.00,
+    1.00, 1.00, 1.14; its lookup list is a known 500, lookup-list-500-control-developers, so its lookup marker was the 404
+    alone). The three RTPE-EC environments (d4b397ad..., 06e7bdf2..., 7ab75da6...) of one tenant all land on qa2usc.
   hypothesis: >
-    Not verified: the edge or the API gateway routes by tenant (or environment), so each tenant has a home cluster over
-    the shared data. The 2026-12-01 conclusion "from this network every entrance lands on qa1s1" holds for Control
-    Developers; qa2usc is reachable from here for at least one tenant, so validating it does not strictly need the ADO
-    agents' network.
+    The edge or the API gateway routes by tenant (each tenant has a home cluster over the shared data): consistent with
+    every measurement (one tenant, three environments, the same cluster; two tenants, the same hosts, two clusters).
+    Routing by environment is not excluded for other tenants: a measurement holds for its tenant, and should a tenant's
+    environments ever disagree, only for the environment measured. Not confirmed by the platform team.
   agent_side: >
-    rtpe_qa.routing: a route-check measurement now holds for the tenant of the account that sent the marker
-    (catalog/serving.yaml per tenant); any other tenant gets the realm's own cluster, and load budgets the stricter of it
-    and the clusters measured for other tenants. verified-live takes a run's own server-side comparison first
-    (served_by of QA202612020143DZMO: qa2usc/podpps); the inferences made before for runs of other tenants were redone.
-  verified: {date: 2026-12-02, realm: staging, tenant: RTPE-EC, tool: "rtpe-qa compare --run QA202612020143DZMO (qa1s1, and --prometheus staging)"}
+    rtpe_qa.routing: a route-check measurement holds for the tenant of the account that sent the marker
+    (catalog/serving.yaml per tenant and entrance, with each environment measured); any other tenant gets the realm's own
+    cluster, and load budgets the stricter of it and the clusters measured for other tenants. route-check --marker
+    own-lists (the default for an account that holds no dataset) measures a tenant without dataset1. verified-live takes a
+    run's own server-side comparison first, then a route-check of its tenant and entrance (the latest before the run, else
+    the first after it); without one, nominal. qa2usc is validated from this network with the EC accounts (their qa2 load
+    budgets are qa2usc's); the ADO pipeline stays for the tenants that land on qa1s1 and for the ADO agents' own network.
+  verified: {date: 2026-12-02, realm: staging, tenant: "RTPE-EC and Control Developers", tool: "rtpe-qa route-check (QA202612020239N9PK, QA202612020243APIV, QA202612020248YVVW, QA202612020252OWX2, QA2026120202579SRR) and rtpe-qa compare --run QA202612020143DZMO"}
   status: >
-    open: one observation at a low rate. Needs a route-check with each tenant the agent uses (its marker reads a dataset
-    the tenant holds; RTPE-EC holds none, so route-check cannot measure it yet) and an answer from the platform team.
+    confirmed 2026-12-02 from the agent's computer (route-check of RTPE-EC, three environments, on both qa2 entrances,
+    and a Control Developers control in the same hour). Open: why (a question for the platform team), whether the ADO
+    agents' network routes the same way, and the tenants not measured (company-p, global-platform-qe, smoke-test: their
+    use needs the user's approval; their runs stay nominal).
 - id: conversion-currency-code-undeletable
   services: [conversion]
   spec_says: "POST /currency/code/upsert creates currency codes; GET /currency/code and /currency/code/{code} read them; there is no DELETE route"

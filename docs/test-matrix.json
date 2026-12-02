@@ -3600,11 +3600,11 @@
    "serving": {
     "qa1s1": {
      "verified": 28,
-     "measured": 15
+     "measured": 28
     },
     "qa2usc": {
      "verified": 27,
-     "measured": 0
+     "measured": 11
     }
    },
    "columns": {
@@ -3665,11 +3665,11 @@
    "serving": {
     "qa2usc": {
      "verified": 98,
-     "measured": 0
+     "measured": 52
     },
     "qa1s1": {
      "verified": 301,
-     "measured": 101
+     "measured": 301
     }
    },
    "columns": {
@@ -3730,11 +3730,11 @@
    "serving": {
     "qa1s1": {
      "verified": 42,
-     "measured": 30
+     "measured": 42
     },
     "qa2usc": {
      "verified": 42,
-     "measured": 0
+     "measured": 17
     }
    },
    "columns": {
@@ -3795,11 +3795,11 @@
    "serving": {
     "qa2usc": {
      "verified": 36,
-     "measured": 1
+     "measured": 7
     },
     "qa1s1": {
      "verified": 36,
-     "measured": 12
+     "measured": 36
     }
    },
    "columns": {
@@ -3860,7 +3860,7 @@
    "serving": {
     "qa1s1": {
      "verified": 24,
-     "measured": 21
+     "measured": 24
     },
     "qa2usc": {
      "verified": 3,
@@ -3925,7 +3925,7 @@
    "serving": {
     "qa1s1": {
      "verified": 25,
-     "measured": 14
+     "measured": 25
     },
     "qa2usc": {
      "verified": 21,
@@ -25328,7 +25328,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611272235XHWI": {
    "kind": "security",
@@ -25338,7 +25338,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611272243A2FT": {
    "kind": "security-operations",
@@ -25348,7 +25348,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611272307NYQM": {
    "kind": "security-operations",
@@ -25358,7 +25358,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA2026112723168V7P": {
    "kind": "recipe-dataset1-functional",
@@ -25368,7 +25368,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611272316R3HS": {
    "kind": "recipe-negative-reads",
@@ -25378,7 +25378,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611272328V34F": {
    "kind": "sweep",
@@ -25388,7 +25388,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611272330CJTE": {
    "kind": "eval-smoke",
@@ -25398,7 +25398,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611272330IHIB": {
    "kind": "health",
@@ -25408,7 +25408,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611280338RVQX": {
    "kind": "recipe-lifecycle-prontoui-gateway",
@@ -25418,7 +25418,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA2026112804067R93": {
    "kind": "approved-cleanup",
@@ -25428,7 +25428,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611280407RY1S": {
    "kind": "recipe-lifecycle-user-data",
@@ -25438,7 +25438,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611280408ZGXO": {
    "kind": "recipe-lifecycle-user-data",
@@ -25448,7 +25448,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA2026112804444HNA": {
    "kind": "recipe-lifecycle-evaluation-configuration",
@@ -25458,7 +25458,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611280530FX4P": {
    "kind": "health",
@@ -25518,7 +25522,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611280535I0MU": {
    "kind": "sweep",
@@ -25528,7 +25532,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611280535KZW6": {
    "kind": "sweep",
@@ -25538,7 +25542,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611280535MJBX": {
    "kind": "sweep",
@@ -25548,7 +25552,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA20261128054290SB": {
    "kind": "approved-cleanup",
@@ -25628,7 +25632,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA2026112815469QSO": {
    "kind": "tools-session",
@@ -25648,7 +25652,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202611281620SMV8": {
    "kind": "recipe-lifecycle-conversion-currencies",
@@ -25658,7 +25662,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611281623BONB": {
    "kind": "recipe-e2e-mini",
@@ -25668,7 +25676,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202611281624WB5D": {
    "kind": "recipe-lifecycle-conversion-currencies",
@@ -25678,7 +25686,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202611281628H8AM": {
    "kind": "approved-cleanup",
@@ -25688,7 +25696,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202611281713FBIR": {
    "kind": "recipe-lifecycle-uom-units",
@@ -25698,7 +25706,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611281731AMSE": {
    "kind": "tools-session",
@@ -25708,7 +25720,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611281739VPD5": {
    "kind": "tools-session",
@@ -25718,7 +25734,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611281801HRVF": {
    "kind": "tools-session",
@@ -25728,7 +25748,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202611281803MBB6": {
    "kind": "tools-session",
@@ -25738,7 +25758,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA2026112818055TPH": {
    "kind": "recipe-lifecycle-dimension-index",
@@ -25748,7 +25772,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611281835ZKKH": {
    "kind": "tools-session",
@@ -25758,7 +25786,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611282215O0LA": {
    "kind": "approved-cleanup",
@@ -25768,7 +25800,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611301431YSJU": {
    "kind": "security-operations",
@@ -25778,7 +25814,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611301439VP8U": {
    "kind": "k6-suite",
@@ -25788,7 +25824,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611301444RW9J": {
    "kind": "tools-session",
@@ -25798,7 +25838,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA20261130144721WC": {
    "kind": "tools-session",
@@ -25808,7 +25848,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611301457VJR7": {
    "kind": "tools-session",
@@ -25818,7 +25862,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611301519OLBF": {
    "kind": "tools-session",
@@ -25828,7 +25872,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611301546B434": {
    "kind": "tools-session",
@@ -25838,7 +25882,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA20261130160036YK": {
    "kind": "tools-session",
@@ -25848,7 +25892,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202611301607L7VG": {
    "kind": "recipe-lifecycle-dimension-structure",
@@ -25858,7 +25906,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611301608ML2R": {
    "kind": "recipe-lifecycle-dimension-attributes",
@@ -25868,7 +25916,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611301608RYVL": {
    "kind": "recipe-lifecycle-dimension-nodes",
@@ -25878,7 +25926,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611301609Z4ZJ": {
    "kind": "recipe-lifecycle-conversion-currency-codes",
@@ -25888,7 +25936,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA2026113016315VCC": {
    "kind": "tools-session",
@@ -25908,7 +25960,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA2026113022516BJF": {
    "kind": "tools-session",
@@ -25918,7 +25970,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202611302253IJ8H": {
    "kind": "tools-session",
@@ -25928,7 +25980,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA2026113023029NJ1": {
    "kind": "tools-session",
@@ -25938,7 +25994,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202612011551Y3OW": {
    "kind": "tools-session",
@@ -25948,7 +26004,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202612011559DS5K": {
    "kind": "tools-session",
@@ -25958,7 +26014,11 @@
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
-   "serving_basis": "nominal"
+   "serving_basis": "measured (route-check QA202612020239N9PK)",
+   "serving_unmeasured": [
+    "prontoui",
+    "uom"
+   ]
   },
   "QA202612011605ZM7D": {
    "kind": "tools-session",
@@ -25968,7 +26028,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "inferred (QA2026120117306UCX)"
+   "serving_basis": "measured (route-check QA2026120117306UCX)"
   },
   "QA202612011821F2SJ": {
    "kind": "load-short",
@@ -26048,7 +26108,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "measured (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202612011902EI56": {
    "kind": "load-baseline",
@@ -26058,7 +26118,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "measured (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202612011907HSD9": {
    "kind": "load-short",
@@ -26068,7 +26128,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "measured (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202612011911BVIO": {
    "kind": "load-baseline",
@@ -26078,7 +26138,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "measured (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202612020125VBVI": {
    "kind": "load-baseline",
@@ -26108,7 +26168,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "measured (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
   "QA202612020143DZMO": {
    "kind": "load-baseline",
@@ -26128,7 +26188,7 @@
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
-   "serving_basis": "measured (QA202612011741T2TW)"
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   }
  },
  "unmatched_routes": [

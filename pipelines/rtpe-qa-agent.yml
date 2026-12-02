@@ -4,8 +4,10 @@
 # LIVE defaults to false: a queued run without LIVE=true is a rehearsal that sends nothing to the services.
 # Secrets: the PEM comes from the secure file privatekeyqa.pem; PROM_TOKEN / GRAFANA_TOKEN from a variable group.
 # Where the requests land: on an ADO agent the agent's origin is `ado` (TF_BUILD). From the agent's computer every qa1 and
-# qa2 entrance served Control Developers from the qa1s1 cluster (rtpe-qa route-check, 2026-12-01), while RTPE-EC's
-# requests through the qa2 hosts landed on qa2usc (2026-12-02): the routing depends on the origin and on the tenant.
+# qa2 entrance served Control Developers from the qa1s1 cluster (rtpe-qa route-check, 2026-12-01 and 2026-12-02), while
+# the RTPE-EC tenant's requests through the qa2 hosts land on qa2usc (route-check 2026-12-02, its three environments):
+# the routing depends on the origin and on the tenant. qa2usc can be validated from the agent's computer with the EC
+# accounts; this pipeline is for the tenants that land on qa1s1 there and for the ADO agents' own conditions.
 # TEST=route-check measures which cluster serves an entrance from the ADO agents (pipelines/README.md), and load budgets
 # follow it (catalog/serving.yaml, origin ado, per tenant; the realm's own cluster until it is measured).
 # Registration and use: pipelines/README.md. The agent never creates, changes or queues anything in ADO.
