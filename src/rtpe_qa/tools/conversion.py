@@ -2,11 +2,13 @@
 fetches and deletes.
 
 User decision 2026-11-27: create no more currencies (DELETE /currency/id answered 500 and the currency stayed, finding
-conversion-delete-currency-500). User decision 2026-11-28 lifts it only for the reproduction of that finding, in the
-tenants and realms of catalog/approvals.yaml currency-delete-500-repro: creating currencies is a restricted tool
-(rtpe_qa.tools.tenancy). Currency codes cannot be deleted: upsert_currency_code is restricted to RTPE-EC in qa2 (user
-decision 2026-11-30, approval currency-codes-rtpe-ec), one permanent code per session. Every DELETE is sent once and
-never retried on an answer.
+conversion-delete-currency-500). Creating currencies is a restricted tool (rtpe_qa.tools.tenancy, catalog/approvals.yaml
+restricted_tools.upsert_currency): a standing rule lifts it only where currency deletes work, rtpe-ec and rtpe-ec2 in
+qa2 (user decision 2026-11-30, coordinator 2026-12-02); control-developers never creates currencies, whatever an
+approval says; company-p and smoke-test only with a new approval from the user (the 2026-11-28 reproduction approval
+currency-delete-500-repro is closed). Currency codes cannot be deleted: upsert_currency_code is restricted to RTPE-EC in
+qa2 (user decision 2026-11-30, approval currency-codes-rtpe-ec), one permanent code per session. Every DELETE is sent
+once and never retried on an answer.
 Reads after a write use pros-conv-consistency (LOWEST..HIGHEST) when the tool asks for it.
 """
 
@@ -222,8 +224,9 @@ TIMEOUT = Param("timeout_s", "number", "max seconds to wait until the change is 
 CONS = Param("consistency", "string", "pros-conv-consistency header (default: none sent = NORMAL)", None, enum=CONSISTENCY)
 
 TOOLS = [
-    ToolSpec("upsert_currency", "conversion", "Create 1..n currencies named with the run tag (restricted: only where an "
-             "approval lifts 'create no more currencies').",
+    ToolSpec("upsert_currency", "conversion", "Create 1..n currencies named with the run tag (restricted: rtpe-ec and "
+             "rtpe-ec2 in qa2 only, where currency deletes work; never control-developers; company-p and smoke-test only "
+             "with a new approval of the user).",
              "write-own", (Param("codes", "array", "currency codes (must carry the run tag)", None, items="string"),
                            Param("count", "integer", "or: how many (<tag>_C1..n)", None, minimum=1, maximum=1000),
                            Param("batch", "boolean", "use the batch endpoint even for one currency", False),

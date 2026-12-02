@@ -191,15 +191,18 @@ def test_resolver_orders_prerequisites_and_cleanup():
 
 # ----------------------------------------------------------------------------- policy
 
-def test_tenant_policy_asks_before_using_shared_tenants():
+def test_tenant_policy_asks_before_using_shared_tenants(approvals):
     with pytest.raises(tenancy.PolicyError, match="approval before every use"):
         sessions.Session.open("qa2", service_account="global-platform-qe", env={})
     with pytest.raises(tenancy.PolicyError, match="approval before every use"):
         sessions.Session.open("qa1", service_account="company-p", env={})
     with pytest.raises(tenancy.PolicyError, match="consumed it"):  # one-time, used by QA2026112815469QSO
         sessions.Session.open("qa1", service_account="company-p", approval="companyp-qa1-whoami", env={})
-    s = sessions.Session.open("qa2", service_account="company-p", approval="currency-delete-500-repro", env={})
-    assert runner.execute("upsert_currency", {}, session=s, live=False, env={}).status == "planned"
+    with pytest.raises(tenancy.PolicyError, match="currency-delete-500-repro is closed"):  # history: covers nothing
+        sessions.Session.open("qa2", service_account="company-p", approval="currency-delete-500-repro", env={})
+    approvals("cp-currency", {"company-p": ["staging"]}, tools=["upsert_currency", "read_currency", "delete_currency"])
+    s = sessions.Session.open("qa2", service_account="company-p", approval="cp-currency", env={})
+    assert runner.execute("upsert_currency", {}, session=s, live=False, env={}).status == "planned"  # a new user approval
     refused = runner.execute("create_dimension", {}, session=s, live=False, env={})
     assert refused.status == "refused" and "not covered by approval" in refused.error
     assert tenancy.account_policy("control-developers").long_limit_s == 300
@@ -219,17 +222,41 @@ def test_a_one_time_approval_is_consumed_by_one_live_session(tmp_path, monkeypat
     assert runner.execute("whoami", {}, session=live_one, live=False, env={}).status == "planned"  # still its own
 
 
-def test_creating_currencies_is_restricted_to_the_approved_reproduction():
-    cd_qa2 = sessions.Session.open("qa2", env={})
-    assert "restricted" in runner.execute("upsert_currency", {}, session=cd_qa2, live=False, env={}).error
-    cd_qa1 = sessions.Session.open("qa1", env={})
-    assert runner.execute("upsert_currency", {}, session=cd_qa1, live=False, env={}).status == "planned"
-    ec = sessions.Session.open("qa2", service_account="rtpe-ec", env={})
-    assert runner.execute("upsert_currency", {}, session=ec, live=False, env={}).status == "planned"
-    smoke = sessions.Session.open("qa2", service_account="smoke-test", approval="currency-delete-500-repro", env={})
-    assert runner.execute("upsert_currency", {}, session=smoke, live=False, env={}).status == "planned"
+def test_currencies_are_created_only_where_their_deletes_work(approvals):
+    """User decision 2026-11-30 (coordinator 2026-12-02): a standing rule lifts upsert_currency for rtpe-ec and rtpe-ec2 in
+    qa2 only; never control-developers in any realm, whatever an approval says; company-p and smoke-test need a new
+    approval from the user; a closed approval, or a one-time one used up by another session, lifts nothing."""
+    from rtpe_qa.cli_tools import plan_for
+
+    def currency(session) -> object:
+        return runner.execute("upsert_currency", {}, session=session, live=False, env={})
+
+    for realm in ("qa1", "qa2"):
+        cd = sessions.Session.open(realm, env={})
+        refused = currency(cd)
+        assert refused.status == "refused" and "never runs with control-developers" in refused.error, realm
+        skipped = plan_for("fetch_conversions", session_tag=cd.tag)["steps"][0]
+        assert skipped["tool"] == "upsert_currency" and skipped["skipped"]  # the dependency plan does not create one
+    for account in ("rtpe-ec", "rtpe-ec2"):
+        assert currency(sessions.Session.open("qa2", service_account=account, env={})).status == "planned", account
+    ec3 = sessions.Session.open("qa2", service_account="rtpe-ec3", env={})
+    assert "standing rule lifts it only for rtpe-ec (staging), rtpe-ec2 (staging)" in currency(ec3).error
+    with pytest.raises(tenancy.PolicyError, match="currency-delete-500-repro is closed"):
+        sessions.Session.open("qa2", service_account="smoke-test", approval="currency-delete-500-repro", env={})
+    approvals("cd-currency", {"control-developers": ["qa1s1", "staging"]}, tools=["upsert_currency"])
+    assert "never runs with control-developers" in currency(sessions.Session.open("qa1", env={})).error
+    approvals("smoke-currency", {"smoke-test": ["staging"]}, tools=["upsert_currency", "read_currency", "delete_currency"])
+    smoke = sessions.Session.open("qa2", service_account="smoke-test", approval="smoke-currency", env={})
+    assert currency(smoke).status == "planned"  # a new approval of the user lifts it in its own session
     narrowed = runner.execute("upsert_currency_pair", {"base": "x", "quotes": ["y"]}, session=smoke, live=False, env={})
-    assert narrowed.status == "refused" and "not covered" in narrowed.error  # step 1 only for smoke-test and company-p
+    assert narrowed.status == "refused" and "not covered" in narrowed.error
+    approvals("closed-ec3", {"rtpe-ec3": ["staging"]}, tools=["upsert_currency"], closed="2026-12-02")
+    assert currency(ec3).status == "refused"  # a closed approval lifts nothing, even for an account it names
+    once = approvals("once-ec3", {"rtpe-ec3": ["staging"]}, tools=["upsert_currency"], once=True)
+    tenancy.consume(tenancy.approvals()[once], ec3.tag)
+    assert currency(ec3).status == "planned"  # the session that used it up keeps it
+    other = sessions.Session.open("qa2", service_account="rtpe-ec3", env={})
+    assert currency(other).status == "refused"  # used up by another session: it lifts nothing here
 
 
 def test_one_ec_account_per_concurrent_live_session():

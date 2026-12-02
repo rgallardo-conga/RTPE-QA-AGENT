@@ -93,8 +93,27 @@ def approvals() -> dict[str, dict[str, Any]]:
     return {a["id"]: a for a in _approvals_raw().get("approvals") or []}
 
 
-def restricted_tools() -> dict[str, str]:
-    return dict(_approvals_raw().get("restricted_tools") or {})
+def restricted_tools() -> dict[str, dict[str, Any]]:
+    """Restricted tools (catalog/approvals.yaml): {tool: {reason, standing: {by, accounts: {account: [realms]}},
+    never: {account: why}}}. A plain string in the catalog is the reason alone."""
+    out: dict[str, dict[str, Any]] = {}
+    for tool, raw in (_approvals_raw().get("restricted_tools") or {}).items():
+        rule = raw if isinstance(raw, dict) else {"reason": raw}
+        out[tool] = {"reason": " ".join(str(rule.get("reason") or "").split()), "standing": dict(rule.get("standing") or {}),
+                     "never": {a: " ".join(str(w).split()) for a, w in (rule.get("never") or {}).items()}}
+    return out
+
+
+def unusable(approval: dict[str, Any], consumer: str | None = None) -> str | None:
+    """Why an approval covers nothing now, or None: closed (kept as history), or one-time and used up by another run
+    (the session or run that consumed it, `consumer`, keeps it)."""
+    if approval.get("closed"):
+        return (f"Approval {approval['id']} is closed ({approval['closed']}: "
+                f"{' '.join(str(approval.get('closed_why') or '').split())}); it is kept as history and covers nothing")
+    used = consumed_by(approval) if approval.get("once") or approval.get("consumed_by") else None
+    if used and used != consumer:
+        return f"Approval {approval['id']} was one-time and session {used} consumed it"
+    return None
 
 
 def covers(approval: dict[str, Any], account: str, realm: str) -> bool:
@@ -144,10 +163,9 @@ def approval_for(approval_id: str, account: str, realm: str, consumer: str | Non
     if found is None:
         raise PolicyError(f"No approval {approval_id!r} in catalog/approvals.yaml. Ask the user first, then record the "
                           "approval there (who, when, accounts, realms, tools or commands).")
-    used = consumed_by(found) if found.get("once") or found.get("consumed_by") else None
-    if used and used != consumer:
-        raise PolicyError(f"Approval {approval_id} was one-time and session {used} consumed it: ask the user again before "
-                          f"any further use of {account}.")
+    why = unusable(found, consumer)
+    if why:
+        raise PolicyError(f"{why}: ask the user again before any further use of {account}.")
     if not covers(found, account, realm):
         raise PolicyError(f"Approval {approval_id} does not cover {account} in {realm} "
                           f"(it covers: {', '.join(f'{a} {r}' for a, r in (found.get('accounts') or {}).items())}).")
@@ -174,27 +192,39 @@ def approval_tools(approval: dict[str, Any], account: str) -> list[str] | str:
     return narrowed if narrowed is not None else (approval.get("tools") or [])
 
 
-def check_tool(tool: str, side_effect: str, ec_only: bool, target: Target, approval_id: str | None) -> None:
-    """Raise unless the session's account may run `tool` here."""
+def check_tool(tool: str, side_effect: str, ec_only: bool, target: Target, approval_id: str | None,
+               consumer: str | None = None) -> None:
+    """Raise unless the session's account may run `tool` here. consumer: the session's tag (a one-time approval it
+    consumed itself still covers it); a closed approval, or one used up by another run, covers nothing and lifts no
+    restriction."""
     account = target.service_account.name
     if side_effect == "forbidden":
         raise PolicyError(f"{tool} is forbidden: never sent.")
     if (ec_only or side_effect == "tenant-wide") and not (ec_account(account) and target.realm == "staging"):
         raise PolicyError(f"{tool} is tenant-wide or disruptive: only the EC accounts (rtpe-ec, rtpe-ec2, rtpe-ec3) in qa2 "
                           f"may run it ({DECISION}, D2); this session uses {account} in {target.realm}.")
-    approval = approvals().get(approval_id) if approval_id else None
+    approval = approval_for(approval_id, account, target.realm, consumer=consumer) if approval_id else None
     if approval is not None and tool not in SESSION_TOOLS:
         allowed = approval_tools(approval, account)
         if allowed != "any" and tool not in allowed:
             raise PolicyError(f"{tool} is not covered by approval {approval_id} for {account} (it allows: "
                               f"{', '.join(allowed)}). Ask the user before any other use of this account.")
-    reason = restricted_tools().get(tool)
-    if reason:
-        lifted = [a["id"] for a in approvals().values()
-                  if tool in approval_tools(a, account) and covers(a, account, target.realm)]
+    rule = restricted_tools().get(tool)
+    if rule:
+        never = rule["never"].get(account)
+        if never:
+            raise PolicyError(f"{tool} is restricted ({rule['reason']}) and never runs with {account}, whatever an approval "
+                              f"says: {never}.")
+        standing = rule["standing"].get("accounts") or {}
+        if target.realm in (standing.get(account) or []):
+            return  # the standing rule lifts it here (catalog/approvals.yaml restricted_tools.<tool>.standing)
+        lifted = [a["id"] for a in approvals().values() if tool in approval_tools(a, account)
+                  and covers(a, account, target.realm) and unusable(a, consumer) is None]
         if not lifted:
-            raise PolicyError(f"{tool} is restricted ({reason}); no approval of catalog/approvals.yaml lifts it for "
-                              f"{account} in {target.realm}.")
+            where = ", ".join(f"{a} ({', '.join(r)})" for a, r in standing.items())
+            raise PolicyError(f"{tool} is restricted ({rule['reason']}); "
+                              + (f"the standing rule lifts it only for {where}, and " if where else "")
+                              + f"no open approval of catalog/approvals.yaml lifts it for {account} in {target.realm}.")
 
 
 def ec_tenant_wide() -> dict[str, str]:

@@ -364,7 +364,7 @@ def plan_for(goal: str, *, mode: str = "write", session_tag: str | None = None, 
         target = s.target()
         dataset = dataset or (target.service_account.datasets[0] if target.service_account.datasets else None)
         try:
-            tenancy.check_tool("upsert_currency", "write-own", False, target, s.meta.get("approval"))
+            tenancy.check_tool("upsert_currency", "write-own", False, target, s.meta.get("approval"), consumer=s.tag)
             currency_allowed = True
         except GuardError:
             currency_allowed = False

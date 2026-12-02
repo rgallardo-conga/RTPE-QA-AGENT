@@ -149,6 +149,9 @@ def test_a_one_time_approval_is_used_up_by_the_first_live_run(approvals):
         tenancy.check_live_use("company-p", "staging", other)
     with tenancy.live_use("leftovers", once, consumer=TAG) as check:  # the read-only leftover check of that same run
         tenancy.check_live_use("company-p", "staging", check)
+    closed = approvals("closed-cli", {"company-p": ["staging"]}, commands=["sweep"], closed="2026-12-02")
+    with tenancy.live_use("sweep", closed) as grant, pytest.raises(tenancy.PolicyError, match="closed-cli is closed"):
+        tenancy.check_live_use("company-p", "staging", grant)  # kept as history: it covers no live use
 
 
 def test_a_session_tool_needs_the_sessions_approval_at_the_gate_too(monkeypatch, key_path, approvals):

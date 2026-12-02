@@ -824,7 +824,7 @@ Tenant-wide (EC accounts in qa2): restore the snapshot of configure_product_dime
 
 ### `upsert_currency` (write-own)
 
-Create 1..n currencies named with the run tag (restricted: only where an approval lifts 'create no more currencies').
+Create 1..n currencies named with the run tag (restricted: rtpe-ec and rtpe-ec2 in qa2 only, where currency deletes work; never control-developers; company-p and smoke-test only with a new approval of the user).
 
 - produces: currency; cleanup: `delete_currency`; manifest: `components/upsert_currency.yaml`
 - sends: `conversion.upsertCurrencyOne`, `conversion.upsertCurrency`, `conversion.currencyOne`

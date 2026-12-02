@@ -21,7 +21,7 @@ Currency codes are tested only on RTPE-EC in qa2. A session creates at most one 
 - accounts: rtpe-ec (staging)
 - tools: upsert_currency_code
 
-### `currency-delete-500-repro` (2026-11-28, user, form of 2026-11-28 item 2 (relayed by the coordinator session; letters A-E, H, I mapped in the order shown))
+### `currency-delete-500-repro` (2026-11-28, user, form of 2026-11-28 item 2 (relayed by the coordinator session; letters A-E, H, I mapped in the order shown); CLOSED 2026-12-02: kept as history, covers nothing)
 
 Reproduce DELETE /currency/id/{id} 500 with run-tagged currencies, one factor at a time, one currency per step, each DELETE sent once (never retried). Order: rtpe-ec (qa2), control-developers (qa1), rtpe-ec2 (qa2), company-p (qa2, qa1), smoke-test (qa2, qa1). company-p and smoke-test: step 1 only (bare currency) and only if the earlier tenants did not settle it. Stop creating currencies as soon as the cause is classified; a failed DELETE leaves a leftover (approved-cleanup flow) and ends currency creation in that tenant. Not Global_Platform_QE.
 
@@ -29,6 +29,7 @@ Reproduce DELETE /currency/id/{id} 500 with run-tagged currencies, one factor at
 - tools: upsert_currency, read_currency, delete_currency, upsert_currency_pair, fetch_conversions, delete_conversion, create_dimension, add_nodes, create_lookup_table, load_lookup_records, retrieve_lookup_records, delete_lookup_table, delete_dimension, create_pricing_method, evaluate_price_items, delete_pricing_method, health_check
 - company-p only: upsert_currency, read_currency, delete_currency, health_check
 - smoke-test only: upsert_currency, read_currency, delete_currency, health_check
+- closed: its own scope ended when the 500 was classified (2026-11-28: "Stop creating currencies as soon as the cause is classified"); coordinator 2026-12-02, applying the user decision of 2026-11-30. The EC lift goes on as the standing rule of restricted_tools.upsert_currency (rtpe-ec, rtpe-ec2 in qa2); company-p and smoke-test need a new approval from the user; control-developers never creates currencies.
 
 ### `companyp-qa1-whoami` (2026-11-28, coordinator instruction (kickoff 2026-11-28), not a user approval; user informed after the call; one-time, consumed by QA2026112815469QSO: refused now)
 
@@ -46,5 +47,7 @@ Only this session, in qa2, with company-p and these 8 tools ("No cubre otros uso
 
 ## Restricted tools
 
-- `upsert_currency`: create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed: finding conversion-delete-currency-500); lifted 2026-11-28 only for the reproduction of that finding, in the tenants of approval currency-delete-500-repro
+- `upsert_currency`: create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed: finding conversion-delete-currency-500)
+  - lifted by a standing rule for rtpe-ec (staging), rtpe-ec2 (staging): user decision 2026-11-30, as the coordinator applied it on 2026-12-02: currencies are created only where their deletes work (RTPE-EC in qa2: every delete of the 2026-11-28 reproduction worked there), never in Control Developers. It replaces the lift of the closed approval currency-delete-500-repro for the same two accounts.
+  - never with control-developers, whatever an approval says: currencies are never created in Control Developers, in any realm (user decision 2026-11-30, coordinator 2026-12-02): two of its run currencies stayed after a persistent 500 (2026-11-27 and 2026-11-28; qa1 and qa2 share its data)
 - `upsert_currency_code`: no API deletes a currency code (finding conversion-currency-code-undeletable): every code created stays for good; lifted only for RTPE-EC in qa2 (user decision 2026-11-30, restated 2026-12-01), approval currency-codes-rtpe-ec

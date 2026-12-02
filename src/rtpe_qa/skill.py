@@ -76,14 +76,26 @@ def _tenants_md() -> str:
         covered = ", ".join(f"{acc} ({', '.join(realms)})" for acc, realms in (a.get("accounts") or {}).items())
         used = tenancy.consumed_by(a) if a.get("once") or a.get("consumed_by") else None
         state = f"; one-time, consumed by {used}: refused now" if used else ("; one-time" if a.get("once") else "")
+        if a.get("closed"):
+            state = f"; CLOSED {a['closed']}: kept as history, covers nothing"
         lines += [f"### `{a['id']}` ({a.get('date')}, {a.get('by')}{state})", "", str(a.get("scope", "")).strip(), "",
                   f"- accounts: {covered}", f"- tools: {', '.join(a.get('tools') or []) if a.get('tools') != 'any' else 'any'}"]
         for acc, tools in (a.get("tools_by_account") or {}).items():
             lines.append(f"- {acc} only: {', '.join(tools)}")
+        if a.get("commands"):
+            lines.append(f"- commands: {', '.join(a['commands']) if a['commands'] != 'any' else 'any'}")
+        if a.get("closed"):
+            lines.append(f"- closed: {' '.join(str(a.get('closed_why') or '').split())}")
         lines.append("")
     lines += ["## Restricted tools", ""]
-    for tool, why in tenancy.restricted_tools().items():
-        lines.append(f"- `{tool}`: {why}")
+    for tool, rule in tenancy.restricted_tools().items():
+        lines.append(f"- `{tool}`: {rule['reason']}")
+        standing = rule["standing"].get("accounts") or {}
+        if standing:
+            where = ", ".join(f"{a} ({', '.join(r)})" for a, r in standing.items())
+            lines.append(f"  - lifted by a standing rule for {where}: {' '.join(str(rule['standing'].get('by') or '').split())}")
+        for account, why in rule["never"].items():
+            lines.append(f"  - never with {account}, whatever an approval says: {why}")
     return "\n".join(lines) + "\n"
 
 

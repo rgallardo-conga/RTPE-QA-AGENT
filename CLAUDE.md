@@ -136,9 +136,12 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    configuration and cache invalidation (`ec_tenant_wide` in `catalog/generic-client.yaml`; tools
    configure_product_dimension, restore_product_dimension and invalidate_cache: a tenant that already has a product
    dimension is refused, its value cannot be read back; uom has no cache route); everywhere else they stay
-   excluded. Creating currencies stays restricted (2026-11-27) except for the reproduction of
-   `conversion-delete-currency-500` (approval `currency-delete-500-repro`: rtpe-ec, rtpe-ec2 in qa2; control-developers
-   in qa1; company-p and smoke-test in qa2 and qa1, step 1 only; never Global_Platform_QE).
+   excluded. Creating currencies stays restricted (2026-11-27): user decision 2026-11-30 (applied by the coordinator on
+   2026-12-02), currencies are created only where their deletes work, rtpe-ec and rtpe-ec2 in qa2 (the standing rule of
+   `restricted_tools.upsert_currency` in `catalog/approvals.yaml`), never with control-developers in any realm whatever
+   an approval says; company-p and smoke-test only with a new approval from the user. The 2026-11-28 reproduction
+   approval `currency-delete-500-repro` is closed (kept as history: a closed approval, or a one-time one used up by
+   another run, covers nothing and lifts nothing).
    User decision 2026-11-30 (form, relayed by the coordinator), restated by the user on 2026-12-01 ("Los códigos de moneda
    solo en RTPE-EC: cada corrida deja un código permanente"): currency codes are tested on RTPE-EC, accepting that each
    run leaves one permanent code (no API deletes a code: `conversion-currency-code-undeletable`). Lifecycle

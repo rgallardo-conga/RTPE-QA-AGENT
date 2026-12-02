@@ -10,14 +10,29 @@
 # an approval that lists it covers the account and realm. Add an approval only after the user gave it (who, when, what);
 # `by` says exactly who gave it. `once: true` = the first live session or run consumes it (`consumed_by`, or the
 # generated catalog/approvals-consumed.yaml); a consumed approval is refused (the run that consumed it keeps it, and so
-# does the read-only leftover check of that run's tag).
+# does the read-only leftover check of that run's tag). `closed: <date>` (with `closed_why`) = kept as history: it covers
+# no use and lifts no restriction. A restricted tool: `reason`, `standing` (accounts and realms where a standing rule
+# lifts it, no approval needed) and `never` (accounts it never runs with, whatever an approval says).
 # Realm names: staging = qa2 (proscloud), qa1s1 = qa1 (congacloud).
 
 restricted_tools:
-  upsert_currency: >-
-    create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed:
-    finding conversion-delete-currency-500); lifted 2026-11-28 only for the reproduction of that finding, in the tenants
-    of approval currency-delete-500-repro
+  upsert_currency:
+    reason: >-
+      create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed:
+      finding conversion-delete-currency-500)
+    standing:   # lifted for good where currency deletes work: no approval needed
+      by: >-
+        user decision 2026-11-30, as the coordinator applied it on 2026-12-02: currencies are created only where their
+        deletes work (RTPE-EC in qa2: every delete of the 2026-11-28 reproduction worked there), never in Control
+        Developers. It replaces the lift of the closed approval currency-delete-500-repro for the same two accounts.
+      accounts:
+        rtpe-ec: [staging]
+        rtpe-ec2: [staging]
+    never:      # whatever an approval says
+      control-developers: >-
+        currencies are never created in Control Developers, in any realm (user decision 2026-11-30, coordinator
+        2026-12-02): two of its run currencies stayed after a persistent 500 (2026-11-27 and 2026-11-28; qa1 and qa2
+        share its data)
   upsert_currency_code: >-
     no API deletes a currency code (finding conversion-currency-code-undeletable): every code created stays for good;
     lifted only for RTPE-EC in qa2 (user decision 2026-11-30, restated 2026-12-01), approval currency-codes-rtpe-ec
@@ -43,6 +58,12 @@ approvals:
     date: 2026-11-28
     by: "user, form of 2026-11-28 item 2 (relayed by the coordinator session; letters A-E, H, I mapped in the order shown)"
     finding: conversion-delete-currency-500
+    closed: 2026-12-02   # kept as history: it covers nothing, lifts nothing (rtpe_qa.tools.tenancy)
+    closed_why: >-
+      its own scope ended when the 500 was classified (2026-11-28: "Stop creating currencies as soon as the cause is
+      classified"); coordinator 2026-12-02, applying the user decision of 2026-11-30. The EC lift goes on as the standing
+      rule of restricted_tools.upsert_currency (rtpe-ec, rtpe-ec2 in qa2); company-p and smoke-test need a new approval
+      from the user; control-developers never creates currencies.
     scope: >-
       Reproduce DELETE /currency/id/{id} 500 with run-tagged currencies, one factor at a time, one currency per step,
       each DELETE sent once (never retried). Order: rtpe-ec (qa2), control-developers (qa1), rtpe-ec2 (qa2), company-p

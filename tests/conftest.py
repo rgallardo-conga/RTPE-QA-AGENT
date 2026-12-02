@@ -29,17 +29,22 @@ def busy_windows(monkeypatch):
 
 @pytest.fixture()
 def approvals(monkeypatch, tmp_path):
-    """A test set of user approvals (catalog/approvals.yaml is never read nor written) and a scratch consumption record:
-    approvals(id, {account: [realms]}, commands=[...], tools=[...], once=False) adds one and returns its id."""
+    """The catalog's approvals and restricted tools (catalog/approvals.yaml, read only) plus test approvals, and a scratch
+    consumption record: approvals(id, {account: [realms]}, commands=[...], tools=[...], once=False, closed=None) adds
+    one and returns its id."""
+    import copy
+
     from rtpe_qa.tools import tenancy
 
-    raw: dict = {"approvals": []}
+    raw: dict = copy.deepcopy(tenancy._approvals_raw())
+    raw.setdefault("approvals", [])
     monkeypatch.setattr(tenancy, "_approvals_raw", lambda: raw)
     monkeypatch.setattr(tenancy, "consumed_path", lambda: tmp_path / "approvals-consumed.yaml")
 
-    def add(approval_id: str, accounts: dict, *, commands=None, tools=None, once: bool = False) -> str:
+    def add(approval_id: str, accounts: dict, *, commands=None, tools=None, once: bool = False, closed: str | None = None) -> str:
         raw["approvals"].append({"id": approval_id, "date": "2026-12-02", "by": "user (test)", "accounts": accounts,
-                                 "commands": commands or [], "tools": tools or [], **({"once": True} if once else {})})
+                                 "commands": commands or [], "tools": tools or [], **({"once": True} if once else {}),
+                                 **({"closed": closed, "closed_why": "test"} if closed else {})})
         return approval_id
 
     return add

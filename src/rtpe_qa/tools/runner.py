@@ -45,7 +45,8 @@ def execute(name: str, raw: Mapping[str, Any] | None, *, session: Session, live:
             raise GuardError(f"Session {session.tag} is closed: open a new session.")
         client = session.client(live=live, env=env, http=http)
         first_call = len(client.http.calls)
-        tenancy.check_tool(spec.name, spec.side_effect, spec.ec_only, client.target, session.meta.get("approval"))
+        tenancy.check_tool(spec.name, spec.side_effect, spec.ec_only, client.target, session.meta.get("approval"),
+                           consumer=session.tag)
         if spec.side_effect != "read":  # smoke-only realms (qa1): little data per tool call, dry runs included
             sizes = {p.name: len(params[p.name]) for p in spec.params if isinstance(params.get(p.name), (list, dict))}
             sizes.update({p.name: int(params[p.name]) for p in spec.params
