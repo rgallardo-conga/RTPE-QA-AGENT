@@ -363,6 +363,12 @@
     three tool sessions (QA202611301616FKSV, QA202611301622972O; RTPE-EC QA202611301622SHS4), which instead showed
     dimension-label-delete-stale-reads: instances keep stale label sets, so a delete that lands where the label is
     missing would answer 500 (hypothesis, consistent with (2)).
+  qa2usc_2026_12_02: >
+    The same on the qa2usc cluster (RTPE-EC, served by qa2usc podpps, route-check QA202612020252OWX2), so not a cluster
+    difference: lifecycle-dimension-structure with locales [en, es] on rtpe-ec (QA202612021305SH0H: the dimension's own
+    label by name 500, error id cf36fb43040afc8f; by id 204) and on rtpe-ec2 (QA202612021312Y7UK: by id 500, e27111226b1c25d9;
+    by name 500, 92e3dabc4ee69683). Every level, node and attribute label delete of both runs answered 204, as on qa1s1.
+    Only the dimension's own label fails, on both clusters (qa1s1: QA202611301607L7VG, by id 500).
 
 - id: dimension-label-delete-stale-reads
   services: [dimension]
@@ -791,3 +797,41 @@
     and without one; RTPE-EC-2 hangs without one and works with one. The uom team has the request ids. The uom tools
     configure an own product dimension first on EC accounts (configure_product_dimension, D2).
   status: "open product finding (reproducible 5xx and a hang). Needs the uom team (request ids above). Not worked around; lifecycle-uom-units stays as is."
+- id: prontoui-lookup-list-items-without-structure
+  services: [prontoui]
+  spec_says: "GET /gateway/lookup (getLookups) answers lookup tables whose accessSequence and columns are required"
+  observed: >
+    RTPE-EC (rtpe-ec, qa2, served by qa2usc podpps), 2026-12-02: 200 with 42 tables; 10 of them carry only id, name,
+    createdBy, dynamic and singleRecordUpdate (no accessSequence, no columns). The first 2xx contract check of this route:
+    Control Developers gets the known 500 there (lookup-list-500-control-developers).
+  verified: {date: 2026-12-02, realm: staging, tenant: RTPE-EC, served_by: qa2usc/podpps, tool: "rtpe-qa sweep --fixture ec_own --live (QA202612021311AMIO)"}
+  contract:
+    - {service: prontoui, ops: [getLookups], error: "^\\$\\[\\d+\\]: required property '(accessSequence|columns)' missing$"}
+- id: security-probes-land-on-the-realm-cluster
+  services: [conversion, dimension, evaluation, lookup]
+  observed: >
+    From the agent's computer, through the qa2 PODPPS hosts, 2026-12-02 13:48-13:55 UTC (rtpe-qa route-check --auth, read-only
+    run-tagged GETs, every answer 401): requests with no token (S1) and with a malformed token (S2) land on qa2usc podpps
+    (conversion 0.99 and 0.96 of what was sent, dimension 0.91 and 0.86, evaluation 0.85 and 0.81; lookup's refusals moved
+    its 4xx counter on qa2usc podpps, +96 and +80 of 121, its GETs within the noise); qa1s1 stayed flat. Runs
+    QA2026120213480WB5 (none) and QA202612021352BRFA (malformed), sent with rtpe-ec2 (no tenant in those requests).
+  consequence: >
+    A request without a valid token of a tenant goes to the realm's own cluster, while Control Developers' valid requests
+    through the same hosts go to qa1s1 (serving-cluster-depends-on-tenant). So the S1 and S2 per-operation security probes
+    of every earlier run (Control Developers, 2026-11-27 and 2026-11-30) validated qa2usc, not qa1s1: verified-live now
+    records where each probe kind of a security-operations run landed (served_by_probes, from catalog/serving.yaml
+    probes) and counts its results on those clusters.
+  verified: {date: 2026-12-02, realm: staging, tenant: "none (S1, S2)", served_by: qa2usc/podpps, tool: "rtpe-qa route-check --auth none|malformed (QA2026120213480WB5, QA202612021352BRFA)"}
+  status: "observed; S3 (an unsigned JWT naming the account) and S4 (another service's valid token) are measured per tenant"
+
+- id: evaluation-supporting-info-500-rtpe-ec-3
+  services: [evaluation]
+  observed: >
+    POST /method/id/{id}/values/supporting-info (getGuidanceSupportInfo) answers 500 EVAL-010500 ("An unexpected error
+    occurred") on RTPE-EC-3 (rtpe-ec3, qa2, served by qa2usc podpps) for a run-tagged method reading a run-tagged lookup
+    table, twice (error ids EVAL-7a7a144d7eb64689, EVAL-9e9f49e97c9e80bf; replays QA2026120213356NCQ and
+    QA202612021343QTMB of QA202612011551Y3OW). The same chain answers 200 on RTPE-EC (rtpe-ec, the same cluster:
+    QA2026120213478KBB) and on Control Developers (qa1s1: QA202612011551Y3OW).
+  hypothesis: "Environment-specific (RTPE-EC-3 data or configuration), not a cluster difference: the second EC environment on qa2usc answers 200."
+  verified: {date: 2026-12-02, realm: staging, tenant: RTPE-EC (environment RTPE-EC-3), served_by: qa2usc/podpps, tool: "rtpe-qa session replay (tools evaluate_price_items mode=supporting_info)"}
+  status: open

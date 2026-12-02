@@ -93,25 +93,50 @@ origins:
             - {cluster: qa1s1, namespace: podppss1, verified_utc: '2026-12-01T15:00:00+00:00', run: null}
           d4b397ad-4a63-4dc7-83f3-af27853ffa53:
             tenant: RTPE-EC
-            account: rtpe-ec3
-            environment: 7ab75da6-1f77-4be3-9653-cb32f65275ca
+            account: rtpe-ec
+            environment: d4b397ad-4a63-4dc7-83f3-af27853ffa53
             cluster: qa2usc
             namespace: podpps
-            verified_utc: '2026-12-02T02:54:50+00:00'
-            run: QA202612020252OWX2
-            how: 'rtpe-qa route-check: marker burst 02:52:48-02:54:50 UTC (conversion 603, dimension 602, evaluation 183,
-              lookup 123 requests), request counters of both clusters'
-            services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps, lookup: qa2usc/podpps}
+            verified_utc: '2026-12-02T13:02:18+00:00'
+            run: QA202612021300L914
+            how: 'rtpe-qa route-check: marker burst 13:00:15-13:02:18 UTC (uom 601, prontoui 601 requests), request counters
+              of both clusters'
+            services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps, lookup: qa2usc/podpps,
+              prontoui: qa2usc/podpps, uom: qa2usc/podpps}
+            services_from: {conversion: QA202612020252OWX2, dimension: QA202612020252OWX2, evaluation: QA202612020252OWX2,
+              lookup: QA202612020252OWX2}
             environments:
               06e7bdf2-1981-4a1c-82a9-6e9f1e73c81c: {account: rtpe-ec2, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:50:24+00:00',
                 run: QA202612020248YVVW}
               7ab75da6-1f77-4be3-9653-cb32f65275ca: {account: rtpe-ec3, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:54:50+00:00',
                 run: QA202612020252OWX2}
-              d4b397ad-4a63-4dc7-83f3-af27853ffa53: {account: rtpe-ec, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:41:39+00:00',
-                run: QA202612020239N9PK}
+              d4b397ad-4a63-4dc7-83f3-af27853ffa53: {account: rtpe-ec, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T13:02:18+00:00',
+                run: QA202612021300L914}
             history:
+            - {account: rtpe-ec3, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:54:50+00:00', run: QA202612020252OWX2}
             - {account: rtpe-ec2, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:50:24+00:00', run: QA202612020248YVVW}
             - {account: rtpe-ec, cluster: qa2usc, namespace: podpps, verified_utc: '2026-12-02T02:41:39+00:00', run: QA202612020239N9PK}
+        probes:
+          malformed:
+            cluster: qa2usc
+            namespace: podpps
+            verified_utc: '2026-12-02T13:54:37+00:00'
+            run: QA202612021352BRFA
+            account: rtpe-ec2
+            how: 'rtpe-qa route-check: marker burst 13:52:34-13:54:37 UTC (conversion 601, dimension 600, evaluation 181,
+              lookup 121 requests), request counters of both clusters; probe kind malformed (S2, a malformed token); lookup:
+              counters moved, but not the marker''s own channels (GETs and 4xx); 4xx +80 of 121 on qa2usc podpps'
+            services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps}
+          none:
+            cluster: qa2usc
+            namespace: podpps
+            verified_utc: '2026-12-02T13:50:23+00:00'
+            run: QA2026120213480WB5
+            account: rtpe-ec2
+            how: 'rtpe-qa route-check: marker burst 13:48:20-13:50:23 UTC (conversion 601, dimension 600, evaluation 181,
+              lookup 121 requests), request counters of both clusters; probe kind none (S1, no token); lookup: counters moved,
+              but not the marker''s own channels (GETs and 4xx); 4xx +96 of 121 on qa2usc podpps'
+            services: {conversion: qa2usc/podpps, dimension: qa2usc/podpps, evaluation: qa2usc/podpps}
   ado:
     what: an Azure DevOps agent (TF_BUILD set)
     entrances: {}

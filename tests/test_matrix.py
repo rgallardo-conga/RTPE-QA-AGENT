@@ -258,9 +258,11 @@ def test_a_security_probe_run_counts_where_each_probe_kind_landed(monkeypatch):
     from rtpe_qa import routing, verified
 
     cd = routing.default_tenant()
-    probes = {"none": {"cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021348ABCD"},
-              "malformed": {"cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021352ABCD"},
-              "other-service": {"tenants": {cd: {"cluster": "qa1s1", "namespace": "podppss1", "run": "QA202612021520ABCD"}}}}
+    four = {s: "x" for s in ("conversion", "dimension", "evaluation", "lookup")}
+    probes = {"none": {"cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021348ABCD", "services": four},
+              "malformed": {"cluster": "qa2usc", "namespace": "podpps", "run": "QA202612021352ABCD", "services": four},
+              "other-service": {"tenants": {cd: {"cluster": "qa1s1", "namespace": "podppss1", "run": "QA202612021520ABCD",
+                                                 "services": four}}}}
     monkeypatch.setattr(routing, "_entrances", lambda o: {"staging/PODPPS": {"tenants": {cd: {
         "cluster": "qa1s1", "namespace": "podppss1", "run": "QA2026120202579SRR", "verified_utc": "2026-12-02T02:59:10+00:00"}},
         "probes": probes}} if o == "local" else {})
@@ -278,3 +280,4 @@ def test_a_security_probe_run_counts_where_each_probe_kind_landed(monkeypatch):
     assert by["qa1s1"]["lookup.getTableMetadataByName"]["security-operations"]["verdict"] == "fail"   # S3 (not measured), S4
     measured = coverage._measured_for(rec["runs"])
     assert measured("QA202611301431ZZZZ", "lookup", "qa2usc") and measured("QA202611301431ZZZZ", "lookup", "qa1s1")
+    assert not measured("QA202611301431ZZZZ", "uom", "qa2usc")  # uom: no probe kind measured on its own host

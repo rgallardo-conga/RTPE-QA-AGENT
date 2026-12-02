@@ -719,8 +719,9 @@ def _measured_for(runs: dict[str, dict]) -> Callable[..., bool]:
     def measured(run: str, service: str, cluster: str | None = None) -> bool:
         r = runs.get(run) or {}
         probes = r.get("served_by_probes")
-        if probes and cluster is not None:
-            return cluster in {str(p).split("/", 1)[0] for p in probes.values()}
+        if probes and cluster is not None:  # a probe kind measured for this service on this cluster
+            covered = r.get("probe_services") or {}
+            return any(str(p).split("/", 1)[0] == cluster and service in (covered.get(k) or []) for k, p in probes.items())
         return str(r.get("serving_basis") or "").startswith("measured") and service not in (r.get("serving_unmeasured") or [])
 
     return measured

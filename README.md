@@ -59,6 +59,7 @@ uv run rtpe-qa tool create_dimension --session <TAG> --set 'name=${tag}_D' --set
 uv run rtpe-qa tool add_nodes --session <TAG> --set 'dimension=${tag}_D' --set level=L1 --set names=1,2,3 --live
 uv run rtpe-qa tool read_dimension --session <TAG> --set 'name=${tag}_D' --set level=L1 --set node=1 --set by=id --live   # every dimension tool: by=name|id, or address per object
 uv run rtpe-qa session close <TAG> --live                                  # cleanups (reverse order), leftovers, report
+uv run rtpe-qa session replay <OLD_TAG> --session <TAG> --live             # an earlier session's tool calls in another session (other tenant), dataset objects never sent
 uv run rtpe-qa skill install --personal                                    # shows what would be copied; you run it with --yes
 
 # Pronto UI (extra: uv sync --extra ui; Microsoft Edge through Python Playwright)
@@ -71,6 +72,9 @@ uv run rtpe-qa route-check --realm qa2 --namespace POD --live --record  # which 
 uv run rtpe-qa route-check --realm qa2 --service-account rtpe-ec --service conversion --service dimension --service evaluation --service lookup
                                                                         # a tenant without a dataset: items of its own lists (--marker own-lists)
 uv run rtpe-qa route-check --analyze <TESTID> --record                  # analyze an earlier burst (e.g. one an ADO agent sent): Prometheus reads only
+uv run rtpe-qa route-check --realm qa2 --service-account rtpe-ec2 --auth malformed --service conversion --service dimension --service evaluation --service lookup
+                                                                        # where a security probe kind lands (none|malformed|unsigned|other-service: S1-S4)
+uv run rtpe-qa quiet-check --duration 5m                                # before a live qa2usc run: busy windows of the daily pipelines, their k6 series, qa2usc rps and CPU (exit 3 = wait)
 uv run rtpe-qa accounts --realm qa2 --suite load --dataset dataset1
 uv run rtpe-qa capacity --realm qa2                    # resources, last-month load and load budget
 uv run rtpe-qa doctor --realm qa2 --offline            # no network
@@ -105,6 +109,8 @@ uv run rtpe-qa recipe generate                         # recipes/lifecycle-*.yam
 uv run rtpe-qa recipe run lifecycle-dimension-nodes --realm qa2   # generated CRUD lifecycle: every addressing variant, run-tagged
 uv run rtpe-qa recipe run lifecycle-dimension-index --realm qa2 --service-account rtpe-ec   # tenant-wide behavior: EC account
 uv run rtpe-qa sweep --realm qa2 --service-account company-p --live    # CompanyP: every GET parameterizable from companyp-default
+uv run rtpe-qa sweep --realm qa2 --service-account rtpe-ec --fixture ec_own --live   # RTPE-EC (no dataset1): a run-owned mini dataset, created, swept, deleted
+uv run rtpe-qa load --realm qa2 --service lookup --service-account rtpe-ec --dataset ec-own --profile short --duration 150s   # qa2usc: run-owned fixture + the tenant's lists
 uv run rtpe-qa recipe run companyp-smoke --realm qa2 --live            # CompanyP: one one-item batch per EvaluationService-*Traffic
 uv run rtpe-qa recipe run lifecycle-lookup-tables --realm qa2 --service-account company-p   # a lifecycle in CompanyP (prices in USD)
 uv run rtpe-qa security --realm qa2 --live               # S1-S11 read-only security checks

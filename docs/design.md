@@ -52,8 +52,13 @@ Si la variación de la carga de control es alta, la corrida se marca inconclusa 
 
 ## Pendientes
 Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de abajo, en los catálogos y en
-`docs/work-log-2026-11-28.md`, `docs/work-log-2026-11-30.md` y `docs/work-log-2026-12-01.md`, los registros del trabajo de
-herramientas y cobertura):
+`docs/work-log-2026-11-28.md`, `docs/work-log-2026-11-30.md`, `docs/work-log-2026-12-01.md` y
+`docs/work-log-2026-12-02.md`, los registros del trabajo de herramientas y cobertura):
+- Validación de qa2usc con las cuentas EC (pedido del usuario del 2026-12-02): hechos smoke, funcional, e2e, contrato y
+  S1-S11. Falta, en la próxima ventana tranquila (desde las 15:10 UTC): dónde caen las sondas S3 (sin firma) y S4 (token
+  de otro servicio) para rtpe-ec2 y control-developers, las sondas de seguridad por operación con rtpe-ec, las
+  comprobaciones de restos de las recetas de esta pasada y las cargas cortas en qa2usc (unos 50 min, con
+  `compare --run --prometheus staging`).
 - Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
 - Clúster que sirve las peticiones (`rtpe-qa route-check`, `catalog/serving.yaml`): el enrutamiento sigue al tenant
@@ -65,7 +70,8 @@ herramientas y cobertura):
   ejecutó nunca en esos pools). Cada medición vale solo para su tenant (y, si sus entornos llegaran a diferir, solo para
   el entorno medido); los demás usan el clúster propio del realm y el presupuesto más estricto. Falta: el porqué
   (equipo de plataforma) y los tenants sin medir (company-p, global-platform-qe y smoke-test necesitan aprobación del
-  usuario; sus corridas quedan nominales); uom y pronto-ui no están medidos para RTPE-EC. Carga en qa1: permitida
+  usuario; sus corridas quedan nominales); uom y pronto-ui de RTPE-EC: qa2usc podpps (medido por bytes el 2026-12-02,
+  QA202612021300L914). Carga en qa1: permitida
   (decisión del usuario del 2026-12-01). Solo se leen los Prometheus de qa1s1 y qa2usc (regla 2 de CLAUDE.md).
 - Prometheus: desde esta red los dos (qa1s1 y el proxy de Grafana) respondieron 403 el 2026-12-02 de 02:06 a 02:22 UTC;
   la comprobación de ruta y la comparación del servidor lo necesitan. Los tres informes locales que se perdieron en ese
@@ -89,8 +95,8 @@ herramientas y cobertura):
   `uom-create-category-500-companyp`, `lookup-list-500-control-developers`, `dimension-label-delete-stale-reads` (nuevo
   el 2026-11-30, dos tenants), `dimension-delete-label-500` (reclasificado: etiqueta en un locale no declarado
   descartada con 204, y DELETE de una etiqueta inexistente con 500), `dimension-hierarchy-outlives-dimension`,
-  `evaluation-deleted-method-reappears` (reproducido en dos tenants el 2026-11-30) y, menor,
-  `prontoui-resources-empty-key`.
+  `evaluation-deleted-method-reappears` (reproducido en dos tenants el 2026-11-30), `evaluation-supporting-info-500-rtpe-ec-3`
+  (nuevo el 2026-12-02, solo ese entorno) y, menor, `prontoui-resources-empty-key`.
 - Objetos que quedan para siempre (sin ruta de borrado o con su única limpieza usada): divisas QA202611272317CRRZ_C y
   QA202611281624WB5D_C1 (Control Developers) y el código de divisa QA202611281620SMV8_K (RTPE-EC). Aceptados por la
   decisión del usuario del 2026-11-30 (repetida el 2026-12-01): QA202611301609Z4ZJ_K y QA202612011559DS5K_K (RTPE-EC),
@@ -559,3 +565,33 @@ Detalle en `docs/work-log-2026-12-01.md`, parte F.
   81 corridas quedan medidas por una comprobación de ruta, 10 por su comparación y 14 nominales (todas de company-p).
   En la matriz, verificado (medido) por clúster: qa1s1 pasa a tener todo medido (por ejemplo dimension 301 (101) -> 301
   (301)); qa2usc pasa de 1 medido a 87 (conversion 11, dimension 52, evaluation 17, lookup 7; uom y pronto-ui 0).
+
+## Validación de qa2usc con las cuentas EC (2026-12-02)
+
+Pedido del usuario (lo transmitió el coordinador): "Validar qa2usc con las cuentas EC: smoke, funcional, e2e, seguridad y
+cargas cortas de 5 min como máximo (presupuesto de qa2usc), fuera de las ventanas de las pipelines diarias. RTPE-EC no
+tiene dataset1, así que usaría sus propios datos con run tag". Detalle en `docs/work-log-2026-12-02.md`.
+- Ventanas de las pipelines diarias (las leyó el coordinador en ADO, RtpeDevops, `master`, 2026-11-30 a 12-02): días
+  laborables 04:40-13:00 y 14:00-15:10 UTC en qa2usc. Están en `catalog/load-reads.yaml` (`window.busy_utc`) y las aplica
+  `rtpe_qa.quiet`: una carga, una comprobación de ruta o una carga planificada en vivo que pueda caer en qa2usc se
+  rechaza dentro de ellas; antes se leen las series k6 propias de las pipelines (escriben en PrometheusAKSQA2 con la
+  etiqueta `pipeline`) y las rps y la CPU de qa2usc contra la última noche tranquila (`rtpe-qa quiet-check`), y una carga
+  se aborta como no concluyente si arranca una pipeline. Las demás corridas en vivo de qa2usc también van fuera.
+- Datos propios de RTPE-EC (`ec-own`): fixtures con etiqueta de corrida (dimension de dos niveles, nodos, atributo,
+  tabla con registros, método, vínculo, datos de usuario) y lecturas de las listas propias del tenant; nunca valores de
+  dataset1. Los registros usan como valor la primera divisa de la lista del tenant (no hay códigos ISO: CUR-AAAAA-1,
+  DIM51, DIM11), solo lectura. `rtpe-qa sweep --fixture ec_own`, `rtpe-qa load --dataset ec-own`.
+- Resultados por clúster: `catalog/verified-live.yaml` guarda el último resultado por operación en cada clúster
+  (`clusters`), y la matriz muestra verificado (medido) por clúster y tipo de prueba.
+- Cobertura de herramientas en qa2usc: se repitieron (`rtpe-qa session replay`) las sesiones de Control Developers que
+  verificaron las herramientas en qa1s1, con la etiqueta de corrida cambiada y sin tocar objetos de dataset.
+- Corridas de 13:00 a 13:55 UTC (ventana tranquila): 11 recetas de ciclo de vida y e2e-mini con rtpe-ec, una con rtpe-ec2,
+  barrido de contrato sobre el fixture propio, S1-S11, 12 repeticiones de sesiones (una en rtpe-ec3) y comprobaciones de
+  ruta de uom y pronto-ui (qa2usc podpps, por bytes) y de las sondas sin token y con token mal formado (qa2usc podpps:
+  las sondas S1/S2 por operación de Control Developers validaron qa2usc).
+- Hallazgos: `evaluation-supporting-info-500-rtpe-ec-3` (getGuidanceSupportInfo 500 solo en RTPE-EC-3; 200 en RTPE-EC en
+  el mismo clúster), `prontoui-lookup-list-items-without-structure` (contrato), `security-probes-land-on-the-realm-cluster`;
+  `dimension-delete-label-500` también en qa2usc (no es diferencia de clúster).
+- Incidente: el primer S1-S11 usó smoke-test para S5 (un token y tres GET de solo lectura, 404) por un valor antiguo del
+  catálogo; también todas las corridas anteriores de `rtpe-qa security`. Corregido: S5 usa la primera cuenta de otro
+  tenant que no necesita aprobación (control-developers o rtpe-ec).

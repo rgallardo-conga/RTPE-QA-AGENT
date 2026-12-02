@@ -202,7 +202,8 @@ def _probes_served(rep: dict[str, Any]) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - an unknown realm
         return {}
     found = {k: f"{v['cluster']}/{v['namespace']}" for k, v in places.items()}
-    return {"served_by_probes": dict(sorted(found.items()))} if found else {}
+    covered = {k: sorted((v.get("services") or {}).keys()) for k, v in places.items()}
+    return {"served_by_probes": dict(sorted(found.items())), "probe_services": dict(sorted(covered.items()))} if found else {}
 
 
 def _unmeasured(realm: str, namespace: str, origin_: str, tenant: str | None, environment: str | None) -> dict[str, Any]:
@@ -308,17 +309,25 @@ PROBE_KINDS = {"S1 no token": "none", "S2 malformed token": "malformed", "S3 uns
                "S4 token of another service": "other-service"}
 
 
+def _probe_place(run: dict[str, Any], kind: str, service: str) -> tuple[str, bool]:
+    """(cluster, measured) where a probe kind of a security-operations run reached `service`: the place measured for that
+    kind and service (served_by_probes, probe_services), else the run's own serving cluster, unmeasured."""
+    place = (run.get("served_by_probes") or {}).get(kind)
+    if place and service in ((run.get("probe_services") or {}).get(kind) or []):
+        return str(place).split("/", 1)[0], True
+    return cluster_of(run), False
+
+
 def _probe_clusters(rep: dict[str, Any], run: dict[str, Any]) -> dict[str, dict[str, str]]:
     """A security-operations run, per cluster its probes reached: {cluster: {operation: worst verdict}}. Each probe kind
-    lands where catalog/serving.yaml `probes` measured it for the run's tenant (served_by_probes); a kind not measured
-    counts on the run's own serving cluster."""
-    places = run.get("served_by_probes") or {}
+    lands where catalog/serving.yaml `probes` measured it for the run's tenant and the operation's service; a kind not
+    measured there counts on the run's own serving cluster."""
     out: dict[str, dict[str, str]] = {}
     for f in rep.get("data") or []:
         verdict = {"pass": "pass", "warn": "warn", "fail": "fail"}.get(f.get("verdict"))
         if not verdict or not f.get("service"):
             continue
-        cluster = str(places.get(PROBE_KINDS.get(f.get("check", ""), "")) or run.get("served_by") or "unknown").split("/", 1)[0]
+        cluster, _ = _probe_place(run, PROBE_KINDS.get(f.get("check", ""), ""), str(f["service"]).split(".", 1)[0])
         per = out.setdefault(cluster, {})
         per[f["service"]] = _worse(per.get(f["service"]), verdict)
     return out

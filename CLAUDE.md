@@ -43,7 +43,10 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    little data) without asking; load over 5 min or high load needs the user's approval (long-run limit 5 min).
    global-platform-qe (smoke only, or load/perf on its own data; daily staging load runs use it), company-p (daily runs)
    and smoke-test (RTPE Smoke Tests: keeps no data) need a fresh approval before every use: a session opens only with an
-   approval of `catalog/approvals.yaml` that covers the account and realm, and runs only its tools. rtpe-ec, rtpe-ec2 and
+   approval of `catalog/approvals.yaml` that covers the account and realm, and runs only its tools. No command picks one of
+   these accounts by itself: the security suite's cross-tenant check (S5) uses the first account of another tenant that
+   needs no approval (control-developers or rtpe-ec; until 2026-12-02 an old catalog default sent it with smoke-test, an
+   incident recorded in `docs/work-log-2026-12-02.md`). rtpe-ec, rtpe-ec2 and
    rtpe-ec3 (qa2 only) take any test (heavy, destructive, indexing, cross-env confirmation). When an endpoint fails in
    one tenant, confirm it in another allowed tenant before calling it a product bug. qa1 and qa2 share one data set
    (verified 2026-11-28, `shares_data_with` in `catalog/realms.yaml`): a write in qa1 is a write to qa2's data, and the
@@ -75,6 +78,18 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
    Since 2026-11-30 the k6 suite's smoke scenario runs live only with rtpe-ec in qa2 (`unblocked_for` in
    `catalog/executors.yaml`; coordinator, 2026-11-30): it creates and deletes currencies, which stay restricted (rule 4),
    and the stricter rule wins over its listing above.
+   User decision 2026-12-02 (relayed by the coordinator: "Validar qa2usc con las cuentas EC: smoke, funcional, e2e,
+   seguridad y cargas cortas de 5 min como máximo (presupuesto de qa2usc), fuera de las ventanas de las pipelines
+   diarias. RTPE-EC no tiene dataset1, así que usaría sus propios datos con run tag"): qa2usc is validated with rtpe-ec,
+   rtpe-ec2 and rtpe-ec3 on their own data: run-tagged fixtures plus read-only reads of the tenant's own lists, never
+   dataset1 values (`ec-own` in `catalog/sweep.yaml` and `catalog/load-reads.yaml`; `rtpe-qa sweep --fixture ec_own`,
+   `rtpe-qa load --dataset ec-own`). The daily pipelines' windows (coordinator, read from ADO RtpeDevops `master`
+   2026-11-30 to 12-02: weekdays 04:40-13:00 and 14:00-15:10 UTC on qa2usc) are `window.busy_utc` in
+   `catalog/load-reads.yaml`, enforced by `rtpe_qa.quiet`: a live load, route-check or planned live load that could land
+   on qa2usc is refused inside them; before it, the pipelines' own k6 series and qa2usc's request rate and CPU are read
+   (`rtpe-qa quiet-check`, PrometheusAKSQA2 only), and a load is aborted as inconclusive when a pipeline starts during
+   it. Every other live qa2usc run (sessions, recipes, sweeps, security) stays outside them too: `rtpe-qa quiet-check`
+   first.
 3. Never write credentials (PEM, secrets, tokens) to the repo, chat, logs or reports. Redact before logging.
    Credentials come from an ADO secret/secure file or a git-ignored local PEM.
 4. Cataloged datasets (`catalog/datasets.yaml`) are READ-ONLY. Read them and evaluate against them

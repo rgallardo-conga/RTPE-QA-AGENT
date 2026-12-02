@@ -44,6 +44,11 @@ How to call the tools:
   `rtpe-qa route-check --realm qa1|qa2 --namespace POD|PODPPS [--service-account X] --live --record` measures it
   (read-only marker, at most 2 min and 5 rps per service; an account without a dataset marks with items of its own
   lists, `--marker own-lists`); load budgets, `compare`, run reports and verified-live follow it.
+- **Daily pipelines' windows (qa2usc):** weekdays 04:40-13:00 and 14:00-15:10 UTC (`window.busy_utc` in
+  `catalog/load-reads.yaml`, user decision 2026-12-02 "fuera de las ventanas de las pipelines diarias"). A live load or
+  route-check that could land on qa2usc is refused inside them; run `rtpe-qa quiet-check` before every live qa2usc run
+  (sessions and recipes too) and wait when it says busy. The EC tenants hold no dataset1: use their own run-tagged data
+  (`rtpe-qa sweep --fixture ec_own`, `rtpe-qa load --dataset ec-own`, tool sessions) and read-only reads of their lists.
 - **API contract:** `API-Documentation/` and `specs/` are the guide; `catalog/verified-behavior.yaml` wins when they
   disagree. Record every new difference there (date, realm, tenant, evidence).
 - **History:** `docs/work-log-2026-11-28.md` (how these tools came to be: the user's request, decisions, live runs,
