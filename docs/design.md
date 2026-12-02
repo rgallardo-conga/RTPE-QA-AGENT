@@ -25,7 +25,7 @@ El agente es una capa de orquestación y análisis en Python. Los ejecutores (k6
 
 ## Seguridad (reglas del agente)
 1. DRY_RUN=true por defecto. Siempre ensayar primero y mostrar tenant, realm y service account resueltos.
-2. Realms solo desde `catalog/realms.yaml`. preview requiere ALLOW_PREVIEW=true y prod requiere ALLOW_PROD=true.
+2. Realms solo desde `catalog/realms.yaml`. Alcance actual: solo qa1 y qa2. Preview y prod están fuera de alcance para todo acceso, la observabilidad incluida, hasta que el usuario diga lo contrario (decisión del usuario, 2026-12-02); `ALLOW_PREVIEW=true` y `ALLOW_PROD=true` siguen en el código como bloqueo, pero no se usan.
 3. Credenciales solo desde variable secreta o secure file de ADO, o un PEM local ignorado por git. Nunca en el repo, chat ni logs.
 4. Los datasets catalogados son de SOLO LECTURA: se leen y se evalúan (smoke, carga, performance), pero nunca se borran, truncan, renombran ni modifican, ni tampoco lo que tienen dentro, porque los usan pruebas automatizadas. El agente solo escribe o borra lo que creó en el run actual (nombres con el tag `QA<yyyymmddHHMM><4>`), solo en realms safe y siempre limpia al final. Nunca borrados masivos. Lo aplica el código (`rtpe_qa.protected.DataGuard`).
 5. Los OpenAPI son una guía. `catalog/verified-behavior.yaml` prevalece cuando difiere.
@@ -81,7 +81,7 @@ Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de
   rato se recuperaron (mismos resultados).
 - Comparación del lado del servidor: resuelta el 2026-12-01 (`rtpe-qa compare --run <testid>`); uom y pronto-ui no
   exponen métricas de peticiones (solo CPU). Loki sigue pidiendo inicio de sesión (no se volvió a probar).
-- Carga y performance de lecturas: verificadas 190 y 194 operaciones (cargas cortas del 2026-11-30 por los hosts de qa2,
+- Carga y performance de lecturas: verificadas 193 operaciones de carga y 195 de performance (matriz, de 209 y 195 planificadas) (cargas cortas del 2026-11-30 por los hosts de qa2,
   del 2026-12-01 y 2026-12-02 por los de qa1, y una con RTPE-EC por qa2 en qa2usc). Sin verificar: soak/spike/stress
   (carga larga o alta: necesita un pedido explícito del usuario). Sin veredicto de performance en qa1 quedan 2 de los
   71: lookup `GET /table` (500 conocido en Control Developers; tiene veredicto con RTPE-EC en qa2usc) y prontoui
@@ -99,13 +99,19 @@ Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de
   el 2026-11-30, dos tenants), `dimension-delete-label-500` (reclasificado: etiqueta en un locale no declarado
   descartada con 204, y DELETE de una etiqueta inexistente con 500), `dimension-hierarchy-outlives-dimension`,
   `evaluation-deleted-method-reappears` (reproducido en dos tenants el 2026-11-30), `evaluation-supporting-info-500-rtpe-ec-3`
-  (nuevo el 2026-12-02, solo ese entorno) y, menor, `prontoui-resources-empty-key`.
+  (nuevo el 2026-12-02, solo ese entorno), `prontoui-lookup-list-items-without-structure` (contrato, nuevo el
+  2026-12-02: el BFF de lookup responde algunas tablas sin accessSequence ni columns) y, menor,
+  `prontoui-resources-empty-key`. En observación: `lookup-deleted-table-read-lag`, `prontoui-transport-eof-burst` y
+  `uom-search-product-500`.
 - Objetos que quedan para siempre (sin ruta de borrado o con su única limpieza usada): divisas QA202611272317CRRZ_C y
   QA202611281624WB5D_C1 (Control Developers) y el código de divisa QA202611281620SMV8_K (RTPE-EC). Aceptados por la
   decisión del usuario del 2026-11-30 (repetida el 2026-12-01): QA202611301609Z4ZJ_K y QA202612011559DS5K_K (RTPE-EC),
   un código por cada ejecución de `lifecycle-conversion-currency-codes` o sesión con `upsert_currency_code`
   (`permanent` en `catalog/leftovers.yaml`).
-- Sin construir: envoltorios MCP de sweep, security, load y compare (los comandos CLI existen). Las herramientas de
+- Envoltorios MCP (2026-12-02, `rtpe_qa.mcp_commands`): run_sweep, run_security, run_load (solo sanity, short y baseline),
+  run_compare, run_route_check, run_quiet_check, run_leftovers y run_verified; cada uno ejecuta la CLI real en un proceso
+  hijo, con los mismos guards (dry run por defecto, aprobaciones, longrun, ventanas, solo los dos Prometheus). Soak, spike
+  y stress siguen solo por CLI y con pedido explícito. Las herramientas de
   unidades del servicio conversion ya existen y se validaron en vivo una vez con company-p (aprobación de un solo uso,
   consumida): otro uso de company-p necesita una aprobación nueva.
 - Smoke sin verificar: `lookup.getTableMetadataByName` (el smoke de k6 solo la lee antes de crear la tabla: 404).

@@ -14,9 +14,11 @@ coverage work: the user's request verbatim, decisions and who made them, runs, f
 1. Rehearse first: DRY_RUN=true is the default. Show the resolved realm, cloud, tenant, environment and
    service account before any live run. Go live only with an explicit DRY_RUN=false.
 2. Only realms listed in `catalog/realms.yaml`. Initial scope: qa1 (= qa1s1, congacloud) and qa2 (= staging,
-   proscloud). Preview needs ALLOW_PREVIEW=true, prod needs ALLOW_PROD=true and an explicit user confirmation.
-   In preview and prod always use the realm's own "RTPE Smoke Tests" service account and only smoke-type
-   recipes; read-only realms get health_check only.
+   proscloud). Preview and prod are OUT OF SCOPE for every kind of access, observability included, until the user says
+   otherwise (user decision 2026-12-02: "por el momento no preview no prod"): never set ALLOW_PREVIEW or ALLOW_PROD.
+   If the user ever lifts this: preview needs ALLOW_PREVIEW=true, prod needs ALLOW_PROD=true and an explicit user
+   confirmation, always the realm's own "RTPE Smoke Tests" service account and only smoke-type recipes; read-only realms
+   get health_check only.
    User decision 2026-11-28 (D1): live calls in qa1 are allowed (this replaces "no live calls in qa1" of 2026-11-27).
    Preview and prod stay out of scope for now.
    Coordinator instruction 2026-12-01: preview and prod are out of scope for every kind of access, read-only

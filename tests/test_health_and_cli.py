@@ -217,3 +217,14 @@ def test_only_the_qa1_and_qa2_prometheus_can_be_read(monkeypatch):
     with pytest.raises(PromError):  # a new catalog entry is not enough: the code lists the two allowed ones
         for_realm("us1", http, {})
     assert sorted(obs["prometheus_endpoints"]) == ["qa1s1", "staging"]
+
+
+def test_doctor_cli_reads_the_key_path_of_rtpe_qa_local_yaml(key_path, monkeypatch, capsys):
+    from rtpe_qa import localsettings
+
+    monkeypatch.setattr(localsettings, "load", lambda: {"PRIVATE_KEY_PATH": key_path})
+    assert cli.main(["doctor", "--realm", "qa2", "--offline"], env={}) == 0
+    out = capsys.readouterr().out
+    assert "RSA key loaded" in out and "FAIL" not in out
+    monkeypatch.setattr(localsettings, "load", lambda: {})
+    assert cli.main(["doctor", "--realm", "qa2", "--offline"], env={}) == 1

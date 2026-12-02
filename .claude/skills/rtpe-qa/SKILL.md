@@ -19,7 +19,10 @@ of this skill; when two rules conflict, the stricter one wins and you tell the u
 
 How to call the tools:
 - **MCP** (server `rtpe-qa`, `.mcp.json`): `session_open`, the tools by name (with `session` and `live`),
-  `plan_prerequisites`, `tools_describe`, `session_status`, `session_list`, `session_close`.
+  `plan_prerequisites`, `tools_describe`, `session_status`, `session_list`, `session_close`; and wrappers of the
+  scenario commands that run the real CLI with its guards (dry run unless `live=true`): `run_sweep`, `run_security`,
+  `run_load` (only sanity, short, baseline), `run_compare`, `run_route_check`, `run_quiet_check`, `run_leftovers`,
+  `run_verified`.
 - **CLI** (same registry, same guards): `rtpe-qa session open --realm qa2 [--service-account X] [--approval ID] [--live]`,
   `rtpe-qa tool <name> --session <tag> --set k=v ... [--live]`, `rtpe-qa plan-prerequisites <goal> --session <tag>`,
   `rtpe-qa session status|close <tag> [--live]`, `rtpe-qa tools list|describe <name>`.

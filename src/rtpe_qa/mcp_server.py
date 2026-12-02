@@ -3,6 +3,8 @@
 It exposes, to any MCP client (Copilot app/CLI, VS Code, Claude Code):
 - session_open, session_status, session_list, session_close: test sessions and their ledger;
 - plan_prerequisites, tools_describe: the dependency resolver and the catalog of tools;
+- run_sweep, run_security, run_load, run_compare, run_route_check, run_quiet_check, run_leftovers, run_verified: the CLI
+  scenario commands (rtpe_qa.mcp_commands: a child process of the real CLI, same guards; load only sanity/short/baseline);
 - every tool of rtpe_qa.tools (create_dimension, add_nodes, ..., evaluate_price_items, delete_currency, ...), with its JSON
   schema plus `session` (required) and `live` (default false: a dry run that returns the exact requests).
 
@@ -69,6 +71,9 @@ def tool_list() -> list[dict[str, Any]]:
     out = [{"name": name, "description": meta["description"], "inputSchema": meta["schema"],
             "annotations": {"read_only_hint": name in ("session_status", "session_list", "plan_prerequisites", "tools_describe")}}
            for name, meta in SESSION_TOOLS.items()]
+    from . import mcp_commands
+
+    out += mcp_commands.tool_defs()
     for spec in registry.tools().values():
         schema = spec.input_schema()
         schema = {**schema, "properties": {**schema["properties"],
@@ -121,6 +126,10 @@ def dispatch(name: str, args: dict[str, Any]) -> tuple[dict[str, Any], bool]:
                 return {"name": spec.name, "describe": spec.describe(), "inputSchema": spec.input_schema()}, False
             return {"tools": [{"name": t.name, "service": t.service, "side_effect": t.side_effect, "summary": t.summary}
                               for t in registry.tools().values()]}, False
+        from . import mcp_commands
+
+        if name in mcp_commands.COMMANDS:
+            return mcp_commands.run(name, args)
         if name in registry.tools():
             tag = args.pop("session", None)
             live = bool(args.pop("live", False))

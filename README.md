@@ -322,6 +322,7 @@ src/rtpe_qa/
   tools/            the small tools: registry, sessions and ledger, tenant policy, resolver, runner, one module per service
   cli_tools.py      rtpe-qa tools, tool, session, plan-prerequisites, mcp, skill, ui
   mcp_server.py     MCP server (stdio) over the tools
+  mcp_commands.py   MCP wrappers run_sweep, run_security, run_load (sanity/short/baseline), run_compare, run_route_check, run_quiet_check, run_leftovers, run_verified: the real CLI in a child process, same guards
   skill.py          skill references (generated) and the personal install (the user runs it)
   pause.py          realm write and load policy (qa1: smoke writes only; load allowed since 2026-12-01)
   routing.py        which cluster serves an entrance from where the agent runs (catalog/serving.yaml, origin local or ado)

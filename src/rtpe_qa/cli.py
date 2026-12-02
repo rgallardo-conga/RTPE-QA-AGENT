@@ -330,6 +330,16 @@ def _cmd_accounts(args: argparse.Namespace) -> int:
 
 
 def _cmd_doctor(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    # the key check reads the key PATH like a live command does: the environment, else the git-ignored rtpe-qa.local.yaml
+    # (only the path is read; no key is loaded for a dry run and nothing is sent)
+    from .localsettings import environment, for_realm
+    from .target import GuardError, canonical_realm
+
+    env = environment(env)
+    try:
+        env = for_realm(env, canonical_realm(args.realm)[0])
+    except GuardError:
+        pass  # run_doctor reports the unknown realm itself
     checks = run_doctor(
         args.realm,
         namespace=args.namespace,

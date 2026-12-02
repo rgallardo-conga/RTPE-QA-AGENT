@@ -359,7 +359,7 @@ suites:
     evaluation/evaluate-price-items.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default}
       env: [BATCH_SIZE, CLOUD, CURR_CONVERSION, DURATION, LOGS, MAX_ERROR_RATE, MAX_RESP_TIME, MAX_VUS, MIN_CHECK_RATE, NAMESPACE, NUM_LOOKUPS, PERCENTILE, PRIVATE_KEY,
-        RATE, REALM, REPEATED_NODES, SERVICE_ACCOUNT_ID, TOLERANCE, VERSION, VUS]
+        RATE, REALM, REPEATED_NODES, ROUTE_LOG_EVERY_N_ITERATIONS, SERVICE_ACCOUNT_ID, TOLERANCE, VERSION, VUS]
       executors: [constant-arrival-rate]
       key_from_env: [PRIVATE_KEY]
       latency_thresholds: true
@@ -487,8 +487,8 @@ suites:
       ops: [evaluation.getValues]
     evaluation/rtpe-guidance-integration.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default, cd4afbd6-979d-48cc-98b3-6acb88293394: fixed}
-      env: [BATCH_SIZE, CLOUD, DURATION, LOGS, MAX_ERROR_RATE, MAX_RESP_TIME, MAX_VUS, MIN_CHECK_RATE, NAMESPACE, PERCENTILE, PRIVATE_KEY, RATE, REALM, SERVICE_ACCOUNT_ID,
-        TOLERANCE, VERSION, VUS]
+      env: [BATCH_SIZE, CLOUD, DURATION, LOGS, MAX_ERROR_RATE, MAX_RESP_TIME, MAX_VUS, MIN_CHECK_RATE, NAMESPACE, PERCENTILE, PRIVATE_KEY, RATE, REALM, ROUTE_LOG_EVERY_N_ITERATIONS,
+        SERVICE_ACCOUNT_ID, TOLERANCE, VERSION, VUS]
       executors: [constant-arrival-rate]
       key_from_env: [PRIVATE_KEY]
       latency_thresholds: true
@@ -496,8 +496,8 @@ suites:
       ops: [evaluation.getValues, evaluation.getValuesV2]
     evaluation/rtpe-scoring-integration.js:
       accounts: {6d5d4823-43b5-47d7-b17e-0623d99f38a2: default, cd4afbd6-979d-48cc-98b3-6acb88293394: fixed}
-      env: [BATCH_SIZE, CLOUD, DURATION, LOGS, MAX_ERROR_RATE, MAX_RESP_TIME, MAX_VUS, MIN_CHECK_RATE, NAMESPACE, PERCENTILE, PRIVATE_KEY, RATE, REALM, SERVICE_ACCOUNT_ID,
-        TOLERANCE, VERSION, VUS]
+      env: [BATCH_SIZE, CLOUD, DURATION, LOGS, MAX_ERROR_RATE, MAX_RESP_TIME, MAX_VUS, MIN_CHECK_RATE, NAMESPACE, PERCENTILE, PRIVATE_KEY, RATE, REALM, ROUTE_LOG_EVERY_N_ITERATIONS,
+        SERVICE_ACCOUNT_ID, TOLERANCE, VERSION, VUS]
       executors: [constant-arrival-rate]
       key_from_env: [PRIVATE_KEY]
       latency_thresholds: true
