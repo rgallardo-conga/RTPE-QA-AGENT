@@ -57,7 +57,7 @@ Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de
 - Validación de qa2usc con las cuentas EC (pedido del usuario del 2026-12-02): hechos smoke, funcional, e2e, contrato,
   S1-S11, las sondas de seguridad por operación (1824, 0 fallos) y las cargas cortas (13 corridas, 53 min, rtpe-ec con
   sus datos propios: 0 % de respuestas inesperadas, sin 5xx, todo coincide del lado del servidor), con 0 restos. Quedan
-  23 lecturas sin veredicto de carga ni de performance en qa2usc (2026-12-02, parte F: el fixture `ec_own` ya cubre 18 en dry run, falta la corrida en vivo; las 5 rutas de unidades de conversion necesitan company-p) (`docs/work-log-2026-12-02.md`, sección 6: divisas sin
+  23 lecturas sin veredicto de carga ni de performance en qa2usc (2026-12-02/03, partes F y G: `ec_own` cubrió 18 y se midieron en vivo, 5 corridas sin 5xx y 0 restos; quedan las 5 rutas de unidades de conversion, que necesitan company-p, y el veredicto de performance de las 6 `searchAdvanced`, que necesita una corrida baseline de 4 min con rtpe-ec) (`docs/work-log-2026-12-02.md`, sección 6: divisas sin
   par propio en el fixture, nombres de funciones y operadores, uom por id sin categoría posible en RTPE-EC, unidades de
   conversion, rutas de escala). Las rutas de unidades de conversion siguen verificadas en qa2usc solo con company-p
   (nominal): las tres cuentas EC responden 403 (hueco de cuenta). Dónde caen las sondas de uom y pronto-ui no se puede

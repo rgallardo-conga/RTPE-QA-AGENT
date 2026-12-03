@@ -484,7 +484,13 @@ def static_endpoints(name: str) -> dict[str, list[tuple[str, str]]]:
     owned_keys: set[str] = set()
     spec = owned_for(service, default_account(dataset) or "", dataset)
     if spec:
-        owned_keys = {op.key for op in owned_ops(service, spec)}
+        # a dataset that names several accounts (the EC pool) may serve a read only to one of them (the own uom category of
+        # rtpe-ec3, the own currency pair of rtpe-ec and rtpe-ec2): count what any of them reads
+        accounts = (model()["datasets"].get(dataset) or {}).get("accounts") or [default_account(dataset) or ""]
+        for account in accounts:
+            other = owned_for(service, account, dataset)
+            if other:
+                owned_keys |= {op.key for op in owned_ops(service, other)}
         out["owned"] = [(k, f"run-owned fixture ({spec.get('fixture') or 'setup steps'})") for k in sorted(owned_keys)]
     for item in _requests(service, dataset, values):
         op = item[1]

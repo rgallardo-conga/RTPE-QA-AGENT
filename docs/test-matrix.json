@@ -931,7 +931,7 @@
     "stress",
     "performance"
    ],
-   "operations": 12,
+   "operations": 14,
    "writes": true,
    "suite": "heavy",
    "dataset": "ec-own",
@@ -3821,12 +3821,12 @@
       "measured": 28
      },
      "load": {
-      "verified": 7,
-      "measured": 7
+      "verified": 10,
+      "measured": 10
      },
      "performance": {
-      "verified": 7,
-      "measured": 7
+      "verified": 10,
+      "measured": 10
      }
     }
    }
@@ -3944,8 +3944,8 @@
       "measured": 301
      },
      "load": {
-      "verified": 95,
-      "measured": 95
+      "verified": 101,
+      "measured": 101
      },
      "performance": {
       "verified": 95,
@@ -4071,12 +4071,12 @@
       "measured": 41
      },
      "load": {
-      "verified": 24,
-      "measured": 24
+      "verified": 30,
+      "measured": 30
      },
      "performance": {
-      "verified": 24,
-      "measured": 24
+      "verified": 30,
+      "measured": 30
      },
      "security": {
       "verified": 42,
@@ -4380,7 +4380,7 @@
     "load": {
      "covered": 14,
      "blocked_only": 0,
-     "verified": 12
+     "verified": 14
     },
     "soak/spike/stress": {
      "covered": 14,
@@ -4448,12 +4448,12 @@
       "measured": 24
      },
      "load": {
-      "verified": 11,
-      "measured": 11
+      "verified": 14,
+      "measured": 14
      },
      "performance": {
-      "verified": 11,
-      "measured": 11
+      "verified": 14,
+      "measured": 14
      },
      "security": {
       "verified": 25,
@@ -4828,6 +4828,8 @@
    "live": {
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
+    "load:reads-conversion-ec-own@load": "pass",
+    "load:reads-conversion-ec-own@performance": "pass",
     "recipe:lifecycle-conversion-currencies": "pass",
     "recipe:lifecycle-conversion-currency-codes": "pass",
     "security-operations": "pass",
@@ -4935,6 +4937,8 @@
     "k6:smoke": "pass",
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
+    "load:reads-conversion-ec-own@load": "pass",
+    "load:reads-conversion-ec-own@performance": "pass",
     "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass",
     "tool:delete_conversion": "pass",
@@ -5023,6 +5027,8 @@
    "live": {
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
+    "load:reads-conversion-ec-own@load": "pass",
+    "load:reads-conversion-ec-own@performance": "pass",
     "recipe:lifecycle-conversion-currencies": "pass",
     "security-operations": "pass",
     "tool:fetch_conversions": "pass"
@@ -8289,6 +8295,7 @@
    "live": {
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
+    "load:reads-dimension-ec-own@load": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -10029,6 +10036,7 @@
    "live": {
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
+    "load:reads-dimension-ec-own@load": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -12325,6 +12333,7 @@
    "live": {
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
+    "load:reads-dimension-ec-own@load": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -14597,6 +14606,7 @@
    "live": {
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
+    "load:reads-dimension-ec-own@load": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -16529,6 +16539,7 @@
     "k6:smoke": "pass",
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
+    "load:reads-dimension-ec-own@load": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -18978,6 +18989,7 @@
    "live": {
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
+    "load:reads-dimension-ec-own@load": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -19432,6 +19444,8 @@
    "live": {
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
+    "load:reads-evaluation-ec-own@load": "pass",
+    "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-configuration": "pass",
     "security-operations": "pass",
     "tool:create_credential": "pass",
@@ -20191,6 +20205,8 @@
    "live": {
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
+    "load:reads-evaluation-ec-own@load": "pass",
+    "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass",
@@ -20248,6 +20264,8 @@
    "live": {
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
+    "load:reads-evaluation-ec-own@load": "pass",
+    "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "sweep": "pass",
@@ -21569,6 +21587,8 @@
    "live": {
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
+    "load:reads-evaluation-ec-own@load": "pass",
+    "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "tool:scale_request": "pass"
@@ -21619,6 +21639,8 @@
    "live": {
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
+    "load:reads-evaluation-ec-own@load": "pass",
+    "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "tool:scale_request": "pass"
@@ -21669,6 +21691,8 @@
    "live": {
     "load:reads-evaluation-dataset1@load": "pass",
     "load:reads-evaluation-dataset1@performance": "pass",
+    "load:reads-evaluation-ec-own@load": "pass",
+    "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
     "tool:scale_request": "pass"
@@ -26079,6 +26103,8 @@
    "live": {
     "load:reads-uom-dataset1@load": "pass",
     "load:reads-uom-dataset1@performance": "pass",
+    "load:reads-uom-ec-own@load": "pass",
+    "load:reads-uom-ec-own@performance": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "security-operations": "pass",
     "tool:resolve_product_uoms": "pass"
@@ -26283,15 +26309,18 @@
     ],
     "load": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "performance": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "security": [
      "security-operations"
@@ -26299,6 +26328,8 @@
    },
    "live": {
     "load:reads-uom-dataset1@performance": "pass",
+    "load:reads-uom-ec-own@load": "pass",
+    "load:reads-uom-ec-own@performance": "pass",
     "recipe:lifecycle-uom-units": "pass",
     "recipe:negative-reads": "pass",
     "security-operations": "pass",
@@ -26547,15 +26578,18 @@
     ],
     "load": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "soak/spike/stress": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "performance": [
      "load:reads-uom-companyp-default",
-     "load:reads-uom-dataset1"
+     "load:reads-uom-dataset1",
+     "load:reads-uom-ec-own"
     ],
     "security": [
      "security-operations"
@@ -26563,6 +26597,8 @@
    },
    "live": {
     "load:reads-uom-dataset1@performance": "pass",
+    "load:reads-uom-ec-own@load": "pass",
+    "load:reads-uom-ec-own@performance": "pass",
     "recipe:lifecycle-uom-units": "fail",
     "security-operations": "pass",
     "tool:create_uom_units": "pass",
@@ -28100,6 +28136,56 @@
    "when_utc": "2026-12-02T17:09:21+00:00",
    "realm": "staging",
    "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (server-side comparison)"
+  },
+  "QA2026120223501TGO": {
+   "kind": "load-short",
+   "when_utc": "2026-12-02T23:53:53+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (server-side comparison)"
+  },
+  "QA202612022354ETHY": {
+   "kind": "load-short",
+   "when_utc": "2026-12-02T23:57:45+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (server-side comparison)"
+  },
+  "QA202612022357EHLG": {
+   "kind": "load-short",
+   "when_utc": "2026-12-03T00:01:10+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (server-side comparison)"
+  },
+  "QA202612030003V1Y0": {
+   "kind": "load-short",
+   "when_utc": "2026-12-03T00:07:11+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (server-side comparison)"
+  },
+  "QA2026120300076NL8": {
+   "kind": "load-short",
+   "when_utc": "2026-12-03T00:10:50+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec3",
    "namespace": "PODPPS",
    "served_by": "qa2usc/podpps",
    "origin": "local",
