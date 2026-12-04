@@ -22,6 +22,7 @@ agent:
   eval-smoke: {types: [smoke, functional], component: evaluation_smoke}   # rtpe_qa.components.evaluation (PMn values, dataset1)
   probe-lookup: {types: [functional], component: lookup_probe}        # rtpe_qa.components.lookup_probe (read-only diagnosis)
   sweep: {types: [contract]}                                          # every GET parameterizable from the account's datasets
+  sweep-smoke: {types: [smoke]}                                       # rtpe-qa sweep --smoke: the smoke subset of those GETs
   security: {types: [security]}                                       # S1-S11 (catalog/security.yaml), read-only
   security-operations: {types: [security]}                            # S1-S4 on every operation not excluded by rule
   load: {types: [load, soak, spike, stress, performance]}             # k6/rtpe-load.js workloads (catalog/load-profiles.yaml and

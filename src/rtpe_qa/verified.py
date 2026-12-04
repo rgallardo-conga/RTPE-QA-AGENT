@@ -72,10 +72,10 @@ def extract(report: dict[str, Any]) -> dict[str, dict[str, str]]:
         if key and verdict:
             out.setdefault(key, {})[asset] = _worse(out.get(key, {}).get(asset), verdict)
 
-    if kind == "sweep":
+    if kind in ("sweep", "sweep-smoke"):
         for r in data:
             op = r.get("op") or {}
-            add(f"{op.get('service')}.{op.get('operation_id')}", "sweep", _SWEEP.get(r.get("verdict")))
+            add(f"{op.get('service')}.{op.get('operation_id')}", kind, _SWEEP.get(r.get("verdict")))
     elif kind == "security-operations":
         for f in data:
             add(f.get("service"), "security-operations", {"pass": "pass", "warn": "warn", "fail": "fail"}.get(f.get("verdict")))
@@ -159,7 +159,7 @@ def load(path: Path | None = None) -> dict[str, Any]:
 
 def _result_kind(kind: str) -> bool:
     """A report kind that carries results per operation (extract reads it): not leftovers, route-check or compare."""
-    return (kind in ("sweep", "security", "security-operations", "health", "eval-smoke", "approved-cleanup",
+    return (kind in ("sweep", "sweep-smoke", "security", "security-operations", "health", "eval-smoke", "approved-cleanup",
                      "tools-session", "k6-suite")
             or (kind.startswith(("recipe-", "load-")) and not kind.startswith("recipe-loadfix-")))
 

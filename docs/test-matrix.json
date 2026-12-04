@@ -102,6 +102,21 @@
    "account_gap": null,
    "source": "rtpe_qa.sweep + catalog/sweep.yaml"
   },
+  "sweep-smoke": {
+   "kind": "agent",
+   "types": [
+    "smoke"
+   ],
+   "operations": 19,
+   "writes": false,
+   "suite": "health",
+   "dataset": "dataset1",
+   "datasets": [],
+   "blocked": null,
+   "role": null,
+   "account_gap": null,
+   "source": "rtpe_qa.sweep --smoke (smoke_reads in catalog/sweep.yaml)"
+  },
   "ui:lookup-page": {
    "kind": "agent",
    "types": [
@@ -3816,17 +3831,17 @@
       "verified": 28,
       "measured": 14
      },
+     "load": {
+      "verified": 15,
+      "measured": 15
+     },
+     "performance": {
+      "verified": 15,
+      "measured": 15
+     },
      "security": {
       "verified": 28,
       "measured": 28
-     },
-     "load": {
-      "verified": 10,
-      "measured": 10
-     },
-     "performance": {
-      "verified": 10,
-      "measured": 10
      }
     }
    }
@@ -3850,9 +3865,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 87,
+     "covered": 103,
      "blocked_only": 0,
-     "verified": 87
+     "verified": 103
     },
     "functional": {
      "covered": 301,
@@ -3898,8 +3913,8 @@
    "serving_columns": {
     "qa1s1": {
      "smoke": {
-      "verified": 79,
-      "measured": 79
+      "verified": 95,
+      "measured": 95
      },
      "functional": {
       "verified": 265,
@@ -3948,8 +3963,8 @@
       "measured": 101
      },
      "performance": {
-      "verified": 95,
-      "measured": 95
+      "verified": 101,
+      "measured": 101
      },
      "security": {
       "verified": 301,
@@ -3977,9 +3992,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 27,
+     "covered": 28,
      "blocked_only": 0,
-     "verified": 27
+     "verified": 28
     },
     "functional": {
      "covered": 41,
@@ -4025,8 +4040,8 @@
    "serving_columns": {
     "qa1s1": {
      "smoke": {
-      "verified": 25,
-      "measured": 25
+      "verified": 26,
+      "measured": 26
      },
      "functional": {
       "verified": 33,
@@ -4104,9 +4119,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 13,
+     "covered": 14,
      "blocked_only": 0,
-     "verified": 13
+     "verified": 14
     },
     "functional": {
      "covered": 36,
@@ -4168,8 +4183,8 @@
       "measured": 36
      },
      "smoke": {
-      "verified": 8,
-      "measured": 8
+      "verified": 9,
+      "measured": 9
      },
      "load": {
       "verified": 12,
@@ -4231,9 +4246,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 18,
+     "covered": 19,
      "blocked_only": 0,
-     "verified": 18
+     "verified": 19
     },
     "functional": {
      "covered": 24,
@@ -4303,8 +4318,8 @@
       "measured": 1
      },
      "smoke": {
-      "verified": 18,
-      "measured": 18
+      "verified": 19,
+      "measured": 19
      }
     },
     "qa2usc": {
@@ -4516,6 +4531,8 @@
     ]
    },
    "live": {
+    "load:reads-conversion-companyp-default@load": "pass",
+    "load:reads-conversion-companyp-default@performance": "pass",
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
     "recipe:lifecycle-conversion-units": "pass",
@@ -4607,6 +4624,8 @@
     ]
    },
    "live": {
+    "load:reads-conversion-companyp-default@load": "pass",
+    "load:reads-conversion-companyp-default@performance": "pass",
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
     "recipe:lifecycle-conversion-units": "pass",
@@ -5647,6 +5666,8 @@
     ]
    },
    "live": {
+    "load:reads-conversion-companyp-default@load": "pass",
+    "load:reads-conversion-companyp-default@performance": "pass",
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
     "recipe:lifecycle-conversion-units": "pass",
@@ -5741,6 +5762,8 @@
     ]
    },
    "live": {
+    "load:reads-conversion-companyp-default@load": "pass",
+    "load:reads-conversion-companyp-default@performance": "pass",
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
     "recipe:lifecycle-conversion-units": "pass",
@@ -5830,6 +5853,8 @@
     ]
    },
    "live": {
+    "load:reads-conversion-companyp-default@load": "pass",
+    "load:reads-conversion-companyp-default@performance": "pass",
     "load:reads-conversion-dataset1@load": "pass",
     "load:reads-conversion-dataset1@performance": "pass",
     "recipe:lifecycle-conversion-units": "pass",
@@ -6651,6 +6676,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-datasets",
      "tool:map_level_dataset",
@@ -6692,6 +6720,7 @@
     "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:map_level_dataset": "pass",
     "tool:unmap_level_dataset": "pass"
    }
@@ -6873,6 +6902,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -6912,6 +6944,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -8296,6 +8329,7 @@
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
     "load:reads-dimension-ec-own@load": "pass",
+    "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -8409,6 +8443,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-datasets",
      "tool:map_level_dataset",
@@ -8450,6 +8487,7 @@
     "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:map_level_dataset": "pass",
     "tool:unmap_level_dataset": "pass"
    }
@@ -8631,6 +8669,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -8670,6 +8711,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -10037,6 +10079,7 @@
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
     "load:reads-dimension-ec-own@load": "pass",
+    "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -10054,6 +10097,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-datasets",
      "tool:map_level_dataset"
@@ -10093,6 +10139,7 @@
     "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:map_level_dataset": "pass"
    }
   },
@@ -10231,6 +10278,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:index_dimension"
@@ -10270,6 +10320,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:index_dimension": "pass"
    }
   },
@@ -10928,6 +10979,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -10967,6 +11021,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -12334,6 +12389,7 @@
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
     "load:reads-dimension-ec-own@load": "pass",
+    "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -12351,6 +12407,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure",
@@ -12396,6 +12455,7 @@
     "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:create_dimension_version": "pass",
     "tool:delete_dimension_version": "pass"
    }
@@ -12979,6 +13039,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-datasets",
      "tool:map_level_dataset",
@@ -13020,6 +13083,7 @@
     "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:map_level_dataset": "pass",
     "tool:unmap_level_dataset": "pass"
    }
@@ -13201,6 +13265,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -13240,6 +13307,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -14607,6 +14675,7 @@
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
     "load:reads-dimension-ec-own@load": "pass",
+    "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -14751,6 +14820,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-datasets",
      "tool:map_level_dataset",
@@ -14792,6 +14864,7 @@
     "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:map_level_dataset": "pass",
     "tool:unmap_level_dataset": "pass"
    }
@@ -14973,6 +15046,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -15012,6 +15088,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -16540,6 +16617,7 @@
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
     "load:reads-dimension-ec-own@load": "pass",
+    "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -16557,6 +16635,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-datasets",
      "tool:map_level_dataset"
@@ -16596,6 +16677,7 @@
     "recipe:lifecycle-dimension-datasets": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:map_level_dataset": "pass"
    }
   },
@@ -16810,6 +16892,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:index_dimension"
@@ -16849,6 +16934,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:index_dimension": "pass"
    }
   },
@@ -17550,6 +17636,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -17589,6 +17678,7 @@
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -18990,6 +19080,7 @@
     "load:reads-dimension-dataset1@load": "pass",
     "load:reads-dimension-dataset1@performance": "pass",
     "load:reads-dimension-ec-own@load": "pass",
+    "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
     "tool:search_nodes": "pass"
@@ -19007,6 +19098,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "recipe:lifecycle-dimension-structure",
@@ -19052,6 +19146,7 @@
     "recipe:lifecycle-dimension-structure": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:create_dimension_version": "pass",
     "tool:delete_dimension_version": "pass"
    }
@@ -19798,6 +19893,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-configuration",
      "tool:create_preprocessor",
@@ -19841,6 +19939,7 @@
     "recipe:lifecycle-evaluation-configuration": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:create_preprocessor": "pass",
     "tool:delete_preprocessor": "pass",
     "tool:update_preprocessor": "pass"
@@ -22767,6 +22866,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-lookup-records",
      "tool:retrieve_lookup_records"
@@ -22806,6 +22908,7 @@
     "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:retrieve_lookup_records": "pass"
    }
   },
@@ -24476,6 +24579,9 @@
     "bff_dimension_gateway"
    ],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "pw:gateway",
@@ -24515,7 +24621,8 @@
     "load:reads-prontoui-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
-    "sweep": "pass"
+    "sweep": "pass",
+    "sweep-smoke": "pass"
    }
   },
   "prontoui.getAllMethods": {
@@ -28190,6 +28297,46 @@
    "served_by": "qa2usc/podpps",
    "origin": "local",
    "serving_basis": "measured (server-side comparison)"
+  },
+  "QA202612032026WWDW": {
+   "kind": "load-baseline",
+   "when_utc": "2026-12-03T20:32:12+00:00",
+   "realm": "staging",
+   "account": "rtpe-ec",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (server-side comparison)"
+  },
+  "QA202612032129HJWN": {
+   "kind": "load-short",
+   "when_utc": "2026-12-03T21:34:31+00:00",
+   "realm": "staging",
+   "account": "company-p",
+   "namespace": "PODPPS",
+   "served_by": "qa2usc/podpps",
+   "origin": "local",
+   "serving_basis": "measured (server-side comparison)"
+  },
+  "QA202612042225UCGA": {
+   "kind": "sweep",
+   "when_utc": "2026-12-04T22:26:07+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
+  },
+  "QA2026120422278DW3": {
+   "kind": "sweep-smoke",
+   "when_utc": "2026-12-04T22:27:25+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
   }
  },
  "unmatched_routes": [

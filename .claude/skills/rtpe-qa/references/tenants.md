@@ -45,6 +45,14 @@ Only this session, in qa2, with company-p and these 8 tools ("No cubre otros uso
 - accounts: company-p (staging)
 - tools: upsert_unit_category, upsert_units, upsert_unit_conversion, fetch_unit_conversions, read_units, delete_unit_conversion, delete_unit, delete_unit_category
 
+### `three-accounts-qa1-qa2-standing` (2026-12-03, user, in the agent conversation on 2026-12-03 (answer to "which account, which commands, which realm?"): "permisos para qa1 y qa2 en conga y pros cloud; no borrar la data existente.. correr cualquier script en ambos realms; si creas data asegurate de borrarla que no queden residuos")
+
+Standing (not one-time) approval for company-p, global-platform-qe and smoke-test in qa2 (staging, proscloud) and qa1 (qa1s1, congacloud): any command and any session tool, EXCEPT the restricted tools (currencies and currency codes: restricted_tools above, they need their own approval) and everything the other rules keep out (preview and prod, tenant-wide operations, long runs without --allow-long). Conditions from the user: never delete, update or rename existing data (rule 4: cataloged datasets and anything the run did not create stay read-only); every object the run creates carries the run tag and is deleted by the same run, and the leftover check must be 0. Close it with `closed: <date>` when the user withdraws it. company-p daily runs (08:00-09:30 UTC) and the daily staging load runs of global-platform-qe stay off limits for live runs of the agent.
+
+- accounts: company-p (staging, qa1s1), global-platform-qe (staging, qa1s1), smoke-test (staging, qa1s1)
+- tools: any
+- commands: any
+
 ## Restricted tools
 
 - `upsert_currency`: create no more currencies (user decision 2026-11-27, after DELETE /currency/id answered 500 and the currency stayed: finding conversion-delete-currency-500)

@@ -22,7 +22,7 @@ from .target import GuardError, NeedsChoice, Target, ec_account, resolve_target
 
 RANK = {"agent": 0, "recipe": 1, "load": 2, "k6": 3, "legacy": 4, "playwright": 5, "tool": 6}
 LOAD_PROFILE = {"load": "stepped", "performance": "baseline", "soak": "soak", "spike": "spike", "stress": "breakpoint"}
-DATASET_AGNOSTIC = ("health", "security", "security-operations", "probe-lookup", "sweep")  # any account holding the dataset
+DATASET_AGNOSTIC = ("health", "security", "security-operations", "probe-lookup", "sweep", "sweep-smoke")  # any account holding the dataset
 
 
 @dataclass
@@ -203,6 +203,9 @@ def build_choice(asset: Asset, ctx: dict, test_type: str, keys: set[str], env: M
             if asset.id == "ui:lookup-page":
                 choice.argv = ["ui", "run"]
                 choice.notes.append("needs the one-time sign-in: rtpe-qa ui login --realm <realm> (a headed Edge; you sign in)")
+            if asset.id == "sweep-smoke":
+                choice.argv = ["sweep", "--smoke", "--service", ctx["service"]] + (
+                    ["--operation", ctx["operation"]] if ctx.get("operation") else [])
             if asset.id == "sweep":
                 choice.argv += ["--service", ctx["service"]] + (["--operation", ctx["operation"]] if ctx.get("operation") else [])
             if asset.id == "security-operations":

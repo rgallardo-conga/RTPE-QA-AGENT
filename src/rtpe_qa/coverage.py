@@ -284,6 +284,11 @@ def assets() -> tuple[Asset, ...]:
                          source=f"rtpe_qa components: {cfg['component']}"))
     out.append(Asset("sweep", "agent", tuple(agent["sweep"]["types"]), frozenset(sweep_operations(_default_datasets())),
                      suite="health", dataset="dataset1", source="rtpe_qa.sweep + catalog/sweep.yaml"))
+    from . import sweep as sweep_mod
+
+    out.append(Asset("sweep-smoke", "agent", tuple(agent["sweep-smoke"]["types"]),
+                     frozenset(sweep_operations(_default_datasets())) & sweep_mod.smoke_reads(),
+                     suite="health", dataset="dataset1", source="rtpe_qa.sweep --smoke (smoke_reads in catalog/sweep.yaml)"))
     sec = catalog.load("security")
     sec_ops = {f"{s}.{p['op']}" for s, p in sec["probes"].items()} | {f"{o['service']}.{o['op']}" for o in sec["cross_tenant"]["objects"]}
     out.append(Asset("security", "agent", tuple(agent["security"]["types"]), frozenset(sec_ops), suite="health",

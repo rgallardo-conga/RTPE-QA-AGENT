@@ -209,13 +209,21 @@ def expected_answer(op: openapi.Operation, status: int, body: str) -> str | None
     return None
 
 
+def smoke_reads() -> frozenset[str]:
+    """Operation keys of the smoke subset (`smoke_reads` in catalog/sweep.yaml)."""
+    return frozenset(catalog.load("sweep").get("smoke_reads") or ())
+
+
 def plan(client: GenericClient, resolver: Resolver, services: list[str] | None = None,
-         operation: str | None = None) -> list[tuple[openapi.Operation, Any, str]]:
+         operation: str | None = None, smoke: bool = False) -> list[tuple[openapi.Operation, Any, str]]:
     """[(op, PlannedCall | None, reason)] for every GET of the selected services (or one operationId)."""
     out = []
     skips = _skips()
+    only = smoke_reads() if smoke else None
     for op in openapi.load_operations():
         if op.method != "GET" or (services and op.service not in services) or (operation and op.operation_id != operation):
+            continue
+        if only is not None and op.key not in only:
             continue
         if (op.service, op.operation_id) in skips:
             out.append((op, None, f"skip: {skips[(op.service, op.operation_id)]}"))
@@ -238,9 +246,9 @@ def plan(client: GenericClient, resolver: Resolver, services: list[str] | None =
 
 
 def run(client: GenericClient, resolver: Resolver, services: list[str] | None = None, pause_s: float = 0.0,
-        operation: str | None = None) -> list[SweepResult]:
+        operation: str | None = None, smoke: bool = False) -> list[SweepResult]:
     results: list[SweepResult] = []
-    for op, planned, reason in plan(client, resolver, services, operation):
+    for op, planned, reason in plan(client, resolver, services, operation, smoke):
         if planned is None:
             results.append(SweepResult(op, None, None, 0.0, "skipped", reason))
             continue

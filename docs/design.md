@@ -96,6 +96,7 @@ Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de
   con ella. Faltan dos: prontoui `searchSimpleQueryString` (`bff_search_nodes` necesita una jerarquía indexada con
   `index_dimension`, solo cuentas EC; la receta dimension-index sí la verificó) y uom `BatchDeleteUom` (500 conocido,
   `uom-batch-delete-500`; la herramienta lo informa).
+- Smoke (2026-12-04): `rtpe-qa sweep --smoke` (19 lecturas de `smoke_reads` en `catalog/sweep.yaml`) pasó 19 de 19 en qa2 y qa1 (QA2026120422277ILZ, QA2026120422278DW3); smoke planificado 195 de 456 (43%), verificado en vivo. Quedan 15 lecturas sin smoke (POST `searchAdvanced*`, credential, scale, `retrieveExactRecord`, `getUserData` x2, debug): necesitan un componente con datos propios (`docs/work-log-2026-12-04.md`).
 - Instalación personal de la skill: la ejecuta el usuario (`uv run rtpe-qa skill install --personal --yes`).
 - Hallazgos abiertos para los equipos de producto (ids de error en `catalog/verified-behavior.yaml`, todas las entradas
   con `status: open`): `conversion-delete-currency-500`, `conversion-currency-code-undeletable`, `uom-batch-delete-500`,

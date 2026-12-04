@@ -46,6 +46,7 @@ def add_parsers(sub: Any) -> None:
     sw.add_argument("--service", action="append", help="limit to a service (repeatable)")
     sw.add_argument("--operation", help="limit to one operationId (with --service)")
     sw.add_argument("--pause", type=float, default=0.0, help="seconds between requests")
+    sw.add_argument("--smoke", action="store_true", help="only the smoke subset of the sweep (`smoke_reads` in catalog/sweep.yaml)")
     sw.add_argument("--fixture", help="read the objects of a run-owned fixture instead of a dataset: ec_own (the EC "
                                       "accounts' own run-tagged mini dataset, catalog/load-reads.yaml), created before the "
                                       "GETs and deleted after them")
@@ -805,19 +806,19 @@ def _sweep(args, env) -> int:
     if args.fixture:
         return _sweep_fixture(args, client, live, testid, resolver)
     if not live:
-        planned = sweep.plan(client, resolver, args.service, operation=args.operation)
+        planned = sweep.plan(client, resolver, args.service, operation=args.operation, smoke=args.smoke)
         sent = [p for p in planned if p[1] is not None]
         print(f"\nDRY_RUN: nothing was sent. {len(sent)} GETs planned, {len(planned) - len(sent)} skipped.")
         for op, p, reason in planned:
             print(f"  {'GET ' + p.url if p else 'skip':<110} {op.key}" + (f"  ({reason})" if reason else ""))
         print("\nRe-run with --live to send them (read-only).")
         return 0
-    results = sweep.run(client, resolver, args.service, pause_s=args.pause, operation=args.operation)
+    results = sweep.run(client, resolver, args.service, pause_s=args.pause, operation=args.operation, smoke=args.smoke)
     client.http.close()
     text = sweep.summarize(results)
     print(text)
     bad = [r for r in results if r.verdict in ("server", "error")]
-    _report("sweep", client, live, testid, text, results, not bad,
+    _report("sweep-smoke" if args.smoke else "sweep", client, live, testid, text, results, not bad,
             "triage the server errors first, then add drift/contract differences to catalog/verified-behavior.yaml")
     return 1 if bad else 0
 

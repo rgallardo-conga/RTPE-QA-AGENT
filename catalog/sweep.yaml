@@ -99,3 +99,29 @@ expect:
   # CompanyP (company-p), qa2 2026-11-28, run QA202611280456272F: Control Developers answers 200
   - {service: conversion, op: getProductDim,            status: 404, error: CONV-001400, reason: "the tenant has no product dimension configured (CompanyP; RTPE-EC: qa2usc load QA2026120216316IM8)"}
   - {service: uom,        op: SearchProduct,            status: 400, error: PRODUCT_DIMENSION_NOT_CONFIGURED, reason: "the tenant has no product dimension configured (CompanyP, sweep QA202611280531SY8U; RTPE-EC: qa2usc load QA2026120216410P4B)"}
+
+# Smoke subset of the sweep (rtpe-qa sweep --smoke): reads that were covered only by contract, load and security.
+# Same GETs, same read-only guards; a pass here means the route answers for the dataset tenant (smoke type).
+# Still without smoke (need a value the sweep cannot resolve, or are POST reads): dimension searchAdvanced* (5), evaluation
+# get (credential), getScaleMetadata, request, requestBatch, lookup retrieveExactRecord_1/_2, prontoui getUserData and the
+# two debug evaluations, uom getUserData.
+smoke_reads:
+  - dimension.getAspectDataset
+  - dimension.searchSimpleQueryString
+  - dimension.getAspectDataset_1
+  - dimension.searchSimpleQueryString_1
+  - dimension.getDimensionDatasets
+  - dimension.getDimensionIndex
+  - dimension.searchSimpleQueryString_2
+  - dimension.getAllVersions
+  - dimension.getAspectDataset_2
+  - dimension.searchSimpleQueryString_3
+  - dimension.getAspectDataset_3
+  - dimension.searchSimpleQueryString_4
+  - dimension.getDimensionDatasets_1
+  - dimension.getDimensionIndex_1
+  - dimension.searchSimpleQueryString_5
+  - dimension.getAllVersions_1
+  - evaluation.get_3
+  - lookup.retrieveRecord_1
+  - prontoui.searchSimpleQueryString
