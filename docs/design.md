@@ -57,12 +57,16 @@ Estado al 2026-12-02 (lo que sigue abierto; el detalle está en las secciones de
 - Validación de qa2usc con las cuentas EC (pedido del usuario del 2026-12-02): hechos smoke, funcional, e2e, contrato,
   S1-S11, las sondas de seguridad por operación (1824, 0 fallos) y las cargas cortas (13 corridas, 53 min, rtpe-ec con
   sus datos propios: 0 % de respuestas inesperadas, sin 5xx, todo coincide del lado del servidor), con 0 restos. Quedan
-  23 lecturas sin veredicto de carga ni de performance en qa2usc (2026-12-02/03, partes F y G: `ec_own` cubrió 18 y se midieron en vivo, 5 corridas sin 5xx y 0 restos; quedan las 5 rutas de unidades de conversion, que necesitan company-p, y el veredicto de performance de las 6 `searchAdvanced`, que necesita una corrida baseline de 4 min con rtpe-ec) (`docs/work-log-2026-12-02.md`, sección 6: divisas sin
+  23 lecturas que no tenían veredicto de carga ni de performance en qa2usc (2026-12-02/03, partes F y G: `ec_own` cubrió 18 y se midieron en vivo, 5 corridas sin 5xx y 0 restos). CERRADO el 2026-12-03: las 5 rutas de unidades de conversion se midieron con company-p (aprobación `three-accounts-qa1-qa2-standing`; sanity QA202612032128F46A, carga corta QA202612032129HJWN: 5 pass de carga y 5 de performance, servidor coincide, 0 restos) y las 6 `searchAdvanced` también (6 pass, QA202612032026WWDW). Ya no queda ninguna de las 23 sin veredicto (`docs/work-log-2026-12-02.md`, sección 6; antes: divisas sin
   par propio en el fixture, nombres de funciones y operadores, uom por id sin categoría posible en RTPE-EC, unidades de
   conversion, rutas de escala). Las rutas de unidades de conversion siguen verificadas en qa2usc solo con company-p
   (nominal): las tres cuentas EC responden 403 (hueco de cuenta). Dónde caen las sondas de uom y pronto-ui no se puede
   medir desde aquí (sin contadores de peticiones).
-- Suite de UI: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
+- Suite de UI (Pronto UI) EN PAUSA por decisión del usuario del 2026-12-03 ("no sigamos con las pruebas de pronto ui hasta nuevo aviso"):
+  no correr `rtpe-qa ui run` ni `ui login` hasta que el usuario lo pida. Motivo: el 2026-12-03 el WAF de PROS bloqueó el Edge
+  automatizado ("Request Rejected", trace BOT 4331625962873019573); el login interactivo ahora usa Edge normal por el puerto
+  de depuración (`ui.py`) y la sesión quedó guardada en `.tmp/ui-auth/`. Abierto: permiso del WAF (soporte de PROS).
+  Antes: falta el inicio de sesión del usuario (`uv run rtpe-qa ui login --realm qa2`, una vez, en el Edge que abre
   el agente); después `rtpe-qa ui run --realm qa2 --live`. Dos esperas de 15 min sin inicio de sesión.
 - Clúster que sirve las peticiones (`rtpe-qa route-check`, `catalog/serving.yaml`): el enrutamiento sigue al tenant
   (`serving-cluster-depends-on-tenant`, confirmado el 2026-12-02). Desde la red del agente las cuatro entradas (qa1 y

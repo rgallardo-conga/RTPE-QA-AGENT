@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -120,25 +121,111 @@ def login(realm: str, *, timeout_s: float = 300.0, env: dict[str, str] | None = 
     ok_paths: list[str] = []
     print(f"Edge opens on {url}{PAGE}: sign in there (waiting up to {timeout_s:.0f} s).", flush=True)
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="msedge", headless=False)
+        # A plain Edge (no automation flags) with its own profile inside the repo, driven over the debugging port:
+        # a Playwright-launched Edge was killed a second after landing on the app (2026-12-03).
+        edge = _edge_path()
+        profile = auth_path(target.realm).parent / "edge-login-profile"
+        profile.mkdir(parents=True, exist_ok=True)
+        port = 9223
+        proc = subprocess.Popen([edge, f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
+                                 "--no-first-run", "--no-default-browser-check", "about:blank"])
+        browser = None
+        for _ in range(40):
+            try:
+                browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+                break
+            except Exception:
+                time.sleep(0.5)
+        if browser is None:
+            proc.terminate()
+            raise GuardError("could not connect to the Edge debugging port")
         try:
-            context = browser.new_context()
-            page = context.new_page()
-            page.on("response", lambda r: ok_paths.append(_path_only(r.url))
-                    if r.url.startswith(url) and r.status == 200 and _path_only(r.url).startswith("/api/") else None)
+            context = browser.contexts[0]
+            page = context.new_page()  # never reuse the startup tab: Edge may swap or close it while it starts
+            context.on("response", lambda r: ok_paths.append(_path_only(r.url))
+                       if r.url.startswith(url) and r.status == 200 and _path_only(r.url).startswith("/api/") else None)
+            events: list[str] = []  # diagnosis only: host and path of navigations, and what closed (no query, no token)
+
+            def _note(what: str) -> None:
+                events.append(f"{round(time.monotonic() - started)}s {what}")
+
+            def _watch(pg: Any) -> None:
+                pg.on("close", lambda _p: _note("tab closed"))
+                pg.on("crash", lambda _p: _note("tab crashed"))
+                pg.on("pageerror", lambda e: _note(f"page error {str(e)[:80]}"))
+                pg.on("framenavigated", lambda f: app_seen.append(True) if f == pg.main_frame
+                      and f.url.startswith(url) else None)
+                pg.on("framenavigated", lambda f: _note(f"nav {urlsplit(f.url).netloc}{urlsplit(f.url).path}")
+                      if f == pg.main_frame else None)
+
+            app_seen: list[bool] = []
+            for known in context.pages:
+                _watch(known)
+            context.on("page", lambda pg: (_note("new tab"), _watch(pg)))
+            context.on("close", lambda _c: _note("context closed"))
+            browser.on("disconnected", lambda _b: _note("browser disconnected"))
+            keep_alive = context.new_page()  # Edge exits with its last tab: the app tab closes itself after sign-in
             page.goto(url + PAGE, wait_until="domcontentloaded", timeout=60_000)
-            while time.monotonic() - started < timeout_s:
-                if page.url.startswith(url) and (signed_in(ok_paths) or _probe(page) == 200):
-                    page.wait_for_timeout(3000)  # let the app finish storing its session
-                    _save(page, context, target.realm, url)
-                    return {"realm": target.realm, "signed_in": True, "waited_s": round(time.monotonic() - started),
-                            "path": str(auth_path(target.realm).relative_to(root()))}
-                page.wait_for_timeout(2000)
+            early_saved = False
+            try:
+                while time.monotonic() - started < timeout_s:
+                    # the sign-in may open another tab or close the first one: follow the last tab still open
+                    open_pages = [pg for pg in context.pages if not pg.is_closed()]
+                    if not open_pages:
+                        raise RuntimeError("all Edge tabs closed")
+                    at_app = [pg for pg in open_pages if pg.url.startswith(url)]
+                    others = [pg for pg in open_pages if pg is not keep_alive]
+                    page = (at_app or others or open_pages)[-1]
+                    if app_seen and not any(pg.url.startswith(url) for pg in open_pages):
+                        _note("app tab gone: reopening the app in the kept tab")
+                        keep_alive.goto(url + PAGE, wait_until="domcontentloaded", timeout=60_000)
+                        app_seen.clear()
+                        page = keep_alive
+                    try:
+                        if page.url.startswith(url) and not early_saved:
+                            # Edge has closed itself a second after landing on the app: save what exists right away
+                            _save(page, context, target.realm, url)
+                            early_saved = True
+                            _note("early save at app origin")
+                        if page.url.startswith(url) and (signed_in(ok_paths) or _probe(page) == 200):
+                            page.wait_for_timeout(3000)  # let the app finish storing its session
+                            _save(page, context, target.realm, url)
+                            return {"realm": target.realm, "signed_in": True,
+                                    "waited_s": round(time.monotonic() - started),
+                                    "path": str(auth_path(target.realm).relative_to(root()))}
+                        page.wait_for_timeout(300)
+                    except Exception as tab_exc:  # a helper tab (the sign-in's permission dialog) closed mid-wait
+                        if "closed" not in str(tab_exc).lower():
+                            raise
+                        time.sleep(0.5)  # the loop picks another open tab, or ends if none is left
+            except Exception as exc:  # the user (or the login flow) closed the window before sign-in finished
+                if "closed" not in str(exc).lower():
+                    raise
+                return {"realm": target.realm, "signed_in": False, "waited_s": round(time.monotonic() - started),
+                        "api_200_seen": sorted(set(ok_paths))[:10], "events": events[-15:],
+                        "early_saved": early_saved, "path": str(auth_path(target.realm).relative_to(root())),
+                        "note": "the Edge window was closed before sign-in finished; keep it open until this "
+                                f"command ends, then run `rtpe-qa ui login --realm {realm}` again"}
             return {"realm": target.realm, "signed_in": False, "waited_s": round(time.monotonic() - started),
-                    "api_200_seen": sorted(set(ok_paths))[:10],
+                    "api_200_seen": sorted(set(ok_paths))[:10], "events": events[-15:],
+                    "open_tabs": [f"{urlsplit(pg.url).netloc}{urlsplit(pg.url).path}"
+                                  for pg in context.pages if not pg.is_closed()],
                     "note": f"no signed-in API call within {timeout_s:.0f} s; run `rtpe-qa ui login --realm {realm}` again"}
         finally:
-            browser.close()
+            try:
+                browser.close()
+            except Exception:
+                pass
+            proc.terminate()
+
+
+def _edge_path() -> str:
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
+        if base:
+            candidate = Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+            if candidate.exists():
+                return str(candidate)
+    raise GuardError("msedge.exe not found")
 
 
 def _probe(page: Any) -> int | None:
