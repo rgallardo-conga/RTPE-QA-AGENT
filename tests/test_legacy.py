@@ -168,6 +168,7 @@ def test_target_guards_for_legacy_scripts():
 
 def test_run_always_runs_cleanups_and_passes_secrets_only_in_the_child_env(monkeypatch, tmp_path):
     calls = []
+    monkeypatch.delenv("PRIVATE_KEY", raising=False)  # the child copies os.environ: a developer machine may export it
 
     def fake_run(cmd, cwd, env):
         calls.append((Path(cmd[-1]).relative_to(catalog.root()).as_posix(), env.get("CODE"), env.get("PRIVATE_KEY"),
