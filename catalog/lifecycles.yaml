@@ -476,7 +476,7 @@ lifecycles:
   user-data:
     service: [dimension, lookup, prontoui, uom]
     suite: functional
-    types: [e2e, functional, contract]
+    types: [smoke, e2e, functional, contract]
     description: >
       Per-user data of each service (dimension, lookup, Pronto UI, UoM): save a run-tagged entry, read it back,
       delete it; the current user's details.

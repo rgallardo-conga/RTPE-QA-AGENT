@@ -808,9 +808,9 @@ def _sweep(args, env) -> int:
     if not live:
         planned = sweep.plan(client, resolver, args.service, operation=args.operation, smoke=args.smoke)
         sent = [p for p in planned if p[1] is not None]
-        print(f"\nDRY_RUN: nothing was sent. {len(sent)} GETs planned, {len(planned) - len(sent)} skipped.")
+        print(f"\nDRY_RUN: nothing was sent. {len(sent)} reads planned, {len(planned) - len(sent)} skipped.")
         for op, p, reason in planned:
-            print(f"  {'GET ' + p.url if p else 'skip':<110} {op.key}" + (f"  ({reason})" if reason else ""))
+            print(f"  {op.method + ' ' + p.url if p else 'skip':<110} {op.key}" + (f"  ({reason})" if reason else ""))
         print("\nRe-run with --live to send them (read-only).")
         return 0
     results = sweep.run(client, resolver, args.service, pause_s=args.pause, operation=args.operation, smoke=args.smoke)

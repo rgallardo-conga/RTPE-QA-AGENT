@@ -130,7 +130,7 @@ def test_sweep_classifies(key_path):
     assert verdicts["getAllIdAndNames"] == "known"            # lookup GET /table, open issue for this tenant
     assert any(v == "drift" for k, v in verdicts.items() if k.startswith("getAspect"))
     assert "getDimensionMetadata_1" in verdicts
-    assert "GETs sent" in sweep.summarize(results)
+    assert "reads sent" in sweep.summarize(results)
     assert all(c.method == "GET" or c.url.endswith("/oauth2/token") for c in client.http.calls)
 
 
@@ -143,6 +143,29 @@ def test_sweep_passes_documented_drift_and_expected_answers_only():
     get_1 = openapi.find("evaluation", "get_1")
     assert "EVAL-016011" in sweep.expected_answer(get_1, 404, '{"errorID":"EVAL-016011"}')
     assert sweep.expected_answer(get_1, 404, '{"errorID":"EVAL-999999"}') is None
+
+
+def test_smoke_extra_sends_read_only_posts_and_negative_reads_and_accepts_documented_answers(key_path):
+    """2026-12-09: `smoke_extra` of catalog/sweep.yaml (POST reads and negative reads) runs in sweep --smoke."""
+    def handler(request):
+        p = request.url.path
+        if p.endswith("/nodes/search"):
+            return httpx.Response(404, json={"errorID": "DIM-010006", "message": "no index"})  # documented for DIM1
+        if p == "/api/dimensions/name/DIM1":
+            return httpx.Response(200, json={"id": "dim-1", "name": "DIM1", "aspects": [{"name": "LEVEL5", "id": "asp-5"}]})
+        return httpx.Response(200, json={})
+
+    client = make(handler, key_path, suite="health")
+
+    def fetch(service, op_id, path):
+        return client.call(client.plan(service, op_id, path=path)).data
+
+    keys = sweep.smoke_extra_keys()
+    assert "dimension.searchAdvanced_5" in keys and "evaluation.getScaleMetadata" in keys
+    results = sweep.run(client, sweep.Resolver(client.target, fetch), ["dimension"], operation="searchAdvanced_5", smoke=True)
+    assert [(r.op.key, r.status, r.verdict) for r in results] == [("dimension.searchAdvanced_5", 404, "pass")]
+    assert "documented answer" in results[0].detail
+    assert any(c.method == "POST" and c.url.endswith("/nodes/search") for c in client.http.calls)
 
 
 # ----------------------------------------------------------------------------- recipes
@@ -436,7 +459,7 @@ def test_coverage_columns(capsys):
 def test_cli_dry_runs(capsys, monkeypatch):
     monkeypatch.setattr(executors, "playwright_installed", lambda: True)  # node_modules may be missing on this machine
     assert cli.main(["sweep", "--realm", "qa2", "--service", "evaluation"], env={}) == 0
-    assert "GETs planned" in capsys.readouterr().out
+    assert "reads planned" in capsys.readouterr().out
     assert cli.main(["security", "--realm", "qa2"], env={}) == 0
     assert cli.main(["load", "--realm", "qa2", "--profile", "b2bl3-10596"], env={}) == 0
     out = capsys.readouterr().out

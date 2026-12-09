@@ -92,7 +92,7 @@
    "types": [
     "contract"
    ],
-   "operations": 124,
+   "operations": 126,
    "writes": false,
    "suite": "health",
    "dataset": "dataset1",
@@ -107,7 +107,7 @@
    "types": [
     "smoke"
    ],
-   "operations": 19,
+   "operations": 33,
    "writes": false,
    "suite": "health",
    "dataset": "dataset1",
@@ -115,7 +115,7 @@
    "blocked": null,
    "role": null,
    "account_gap": null,
-   "source": "rtpe_qa.sweep --smoke (smoke_reads in catalog/sweep.yaml)"
+   "source": "rtpe_qa.sweep --smoke (smoke_reads and smoke_extra in catalog/sweep.yaml)"
   },
   "ui:lookup-page": {
    "kind": "agent",
@@ -452,6 +452,7 @@
   "recipe:lifecycle-user-data": {
    "kind": "recipe",
    "types": [
+    "smoke",
     "e2e",
     "functional",
     "contract"
@@ -3865,9 +3866,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 103,
+     "covered": 108,
      "blocked_only": 0,
-     "verified": 103
+     "verified": 108
     },
     "functional": {
      "covered": 301,
@@ -3913,8 +3914,8 @@
    "serving_columns": {
     "qa1s1": {
      "smoke": {
-      "verified": 95,
-      "measured": 95
+      "verified": 101,
+      "measured": 101
      },
      "functional": {
       "verified": 265,
@@ -3992,9 +3993,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 28,
+     "covered": 32,
      "blocked_only": 0,
-     "verified": 28
+     "verified": 32
     },
     "functional": {
      "covered": 41,
@@ -4040,8 +4041,8 @@
    "serving_columns": {
     "qa1s1": {
      "smoke": {
-      "verified": 26,
-      "measured": 26
+      "verified": 30,
+      "measured": 30
      },
      "functional": {
       "verified": 33,
@@ -4119,9 +4120,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 14,
+     "covered": 16,
      "blocked_only": 0,
-     "verified": 14
+     "verified": 16
     },
     "functional": {
      "covered": 36,
@@ -4183,8 +4184,8 @@
       "measured": 36
      },
      "smoke": {
-      "verified": 9,
-      "measured": 9
+      "verified": 11,
+      "measured": 11
      },
      "load": {
       "verified": 12,
@@ -4246,9 +4247,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 19,
+     "covered": 24,
      "blocked_only": 0,
-     "verified": 19
+     "verified": 24
     },
     "functional": {
      "covered": 24,
@@ -4293,6 +4294,10 @@
    },
    "serving_columns": {
     "qa1s1": {
+     "smoke": {
+      "verified": 24,
+      "measured": 24
+     },
      "functional": {
       "verified": 23,
       "measured": 23
@@ -4316,13 +4321,13 @@
      "security": {
       "verified": 24,
       "measured": 1
-     },
-     "smoke": {
-      "verified": 19,
-      "measured": 19
      }
     },
     "qa2usc": {
+     "smoke": {
+      "verified": 21,
+      "measured": 21
+     },
      "functional": {
       "verified": 24,
       "measured": 24
@@ -4346,10 +4351,6 @@
      "security": {
       "verified": 24,
       "measured": 1
-     },
-     "smoke": {
-      "verified": 18,
-      "measured": 18
      }
     }
    }
@@ -4373,9 +4374,9 @@
    },
    "columns": {
     "smoke": {
-     "covered": 13,
+     "covered": 16,
      "blocked_only": 0,
-     "verified": 13
+     "verified": 16
     },
     "functional": {
      "covered": 25,
@@ -4420,6 +4421,10 @@
    },
    "serving_columns": {
     "qa1s1": {
+     "smoke": {
+      "verified": 12,
+      "measured": 12
+     },
      "functional": {
       "verified": 21,
       "measured": 21
@@ -4443,13 +4448,13 @@
      "security": {
       "verified": 25,
       "measured": 1
-     },
-     "smoke": {
-      "verified": 9,
-      "measured": 8
      }
     },
     "qa2usc": {
+     "smoke": {
+      "verified": 16,
+      "measured": 16
+     },
      "functional": {
       "verified": 24,
       "measured": 24
@@ -4473,10 +4478,6 @@
      "security": {
       "verified": 25,
       "measured": 1
-     },
-     "smoke": {
-      "verified": 13,
-      "measured": 13
      }
     }
    }
@@ -8295,6 +8296,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -8332,6 +8336,7 @@
     "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -10045,6 +10050,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -10082,6 +10090,7 @@
     "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -12355,6 +12364,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -12392,6 +12404,7 @@
     "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -14641,6 +14654,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -14678,6 +14694,7 @@
     "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -16574,6 +16591,7 @@
    ],
    "cells": {
     "smoke": [
+     "sweep-smoke",
      "k6:smoke"
     ],
     "functional": [
@@ -16620,6 +16638,7 @@
     "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -19046,6 +19065,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-dimension-index",
      "tool:search_nodes"
@@ -19083,6 +19105,7 @@
     "load:reads-dimension-ec-own@performance": "pass",
     "recipe:lifecycle-dimension-index": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:search_nodes": "pass"
    }
   },
@@ -19502,6 +19525,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-configuration",
      "tool:create_credential",
@@ -19543,6 +19569,7 @@
     "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-configuration": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:create_credential": "pass",
     "tool:delete_credential": "pass",
     "tool:update_credential": "pass"
@@ -21653,6 +21680,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-methods",
      "tool:scale_request"
@@ -21690,6 +21720,7 @@
     "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:scale_request": "pass"
    }
   },
@@ -21705,6 +21736,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-methods",
      "tool:scale_request"
@@ -21742,6 +21776,7 @@
     "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:scale_request": "pass"
    }
   },
@@ -21757,6 +21792,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-evaluation-methods",
      "tool:scale_request"
@@ -21794,6 +21832,7 @@
     "load:reads-evaluation-ec-own@performance": "pass",
     "recipe:lifecycle-evaluation-methods": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:scale_request": "pass"
    }
   },
@@ -22957,11 +22996,15 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-lookup-records",
      "tool:retrieve_lookup_records"
     ],
     "contract": [
+     "sweep",
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
@@ -22995,6 +23038,7 @@
     "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:retrieve_lookup_records": "pass"
    }
   },
@@ -23664,11 +23708,15 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-lookup-records",
      "tool:retrieve_lookup_records"
     ],
     "contract": [
+     "sweep",
      "recipe:lifecycle-lookup-records"
     ],
     "e2e": [
@@ -23702,6 +23750,7 @@
     "recipe:lifecycle-lookup-records": "pass",
     "security-operations": "pass",
     "sweep": "pass",
+    "sweep-smoke": "pass",
     "tool:retrieve_lookup_records": "pass"
    }
   },
@@ -23717,6 +23766,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "recipe:lifecycle-user-data"
+    ],
     "functional": [
      "recipe:lifecycle-user-data",
      "tool:delete_user_data",
@@ -23775,6 +23827,9 @@
     "save_user_preferences"
    ],
    "cells": {
+    "smoke": [
+     "recipe:lifecycle-user-data"
+    ],
     "functional": [
      "recipe:lifecycle-user-data",
      "tool:save_user_data"
@@ -23811,6 +23866,9 @@
     "delete_user_preferences"
    ],
    "cells": {
+    "smoke": [
+     "recipe:lifecycle-user-data"
+    ],
     "functional": [
      "recipe:lifecycle-user-data",
      "tool:delete_user_data"
@@ -23902,6 +23960,7 @@
    "components": [],
    "cells": {
     "smoke": [
+     "recipe:lifecycle-user-data",
      "tool:whoami"
     ],
     "functional": [
@@ -24704,6 +24763,9 @@
     "bff_evaluation_gateway"
    ],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
      "pw:gateway",
@@ -24742,6 +24804,7 @@
     "load:reads-prontoui-ec-own@performance": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:bff_evaluate_debug": "pass"
    }
   },
@@ -24759,6 +24822,9 @@
     "bff_evaluation_gateway"
    ],
    "cells": {
+    "smoke": [
+     "sweep-smoke"
+    ],
     "functional": [
      "recipe:lifecycle-prontoui-gateway",
      "pw:gateway",
@@ -24797,6 +24863,7 @@
     "load:reads-prontoui-ec-own@performance": "pass",
     "recipe:lifecycle-prontoui-gateway": "pass",
     "security-operations": "pass",
+    "sweep-smoke": "pass",
     "tool:bff_evaluate_debug": "pass"
    }
   },
@@ -25117,6 +25184,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "recipe:lifecycle-user-data"
+    ],
     "functional": [
      "recipe:lifecycle-user-data",
      "tool:delete_user_data",
@@ -25173,6 +25243,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "recipe:lifecycle-user-data"
+    ],
     "functional": [
      "recipe:lifecycle-user-data",
      "tool:save_user_data"
@@ -25207,6 +25280,9 @@
    "deprecated": false,
    "components": [],
    "cells": {
+    "smoke": [
+     "recipe:lifecycle-user-data"
+    ],
     "functional": [
      "recipe:lifecycle-user-data",
      "tool:delete_user_data"
@@ -25299,6 +25375,7 @@
    "components": [],
    "cells": {
     "smoke": [
+     "recipe:lifecycle-user-data",
      "tool:whoami"
     ],
     "functional": [
@@ -26760,6 +26837,7 @@
    "components": [],
    "cells": {
     "smoke": [
+     "recipe:lifecycle-user-data",
      "tool:whoami"
     ],
     "functional": [
@@ -27161,16 +27239,6 @@
   "QA202611280407RY1S": {
    "kind": "recipe-lifecycle-user-data",
    "when_utc": "2026-11-28T04:07:38+00:00",
-   "realm": "staging",
-   "account": "control-developers",
-   "namespace": "PODPPS",
-   "served_by": "qa1s1/podppss1",
-   "origin": "local",
-   "serving_basis": "measured (route-check QA2026120117306UCX)"
-  },
-  "QA202611280408ZGXO": {
-   "kind": "recipe-lifecycle-user-data",
-   "when_utc": "2026-11-28T04:09:00+00:00",
    "realm": "staging",
    "account": "control-developers",
    "namespace": "PODPPS",
@@ -28328,15 +28396,45 @@
    "origin": "local",
    "serving_basis": "measured (route-check QA202612011741T2TW)"
   },
-  "QA2026120422278DW3": {
-   "kind": "sweep-smoke",
-   "when_utc": "2026-12-04T22:27:25+00:00",
+  "QA202612091504N5AU": {
+   "kind": "sweep",
+   "when_utc": "2026-12-09T15:04:46+00:00",
    "realm": "qa1s1",
    "account": "control-developers",
    "namespace": "PODPPS",
    "served_by": "qa1s1/podppss1",
    "origin": "local",
    "serving_basis": "measured (route-check QA202612011741T2TW)"
+  },
+  "QA202612091504WZLV": {
+   "kind": "sweep",
+   "when_utc": "2026-12-09T15:04:49+00:00",
+   "realm": "qa1s1",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA202612011741T2TW)"
+  },
+  "QA202612091516S619": {
+   "kind": "sweep-smoke",
+   "when_utc": "2026-12-09T15:17:10+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120202579SRR)"
+  },
+  "QA2026120915247PPW": {
+   "kind": "recipe-lifecycle-user-data",
+   "when_utc": "2026-12-09T15:24:22+00:00",
+   "realm": "staging",
+   "account": "control-developers",
+   "namespace": "PODPPS",
+   "served_by": "qa1s1/podppss1",
+   "origin": "local",
+   "serving_basis": "measured (route-check QA2026120202579SRR)"
   }
  },
  "unmatched_routes": [

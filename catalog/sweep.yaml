@@ -30,6 +30,7 @@ datasets:
       currency: CURR1         # dataset1 currency: only a value in the lookup fixture's records (read-only)
       columnSpec: "data;col1;col2;col3"
       scope: "nameKey;DIM1=7;DIM2=7;DIM3=7;DIM4=7;DIM5=7"
+      accessLevel: "exact;DIM1=LEVEL5"   # retrieveExactRecord: names with a nameKey scope (verified-behavior lookup-exact-segment-key-type)
     discover:
       dimID:       {service: dimension,  op: getDimensionMetadata_1, path: {dimName: DIM1}, extract: "id"}
       dimensionId: {service: dimension,  op: getDimensionMetadata_1, path: {dimName: DIM1}, extract: "id"}
@@ -102,9 +103,8 @@ expect:
 
 # Smoke subset of the sweep (rtpe-qa sweep --smoke): reads that were covered only by contract, load and security.
 # Same GETs, same read-only guards; a pass here means the route answers for the dataset tenant (smoke type).
-# Still without smoke (need a value the sweep cannot resolve, or are POST reads): dimension searchAdvanced* (5), evaluation
-# get (credential), getScaleMetadata, request, requestBatch, lookup retrieveExactRecord_1/_2, prontoui getUserData and the
-# two debug evaluations, uom getUserData.
+# Still without smoke: prontoui getUserData and uom getUserData (a user-data name exists only after a write: a run-owned
+# saveUserData fixture is needed). lookup retrieveExactRecord_1/_2 joined on 2026-12-09 (accessLevel in dataset1 static).
 smoke_reads:
   - dimension.getAspectDataset
   - dimension.searchSimpleQueryString
@@ -124,4 +124,24 @@ smoke_reads:
   - dimension.getAllVersions_1
   - evaluation.get_3
   - lookup.retrieveRecord_1
+  - lookup.retrieveExactRecord_1
+  - lookup.retrieveExactRecord_2
   - prontoui.searchSimpleQueryString
+
+# Read-only POSTs and negative reads of the smoke subset (rtpe-qa sweep --smoke, added 2026-12-09). They are planned as the
+# read load plans them (bodies in catalog/load-reads.yaml `posts`, names without an object in `negative`) and a pass is an
+# answer the load accepts for them: a 2xx, the documented answer of `expect` above (searchAdvanced: 404 DIM-010006, DIM1 has
+# no search index), or the negative entry's `expect`. Same read-only guards as the GETs.
+smoke_extra:
+  - dimension.searchAdvanced
+  - dimension.searchAdvanced_1
+  - dimension.searchAdvanced_2
+  - dimension.searchAdvanced_3
+  - dimension.searchAdvanced_4
+  - dimension.searchAdvanced_5
+  - evaluation.get
+  - evaluation.getScaleMetadata
+  - evaluation.request
+  - evaluation.requestBatch
+  - prontoui.methodEvaluateByIdDebug
+  - prontoui.methodEvaluateByNameDebug

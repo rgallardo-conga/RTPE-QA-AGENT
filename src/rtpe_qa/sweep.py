@@ -214,9 +214,55 @@ def smoke_reads() -> frozenset[str]:
     return frozenset(catalog.load("sweep").get("smoke_reads") or ())
 
 
+def smoke_extra_keys() -> frozenset[str]:
+    """Read-only POSTs and negative reads of the smoke subset (`smoke_extra` in catalog/sweep.yaml). They are planned
+    like the read load plans them (bodies and negative values of catalog/load-reads.yaml, readload.dataset_endpoints):
+    the guards accept only reads, and the answers the load accepts for the endpoint count as a pass."""
+    return frozenset(catalog.load("sweep").get("smoke_extra") or ())
+
+
+def plan_extra(client: GenericClient, resolver: Resolver, services: list[str] | None = None,
+               operation: str | None = None) -> list[tuple[openapi.Operation, Any, str, Any]]:
+    """[(op, PlannedCall | None, reason, Endpoint | None)] for the `smoke_extra` operations."""
+    from . import readload
+
+    keys = smoke_extra_keys()
+    ops = {o.key: o for o in openapi.load_operations() if o.key in keys
+           and (not services or o.service in services) and (not operation or o.operation_id == operation)}
+    account = client.target.service_account
+    out: list[tuple[openapi.Operation, Any, str, Any]] = []
+    for service in sorted({o.service for o in ops.values()}):
+        mine = {k: o for k, o in ops.items() if o.service == service}
+        dataset = readload.dataset_for_account(account, service)
+        if dataset is None or readload.values_free(dataset):
+            out += [(o, None, f"skip: {account.name} holds no dataset with values for {service}", None) for o in mine.values()]
+            continue
+        try:
+            endpoints, excluded = readload.dataset_endpoints(client, service, dataset, resolver)
+        except GuardError as exc:
+            out += [(o, None, f"skip: {exc}", None) for o in mine.values()]
+            continue
+        found = {e.key: e for e in endpoints}
+        why = dict(excluded)
+        for key, op in mine.items():
+            if key in found:
+                out.append((op, found[key].variants[0], "", found[key]))
+            else:
+                out.append((op, None, f"unresolved: {why.get(key, 'not an eligible read')}", None))
+    return out
+
+
 def plan(client: GenericClient, resolver: Resolver, services: list[str] | None = None,
          operation: str | None = None, smoke: bool = False) -> list[tuple[openapi.Operation, Any, str]]:
-    """[(op, PlannedCall | None, reason)] for every GET of the selected services (or one operationId)."""
+    """[(op, PlannedCall | None, reason)] for every GET of the selected services (or one operationId); with `smoke`,
+    also the `smoke_extra` read-only POSTs and negative reads."""
+    extra = [(op, planned, reason) for op, planned, reason, _ in plan_extra(client, resolver, services, operation)] if smoke else []
+    return plan_gets(client, resolver, services, operation, smoke) + extra
+
+
+def plan_gets(client: GenericClient, resolver: Resolver, services: list[str] | None = None,
+              operation: str | None = None, smoke: bool = False) -> list[tuple[openapi.Operation, Any, str]]:
+    """The GET part of `plan`."""
     out = []
     skips = _skips()
     only = smoke_reads() if smoke else None
@@ -248,7 +294,27 @@ def plan(client: GenericClient, resolver: Resolver, services: list[str] | None =
 def run(client: GenericClient, resolver: Resolver, services: list[str] | None = None, pause_s: float = 0.0,
         operation: str | None = None, smoke: bool = False) -> list[SweepResult]:
     results: list[SweepResult] = []
-    for op, planned, reason in plan(client, resolver, services, operation, smoke):
+    if smoke:
+        for op, planned, reason, endpoint in plan_extra(client, resolver, services, operation):
+            if planned is None:
+                results.append(SweepResult(op, None, None, 0.0, "skipped", reason))
+                continue
+            try:
+                res = client.call(planned, max_chars=300)
+            except httpx.HTTPError as exc:
+                results.append(SweepResult(op, planned.url, None, 0.0, "error", type(exc).__name__))
+                continue
+            if endpoint.accepts(res.status):
+                note = "" if 200 <= res.status < 300 else f"documented answer HTTP {res.status} ({endpoint.why}; {endpoint.source})"
+                verdict, detail = "pass", note
+                if 200 <= res.status < 300:
+                    verdict, detail = classify(op, res.status, res.data, res.body)
+            else:
+                verdict, detail = classify(op, res.status, res.data, res.body)
+            results.append(SweepResult(op, planned.url, res.status, res.elapsed_ms, verdict, detail))
+            if pause_s:
+                time.sleep(pause_s)
+    for op, planned, reason in plan_gets(client, resolver, services, operation, smoke):
         if planned is None:
             results.append(SweepResult(op, None, None, 0.0, "skipped", reason))
             continue
@@ -306,7 +372,7 @@ def summarize(results: list[SweepResult]) -> str:
     sent = sum(1 for r in results if r.verdict != "skipped")
     noted = [r for r in results if r.verdict == "pass" and r.detail]
     lines.append(
-        f"\n{sent} GETs sent, {len(results) - sent} skipped (no value for a parameter). "
+        f"\n{sent} reads sent, {len(results) - sent} skipped (no value for a parameter). "
         + ", ".join(f"{k} {counts[k]}" for k in order if counts[k])
         + (f" ({len(noted)} of the passes with documented spec drift or an expected answer for the dataset tenant)" if noted else "")
     )
