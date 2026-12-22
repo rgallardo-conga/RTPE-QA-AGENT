@@ -35,9 +35,9 @@ profiles:
                stages: [{target: BASE, duration: 2m}, {target: RATE, duration: 10s}, {target: RATE, duration: 1m},
                         {target: BASE, duration: 10s}, {target: BASE, duration: 3m}], start_rate: BASE, error_rate: 0.02, gate: spike,
                types: [spike]}
-  soak:       {description: "hold RATE for DURATION (default 4 h); split in segments of at most 80 min (token lifetime)",
+  soak:       {description: "hold RATE for DURATION (default 4 h); split in segments of at most 50 min (token lifetime 60 min, auth.py)",
                stages: [{target: RATE, duration: 2m}, {target: RATE, duration: DURATION}], start_rate: 1,
-               default_duration: 240m, segment_max: 80m, error_rate: 0.005, gate: drift, types: [soak]}
+               default_duration: 240m, segment_max: 50m, error_rate: 0.005, gate: drift, types: [soak]}
   breakpoint: {description: "stress: stepped x1.5 with shorter steps until a gate breaks; capped at the budget ceiling unless
                 --allow-above-budget (going past the ceiling needs the user's explicit approval)",
                stepped: true, step: 3m, ramp_between: 20s, until_gate: true, error_rate: 0.02, gate: step, types: [stress]}

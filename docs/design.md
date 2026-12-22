@@ -135,7 +135,7 @@ defecto, realm/tier/cuenta, run tag en lo que se escribe, datasets de solo lectu
 | Funcional | `recipe run dataset1-functional`, `negative-reads` | valores esperados de Dataset1 (PMn = 7 x n), 404 de objetos inexistentes | no |
 | E2E | `recipe run e2e-mini` | datos propios con run tag en los 4 servicios, evalúa, lee y borra todo (cleanup siempre, en orden inverso) | sí, solo lo suyo |
 | Seguridad | `security` | S1-S11: sin token, token inválido, `alg=none`, token de otro servicio, aislamiento entre tenants, headers, trazas en errores, entradas hostiles en GETs, http plano, CORS, TRACE | no |
-| Carga | `load --profile sanity/load/stepped/spike/soak/breakpoint/b2bl3-10596` | k6 `ramping-arrival-rate` con workloads de lectura; techo de `capacity.yaml`; soak en segmentos de 80 min (vida del token) | no |
+| Carga | `load --profile sanity/load/stepped/spike/soak/breakpoint/b2bl3-10596` | k6 `ramping-arrival-rate` con workloads de lectura; techo de `capacity.yaml`; soak en segmentos de 50 min (vida del token: 60 min) | no |
 | Suites existentes | `k6-suite <scenario>`, `playwright <group>` | ejecuta la suite k6 o Playwright con el target del agente; credenciales solo por entorno | según la suite |
 | Degradación | `compare --baseline 26h..24h --current 2h` | Prometheus: p99, rps, 5xx, CPU, throttling, restarts por servicio; gates; ordena por el servicio que más cambió | no |
 | Ruido | `preflight` | sondas de red y workload de control; CoV alto = INCONCLUSIVE | no |
@@ -275,7 +275,7 @@ la carga con escrituras se hace con la suite k6 y una cuenta EC, no con `load`.
   - rendimiento (`baseline`): unos 0,2 rps por endpoint durante 10 min. p95/p99 por endpoint contra la línea base
     registrada con `--record-baseline` (`catalog/perf-baselines.yaml`, generado) a 1,2x.
   - carga (`stepped`): cada escalón es una ejecución de k6 con su propia puerta; el primer fallo detiene la rampa.
-  - soak: tasa p95 durante 4 h, en segmentos de 80 min, con puerta de deriva.
+  - soak: tasa p95 durante 4 h, en segmentos de 50 min (el de 80 min fallo a los 65 min, 2026-12-22), con puerta de deriva.
   - spike: de p95 a la tasa más alta que pasó la carga.
   - stress (`breakpoint`): limitado al techo salvo permiso expreso.
 - k6 solo acepta tasas enteras: el agente le pasa peticiones por minuto (`timeUnit` 1m). Además corre con

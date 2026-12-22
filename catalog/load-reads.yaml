@@ -22,7 +22,7 @@
 #                                   gate p95/p99 at 1.2x it
 #   load (stepped), stress (breakpoint)  from the p95 rate (budget start_rps), x1.5 per step up to the budget ceiling
 #                                   or the first failed gate (each step is its own k6 run and is gated before the next)
-#   soak                            the p95 rate for 4 h in segments of 80 min (token lifetime), drift gate per segment
+#   soak                            the p95 rate for 4 h in segments of 50 min (token lifetime), drift gate per segment
 #   spike                           the p95 rate, a jump to the highest rate a load run passed (default the ceiling),
 #                                   back, recovery gate
 
